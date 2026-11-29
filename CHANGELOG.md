@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.19.5] – 2026-11-29
+
+### Gewijzigd (CK-181: gelijkgetrokken met huisstijl v0.12)
+- Lettertype: D-DIN staat vooraan in de lijst, daarna Barlow Semi Condensed en Arial. Wie D-DIN heeft geïnstalleerd, ziet die letter. DIN Alternate staat er bewust niet in: op Mac en iPhone is die letter er alleen in Bold.
+- Kerncijfers: het getal is groter (28px) en blijft gewoon, niet vet.
+- Foutkleur: donkerrood uit de huisstijl (#A33A2A) in plaats van #C0392B, in het lichte thema.
+- Geen schaduwen meer: tooltips krijgen een dunne witte rand, het menupaneel op de telefoon een rand rechts.
+- Rechte hoeken overal: invoervelden, vensters, het inlogvak, tooltips en de dagen in de kalender.
+- Eigen kleuren opgeruimd: petrol-dark is vervangen door petrol, de ongebruikte rand-invoer is weg. Het invoervlak en de kleuren van de omgevingsbalk zijn nu officieel huisstijl.
+- Meldingen: een wit vlak met links een lijn van 4px, petrol bij een bevestiging en donkerrood bij een fout.
+
 ## [0.19.4] – 2026-11-29
 
 ### Beveiliging (CK-180, punt L2 uit de beveiligingscontrole v0.19.2)

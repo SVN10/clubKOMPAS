@@ -12,30 +12,27 @@
   --surface:  #F2F6F6;
   --card:     #FFFFFF;
   --border:   #C9D7D7;
-  --rand-invoer: #7E8F8F;   /* rand van invoervelden: 3,4:1 op wit (WCAG 1.4.11) */
-  --vlak-invoer: #E9EFEF;   /* invoervelden: lichtgrijs vlak zonder rand (26-11-2026) */
+  --vlak-invoer: #E9EFEF;   /* huisstijl v0.12: invoervlak */
   --petrol:   #46797B;
-  --petrol-dark: #3A6567;
   --petrol-vlak: var(--petrol);   /* vlakken met witte tekst: balk, footer, sectiekop */
   --on-petrol:#FFFFFF;
   --orange:   #FF9E16;
   --on-orange: #111212;
   --text:     #111212;
   --muted:    #6F6E6E;
-  --fout:     #c0392b;
-  --font: "Barlow Semi Condensed", Arial, sans-serif;
+  --fout:     #A33A2A;   /* huisstijl: donkerrood */
+  --font: "D-DIN", "Barlow Semi Condensed", Arial, sans-serif;   /* huisstijl v0.12: geen DIN Alternate, die is op Apple alleen Bold */
   /* Vaste tekstgroottes volgens de huisstijl HCA */
   --fs-titel: 40px;        /* titel, kernwoord vet */
   --fs-hoofdstuk: 24px;
   --fs-paragraaf: 18px;
+  --fs-kerncijfer: 28px;   /* getal in een kerncijfertegel, niet vet */
   --fs-bloknaam: 16px;     /* naam in een petrol kopbalk */
   --fs-lopend: 16px;       /* lopende tekst */
   --fs-toelichting: 16px;  /* ondertitels en korte toelichtingen; 16px sinds 26-11-2026 (was 14px): alle tekst minimaal 16px (Paul) */
   --fs-veldlabel: 14px;    /* titels boven invoervelden en de kopjes OVERZICHT/BEHEER in het zijmenu (Paul, 26-11-2026) */
   --fs-label: 16px;        /* kleine labels; 16px sinds 26-11-2026 (was 13px): alle tekst minimaal 16px (Paul). Onderscheid via vet, hoofdletters en kleur */
-  /* Schaduwen en dimlaag: in licht en donker thema gelijk */
-  --schaduw-tooltip: 0 2px 6px rgba(0,0,0,.18);
-  --schaduw-paneel: 4px 0 16px rgba(0,0,0,.2);
+  /* Dimlaag: in licht en donker thema gelijk. Huisstijl: geen schaduwen */
   --dimlaag: rgba(0,0,0,.45);
   /* Omgevingsbalk: in licht en donker thema gelijk, zodat je de omgeving altijd herkent */
   --balk-test: #C9CDCD;
@@ -51,10 +48,8 @@
     --surface:  #152022;
     --card:     #1B2A2C;
     --border:   #2E4447;
-    --rand-invoer: #668487;
     --vlak-invoer: #26393B;
     --petrol:   #7DB1B3;
-    --petrol-dark: #2F5658;
     --petrol-vlak: #2F5658;
     --on-petrol:#FFFFFF;
     --orange:   #FFAA33;
@@ -70,10 +65,8 @@
   --surface:  #152022;
   --card:     #1B2A2C;
   --border:   #2E4447;
-  --rand-invoer: #668487;
   --vlak-invoer: #26393B;
   --petrol:   #7DB1B3;
-  --petrol-dark: #2F5658;
   --petrol-vlak: #2F5658;
   --on-petrol:#FFFFFF;
   --orange:   #FFAA33;
@@ -133,7 +126,7 @@ body {
   gap: 2px;
 }
 .cijfer .n {
-  font-size: var(--fs-hoofdstuk);
+  font-size: var(--fs-kerncijfer);
   line-height: 32px;
   font-weight: 400;
   color: var(--petrol);
@@ -270,7 +263,6 @@ footer {
 .form-input {
   padding: 8px 10px;
   border: 1.5px solid transparent;   /* geen zichtbare rand: een lichtgrijs vlak (26-11-2026); de rand verschijnt bij focus en fout */
-  border-radius: 4px;
   font-family: var(--font);
   font-size: var(--fs-lopend);
   color: var(--text);
@@ -302,7 +294,6 @@ footer {
   background: var(--card);
   border: 1px solid var(--border);
   border-top: 4px solid var(--petrol);
-  border-radius: 6px;
   padding: 36px 32px;
   width: 100%;
   max-width: 400px;
@@ -688,9 +679,9 @@ select.form-input {
     left: calc(100% + 8px); top: 50%; transform: translateY(-50%);
     width: auto; height: auto; margin: 0; padding: 4px 8px;
     overflow: visible; clip-path: none; white-space: nowrap;
-    background: var(--petrol-dark); color: var(--on-petrol);
+    background: var(--petrol-vlak); color: var(--on-petrol);
     font-size: var(--fs-label); line-height: 20px;
-    border-radius: 4px; box-shadow: var(--schaduw-tooltip);
+    border: 1px solid var(--on-petrol);
     z-index: 40;
   }
   /* Brug over de 8px tussenruimte, zodat de muis de tooltip kan bereiken zonder dat hij verdwijnt */
@@ -773,7 +764,7 @@ body:has(> #app > .app-shell) { height: 100dvh; min-height: 0; overflow: hidden;
   .zijmenu {
     position: fixed; top: 0; bottom: 0; left: 0; z-index: 30;
     width: 260px; max-width: calc(100vw - 48px);
-    box-shadow: var(--schaduw-paneel);
+    border-right: 1px solid var(--border);
     transform: translateX(-100%); visibility: hidden;
     transition: transform .2s ease, visibility 0s linear .2s;
   }
@@ -874,11 +865,12 @@ body.met-omgeving-balk .inlog-wrap {
   line-height: 19px;
   font-weight: 400;
   margin: 0;
-  padding-left: 10px;
-  border-left: 3px solid currentColor;
+  padding: 8px 12px;
+  background: var(--card);            /* huisstijl: wit vlak met links een lijn van 4px */
+  border-left: 4px solid currentColor;
   overflow-wrap: anywhere;
 }
-.melding:empty { border-left: 0; padding: 0; }
+.melding:empty { border-left: 0; padding: 0; background: none; }
 .melding-ok   { color: var(--petrol); }
 .melding-fout { color: var(--fout); }
 .melding .melding-actie { display: flex; width: fit-content; margin-top: 8px; }
@@ -946,9 +938,9 @@ a.btn { text-decoration: none; }
 .btn-icoon .tip {
   display: none; position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 40;
   padding: 4px 8px; white-space: nowrap;
-  background: var(--petrol-dark); color: var(--on-petrol);
+  background: var(--petrol-vlak); color: var(--on-petrol);
   font-size: var(--fs-label); line-height: 20px; letter-spacing: 0; text-transform: none;
-  border-radius: 4px; box-shadow: var(--schaduw-tooltip);
+  border: 1px solid var(--on-petrol);
 }
 .btn-icoon .tip::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 6px; }
 .btn-icoon:hover .tip { display: block; }   /* alleen bij muisover (Paul, 26-11-2026); de knop heeft een aria-label */
@@ -1021,8 +1013,7 @@ a.btn { text-decoration: none; }
 .groep-uitleg { padding-top: 6px; font-size: var(--fs-toelichting); line-height: 19px; color: var(--text); }
 .lijst-voetnoot, .lijst-laden { font-size: var(--fs-toelichting); line-height: 19px; color: var(--muted); }
 .leeg-blok {
-  background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--petrol); border-radius: 4px;
-  padding: 16px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start;
+  background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--petrol);  padding: 16px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start;
 }
 .leeg-blok h3 { font-size: var(--fs-paragraaf); line-height: 22px; font-weight: 400; color: var(--petrol); }
 .leeg-blok p { font-size: var(--fs-lopend); line-height: 21px; max-width: 60ch; }
@@ -1267,9 +1258,7 @@ a.btn { text-decoration: none; }
 }
 .eigen-lijst, .eigen-kalender {
   position: absolute; z-index: 50; top: calc(100% + 4px); left: 0;
-  background: var(--card); border: 1px solid var(--petrol); border-radius: 4px;
-  box-shadow: var(--schaduw-tooltip);
-}
+  background: var(--card); border: 1px solid var(--petrol);}
 .eigen-keuze.omhoog .eigen-lijst, .eigen-datum.omhoog .eigen-kalender { top: auto; bottom: calc(100% + 4px); }
 .eigen-lijst {
   min-width: 100%; max-height: 280px; overflow-y: auto; margin: 0; padding: 4px 0; list-style: none;
@@ -1286,7 +1275,7 @@ a.btn { text-decoration: none; }
   text-transform: uppercase; color: var(--muted);
 }
 .eigen-datum { display: flex; align-items: stretch; }
-.eigen-datum-tekst { flex: 1 1 auto; min-width: 0; border-radius: 4px 0 0 4px; border-right-width: 0; }
+.eigen-datum-tekst { flex: 1 1 auto; min-width: 0; border-right-width: 0; }
 .eigen-datum .eigen-datum-knop { border-left-width: 0; }   /* geen kier: de streep onderaan loopt door */
 /* Tekst en kalenderknopje zijn samen één veld: bij hover, focus en fout krijgen ze samen één kader */
 .eigen-datum:is(:hover, :focus-within) > :is(.eigen-datum-tekst, .eigen-datum-knop) { border-color: var(--border); outline: none; }
@@ -1294,10 +1283,9 @@ a.btn { text-decoration: none; }
 .eigen-datum-knop {
   flex: none; width: 38px; display: inline-flex; align-items: center; justify-content: center;
   background-color: var(--vlak-invoer); border: 1.5px solid transparent; color: var(--petrol); cursor: pointer; padding: 0;
-  border-radius: 0 4px 4px 0;
 }
 .eigen-datum-knop svg, .eigen-kal-nav svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.eigen-datum-knop:hover { color: var(--petrol-dark); }
+.eigen-datum-knop:hover { color: var(--text); }
 .eigen-kalender { width: 288px; padding: 10px; }
 .eigen-kal-kop { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .eigen-kal-titel { font-weight: 400; color: var(--petrol); text-transform: capitalize; }
@@ -1310,7 +1298,7 @@ a.btn { text-decoration: none; }
 .eigen-kal-raster td { padding: 1px; text-align: center; }
 .eigen-dag {
   width: 100%; height: 34px; font: inherit; color: var(--text); background: transparent;
-  border: 1px solid transparent; border-radius: 999px; cursor: pointer; padding: 0;
+  border: 1px solid transparent; cursor: pointer; padding: 0;
 }
 .eigen-dag:hover { border-color: var(--petrol); }
 .eigen-dag.buiten { color: var(--muted); }
@@ -1340,8 +1328,7 @@ a.btn { text-decoration: none; }
 .beheer-venster::backdrop { background: var(--dimlaag); }
 .venster-kaart {
   width: min(760px, 100%); margin: auto; box-sizing: border-box; display: flex; flex-direction: column;
-  background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--petrol); border-radius: 4px;
-}
+  background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--petrol);}
 .venster-kop {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 8px 8px 8px 16px; background: var(--card); border-bottom: 1px solid var(--border);

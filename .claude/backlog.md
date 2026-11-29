@@ -779,3 +779,13 @@ Rapporten: `.claude/reports/APP-0.19.2-codereview.md` (vijf bevindingen in code 
 - [x] Klein: in de datumkiezer wordt een jaartal onder 100 ongemerkt 19xx. Opgelost (27-11-2026): `leesTekst` controleert ook het jaar, dus 01-03-0027 geeft nu de melding voor een ongeldige datum (`src/keuzelijst.js:231`)
 - [x] Beveiliging L1 (laag): een lokale build met productiegegevens startte als "Productie", zonder balk en zonder stop. Opgelost (27-11-2026, besluit Paul: laten stoppen): een lokale build (niet op Vercel) tegen productie stopt nu met het scherm "Gestopt: deze testbuild wijst naar de echte clubdata", behalve met `--mode productie`. Een ontbrekende sleutel in `.env.test.local` stopt ook. Builds op Vercel veranderen niet (`src/omgeving.js`, 4 nieuwe tests, 200/200 groen)
 - [x] Beveiliging L2 (laag): het inlogscherm meldde apart "Geen account gevonden met dit e-mailadres" en "Wachtwoord klopt niet". Opgelost (29-11-2026): bij `auth/user-not-found`, `auth/wrong-password` en `auth/invalid-credential` staat nu steeds "E-mailadres of wachtwoord klopt niet." (`src/main.js`, inloggen). In de Firebase-console (Paul, 29-11-2026): Email enumeration protection aan, zelfregistratie en zelf verwijderen uit, in test en productie
+
+## Huisstijl v0.12 (29 november 2026)
+
+### CK-181 — App en huisstijl gelijktrekken (v0.11 → v0.12)
+Per verschil gekozen welke versie leidend is (Paul, 29-11-2026).
+- [x] Huisstijl aangepast naar de app (concept v0.12 in het ontwerpsysteem Huisstijl HCA): zijmenu met oranje lijn bij het gekozen item, kruimelpad, KOMPAS vet in de titel, kopbalk zonder toelichting, tekst op schermen minimaal 16px, veldlabels 14px, kopbalknaam 18px in hoofdletters, niets vet, hoofdletters op knoppen en labels, opslaanknop petrol, verwijderknop rood bij aanwijzen, witte vensterkop, invoervlak en omgevingskleuren, bevestigingsmelding petrol
+- [x] App aangepast naar de huisstijl (v0.19.5): lettertypelijst met D-DIN, kerncijfers 28px niet vet, foutkleur donkerrood, geen schaduwen, rechte hoeken, eigen kleuren opgeruimd, meldingen als wit vlak met lijn van 4px
+- [ ] Nog open: titel (plek en kleur), voetregel (slogan, datum), menupictogrammen (eigen set of HCA-pictogrammen)
+- [ ] Richtlijn Huisstijl in Word bijwerken naar v0.12 (domein Communicatie). Die is leidend; het ontwerpsysteem loopt nu voor
+
