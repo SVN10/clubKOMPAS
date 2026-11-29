@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.19.4] – 2026-11-29
+
+### Beveiliging (CK-180, punt L2 uit de beveiligingscontrole v0.19.2)
+- Inloggen: bij een onbekend e-mailadres en bij een fout wachtwoord staat nu dezelfde melding: "E-mailadres of wachtwoord klopt niet." Zo kan niemand via het inlogscherm nagaan of een e-mailadres een account heeft. Nog te doen in de Firebase-console: Email enumeration protection aan en zelfregistratie uit, in test en productie.
+
 ## [0.19.3] – 2026-11-27
 
 ### Opgelost (CK-180: fixpakket uit de codereview v0.19.2)
