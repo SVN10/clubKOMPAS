@@ -817,15 +817,16 @@ function renderInlogscherm() {
       knop.textContent = 'Inloggen'
       knop.removeAttribute('aria-disabled')
       // Fout bij één veld: daar tonen. Combinatie klopt niet: beide velden ongeldig, tekst in de algemene melding.
+      // CK-180 (beveiliging L2): onbekend e-mailadres en fout wachtwoord krijgen dezelfde melding, zodat niemand
+      // kan nagaan of een e-mailadres een account heeft (e-mailenumeratie).
       const veldfouten = {
-        'auth/user-not-found': ['inlog-email', 'inlog-email-fout', 'Geen account gevonden met dit e-mailadres.'],
         'auth/invalid-email': ['inlog-email', 'inlog-email-fout', 'Ongeldig e-mailadres.'],
-        'auth/wrong-password': ['inlog-wachtwoord', 'inlog-wachtwoord-fout', 'Wachtwoord klopt niet.'],
       }
+      const combinatieFout = ['auth/invalid-credential', 'auth/user-not-found', 'auth/wrong-password']
       const foutcodes = {
-        'auth/invalid-credential': 'E-mailadres of wachtwoord klopt niet.',
         'auth/too-many-requests': 'Te veel pogingen. Probeer het later opnieuw.',
       }
+      for (const code of combinatieFout) foutcodes[code] = 'E-mailadres of wachtwoord klopt niet.'
       const testProject = SOORT === 'test' || SOORT === 'ontwikkel'
       if (e.code === 'auth/unauthorized-domain' || e.code === 'auth/unauthorized-continue-uri' || String(e.code).startsWith('auth/requests-from-referer')) {
         toonAdresNietToegestaan(algFout, testProject)
@@ -835,12 +836,12 @@ function renderInlogscherm() {
         zetVeldFout(...veldfouten[e.code])
       } else {
         algFout.textContent = foutcodes[e.code] || 'Inloggen is niet gelukt. Probeer het opnieuw.'
-        if (e.code === 'auth/invalid-credential') {
+        if (combinatieFout.includes(e.code)) {
           zetVeldFout('inlog-wachtwoord', 'inlog-wachtwoord-fout', '', false)
           zetVeldFout('inlog-email', 'inlog-email-fout', '', true)
         }
       }
-      if (testProject && ['auth/invalid-credential', 'auth/user-not-found', 'auth/wrong-password'].includes(e.code)) {
+      if (testProject && combinatieFout.includes(e.code)) {
         const hint = document.createElement('span')
         hint.className = 'inlog-test-hint'
         hint.append('Let op: je zit in de ')

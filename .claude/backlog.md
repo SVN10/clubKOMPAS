@@ -626,7 +626,7 @@ Rapporten: `.claude/reports/APP-0.13.0-beveiliging.md` en `APP-0.13.0-analyse.md
 - [x] Regels L3: `bevat` alleen op een overkoepelend domein (`firestore.rules:178-180`)
 - [x] Headers L4: `Permissions-Policy` en `Strict-Transport-Security` in `vercel.json`. `frame-src` en `firebaseio` blijven staan tot een test van inloggen en e-mail wijzigen zonder die twee is gedaan
 - [x] Scripts L8/L9: `firestore.rules.migratie`, `.voor-P0c` en `.voor-P0d` naar `scripts/archief/`; drie regels in `migreer-club.mjs` via `veilig()`
-- [ ] Firebase-console (Paul, L6): zelfregistratie uit, bescherming tegen e-mailenumeratie aan en de API-key beperken. Daarna de aparte melding voor `auth/user-not-found` weghalen (C-4)
+- [ ] Firebase-console (Paul, L6): zelfregistratie uit, bescherming tegen e-mailenumeratie aan en de API-key beperken. De aparte melding voor `auth/user-not-found` is weg (CK-180, 29-11-2026)
 
 Later, bij het opsplitsen van `main.js`: de bundel (712 kB), HS-2/3/5/6, A-3 t/m A-6, T-6 en T-7 (zie `APP-0.13.0-analyse.md`).
 
@@ -776,3 +776,4 @@ Rapporten: `.claude/reports/APP-0.19.2-codereview.md` (vijf bevindingen in code 
 - [x] Klein: in de keuzelijst kun je met PageDown en Enter een uitgeschakelde optie kiezen. Opgelost (27-11-2026): `kies()` slaat een uitgeschakelde optie over (`src/keuzelijst.js:179`)
 - [x] Klein: in de datumkiezer wordt een jaartal onder 100 ongemerkt 19xx. Opgelost (27-11-2026): `leesTekst` controleert ook het jaar, dus 01-03-0027 geeft nu de melding voor een ongeldige datum (`src/keuzelijst.js:231`)
 - [x] Beveiliging L1 (laag): een lokale build met productiegegevens startte als "Productie", zonder balk en zonder stop. Opgelost (27-11-2026, besluit Paul: laten stoppen): een lokale build (niet op Vercel) tegen productie stopt nu met het scherm "Gestopt: deze testbuild wijst naar de echte clubdata", behalve met `--mode productie`. Een ontbrekende sleutel in `.env.test.local` stopt ook. Builds op Vercel veranderen niet (`src/omgeving.js`, 4 nieuwe tests, 200/200 groen)
+- [x] Beveiliging L2 (laag): het inlogscherm meldde apart "Geen account gevonden met dit e-mailadres" en "Wachtwoord klopt niet". Opgelost (29-11-2026): bij `auth/user-not-found`, `auth/wrong-password` en `auth/invalid-credential` staat nu steeds "E-mailadres of wachtwoord klopt niet." (`src/main.js`, inloggen). Nog te doen in de Firebase-console (Paul): Email enumeration protection aan en zelfregistratie uit, in test en productie
