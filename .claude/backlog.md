@@ -343,7 +343,8 @@ Nu wijst `dev.clubkompas.svn10.nl` naar de **live** app (`svn10-clubkompas`) en 
 ### Na CK-023 — vervolgpunten (nog te nummeren)
 **Status:** Open · uit de kwaliteitscontroles van CK-023 (22 november 2026)
 
-- [ ] **Firebase-console (Paul):** Email enumeration protection aan in beide projecten; e-mailsjabloon "E-mailadreswijziging" (met terugdraailink) aan en in het Nederlands, test en productie
+- [x] **Firebase-console (Paul):** Email enumeration protection aan in beide projecten (29-11-2026)
+- [ ] **Firebase-console (Paul):** e-mailsjabloon "E-mailadreswijziging" (met terugdraailink) aan en in het Nederlands, test en productie
 - [ ] **↑/↓ in één transactie** (`runTransaction`) tegen dubbele volgordenummers bij twee tabbladen tegelijk
 - [ ] **Geen dubbel item na time-out:** document-id vooraf vastleggen en bij een nieuwe poging hergebruiken
 - [ ] **`aria-describedby` en `aria-invalid`** ook op `structuur-naam`, `profiel-naam`, `profiel-afkorting`, `geb-naam`
@@ -602,7 +603,7 @@ Rapporten: `.claude/reports/APP-0.12.1-*.md`, eindoordeel in `APP-0.12.1-eindoor
 - [x] Bij 320 px breed en 400 % zoom laat de vaste paginahoogte weinig ruimte over (M16, `src/style.css:781`, WCAG 1.4.10)
 - [x] Het logo mag een SVG zijn. Besloten (Paul, 24-11-2026): SVG weren. De app accepteert en toont alleen PNG, JPG en WebP. De regel in `geldigLogo` is aangepast in P0d (24-11-2026)
 - [x] Sessies blijven onbeperkt open. Besloten (Paul, 24-11-2026): automatisch uitloggen na 8 uur zonder klikken of typen, ook over tabbladen heen
-- [ ] Firebase-console (Paul): nakijken of zelfregistratie (gebruikers die zelf een account aanmaken) uit staat, in test en productie
+- [x] Firebase-console (Paul): zelfregistratie staat uit in test en productie (29-11-2026)
 - [x] Hardgecodeerde hex-kleur in de omgevingsbalk via een token laten lopen (`src/style.css:858-860`)
 - [x] Besluit 2, tweede deel: `.btn-toevoegen` krijgt dezelfde letterstijl als `.btn` (Paul, 24-11-2026); vorm en kleur blijven
 - [ ] De bundel is 659 kB (Vite waarschuwt boven 500 kB). Kleiner maken bij het opsplitsen van `main.js` (zie `pipeline.md`)
@@ -626,7 +627,8 @@ Rapporten: `.claude/reports/APP-0.13.0-beveiliging.md` en `APP-0.13.0-analyse.md
 - [x] Regels L3: `bevat` alleen op een overkoepelend domein (`firestore.rules:178-180`)
 - [x] Headers L4: `Permissions-Policy` en `Strict-Transport-Security` in `vercel.json`. `frame-src` en `firebaseio` blijven staan tot een test van inloggen en e-mail wijzigen zonder die twee is gedaan
 - [x] Scripts L8/L9: `firestore.rules.migratie`, `.voor-P0c` en `.voor-P0d` naar `scripts/archief/`; drie regels in `migreer-club.mjs` via `veilig()`
-- [ ] Firebase-console (Paul, L6): zelfregistratie uit, bescherming tegen e-mailenumeratie aan en de API-key beperken. De aparte melding voor `auth/user-not-found` is weg (CK-180, 29-11-2026)
+- [x] Firebase-console (Paul, L6): zelfregistratie uit en bescherming tegen e-mailenumeratie aan, in test en productie (29-11-2026). De aparte melding voor `auth/user-not-found` is weg (CK-180, 29-11-2026)
+- [ ] Firebase/Google Cloud-console (Paul, L6): de API-key beperken tot de eigen domeinen
 
 Later, bij het opsplitsen van `main.js`: de bundel (712 kB), HS-2/3/5/6, A-3 t/m A-6, T-6 en T-7 (zie `APP-0.13.0-analyse.md`).
 
@@ -776,4 +778,4 @@ Rapporten: `.claude/reports/APP-0.19.2-codereview.md` (vijf bevindingen in code 
 - [x] Klein: in de keuzelijst kun je met PageDown en Enter een uitgeschakelde optie kiezen. Opgelost (27-11-2026): `kies()` slaat een uitgeschakelde optie over (`src/keuzelijst.js:179`)
 - [x] Klein: in de datumkiezer wordt een jaartal onder 100 ongemerkt 19xx. Opgelost (27-11-2026): `leesTekst` controleert ook het jaar, dus 01-03-0027 geeft nu de melding voor een ongeldige datum (`src/keuzelijst.js:231`)
 - [x] Beveiliging L1 (laag): een lokale build met productiegegevens startte als "Productie", zonder balk en zonder stop. Opgelost (27-11-2026, besluit Paul: laten stoppen): een lokale build (niet op Vercel) tegen productie stopt nu met het scherm "Gestopt: deze testbuild wijst naar de echte clubdata", behalve met `--mode productie`. Een ontbrekende sleutel in `.env.test.local` stopt ook. Builds op Vercel veranderen niet (`src/omgeving.js`, 4 nieuwe tests, 200/200 groen)
-- [x] Beveiliging L2 (laag): het inlogscherm meldde apart "Geen account gevonden met dit e-mailadres" en "Wachtwoord klopt niet". Opgelost (29-11-2026): bij `auth/user-not-found`, `auth/wrong-password` en `auth/invalid-credential` staat nu steeds "E-mailadres of wachtwoord klopt niet." (`src/main.js`, inloggen). Nog te doen in de Firebase-console (Paul): Email enumeration protection aan en zelfregistratie uit, in test en productie
+- [x] Beveiliging L2 (laag): het inlogscherm meldde apart "Geen account gevonden met dit e-mailadres" en "Wachtwoord klopt niet". Opgelost (29-11-2026): bij `auth/user-not-found`, `auth/wrong-password` en `auth/invalid-credential` staat nu steeds "E-mailadres of wachtwoord klopt niet." (`src/main.js`, inloggen). In de Firebase-console (Paul, 29-11-2026): Email enumeration protection aan, zelfregistratie en zelf verwijderen uit, in test en productie
