@@ -628,7 +628,7 @@ Rapporten: `.claude/reports/APP-0.13.0-beveiliging.md` en `APP-0.13.0-analyse.md
 - [x] Headers L4: `Permissions-Policy` en `Strict-Transport-Security` in `vercel.json`. `frame-src` en `firebaseio` blijven staan tot een test van inloggen en e-mail wijzigen zonder die twee is gedaan
 - [x] Scripts L8/L9: `firestore.rules.migratie`, `.voor-P0c` en `.voor-P0d` naar `scripts/archief/`; drie regels in `migreer-club.mjs` via `veilig()`
 - [x] Firebase-console (Paul, L6): zelfregistratie uit en bescherming tegen e-mailenumeratie aan, in test en productie (29-11-2026). De aparte melding voor `auth/user-not-found` is weg (CK-180, 29-11-2026)
-- [ ] Firebase/Google Cloud-console (Paul, L6): de API-key beperken tot de eigen domeinen
+- [x] Google Cloud-console (Paul, L6): de API-key in test en productie beperkt tot Cloud Firestore API, Identity Toolkit API en Token Service API; Application restrictions bewust op None, want de datascripts loggen vanaf de Mac in met dezelfde key (29-11-2026)
 
 Later, bij het opsplitsen van `main.js`: de bundel (712 kB), HS-2/3/5/6, A-3 t/m A-6, T-6 en T-7 (zie `APP-0.13.0-analyse.md`).
 
