@@ -788,4 +788,7 @@ Per verschil gekozen welke versie leidend is (Paul, 29-11-2026).
 - [x] App aangepast naar de huisstijl (v0.19.5): lettertypelijst met D-DIN, kerncijfers 28px niet vet, foutkleur donkerrood, geen schaduwen, rechte hoeken, eigen kleuren opgeruimd, meldingen als wit vlak met lijn van 4px
 - [ ] Nog open: titel (plek en kleur), voetregel (slogan, datum), menupictogrammen (eigen set of HCA-pictogrammen)
 - [ ] Richtlijn Huisstijl in Word bijwerken naar v0.12 (domein Communicatie). Die is leidend; het ontwerpsysteem loopt nu voor
+- [x] HCA Huisstijlboek (artifact) van v0.6 naar v0.12; huisstijlregels voor de pipeline-agents in `.claude/huisstijl.md`, ontwerp- en huisstijl-medewerker verwijzen ernaar (29-11-2026)
+- [ ] Projectdocument Richtlijn Huisstijl in het Claude-project Hockey Club Alphen vervangen door `.claude/docs/Richtlijn-Huisstijl-v0.12.md` (Paul)
+- [ ] PDF van het Huisstijlboek opnieuw maken
 

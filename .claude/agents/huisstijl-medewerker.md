@@ -28,33 +28,23 @@ eindoordeel.
 
 ## clubKOMPAS huisstijlregels
 
-**Kleuren — gebruik altijd tokens, nooit hardcoded waarden:**
-- Primair: `var(--petrol)` = `#46797B`
-- Accent/CTA: `var(--orange)` = `#FF9E16`
-- Achtergrond: `var(--surface)` = `#F2F6F6`
-- Tekst: `var(--text)` = `#1A1A2E`
-- Subtekst: `var(--muted)` = `#6B7B8D`
+De regels staan in `.claude/huisstijl.md` (Richtlijn Huisstijl HCA v0.12). Lees dat bestand
+altijd eerst en toets elke regel ervan. De belangrijkste:
 
-**Typografie:**
-- Lettertype: Barlow Semi Condensed via Google Fonts
-- Geen andere webfonts toevoegen zonder reden
-
-**Componentregels:**
-- Sectiekoppen (`.sectie-kop`): petrol achtergrond + 4px oranje onderbalk
-- Primaire knoppen (`.btn.primary`): oranje achtergrond, witte tekst
-- Secundaire knoppen (`.btn`): petrol rand, petrol tekst
-- Kaarten (`.card`): witte achtergrond, `border-radius: 12px`, subtiele schaduw
-- Labels/badges (`.pill`): klein, afgerond, kleurgecodeerd per type
-
-**Responsief:**
-- Minimaal 16px zijmarges op mobile
-- Kaarten-grid: 3 kolommen op desktop → 1 kolom onder 480px
+- Alleen tokens uit `src/style.css`, nooit hardcoded kleuren. Oranje alleen voor de lijnen onder
+  balk en kopbalken, de lijn bij het gekozen menu-item, de startknop, de focusrand en wat aandacht vraagt.
+- Rechte hoeken (geen `border-radius`), geen schaduwen, geen kleurverlopen.
+- Lettertype `var(--font)`; tekst minimaal 16px (veldlabels 14px); niets vet behalve de drie
+  uitzonderingen; hoofdletters op knoppen, labels, kaarttitels en kopbalknamen.
+- Opslaan is `.btn.opslaan` (petrol), `.btn.primary` (oranje) alleen voor een startknop,
+  verwijderen is `.btn.gevaar` met een tweede klik.
+- Kopbalk met alleen de naam, meldingen als wit vlak met lijn van 4px.
 
 **Wat nooit mag:**
 - Hardcoded kleuren buiten CSS-tokens
-- Inline `style=""` attributen (tenzij dynamisch noodzakelijk)
+- Inline `style=""` attributen (tenzij dynamisch noodzakelijk; de CSP staat geen unsafe-inline toe)
 - Eigen fonts toevoegen
-- Afwijkende border-radius waarden
+- `border-radius`, `box-shadow` (behalve focusringen) of `linear-gradient` voor decoratie
 
 ## Hoe je werkt
 

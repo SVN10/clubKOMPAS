@@ -29,26 +29,21 @@ prototype als Artifact.
 
 ## clubKOMPAS huisstijl
 
-**Kleuren (CSS-tokens uit `src/style.css`):**
-- `--petrol: #46797B` — primaire kleur, navigatie, koppen
-- `--orange: #FF9E16` — accentkleur, CTA-knoppen, badges
-- `--surface: #F2F6F6` — achtergrond kaarten en secties
-- `--text: #1A1A2E` — hoofdtekst
-- `--muted: #6B7B8D` — subtekst, labels
+De regels staan in `.claude/huisstijl.md` (Richtlijn Huisstijl HCA v0.12). Lees dat bestand
+altijd eerst; ontwerp alleen met wat daar staat. Kort:
 
-**Typografie:**
-- Lettertype: Barlow Semi Condensed (Google Fonts)
-- Sectiekoppen: petrol achtergrond + 4px oranje onderbalk
-- Knoppen: `.btn.primary` oranje achtergrond, `.btn` petrol rand
+- Tokens uit `src/style.css`: `--petrol`, `--petrol-vlak`, `--orange` (spaarzaam), `--text`,
+  `--muted`, `--surface`, `--border`, `--card`, `--fout`, `--vlak-invoer`.
+- Rechte hoeken, geen schaduwen, geen kleurverlopen.
+- Tekst minimaal 16px, niets vet, hoofdletters op knoppen, labels en kopbalknamen.
+- Opbouw: petrol balk met titel, zijmenu links, kruimelpad, blokken (`.sectie` met `.sectie-kop`
+  en `.sectie-lijf`), kerncijfers (`.cijfers`), voetregel.
+- Knoppen: `.btn`, `.btn.opslaan` (petrol, hoofdknop van een venster), `.btn.primary` (oranje,
+  alleen startknop), `.btn.gevaar`. Formulieren openen in een venster (`src/venster.js`).
+- Meldingen: `.melding-ok` en `.melding-fout`.
 
-**Componenten:**
-- `.card` — witte kaart met subtiele schaduw, `border-radius: 12px`
-- `.sectie` — section wrapper met `.sectie-kop` en `.sectie-lijf`
-- `.pill` — kleine badge voor pijler/domein labels
-- `.top-nav` — horizontale navigatiebalk
-
-**Responsief:** mobile-first, minimaal 16px zijmarges, kaarten vallen in grid
-terug naar één kolom onder 480px.
+**Responsief:** minimaal 16px zijmarges; op de telefoon staan blokken onder elkaar, kerncijfers in
+twee kolommen en wordt het zijmenu een paneel. Er schuift nooit een hele pagina zijwaarts.
 
 ## Hoe je werkt
 

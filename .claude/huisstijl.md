@@ -1,0 +1,95 @@
+# Huisstijl voor clubKOMPAS-schermen (Richtlijn Huisstijl HCA v0.12, concept)
+
+Bron: het ontwerpsysteem "Huisstijl HCA" (claude.ai artifact DNZAbwPgHz79tjf9B9fxpS), dat de
+Richtlijn Huisstijl volgt. Dit bestand is de samenvatting voor de pipeline-agents. Bij een
+nieuwe versie van de huisstijl wordt dit bestand in dezelfde ronde bijgewerkt.
+
+## Kleuren (tokens in `src/style.css`)
+
+| Token | Licht | Huisstijlnaam | Gebruik |
+| --- | --- | --- | --- |
+| `--petrol` | #46797B | petrol | Koppen, tekst op witte kaarten, randen bij focus van de kaart |
+| `--petrol-vlak` | = petrol (donker: #2F5658) | petrol | Vlakken met witte tekst: bovenste balk, kopbalken, voetregel, opslaanknop, tooltips |
+| `--orange` | #FF9E16 | oranje | Alleen: lijn onder bovenste balk en kopbalken, lijn links van het gekozen menu-item, startknop (Inloggen), focusrand, wat aandacht vraagt. Nooit tekstkleur, nooit gekozen knop/tabblad |
+| `--on-orange` / `--text` | #111212 | zwart | Lopende tekst, tekst op oranje |
+| `--muted` | #6F6E6E | grijs-tekst | Toelichtingen, groepkopjes zijmenu |
+| `--surface` | #F2F6F6 | petrol-licht | Lijf van blokken, zijmenu |
+| `--border` | #C9D7D7 | petrol-rand | Randen van kaarten, knoppen, venster; rand van invoerveld bij focus |
+| `--card` / `--bg` | #FFFFFF | wit | Pagina, kaarten, meldingen |
+| `--fout` | #A33A2A | donkerrood | Foutmelding, invoerveld met fout, verwijderknop bij aanwijzen |
+| `--vlak-invoer` | #E9EFEF | invoervlak | Invoervelden, zonder zichtbare rand |
+| `--balk-*` | grijs / oranje / petrol | omgeving-test/-ontwikkel/-productie | Omgevingsbalk |
+
+Er is een donker thema met eigen waarden voor dezelfde tokens. Nooit hardcoded kleuren, geen
+nieuwe kleuren zonder besluit.
+
+## Vorm
+
+- Rechte hoeken overal: geen `border-radius` (alleen 0).
+- Geen schaduwen en geen kleurverlopen. Focusringen met `box-shadow` zijn toegestaan.
+- Een dimlaag achter een paneel of venster mag.
+
+## Typografie
+
+- Lettertype: `var(--font)` = "D-DIN", "Barlow Semi Condensed", Arial. Barlow staat lokaal in
+  `public/fonts/` (geen Google). Geen DIN Alternate: op Mac en iPhone alleen in Bold.
+- Tekst minimaal 16px (`--fs-lopend`, `--fs-toelichting`, `--fs-label`). Alleen veldlabels en
+  groepkopjes in het zijmenu zijn 14px (`--fs-veldlabel`).
+- Niets vet. Uitzonderingen: KOMPAS in de titel, het gekozen item in het zijmenu, de huidige
+  pagina in het kruimelpad.
+- Hoofdletters met extra letterafstand: knoppen, veldlabels, kaarttitels, kopbalknamen, voetregel.
+- Titel in de balk: 32px (telefoon 26px). Kopbalknaam: 18px. Kerncijfer: 28px (`--fs-kerncijfer`), niet vet.
+- Toelichtingen cursief in `--muted`.
+- ID's en codes in petrol met `font-variant-numeric: tabular-nums`, niet vet.
+
+## Opbouw van een scherm
+
+- Bovenaan een petrol balk (80px) met oranje lijn van 4px, titel club**KOMPAS** in wit, clublogo rechtsboven.
+- Zijmenu links in petrol-licht met pictogram per item en groepkopjes (OVERZICHT, BEHEER). Gekozen
+  item: wit vlak, oranje lijn van 4px links, vet. Inklapbaar; op de telefoon een paneel via de menuknop.
+- Kruimelpad onder de balk; huidige pagina vet in petrol.
+- Elk onderdeel in een blok (`.sectie`): petrol kopbalk (`.sectie-kop`) met oranje lijn van 4px en
+  alleen de naam links, geen toelichting. Knoppen en filters in het lichte lijf (`.sectie-lijf`).
+- Kerncijfers (`.cijfers`/`.cijfer`): wit vlak, rand petrol-rand, getal 28px petrol, label eronder.
+- Voetregel onderaan in petrol met witte tekst.
+
+## Knoppen
+
+| Soort | Klasse | Uiterlijk |
+| --- | --- | --- |
+| Gewone knop | `.btn` | Wit, rand petrol-rand, petrol tekst |
+| Opslaanknop | `.btn.opslaan` | Petrol vlak, witte tekst. Eén per venster |
+| Startknop | `.btn.primary` | Oranje vlak, zwarte tekst. Alleen de enige handeling op een scherm zonder formulier (Inloggen, Opnieuw proberen) |
+| Verwijderknop | `.btn.gevaar` | Als gewone knop; bij aanwijzen rand en tekst donkerrood. Altijd een tweede klik ter bevestiging |
+
+Focus met het toetsenbord: oranje rand van 2px.
+
+## Formulieren, vensters en meldingen
+
+- Label boven elk veld (`.form-label`: 14px, hoofdletters, petrol). Tekst in het veld is alleen een voorbeeld.
+- Invoerveld (`.form-input`): invoervlak zonder rand; rand petrol-rand bij aanwijzen en focus, donkerrood bij fout.
+- Venster (`.venster-kaart`): wit, rand petrol-rand, links een petrol lijn van 4px; witte kop met dunne
+  lijn eronder; knoppenbalk vast onderin.
+- Melding (`.melding`): wit vlak, links een lijn van 4px en tekst in dezelfde kleur: petrol bij
+  bevestiging (`.melding-ok`), donkerrood bij fout (`.melding-fout`).
+
+## Status en legenda
+
+Een status is één label met een gekleurde stip. Petrol = vast/loopt, oranje = vraagt aandacht,
+gearceerd petrol = nog niet zeker, lichtgrijs = voorbij, wit met grijze rand = leeg, gestippelde
+rand = in voorbereiding. Gebruikt een scherm kleuren of tekens met betekenis, dan staat er een legenda onder.
+
+## Taal
+
+Toegankelijk Nederlands, je-vorm, geen emoji. Hockey Club Alphen of HCA (niet "HC Alphen").
+Tijden met dubbele punt (15:30 uur), datum voluit (zaterdag 9 januari 2027), jeugdteams voluit
+(Meisjes O16-1). Vaste termen: vermogens, domeinen, clubKOMPAS.
+
+## Toegankelijkheid
+
+Contrast tekst minimaal 4,5:1, `lang="nl"`, alles met het toetsenbord bereikbaar.
+
+## Nog open (CK-181)
+
+Plek en kleur van de titel, de voetregel (slogan, datum) en de menupictogrammen (eigen set of de
+vaste HCA-pictogrammen). Tot er een besluit is: laten zoals het is.
