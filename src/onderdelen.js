@@ -8,6 +8,7 @@ import { maakNaamregels, normaliseerNaam, naamSleutel } from './vermogens.js'
 export const SOORT_ONDERDEEL = {
   commissies: {
     enkel: 'commissie', meer: 'commissies', Enkel: 'Commissie', Meer: 'Commissies', status: false, opPlaat: false,
+    email: true, rollen: true,   // primair e-mailadres en blok Rollen (CK-182), alleen bij commissies
     dubbelCode: 'dubbele-commissie', wegCode: 'commissie-weg', voorbeeld: 'Bijv. Kascommissie',
     uitleg: 'Een commissie is een vaste groep vrijwilligers die een taak voor de club uitvoert, zoals de kascommissie of de activiteitencommissie.',
   },
@@ -38,6 +39,12 @@ export function onderdeelnaamFout(naam) {
 export function geldigeOnderdeelnaam(naam) {
   return typeof naam === 'string' && NAAMREGELS.geldig(naam) && normaliseerNaam(naam) === naam
 }
+
+// E-mailadres (CK-182): leeg of één adres in kleine letters; zelfde patroon als geldigEmail in firestore.rules
+const EMAIL = /^[a-z0-9][a-z0-9._%+-]*@([a-z0-9]([a-z0-9-]*[a-z0-9])?[.])+[a-z]{2,63}$/
+export const normaliseerEmail = v => String(v ?? '').trim().toLowerCase()
+export const geldigEmail = v => v === '' || (typeof v === 'string' && v.length <= 254 && EMAIL.test(v))
+export const emailFout = v => (geldigEmail(v) ? '' : 'Dit is geen geldig e-mailadres. Vul één adres in, zoals naam@voorbeeld.nl.')
 
 const DATUM = /^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/
 const MAANDEN = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec']
@@ -70,8 +77,9 @@ export function datumFout(begin, eind) {
 }
 
 // Alle velden die de regels verwachten, ook als lege tekst. Geen omschrijving meer (CK-179: alleen vaste velden)
-export function onderdeelVelden(soort, { naam, bestuursfunctieId = '', status, begindatum = '', einddatum = '', volgorde }) {
+export function onderdeelVelden(soort, { naam, bestuursfunctieId = '', status, begindatum = '', einddatum = '', email, volgorde }) {
   const velden = { naam, bestuursfunctieId }
+  if (SOORT_ONDERDEEL[soort].email && email !== undefined) velden.email = email
   if (SOORT_ONDERDEEL[soort].status) Object.assign(velden, { status, begindatum, einddatum })
   if (volgorde !== undefined) velden.volgorde = volgorde
   return velden
@@ -84,10 +92,12 @@ export function geldigOnderdeel(soort, d) {
   const cfg = SOORT_ONDERDEEL[soort]
   if (!cfg || !d || typeof d !== 'object') return false
   const sleutels = ['naam', 'bestuursfunctieId', 'volgorde', ...(cfg.status ? ['status', 'begindatum', 'einddatum'] : [])]
-  const eigen = Object.keys(d).filter(k => k !== 'id')
+  // email mag bij een commissie ontbreken (CK-182)
+  const eigen = Object.keys(d).filter(k => k !== 'id' && !(cfg.email && k === 'email'))
   return eigen.length === sleutels.length && sleutels.every(k => eigen.includes(k))
     && geldigeOnderdeelnaam(d.naam)
     && tekstTot(d.bestuursfunctieId, 100)
+    && (!cfg.email || !('email' in d) || geldigEmail(d.email))
     && Number.isInteger(d.volgorde) && d.volgorde >= 1 && d.volgorde <= 100000
     && (!cfg.status || (Object.hasOwn(STATUS_LABEL, d.status) && geldigeDatum(d.begindatum) && geldigeDatum(d.einddatum)
       && (!d.begindatum || !d.einddatum || d.einddatum >= d.begindatum)))

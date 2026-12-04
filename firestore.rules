@@ -174,7 +174,6 @@ service cloud.firestore {
         && geldigeDatum(d.einddatum)
         && geldigePeriode(d);
     }
-    // Ook voor commissies (CK-041): naam, eerste aanspreekpunt, volgorde
     function geldigeSamenwerking(d) {
       return d.keys().hasOnly(['naam', 'omschrijving', 'bestuursfunctieId', 'volgorde'])
         && d.keys().hasAll(['naam', 'bestuursfunctieId', 'volgorde'])
@@ -215,6 +214,37 @@ service cloud.firestore {
         && geldigeDatum(d.einddatum)
         && (d.einddatum == '' || d.einddatum >= d.begindatum)
         && existsAfter(activiteitPad(clubId, d.activiteitId));
+    }
+
+    // ── Commissies, commissierollen en rolkoppelingen (CK-041, CK-182) ──
+    // Leeg of één adres in kleine letters; zelfde patroon als EMAIL in src/onderdelen.js
+    function geldigEmail(v) {
+      return tekstTot(v, 254)
+        && (v == '' || v.matches('[a-z0-9][a-z0-9._%+-]*@([a-z0-9]([a-z0-9-]*[a-z0-9])?[.])+[a-z]{2,63}'));
+    }
+    // email mag ontbreken, ook later: de pijlen schrijven alleen volgorde, ook bij commissies van vóór CK-182
+    function geldigeCommissie(d) {
+      return d.keys().hasOnly(['naam', 'omschrijving', 'bestuursfunctieId', 'volgorde', 'email'])
+        && d.keys().hasAll(['naam', 'bestuursfunctieId', 'volgorde'])
+        && geldigeBasis(d)
+        && (!('email' in d) || geldigEmail(d.email));
+    }
+    function geldigeCommissierol(d) {
+      return d.keys().hasOnly(['naam', 'volgorde'])
+        && d.keys().hasAll(['naam', 'volgorde'])
+        && geldigeOnderdeelnaam(d.naam)
+        && d.volgorde is int && d.volgorde >= 1 && d.volgorde <= 100000;
+    }
+    // existsAfter: een nieuwe commissie en haar koppelingen gaan samen in één batch. Van commissierolId alleen de
+    // vorm: het bestaan controleren kost per rol een documentlezing (max. 20 per batch). De app controleert het vers.
+    function geldigeRolkoppeling(clubId, d) {
+      return d.keys().hasOnly(['commissieId', 'commissierolId', 'email', 'volgorde'])
+        && d.keys().hasAll(['commissieId', 'commissierolId', 'email', 'volgorde'])
+        && d.commissieId is string && d.commissieId.size() > 0 && d.commissieId.size() <= 100
+        && d.commissierolId is string && d.commissierolId.size() > 0 && d.commissierolId.size() <= 100
+        && geldigEmail(d.email)
+        && d.volgorde is int && d.volgorde >= 1 && d.volgorde <= 100000
+        && existsAfter(commissiePad(clubId, d.commissieId));
     }
 
     // ── Veldcontrole masterdata (P0d) ──
@@ -368,11 +398,27 @@ service cloud.firestore {
         allow create, update: if isBeheerder(clubId) && geldigeSamenwerking(request.resource.data);
       }
 
-      // Commissies (CK-041): zelfde velden als een samenwerking, alleen in Beheer
+      // Commissies (CK-041): velden van een samenwerking plus een primair e-mailadres (CK-182), alleen in Beheer
       match /commissies/{id} {
         allow read: if isLid(clubId);
         allow delete: if isBeheerder(clubId);
-        allow create, update: if isBeheerder(clubId) && geldigeSamenwerking(request.resource.data);
+        allow create, update: if isBeheerder(clubId) && geldigeCommissie(request.resource.data);
+      }
+
+      // Commissierollen (CK-182): de lijst met rollen van de club. Geeft geen rechten in de app.
+      match /commissierollen/{id} {
+        allow read: if isLid(clubId);
+        allow delete: if isBeheerder(clubId);
+        allow create, update: if isBeheerder(clubId) && geldigeCommissierol(request.resource.data);
+      }
+
+      // Rolkoppelingen (CK-182): de rollen van een commissie; een koppeling verhuist nooit naar een andere commissie
+      match /rolkoppelingen/{id} {
+        allow read: if isLid(clubId);
+        allow delete: if isBeheerder(clubId);
+        allow create: if isBeheerder(clubId) && geldigeRolkoppeling(clubId, request.resource.data);
+        allow update: if isBeheerder(clubId) && geldigeRolkoppeling(clubId, request.resource.data)
+          && request.resource.data.commissieId == resource.data.commissieId;
       }
 
       // Activiteiten (CK-170): naam, soort, één vermogen en eventueel een commissie

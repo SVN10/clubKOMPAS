@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.20.0] – 2026-12-04
+
+### Toegevoegd (CK-182: rollen en e-mailadressen bij commissies)
+- Beheer → Commissierollen: een lijst met rollen die de club zelf beheert. Hernoemen werkt door bij elke commissie; een rol in gebruik kan niet weg.
+- Commissies: een primair e-mailadres (optioneel), ook zichtbaar in de lijst, en een kolom met het aantal rollen.
+- Blok Rollen in het venster van een commissie: rollen kiezen uit de lijst, elk met een eigen volgorde en eventueel een verdiepend e-mailadres. Opslaan bewaart alles in één keer.
+- Een commissie verwijderen haalt haar rollen mee weg. Projecten en Samenwerkingen zijn niet veranderd.
+- Nieuwe Firestore-regels: eerst de regels publiceren, dan de app. 229 regeltests.
+
 ## [0.19.5] – 2026-11-29
 
 ### Gewijzigd (CK-181: gelijkgetrokken met huisstijl v0.12)

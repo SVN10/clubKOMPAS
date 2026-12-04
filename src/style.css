@@ -1368,3 +1368,48 @@ a.btn { text-decoration: none; }
   .venster-kaart { width: 100%; min-height: 100%; margin: 0; border: 0; border-radius: 0; align-self: flex-start; } /* groeit mee met een lang formulier */
   .venster-lijf { flex: 1 0 auto; }
 }
+
+/* CK-182: Commissies en Commissierollen */
+#commissierol-lijst { container-type: inline-size; }
+#commissierol-lijst > [role="table"] { display: grid; column-gap: 30px; row-gap: 0; grid-template-columns: 28px auto auto minmax(0, 1fr) 152px; }
+#commissierol-lijst > [role="table"] > * { grid-column: 1 / -1; }
+#onderdeel-lijst > [role="table"]:has(> .commissie-rij) { grid-template-columns: 28px auto auto auto minmax(0, 1fr) 152px; }
+.commissie-rij .cel-project { min-width: 0; }
+.cel-mail { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.cel-rollen { white-space: nowrap; }
+.cel-rollen .geen, .cel-gebruik .geen { color: var(--muted); font-style: italic; }
+
+@container (min-width: 701px) {
+  #onderdeel-lijst .beheer-rij.commissie-rij, #commissierol-lijst .beheer-rij.commissierol-rij { grid-template-columns: subgrid; column-gap: 30px; }
+  #onderdeel-lijst .commissie-rij > :last-child, #commissierol-lijst .commissierol-rij > :last-child { grid-column: -2 / -1; }
+}
+@container (max-width: 700px) {
+  /* Eén kolom voor de tabel zelf: de vaste kolommen en afstanden maken een gestapelde rij anders breder dan het scherm (CK-178) */
+  #onderdeel-lijst > [role="table"]:has(> .commissie-rij), #commissierol-lijst > [role="table"] { grid-template-columns: minmax(0, 1fr); }
+  .beheer-rij.beheer-kop:is(.commissie-rij, .commissierol-rij) { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } /* alleen voor de schermlezer */
+  #onderdeel-lijst .beheer-rij.commissie-rij, #commissierol-lijst .beheer-rij.commissierol-rij { grid-template-columns: 24px minmax(0, 1fr); column-gap: 10px; row-gap: 6px; }
+  :is(.commissie-rij, .commissierol-rij) > :not(.cel-nr, .cel-acties) { grid-column: 2; }
+  :is(.commissie-rij, .commissierol-rij) .cel-label { display: inline; }
+  :is(.commissie-rij, .commissierol-rij) .cel-acties { grid-column: 1 / -1; justify-content: flex-start; flex-wrap: wrap; }
+}
+
+/* CK-182: blok Rollen, bovenop de uv-klassen */
+.venster-lijf .rol-blok :is(.uv-kop, .uv-regel) { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1.3fr) 114px; column-gap: 30px; } /* 114 = 3 × 32 + 2 × 6 + 6 */
+.rol-acties { display: flex; gap: 6px; justify-content: flex-end; }
+.rol-acties .uv-weg { margin-left: 6px; }
+.rol-blok .eigen-lijst { max-width: 100%; }                                   /* een lange rolnaam blijft binnen beeld */
+.rol-blok .eigen-optie { white-space: normal; overflow-wrap: anywhere; }
+@container uv-blok (max-width: 679px) {
+  .venster-lijf .rol-blok .uv-kop { display: none; }
+  .rol-blok .uv-regel:first-child { border-top: 1px solid var(--border); }
+  .venster-lijf .rol-blok .uv-regel { grid-template-columns: 24px minmax(0, 1fr); grid-template-areas: "nr rol" ". mail" ". acties"; column-gap: 8px; row-gap: 6px; }
+  .rol-blok .uv-nr { grid-area: nr; }
+  .rol-blok .rol-keuze { grid-area: rol; }
+  .rol-blok .rol-mail { grid-area: mail; }
+  .rol-blok .rol-acties { grid-area: acties; justify-content: flex-start; }
+  .rol-blok .rol-acties .uv-weg { margin-left: auto; }
+  .rol-blok .uv-label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; }
+}
+@media (max-width: 700px) {
+  .rol-acties .btn-volgorde { width: 44px; height: 44px; }                    /* de prullenbak is al 44px via .uv-regel .btn-icoon */
+}

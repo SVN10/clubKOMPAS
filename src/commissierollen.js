@@ -1,0 +1,290 @@
+// Commissierollen en de rollen per commissie (CK-182), modellaag.
+// commissierollen: de lijst met rollen van de club. rolkoppelingen: welke rol een commissie heeft, met eigen adres en volgorde.
+// Pure functies met db en clubId als parameter, zonder DOM: gedeeld door de app en de regeltests.
+
+import {
+  collection, doc, getDoc, getDocsFromServer, addDoc, updateDoc, deleteDoc, deleteField, query, where, getCountFromServer, writeBatch,
+} from 'firebase/firestore'
+import { geldigeOnderdeelnaam, geldigEmail, emailFout, laadOnderdelen, onderdeelVelden, hoogsteVolgorde, sorteerOnderdelen } from './onderdelen.js'
+
+const ROL_VELDEN = ['naam', 'volgorde']
+const KOPPELING_VELDEN = ['commissieId', 'commissierolId', 'email', 'volgorde']
+
+const kortId = v => typeof v === 'string' && v.length > 0 && v.length <= 100
+const geldigeVolgorde = v => Number.isInteger(v) && v >= 1 && v <= 100000
+const precies = (d, velden) => {
+  const eigen = Object.keys(d).filter(k => k !== 'id')
+  return eigen.length === velden.length && velden.every(k => eigen.includes(k))
+}
+
+// Spiegel van geldigeCommissierol in firestore.rules
+export function geldigeCommissierol(d) {
+  return !!d && typeof d === 'object' && precies(d, ROL_VELDEN) && geldigeOnderdeelnaam(d.naam) && geldigeVolgorde(d.volgorde)
+}
+
+// Spiegel van geldigeRolkoppeling in firestore.rules (zonder existsAfter op de commissie)
+export function geldigeRolkoppeling(d) {
+  return !!d && typeof d === 'object' && precies(d, KOPPELING_VELDEN)
+    && kortId(d.commissieId) && kortId(d.commissierolId) && geldigEmail(d.email) && geldigeVolgorde(d.volgorde)
+}
+
+export function sorteerKoppelingen(lijst) {
+  const v = k => (typeof k.volgorde === 'number' ? k.volgorde : Infinity)
+  return lijst.sort((a, b) => (v(a) === v(b) ? 0 : v(a) - v(b)) || String(a.id).localeCompare(String(b.id)))
+}
+
+export function koppelingenPerCommissie(lijst) {
+  const per = new Map()
+  for (const k of lijst) {
+    if (!per.has(k.commissieId)) per.set(k.commissieId, [])
+    per.get(k.commissieId).push(k)
+  }
+  for (const l of per.values()) sorteerKoppelingen(l)
+  return per
+}
+
+// Map van commissierolId naar het aantal bestaande commissies met die rol. Een koppeling zonder commissie (wees) telt niet.
+export function telCommissiesPerRol(koppelingen, commissies) {
+  const bestaat = new Set(commissies.map(c => c.id))
+  const per = new Map()
+  for (const k of koppelingen) {
+    if (!bestaat.has(k.commissieId)) continue
+    if (!per.has(k.commissierolId)) per.set(k.commissierolId, new Set())
+    per.get(k.commissierolId).add(k.commissieId)
+  }
+  return new Map([...per].map(([id, commissieIds]) => [id, commissieIds.size]))
+}
+
+export const ROL_WEG = 'Deze rol staat niet meer in de lijst. Kies een andere rol, of haal deze regel weg.'
+export const ROL_DUBBEL = 'Deze rol staat al op regel'
+const ROL_LEEG = 'Kies een rol, of haal deze regel weg.'
+
+// Fouten per regel, in de volgorde van het formulier: [{ rol?, mail? }].
+// regels: [{ commissierolId, email, rolWeg }] (rolWeg = de commissierol van deze regel bestaat niet meer)
+export function rolRegelFouten(regels, commissierollen) {
+  const bekend = new Set(commissierollen.map(r => r.id))
+  const eerste = new Map()
+  return regels.map((r, i) => {
+    const fout = {}
+    if (!r.commissierolId) fout.rol = r.rolWeg ? ROL_WEG : ROL_LEEG
+    else if (!bekend.has(r.commissierolId)) fout.rol = ROL_WEG
+    else if (eerste.has(r.commissierolId)) fout.rol = `${ROL_DUBBEL} ${eerste.get(r.commissierolId)}.`
+    else eerste.set(r.commissierolId, i + 1)
+    const mail = emailFout(r.email)
+    if (mail) fout.mail = mail
+    return fout
+  })
+}
+
+// Verschil tussen de stand bij het openen (oud, op volgorde) en de regels bij opslaan
+// ([{ sleutel, id (koppeling of ''), commissierolId, email }]).
+// volgordeAnders: de koppelingen die blijven staan, staan onderling in een andere volgorde.
+export function koppelingWijzigingen(oud, regels) {
+  const perId = new Map(oud.map(k => [k.id, k]))
+  const gezien = new Set()
+  const nieuw = []
+  const gewijzigd = []
+  for (const { sleutel, id, commissierolId, email } of regels) {
+    const o = id ? perId.get(id) : null
+    if (!o || gezien.has(id)) { nieuw.push({ sleutel, commissierolId, email }); continue }
+    gezien.add(id)
+    if (o.commissierolId !== commissierolId || (o.email ?? '') !== email) gewijzigd.push({ id, sleutel, commissierolId, email })
+  }
+  const blijft = [...perId.keys()].filter(id => gezien.has(id))
+  return {
+    nieuw, gewijzigd,
+    weg: [...perId.keys()].filter(id => !gezien.has(id)),
+    volgordeAnders: [...gezien].some((id, i) => id !== blijft[i]),
+  }
+}
+
+export const heeftKoppelingWijzigingen = w => !!(w.nieuw.length || w.gewijzigd.length || w.weg.length || w.volgordeAnders)
+
+// Eindstand tegen de vers gelezen koppelingen van deze commissie en de vers gelezen commissierollen.
+// rolWeg, intussenWeg, dubbel: sleutels van regels met een probleem. rolIds: de verdwenen commissierollen.
+// rijen: wat blijft, in de eindvolgorde: [{ id of '', commissierolId, email, volgorde, schrijf: 'nieuw' | 'alles' | 'volgorde' | '' }].
+// Koppelingen die een ander toevoegde komen onderaan; een regel die een ander weghaalde en die hier niet is gewijzigd, vervalt.
+export function bepaalKoppelingEindstand(vers, commissierollen, regels, wijzigingen) {
+  const versPerId = new Map(vers.map(k => [k.id, k]))
+  const bekend = new Set(commissierollen.map(r => r.id))
+  const nieuw = new Map(wijzigingen.nieuw.map(r => [r.sleutel, r]))
+  const gewijzigd = new Map(wijzigingen.gewijzigd.map(r => [r.sleutel, r]))
+  const weg = new Set(wijzigingen.weg)
+
+  const intussenWeg = wijzigingen.gewijzigd.filter(g => !versPerId.has(g.id)).map(g => g.sleutel)
+  const rijen = []
+  for (const r of regels) {
+    const eigen = nieuw.get(r.sleutel) || gewijzigd.get(r.sleutel)
+    const bron = eigen || versPerId.get(r.id)
+    if (bron) rijen.push({ id: nieuw.has(r.sleutel) ? '' : r.id, sleutel: r.sleutel, eigen: !!eigen, commissierolId: bron.commissierolId, email: bron.email ?? '' })
+  }
+  const inFormulier = new Set(rijen.map(r => r.id))
+  for (const k of sorteerKoppelingen([...vers])) {
+    if (!inFormulier.has(k.id) && !weg.has(k.id)) rijen.push({ id: k.id, sleutel: '', eigen: false, commissierolId: k.commissierolId, email: k.email ?? '' })
+  }
+
+  const verdwenen = rijen.filter(r => r.sleutel && !bekend.has(r.commissierolId))
+  const vanAnderen = new Set(rijen.filter(r => !r.eigen).map(r => r.commissierolId))
+  return {
+    rolWeg: verdwenen.map(r => r.sleutel),
+    rolIds: [...new Set(verdwenen.map(r => r.commissierolId))],
+    intussenWeg,
+    dubbel: rijen.filter(r => r.eigen && vanAnderen.has(r.commissierolId)).map(r => r.sleutel),
+    weg: wijzigingen.weg.filter(id => versPerId.has(id)),
+    rijen: rijen.map(({ id, eigen, commissierolId, email }, i) => ({
+      id, commissierolId, email, volgorde: i + 1,
+      schrijf: !id ? 'nieuw' : eigen ? 'alles' : versPerId.get(id).volgorde !== i + 1 ? 'volgorde' : '',
+    })),
+  }
+}
+
+// "1 rol toegevoegd, 1 gewijzigd, 1 verwijderd"; alleen een andere volgorde heeft een eigen tekst; '' als er niets is
+export function koppelingWijzigingTekst({ toegevoegd = 0, gewijzigd = 0, verwijderd = 0, volgordeAnders = false }) {
+  const tekst = [[toegevoegd, 'toegevoegd'], [gewijzigd, 'gewijzigd'], [verwijderd, 'verwijderd']]
+    .filter(([n]) => n > 0)
+    .map(([n, woord], i) => `${i === 0 ? (n === 1 ? '1 rol' : `${n} rollen`) : n} ${woord}`)
+    .join(', ')
+  return tekst || (volgordeAnders ? 'volgorde van de rollen gewijzigd' : '')
+}
+
+const rolKolom = (db, clubId) => collection(db, 'clubs', clubId, 'commissierollen')
+const rolRef = (db, clubId, id) => doc(db, 'clubs', clubId, 'commissierollen', id)
+const koppelingKolom = (db, clubId) => collection(db, 'clubs', clubId, 'rolkoppelingen')
+const koppelingRef = (db, clubId, id) => doc(db, 'clubs', clubId, 'rolkoppelingen', id)
+const vanCommissie = (db, clubId, commissieId) => query(koppelingKolom(db, clubId), where('commissieId', '==', commissieId))
+// Altijd van de server: zonder verbinding geeft getDocs een lege lijst, en dan lijkt een rol ongebruikt
+const metId = async bron => (await getDocsFromServer(bron)).docs.map(d => ({ id: d.id, ...d.data() }))
+
+export async function laadCommissierollen(db, clubId) {
+  return sorteerOnderdelen(await metId(rolKolom(db, clubId)))
+}
+
+export async function voegCommissierolToe(db, clubId, naam) {
+  const volgorde = hoogsteVolgorde(await laadCommissierollen(db, clubId)) + 1
+  return (await addDoc(rolKolom(db, clubId), { naam, volgorde })).id
+}
+
+// Eerst lezen: op een verdwenen document geven de regels permission-denied, niet not-found
+async function controleerRolBestaat(ref) {
+  if (!(await getDoc(ref)).exists()) throw { code: 'not-found' }
+}
+
+export async function hernoemCommissierol(db, clubId, id, naam) {
+  const ref = rolRef(db, clubId, id)
+  await controleerRolBestaat(ref)
+  await updateDoc(ref, { naam })
+}
+
+// Aantal commissies per rol, vers van de server
+export async function telRolGebruik(db, clubId) {
+  return telCommissiesPerRol(...await Promise.all([laadRolkoppelingen(db, clubId), metId(collection(db, 'clubs', clubId, 'commissies'))]))
+}
+
+// Telt vlak voor het verwijderen: een ander kan de rol kiezen zolang de bevestigingsvraag openstaat
+export async function verwijderCommissierol(db, clubId, id) {
+  const ref = rolRef(db, clubId, id)
+  await controleerRolBestaat(ref)
+  const aantal = (await telRolGebruik(db, clubId)).get(id) || 0
+  if (aantal) throw { code: 'commissierol-in-gebruik', aantal }
+  await deleteDoc(ref)
+}
+
+export async function laadRolkoppelingen(db, clubId) {
+  return metId(koppelingKolom(db, clubId))
+}
+
+export async function laadRollenVanCommissie(db, clubId, commissieId) {
+  return sorteerKoppelingen(await metId(vanCommissie(db, clubId, commissieId)))
+}
+
+export async function telRollenVanCommissie(db, clubId, commissieId) {
+  return (await getCountFromServer(vanCommissie(db, clubId, commissieId))).data().count
+}
+
+const CONFLICTEN = ['commissie-weg', 'commissierol-intussen-weg', 'rolkoppeling-intussen-weg', 'dubbele-rol-vers']
+
+// De commissie en alle wijzigingen aan haar rollen in één batch: alles of niets.
+// id = null: nieuwe commissie. oud = null: de rollen waren niet geladen, alleen de commissie opslaan.
+// was: de commissie bij het openen (verplicht bij een id). Alleen velden die daarvan afwijken worden geschreven,
+// zodat een naam of adres dat een ander intussen wijzigde blijft staan.
+// Geeft { id, naam, toegevoegd, gewijzigd, verwijderd, volgordeAnders } met de naam na opslaan en de echte aantallen.
+export async function bewaarCommissie(db, clubId, { id = null, was, velden, oud = [], regels = [] }) {
+  const ref = id ? doc(db, 'clubs', clubId, 'commissies', id) : doc(collection(db, 'clubs', clubId, 'commissies'))
+  const metRollen = oud !== null
+  const wijzigingen = koppelingWijzigingen((id && oud) || [], metRollen ? regels : [])
+
+  async function controleer() {
+    const bestaand = id ? await getDoc(ref) : null
+    if (bestaand && !bestaand.exists()) throw { code: 'commissie-weg' }
+    if (!metRollen || (!regels.length && !heeftKoppelingWijzigingen(wijzigingen))) return { bestaand: bestaand?.data(), weg: [], rijen: [] }
+    const [vers, commissierollen] = await Promise.all([id ? laadRollenVanCommissie(db, clubId, id) : [], laadCommissierollen(db, clubId)])
+    const e = bepaalKoppelingEindstand(vers, commissierollen, regels, wijzigingen)
+    if (e.rolWeg.length) throw { code: 'commissierol-intussen-weg', sleutels: e.rolWeg, rolIds: e.rolIds }
+    if (e.intussenWeg.length) throw { code: 'rolkoppeling-intussen-weg', sleutels: e.intussenWeg }
+    if (e.dubbel.length) throw { code: 'dubbele-rol-vers', sleutels: e.dubbel }
+    // Niets aan de rollen gewijzigd: ook de volgorde van een ander niet overschrijven
+    return { bestaand: bestaand?.data(), weg: e.weg, rijen: heeftKoppelingWijzigingen(wijzigingen) ? e.rijen : [] }
+  }
+
+  const { bestaand, weg, rijen } = await controleer()
+  const batch = writeBatch(db)
+  let { naam } = velden
+  if (!id) {
+    const volgorde = hoogsteVolgorde(await laadOnderdelen(db, clubId, 'commissies')) + 1
+    batch.set(ref, onderdeelVelden('commissies', { ...velden, volgorde }))
+  } else {
+    const data = Object.fromEntries(Object.entries(onderdeelVelden('commissies', velden)).filter(([k, v]) => v !== (was[k] ?? '')))
+    naam = data.naam ?? bestaand.naam
+    if ('omschrijving' in bestaand) data.omschrijving = deleteField()   // een oude omschrijving gaat bij opslaan weg (CK-179)
+    if (Object.keys(data).length) batch.update(ref, data)
+  }
+  for (const { id: koppelingId, schrijf, commissierolId, email, volgorde } of rijen) {
+    const data = { commissieId: ref.id, commissierolId, email, volgorde }
+    if (schrijf === 'nieuw') batch.set(doc(koppelingKolom(db, clubId)), data)
+    else if (schrijf === 'alles') batch.update(koppelingRef(db, clubId, koppelingId), data)
+    else if (schrijf === 'volgorde') batch.update(koppelingRef(db, clubId, koppelingId), { volgorde })
+  }
+  for (const koppelingId of weg) batch.delete(koppelingRef(db, clubId, koppelingId))
+
+  try {
+    await batch.commit()
+  } catch (e) {
+    // Iets verdween tussen het lezen en de commit: opnieuw controleren geeft de juiste code
+    if (e?.code === 'not-found' || e?.code === 'permission-denied') {
+      let opnieuw = null
+      try { await controleer() } catch (c) { opnieuw = c }
+      if (CONFLICTEN.includes(opnieuw?.code)) throw opnieuw
+    }
+    throw e
+  }
+  return {
+    id: ref.id, naam, toegevoegd: wijzigingen.nieuw.length, gewijzigd: wijzigingen.gewijzigd.length, verwijderd: weg.length,
+    volgordeAnders: wijzigingen.volgordeAnders,
+  }
+}
+
+// Verwijdert koppelingen die een ander toevoegde tijdens het verwijderen van de commissie. Alleen aanroepen als de
+// commissie weg is: daarna weigert existsAfter nieuwe. Mislukken is geen fout van het verwijderen: geeft dan false.
+export async function ruimRollenNa(db, clubId, commissieId) {
+  try {
+    const rest = await laadRollenVanCommissie(db, clubId, commissieId)
+    await Promise.all(rest.map(k => deleteDoc(koppelingRef(db, clubId, k.id))))
+    return true
+  } catch (e) {
+    console.error('Nacontrole van de rollen mislukt:', e?.code)
+    return false
+  }
+}
+
+// Verwijdert de commissie met al haar rolkoppelingen in één batch; geeft { aantal, nacontrole }.
+// nacontrole is een belofte waar de app niet op wacht: zo telt die niet mee voor de tijdslimiet van het opslaan.
+export async function verwijderCommissie(db, clubId, id) {
+  const ref = doc(db, 'clubs', clubId, 'commissies', id)
+  if (!(await getDoc(ref)).exists()) throw { code: 'commissie-weg' }
+  const koppelingen = await laadRollenVanCommissie(db, clubId, id)
+  const batch = writeBatch(db)
+  for (const k of koppelingen) batch.delete(koppelingRef(db, clubId, k.id))
+  batch.delete(ref)
+  await batch.commit()
+  return { aantal: koppelingen.length, nacontrole: ruimRollenNa(db, clubId, id) }
+}

@@ -15,8 +15,14 @@ import {
 import { HCA_VERMOGENS, maakImportplan, controleerVermogens } from '../scripts/lib/vermogens-hca.mjs'
 import {
   SOORT_ONDERDEEL, PLAAT_SOORTEN, onderdeelnaamFout, periodeTekst, datumFout, geldigOnderdeel, onderdeelVelden, naamBezet,
-  laadOnderdelen, voegOnderdeelToe, bewerkOnderdeel, verwijderOnderdeel,
+  laadOnderdelen, voegOnderdeelToe, bewerkOnderdeel, verwijderOnderdeel, normaliseerEmail, geldigEmail, emailFout,
 } from '../src/onderdelen.js'
+import {
+  ROL_WEG, geldigeCommissierol, geldigeRolkoppeling, sorteerKoppelingen, koppelingenPerCommissie, telCommissiesPerRol, rolRegelFouten,
+  koppelingWijzigingen, heeftKoppelingWijzigingen, bepaalKoppelingEindstand, koppelingWijzigingTekst,
+  laadCommissierollen, voegCommissierolToe, hernoemCommissierol, verwijderCommissierol, laadRolkoppelingen, laadRollenVanCommissie,
+  telRollenVanCommissie, bewaarCommissie, verwijderCommissie, telRolGebruik, ruimRollenNa,
+} from '../src/commissierollen.js'
 import { HCA_ONDERDELEN, maakOnderdelenPlan } from '../scripts/lib/onderdelen-hca.mjs'
 import {
   ACTIVITEIT_SOORTEN, ACTIVITEIT_SOORT_LABEL, activiteitSoortLabel, activiteitVelden, geldigeActiviteit, activiteitDatumFout,
@@ -2258,5 +2264,388 @@ describe('CK-179: omschrijvingen', () => {
     for (const w of plan) await assertSucceeds(updateDoc(doc(db, ...pad(w.lijst, w.id)), { omschrijving: deleteField() }))
     assert.ok(!('omschrijving' in await lees('commissies', 'c1')))
     assert.deepEqual(planOpruimen({}), [])
+  })
+})
+
+// ── Commissierollen en e-mailadressen bij commissies (CK-182) ──
+const GOEDE_ADRESSEN = [
+  '', 'kascommissie@voorbeeld.nl', 'voorzitter.kas@voorbeeld.nl', 'a@b.nl', '1kas@voorbeeld.nl', 'kas_com+a%b-c@mail.voorbeeld.co.uk',
+  'kas@voor-beeld.nl', `${'a'.repeat(241)}@voorbeeld.nl`,
+]
+const FOUTE_ADRESSEN = [
+  'kas', 'kas@', '@voorbeeld.nl', 'kas@voorbeeld', 'kas@@voorbeeld.nl', 'kas@voorbeeld.nl@voorbeeld.nl', 'kas com@voorbeeld.nl', ' kas@voorbeeld.nl',
+  'kas@voorbeeld.nl ', 'kas@voorbeeld.nl\n', 'Kas@voorbeeld.nl', 'kas@Voorbeeld.nl', 'kás@voorbeeld.nl', 'kas@voorbéeld.nl', 'kas@-voorbeeld.nl',
+  'kas@voorbeeld-.nl', 'kas@voorbeeld..nl', 'kas@.nl', 'kas@voorbeeld.n', 'kas@voorbeeld.n1', '.kas@voorbeeld.nl', 'kas@voorbeeld.nl,bar@voorbeeld.nl',
+  'kas@voorbeeld.nl;bar@voorbeeld.nl', 'Kas <kas@voorbeeld.nl>', '<b>@voorbeeld.nl', 'kas@voorbeeldxnl', `${'a'.repeat(242)}@voorbeeld.nl`,
+]
+const ROLLEN = [{ id: 'r1', naam: 'Voorzitter' }, { id: 'r2', naam: 'Secretaris' }, { id: 'r3', naam: 'Inkoop' }]
+const kop = (id, commissierolId, volgorde, email = '') => ({ id, commissieId: 'c1', commissierolId, email, volgorde })
+const rolRegel = (k, extra = {}) => ({ sleutel: k.id, id: k.id, commissierolId: k.commissierolId, email: k.email, ...extra })
+const nieuweRol = (sleutel, commissierolId, email = '') => ({ sleutel, id: '', commissierolId, email })
+
+describe('CK-182 pure functies', () => {
+  const [a, b, c] = [kop('a', 'r1', 1), kop('b', 'r2', 2, 'secretaris@voorbeeld.nl'), kop('c', 'r3', 3)]
+
+  test('e-mailcontrole: goede en foute adressen, spaties en hoofdletters', () => {
+    for (const v of GOEDE_ADRESSEN) { assert.ok(geldigEmail(v), v); assert.equal(emailFout(v), '') }
+    for (const v of [...FOUTE_ADRESSEN, 42, null, undefined]) assert.ok(!geldigEmail(v), String(v))
+    assert.equal(emailFout('kas'), 'Dit is geen geldig e-mailadres. Vul één adres in, zoals naam@voorbeeld.nl.')
+    assert.equal(normaliseerEmail('  Kas@Voorbeeld.NL '), 'kas@voorbeeld.nl')
+    assert.equal(normaliseerEmail(undefined), '')
+  })
+
+  test('email alleen bij commissies: projecten en samenwerkingen houden hun velden', () => {
+    const email = 'kas@voorbeeld.nl'
+    assert.deepEqual(Object.keys(SOORT_ONDERDEEL).filter(s => SOORT_ONDERDEEL[s].email || SOORT_ONDERDEEL[s].rollen), ['commissies'])
+    assert.deepEqual(onderdeelVelden('samenwerkingen', { naam: 'KNHB', email }), { naam: 'KNHB', bestuursfunctieId: '' })
+    assert.deepEqual(onderdeelVelden('projecten', { naam: 'Veld', status: 'lopend', email }), { naam: 'Veld', bestuursfunctieId: '', status: 'lopend', begindatum: '', einddatum: '' })
+    assert.deepEqual(onderdeelVelden('commissies', { naam: 'Kas', email }), { naam: 'Kas', bestuursfunctieId: '', email })
+    assert.ok(geldigOnderdeel('commissies', { ...COMMISSIE, email }))
+    assert.ok(!geldigOnderdeel('commissies', { ...COMMISSIE, email: 'kas' }))
+    assert.ok(!geldigOnderdeel('samenwerkingen', { ...SAMENWERKING, email }))
+    assert.ok(!geldigOnderdeel('projecten', { ...PROJECT, email }))
+  })
+
+  test('rolRegelFouten: leeg, rol weg, dubbel bij de onderste, ongeldig adres', () => {
+    assert.deepEqual(rolRegelFouten([nieuweRol('n1', 'r1'), nieuweRol('n2', 'r2')], ROLLEN), [{}, {}])
+    const fouten = rolRegelFouten([
+      nieuweRol('n1', 'r1'), nieuweRol('n2', ''), { ...nieuweRol('n3', ''), rolWeg: true }, nieuweRol('n4', 'bestaat-niet'), nieuweRol('n5', 'r1', 'kas'),
+    ], ROLLEN)
+    assert.deepEqual(fouten[1], { rol: 'Kies een rol, of haal deze regel weg.' })
+    assert.deepEqual(fouten[2], { rol: ROL_WEG })
+    assert.deepEqual(fouten[3], { rol: ROL_WEG })
+    assert.equal(fouten[4].rol, 'Deze rol staat al op regel 1.')
+    assert.ok(fouten[4].mail)
+  })
+
+  test('koppelingWijzigingen: niets, nieuw, gewijzigd, weg en alleen de volgorde', () => {
+    const oud = [a, b, c]
+    assert.ok(!heeftKoppelingWijzigingen(koppelingWijzigingen(oud, oud.map(k => rolRegel(k)))))
+    assert.deepEqual(koppelingWijzigingen(oud, [rolRegel(c), rolRegel(a), rolRegel(b)]), { nieuw: [], gewijzigd: [], weg: [], volgordeAnders: true })
+    // Een rol weghalen of ertussen zetten verandert de onderlinge volgorde van de rest niet
+    assert.deepEqual(koppelingWijzigingen(oud, [rolRegel(a), nieuweRol('n1', 'r4'), rolRegel(c, { email: 'inkoop@voorbeeld.nl' })]), {
+      nieuw: [{ sleutel: 'n1', commissierolId: 'r4', email: '' }],
+      gewijzigd: [{ id: 'c', sleutel: 'c', commissierolId: 'r3', email: 'inkoop@voorbeeld.nl' }], weg: ['b'], volgordeAnders: false,
+    })
+    assert.deepEqual(koppelingWijzigingen([a], [rolRegel(a, { commissierolId: 'r2' })]).gewijzigd.length, 1)
+    assert.equal(koppelingWijzigingen([], [rolRegel(a)]).nieuw.length, 1)
+  })
+
+  test('bepaalKoppelingEindstand: nummeren van 1 tot n, alleen schrijven wat verandert', () => {
+    const stand = (vers, oud, regels, rollen = ROLLEN) => bepaalKoppelingEindstand(vers, rollen, regels, koppelingWijzigingen(oud, regels))
+    const kort = e => e.rijen.map(x => [x.id, x.volgorde, x.schrijf])
+    // b weg: alleen c schuift op
+    assert.deepEqual(kort(stand([a, b, c], [a, b, c], [rolRegel(a), rolRegel(c)])), [['a', 1, ''], ['c', 2, 'volgorde']])
+    // Een ander voegde c toe: die blijft en komt onderaan
+    assert.deepEqual(kort(stand([a, b, c], [a, b], [rolRegel(b), rolRegel(a)])), [['b', 1, 'volgorde'], ['a', 2, 'volgorde'], ['c', 3, '']])
+    // Een ander haalde a weg: zonder eigen wijziging vervalt de regel, met een wijziging is het een conflict
+    assert.deepEqual(kort(stand([b, c], [a, b, c], [rolRegel(c), rolRegel(a), rolRegel(b)])), [['c', 1, 'volgorde'], ['b', 2, '']])
+    assert.deepEqual(stand([b], [a, b], [rolRegel(a, { email: 'x@voorbeeld.nl' }), rolRegel(b)]).intussenWeg, ['a'])
+    // Al weg: overslaan
+    assert.deepEqual(stand([a], [a, b], [rolRegel(a)]).weg, [])
+    // Dezelfde rol als een ander intussen toevoegde
+    assert.deepEqual(stand([a, c], [a], [rolRegel(a), nieuweRol('n1', 'r3')]).dubbel, ['n1'])
+    // Een rol vrijgemaakt in hetzelfde formulier is geen dubbel
+    assert.deepEqual(stand([a, b], [a, b], [rolRegel(b), nieuweRol('n1', 'r1')]).dubbel, [])
+    assert.deepEqual(stand([a, b], [a, b], [rolRegel(a, { commissierolId: 'r2' }), rolRegel(b, { commissierolId: 'r1' })]).dubbel, [])
+    // Commissierol verdwenen
+    const weg = stand([a], [a], [rolRegel(a), nieuweRol('n1', 'r3')], ROLLEN.slice(0, 2))
+    assert.deepEqual([weg.rolWeg, weg.rolIds], [['n1'], ['r3']])
+  })
+
+  test('sorteren per commissie en tellen zonder wezen', () => {
+    assert.deepEqual(sorteerKoppelingen([kop('z', 'r1', 2), kop('y', 'r2', 1), kop('x', 'r3', 2), { id: 'w' }, { id: 'v' }]).map(k => k.id), ['y', 'x', 'z', 'v', 'w'])
+    const lijst = [c, a, { ...kop('d', 'r1', 1), commissieId: 'c2' }, { ...kop('wees', 'r1', 1), commissieId: 'weg' }, { ...kop('wees2', 'r9', 1), commissieId: 'weg' }]
+    assert.deepEqual(koppelingenPerCommissie(lijst).get('c1').map(k => k.id), ['a', 'c'])
+    const t = telCommissiesPerRol([...lijst, kop('nogeens', 'r1', 4)], [{ id: 'c1' }, { id: 'c2' }])
+    assert.deepEqual([t.get('r1'), t.get('r3'), t.get('r9')], [2, 1, undefined])
+  })
+
+  test('koppelingWijzigingTekst', () => {
+    assert.equal(koppelingWijzigingTekst({}), '')
+    assert.equal(koppelingWijzigingTekst({ toegevoegd: 1, gewijzigd: 1, verwijderd: 1, volgordeAnders: true }), '1 rol toegevoegd, 1 gewijzigd, 1 verwijderd')
+    assert.equal(koppelingWijzigingTekst({ verwijderd: 2 }), '2 rollen verwijderd')
+    assert.equal(koppelingWijzigingTekst({ volgordeAnders: true }), 'volgorde van de rollen gewijzigd')
+  })
+})
+
+describe('CK-182 regels', () => {
+  let kees
+  const KOPPELING = { commissieId: 'c1', commissierolId: 'r1', email: '', volgorde: 1 }
+  const ref = (fs, ...delen) => doc(fs, ...pad(...delen))
+  beforeEach(async () => {
+    kees = await gemeenschappelijk()   // c1 is een commissie zonder email
+    await admin(async x => {
+      for (const [i, { id, naam }] of ROLLEN.entries()) await setDoc(ref(x, 'commissierollen', id), { naam, volgorde: i + 1 })
+      await setDoc(ref(x, 'rolkoppelingen', 'k1'), KOPPELING)
+      await setDoc(doc(x, 'clubs', 'club2', 'leden', 'piet'), { rol: 'beheerder' })
+      await setDoc(doc(x, 'clubs', 'club2', 'commissies', 'ander'), COMMISSIE)
+    })
+  })
+
+  test('commissie: zonder en met email; de regels oordelen over elk adres zoals de app', async () => {
+    await assertSucceeds(setDoc(ref(db, 'commissies', 'x'), COMMISSIE))
+    for (const email of GOEDE_ADRESSEN) await assertSucceeds(setDoc(ref(db, 'commissies', 'x'), { ...COMMISSIE, email }), email)
+    for (const email of [...FOUTE_ADRESSEN, 42, null, ['kas@voorbeeld.nl']]) await assertFails(setDoc(ref(db, 'commissies', 'x'), { ...COMMISSIE, email }), String(email))
+  })
+
+  test('oude commissie zonder email: verplaatsen, bewerken en verwijderen; een oude omschrijving blijft toegestaan', async () => {
+    await assertSucceeds(updateDoc(ref(db, 'commissies', 'c1'), { volgorde: 2 }))
+    assert.equal('email' in (await lees('commissies', 'c1')), false)
+    await admin(x => setDoc(ref(x, 'commissies', 'oud'), { ...COMMISSIE, omschrijving: 'Oud' }))
+    await assertSucceeds(updateDoc(ref(db, 'commissies', 'oud'), { volgorde: 3 }))
+    await assertFails(updateDoc(ref(db, 'commissies', 'oud'), { omschrijving: 'Nieuw' }))
+    // De oude app kent email niet en laat het staan
+    await assertSucceeds(updateDoc(ref(db, 'commissies', 'c1'), { email: 'kas@voorbeeld.nl' }))
+    await assertSucceeds(bewerkOnderdeel(db, CLUB, 'commissies', 'c1', { naam: 'Kascommissie', bestuursfunctieId: '' }))
+    assert.equal((await lees('commissies', 'c1')).email, 'kas@voorbeeld.nl')
+    await assertSucceeds(deleteDoc(ref(db, 'commissies', 'c1')))
+  })
+
+  test('project en samenwerking met email: geweigerd', async () => {
+    for (const email of ['', 'kas@voorbeeld.nl']) {
+      await assertFails(setDoc(ref(db, 'projecten', 'x'), { ...PROJECT, email }))
+      await assertFails(setDoc(ref(db, 'samenwerkingen', 'x'), { ...SAMENWERKING, email }))
+    }
+  })
+
+  test('commissierol: namen, velden en volgorde', async () => {
+    const x = ref(db, 'commissierollen', 'x')
+    for (const naam of ['Voorzitter', 'x'.repeat(100), 'PR & media', 'Coördinator']) {
+      assert.ok(geldigeCommissierol({ naam, volgorde: 1 }))
+      await assertSucceeds(setDoc(x, { naam, volgorde: 1 }), naam)
+    }
+    for (const d of [
+      ...['x', 'x'.repeat(101), ' Lid', 'Lid ', 'Gewoon  lid', 'a_b', 'Lid\u202E', '-Lid', 42].map(naam => ({ naam, volgorde: 1 })),
+      ...[0, 1.5, '1', 100001].map(volgorde => ({ naam: 'Lid', volgorde })),
+      { naam: 'Lid' }, { volgorde: 1 }, { naam: 'Lid', volgorde: 1, email: 'kas@voorbeeld.nl' }, { naam: 'Lid', volgorde: 1, persoon: 'Jan' },
+    ]) {
+      assert.ok(!geldigeCommissierol(d), JSON.stringify(d))
+      await assertFails(setDoc(x, d), JSON.stringify(d))
+    }
+  })
+
+  test('commissierol via de app-functies: onderaan toevoegen, hernoemen, verplaatsen, verwijderen', async () => {
+    const id = await assertSucceeds(voegCommissierolToe(db, CLUB, 'Penningmeester'))
+    assert.deepEqual(await lees('commissierollen', id), { naam: 'Penningmeester', volgorde: 4 })
+    await assertSucceeds(hernoemCommissierol(db, CLUB, id, 'Kashouder'))
+    await assertSucceeds(updateDoc(ref(db, 'commissierollen', id), { volgorde: 1 }))
+    assert.equal((await laadCommissierollen(db, CLUB)).length, 4)
+    await assertSucceeds(verwijderCommissierol(db, CLUB, id))
+    assert.equal((await fout(hernoemCommissierol(db, CLUB, id, 'Weg'))).code, 'not-found')
+    assert.equal((await fout(verwijderCommissierol(db, CLUB, id))).code, 'not-found')
+  })
+
+  test('koppeling: extra, ontbrekende en ongeldige velden', async () => {
+    const x = ref(db, 'rolkoppelingen', 'x')
+    assert.ok(geldigeRolkoppeling(KOPPELING))
+    await assertSucceeds(setDoc(x, { ...KOPPELING, email: 'kas@voorbeeld.nl' }))
+    for (const veld of Object.keys(KOPPELING)) {
+      const { [veld]: _, ...zonder } = KOPPELING
+      await assertFails(setDoc(x, zonder), veld)
+    }
+    for (const extra of [
+      { naam: 'Voorzitter' }, { persoon: 'Jan' }, { email: 'kas' }, { email: null }, { email: 'Kas@voorbeeld.nl' },
+      { commissierolId: '' }, { commissierolId: 'x'.repeat(101) }, { commissierolId: 7 }, { commissieId: '' }, { commissieId: 7 },
+      { volgorde: 0 }, { volgorde: 1.5 }, { volgorde: '1' }, { volgorde: 100001 },
+    ]) {
+      assert.ok(!geldigeRolkoppeling({ ...KOPPELING, ...extra }), JSON.stringify(extra))
+      await assertFails(setDoc(x, { ...KOPPELING, ...extra }), JSON.stringify(extra))
+    }
+  })
+
+  test('koppeling: de commissie moet bestaan in dezelfde club', async () => {
+    for (const commissieId of ['bestaat-niet', 'ander', '../../club2/commissies/ander', 'c1/x/y']) {
+      await assertFails(setDoc(ref(db, 'rolkoppelingen', 'x'), { ...KOPPELING, commissieId }), commissieId)
+    }
+    await assertFails(setDoc(doc(db, 'clubs', 'club2', 'rolkoppelingen', 'x'), { ...KOPPELING, commissieId: 'ander' }))
+  })
+
+  test('koppeling wijzigen: commissieId niet, commissierolId, email en volgorde wel; een wees is te verwijderen', async () => {
+    const k = ref(db, 'rolkoppelingen', 'k1')
+    await assertSucceeds(setDoc(ref(db, 'commissies', 'c2'), COMMISSIE))
+    await assertFails(updateDoc(k, { commissieId: 'c2' }))
+    await assertSucceeds(updateDoc(k, { commissierolId: 'r2' }))
+    await assertSucceeds(updateDoc(k, { email: 'kas@voorbeeld.nl' }))
+    await assertSucceeds(updateDoc(k, { volgorde: 5 }))
+    await assertFails(updateDoc(k, { volgorde: 0 }))
+    await admin(x => deleteDoc(ref(x, 'commissies', 'c1')))
+    await assertFails(updateDoc(k, { volgorde: 2 }))
+    await assertSucceeds(deleteDoc(k))
+  })
+
+  test('rechten: beheerder schrijft, lid leest alleen, buitenstaander en niet-ingelogd niets', async () => {
+    const anoniem = env.unauthenticatedContext().firestore()
+    for (const [col, id, data] of [['commissierollen', 'r1', { naam: 'Lid', volgorde: 1 }], ['rolkoppelingen', 'k1', KOPPELING]]) {
+      await assertSucceeds(getDocs(collection(kees, ...pad(col))))
+      await assertSucceeds(getDoc(ref(kees, col, id)))
+      for (const fs of [buiten, anoniem]) {
+        await assertFails(getDocs(collection(fs, ...pad(col))))
+        await assertFails(getDoc(ref(fs, col, id)))
+      }
+      for (const fs of [kees, buiten, anoniem]) {
+        await assertFails(setDoc(ref(fs, col, 'x'), data))
+        await assertFails(updateDoc(ref(fs, col, id), { volgorde: 2 }))
+        await assertFails(deleteDoc(ref(fs, col, id)))
+      }
+      await assertSucceeds(setDoc(ref(db, col, 'x'), data))
+      await assertSucceeds(updateDoc(ref(db, col, id), { volgorde: 2 }))
+      await assertSucceeds(deleteDoc(ref(db, col, id)))
+    }
+    await assertFails(updateDoc(ref(kees, 'commissies', 'c1'), { email: 'kas@voorbeeld.nl' }))
+  })
+})
+
+describe('CK-182 bewaarCommissie en verwijderCommissie', () => {
+  const VELDEN = { naam: 'Kascommissie', bestuursfunctieId: '', email: 'kas@voorbeeld.nl' }
+  const ref = (fs, ...delen) => doc(fs, ...pad(...delen))
+  const zetKoppeling = ({ id, ...data }) => admin(x => setDoc(ref(x, 'rolkoppelingen', id), data))
+  const rollenVan = async (id = 'c1') => (await laadRollenVanCommissie(db, CLUB, id)).map(k => [k.commissierolId, k.email, k.volgorde])
+  const [a, b] = [kop('a', 'r1', 1), kop('b', 'r2', 2, 'secretaris@voorbeeld.nl')]
+  const WAS = { naam: 'Activiteitencommissie', bestuursfunctieId: '' }   // c1 uit gemeenschappelijk(), zonder email
+  const bewaar = (oud, regels, velden = VELDEN, was = WAS) => bewaarCommissie(db, CLUB, { id: 'c1', was, velden, oud, regels })
+  // Verwacht deze foutcode en dat er niets is geschreven
+  const weigert = async (code, oud, regels) => {
+    const voor = [await lees('commissies', 'c1'), await laadRolkoppelingen(db, CLUB)]
+    const e = await fout(bewaar(oud, regels))
+    assert.equal(e.code, code)
+    assert.deepEqual([await lees('commissies', 'c1'), await laadRolkoppelingen(db, CLUB)], voor)
+    return e
+  }
+  beforeEach(async () => {
+    await gemeenschappelijk()
+    await admin(async x => {
+      for (const [i, { id, naam }] of ROLLEN.entries()) await setDoc(ref(x, 'commissierollen', id), { naam, volgorde: i + 1 })
+    })
+    await zetKoppeling(a)
+    await zetKoppeling(b)
+  })
+
+  test('nieuwe commissie: zonder rollen, en met rollen in de volgorde van het formulier', async () => {
+    const leeg = await assertSucceeds(bewaarCommissie(db, CLUB, { velden: VELDEN }))
+    assert.deepEqual(await lees('commissies', leeg.id), { ...VELDEN, volgorde: 2 })
+    const uit = await assertSucceeds(bewaarCommissie(db, CLUB, { velden: { ...VELDEN, naam: 'Barcommissie' }, regels: [nieuweRol('n2', 'r3'), nieuweRol('n1', 'r1', 'bar@voorbeeld.nl')] }))
+    assert.equal(uit.toegevoegd, 2)
+    assert.deepEqual(await rollenVan(uit.id), [['r3', '', 1], ['r1', 'bar@voorbeeld.nl', 2]])
+  })
+
+  test('nieuwe commissie met 30 verschillende rollen in één batch (limiet op documentlezingen)', async () => {
+    const ids = Array.from({ length: 30 }, (_, i) => `rol${i}`)
+    await admin(async x => { for (const [i, id] of ids.entries()) await setDoc(ref(x, 'commissierollen', id), { naam: `Rol ${i}`, volgorde: i + 10 }) })
+    const uit = await assertSucceeds(bewaarCommissie(db, CLUB, { velden: VELDEN, regels: ids.map((id, i) => nieuweRol(`n${i}`, id)) }))
+    assert.deepEqual((await rollenVan(uit.id)).map(([id]) => id), ids)
+  })
+
+  test('gemengd: nieuw bovenaan, gewijzigd en weg; andere commissies en de lijst blijven gelijk', async () => {
+    await admin(x => setDoc(ref(x, 'commissies', 'c2'), COMMISSIE))
+    await zetKoppeling({ ...kop('ander', 'r1', 7), commissieId: 'c2' })
+    const lijst = await laadCommissierollen(db, CLUB)
+    const uit = await assertSucceeds(bewaar([a, b], [nieuweRol('n1', 'r3'), rolRegel(b, { email: '' })]))
+    assert.deepEqual(uit, { id: 'c1', naam: 'Kascommissie', toegevoegd: 1, gewijzigd: 1, verwijderd: 1, volgordeAnders: false })
+    assert.deepEqual(await rollenVan(), [['r3', '', 1], ['r2', '', 2]])
+    assert.deepEqual(await rollenVan('c2'), [['r1', '', 7]])
+    assert.deepEqual(await laadCommissierollen(db, CLUB), lijst)
+    assert.equal((await lees('commissies', 'c1')).email, 'kas@voorbeeld.nl')
+  })
+
+  test('alleen de volgorde: een gelijktijdig gewijzigd adres van een ander blijft staan', async () => {
+    await zetKoppeling({ ...a, email: 'voorzitter@voorbeeld.nl' })
+    const uit = await assertSucceeds(bewaar([a, b], [rolRegel(b), rolRegel(a)]))
+    assert.equal(koppelingWijzigingTekst(uit), 'volgorde van de rollen gewijzigd')
+    assert.deepEqual(await rollenVan(), [['r2', 'secretaris@voorbeeld.nl', 1], ['r1', 'voorzitter@voorbeeld.nl', 2]])
+  })
+
+  test('alleen de commissie: de volgorde van een ander blijft; koppelingen niet geladen (oud = null) blijven ongemoeid', async () => {
+    await zetKoppeling({ ...a, volgorde: 9 })
+    await assertSucceeds(bewaar([a, b], [rolRegel(a), rolRegel(b)]))
+    await assertSucceeds(bewaar(null, [], { ...VELDEN, naam: 'Kas' }))
+    assert.equal((await lees('commissies', 'c1')).naam, 'Kas')
+    assert.deepEqual((await rollenVan()).map(x => x[2]), [2, 9])
+  })
+
+  test('een oude omschrijving gaat bij opslaan weg en de volgorde van de commissie blijft', async () => {
+    await admin(x => setDoc(ref(x, 'commissies', 'c1'), { ...COMMISSIE, omschrijving: 'Oud', volgorde: 4 }))
+    await assertSucceeds(bewaar([a, b], [rolRegel(a), rolRegel(b)], VELDEN, COMMISSIE))
+    assert.deepEqual(await lees('commissies', 'c1'), { ...VELDEN, volgorde: 4 })
+    // Ook als alleen een rol wijzigt
+    await admin(x => setDoc(ref(x, 'commissies', 'c1'), { ...COMMISSIE, omschrijving: 'Oud' }))
+    await assertSucceeds(bewaar([a, b], [rolRegel(a)], { ...COMMISSIE, email: '' }, COMMISSIE))
+    assert.deepEqual(await lees('commissies', 'c1'), COMMISSIE)
+  })
+
+  test('alleen gewijzigde velden: een naam, adres of aanspreekpunt van een ander blijft staan', async () => {
+    // Een ontbrekend email telt als '': alleen een rol wijzigen schrijft de commissie niet
+    const uit = await assertSucceeds(bewaar([a, b], [rolRegel(a), rolRegel(b), nieuweRol('n1', 'r3')], { ...WAS, email: '' }))
+    assert.equal('email' in (await lees('commissies', 'c1')), false)
+    assert.equal(uit.naam, 'Activiteitencommissie')
+    const ander = { naam: 'Feestcommissie', bestuursfunctieId: 'vz', email: 'feest@voorbeeld.nl', volgorde: 5 }
+    await admin(x => setDoc(ref(x, 'commissies', 'c1'), ander))
+    assert.equal((await bewaar([a, b], [rolRegel(b), rolRegel(a)], { ...WAS, email: '' })).naam, 'Feestcommissie')
+    assert.deepEqual(await lees('commissies', 'c1'), ander)
+    // Alleen het adres gewijzigd, en daarna leeggemaakt
+    const was = { ...WAS, email: 'oud@voorbeeld.nl' }
+    await assertSucceeds(bewaar(null, [], { ...was, email: 'nieuw@voorbeeld.nl' }, was))
+    assert.deepEqual(await lees('commissies', 'c1'), { ...ander, email: 'nieuw@voorbeeld.nl' })
+    await assertSucceeds(bewaar(null, [], { ...was, email: '' }, was))
+    assert.deepEqual(await lees('commissies', 'c1'), { ...ander, email: '' })
+  })
+
+  test('gelijktijdig: commissie weg, commissierol weg, koppeling weg en dezelfde rol toegevoegd', async () => {
+    assert.deepEqual((await weigert('commissierol-intussen-weg', [a, b], [rolRegel(a), rolRegel(b), nieuweRol('n1', 'weg')])).rolIds, ['weg'])
+    await zetKoppeling(kop('c', 'r3', 3))
+    assert.deepEqual((await weigert('dubbele-rol-vers', [a, b], [rolRegel(a), rolRegel(b), nieuweRol('n1', 'r3')])).sleutels, ['n1'])
+    await admin(x => deleteDoc(ref(x, 'rolkoppelingen', 'a')))
+    assert.deepEqual((await weigert('rolkoppeling-intussen-weg', [a, b], [rolRegel(a, { email: 'x@voorbeeld.nl' }), rolRegel(b)])).sleutels, ['a'])
+    // Alleen de plek veranderd: de verdwenen regel vervalt, en de rol van een ander komt onderaan
+    await assertSucceeds(bewaar([a, b], [rolRegel(b), rolRegel(a)]))
+    assert.deepEqual((await rollenVan()).map(([id, , v]) => [id, v]), [['r2', 1], ['r3', 2]])
+    await admin(x => deleteDoc(ref(x, 'commissies', 'c1')))
+    assert.equal((await fout(bewaar([b], []))).code, 'commissie-weg')
+  })
+
+  test('een weggehaalde koppeling was al weg: geen fout en niet meegeteld', async () => {
+    await admin(x => deleteDoc(ref(x, 'rolkoppelingen', 'a')))
+    assert.equal((await assertSucceeds(bewaar([a, b], [rolRegel(b)]))).verwijderd, 0)
+    assert.deepEqual((await rollenVan()).map(([id, , v]) => [id, v]), [['r2', 1]])
+  })
+
+  test('alles of niets: een ongeldig adres in één regel laat de hele batch mislukken', async () => {
+    await weigert('permission-denied', [a, b], [rolRegel(a), rolRegel(b), nieuweRol('n1', 'r3', 'kas')])
+  })
+
+  test('verwijderen: de commissie met al haar koppelingen, de lijst en andere commissies blijven', async () => {
+    await admin(x => setDoc(ref(x, 'commissies', 'c2'), COMMISSIE))
+    await zetKoppeling({ ...kop('ander', 'r1', 1), commissieId: 'c2' })
+    assert.equal(await telRollenVanCommissie(db, CLUB, 'c1'), 2)
+    const uit = await assertSucceeds(verwijderCommissie(db, CLUB, 'c1'))
+    assert.equal(uit.aantal, 2)
+    assert.equal(await uit.nacontrole, true)
+    assert.equal(await lees('commissies', 'c1'), null)
+    assert.deepEqual((await laadRolkoppelingen(db, CLUB)).map(k => k.id), ['ander'])
+    assert.equal(await aantal('commissierollen'), 3)
+    assert.equal((await fout(verwijderCommissie(db, CLUB, 'c1'))).code, 'commissie-weg')
+  })
+
+  test('nacontrole: een achtergebleven koppeling gaat weg; mislukken geeft false en geen fout', async () => {
+    await admin(async x => {
+      await setDoc(ref(x, 'commissies', 'c2'), COMMISSIE)
+      await deleteDoc(ref(x, 'commissies', 'c1'))
+    })
+    await zetKoppeling({ ...kop('ander', 'r1', 1), commissieId: 'c2' })
+    const lid = env.authenticatedContext('kees').firestore()   // mag lezen, niet verwijderen
+    assert.equal(await ruimRollenNa(lid, CLUB, 'c1'), false)
+    assert.equal(await aantal('rolkoppelingen'), 3)
+    assert.equal(await ruimRollenNa(db, CLUB, 'c1'), true)
+    assert.deepEqual((await laadRolkoppelingen(db, CLUB)).map(k => k.id), ['ander'])
+  })
+
+  test('commissierol verwijderen telt vers: in gebruik blijft staan, een wees telt niet', async () => {
+    assert.equal((await telRolGebruik(db, CLUB)).get('r1'), 1)
+    const e = await fout(verwijderCommissierol(db, CLUB, 'r1'))
+    assert.deepEqual([e.code, e.aantal], ['commissierol-in-gebruik', 1])
+    assert.ok(await lees('commissierollen', 'r1'))
+    await admin(x => deleteDoc(ref(x, 'commissies', 'c1')))
+    await assertSucceeds(verwijderCommissierol(db, CLUB, 'r1'))
+    assert.equal(await lees('commissierollen', 'r1'), null)
   })
 })
