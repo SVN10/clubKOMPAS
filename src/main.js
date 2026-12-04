@@ -3506,7 +3506,8 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
   }
 
   function rijHTML(x, plaats, k, n) {
-    const email = cfg.email && x.email ? `<span class="cel-mail"><span class="sr-only">, e-mailadres </span>${esc(x.email)}</span>` : ''
+    const mailCel = cfg.email ? `
+          <span class="cel-mail" role="cell"><span class="cel-label" aria-hidden="true">E-mailadres: </span>${x.email ? esc(x.email) : leeg('geen e-mailadres')}</span>` : ''
     const rollenCel = cfg.rollen ? `
           <span class="cel-rollen" role="cell">${rollenCelHTML(x)}</span>` : ''
     const periode = cfg.status ? periodeTekst(x.begindatum, x.einddatum) : ''
@@ -3520,7 +3521,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
     return `
         <div class="structuur-rij beheer-rij ${rijKlasse}" role="row" data-id="${esc(x.id)}">
           <span class="cel-nr" role="cell">${plaats}</span>
-          <span class="cel-project" role="cell"><span class="cel-naam">${esc(x.naam)}</span>${periode ? `<span class="cel-periode"><span class="sr-only">, periode </span>${esc(periode)}</span>` : ''}${email}</span>${statusCel}${rollenCel}
+          <span class="cel-project" role="cell"><span class="cel-naam">${esc(x.naam)}</span>${periode ? `<span class="cel-periode"><span class="sr-only">, periode </span>${esc(periode)}</span>` : ''}</span>${statusCel}${mailCel}${rollenCel}
           <span class="cel-eigenaar" role="cell"><span class="cel-label" aria-hidden="true">Eerste aanspreekpunt: </span>${eigenaar ? esc(eigenaar) : leeg('nog niet gekozen')}</span>
           <div class="kaart-acties cel-acties" role="cell">${pijlen}
             ${actieKnopHTML('bewerk', x.id, 'bewerk', x.naam)}${actieKnopHTML('verwijder', x.id, 'verwijder', x.naam)}
@@ -3548,7 +3549,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
     }
     const kop = cfg.status
       ? '<span role="columnheader">#</span><span role="columnheader">Project</span><span role="columnheader">Status</span><span role="columnheader">Eerste aanspreekpunt</span>'
-      : `<span role="columnheader">#</span><span role="columnheader">${cfg.Enkel}</span>${cfg.rollen ? '<span role="columnheader">Rollen</span>' : ''}<span role="columnheader">Eerste aanspreekpunt</span>`
+      : `<span role="columnheader">#</span><span role="columnheader">${cfg.Enkel}</span>${cfg.email ? '<span role="columnheader">E-mailadres</span>' : ''}${cfg.rollen ? '<span role="columnheader">Rollen</span>' : ''}<span role="columnheader">Eerste aanspreekpunt</span>`
     lijstEl.innerHTML = `
           <div role="table" aria-label="${cfg.Meer}">
             <div class="beheer-rij beheer-kop ${rijKlasse}" role="row">${kop}<span role="columnheader"><span class="sr-only">Acties</span></span></div>

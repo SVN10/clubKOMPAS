@@ -795,7 +795,7 @@ Per verschil gekozen welke versie leidend is (Paul, 29-11-2026).
 ## Nieuwe wensen (december 2026)
 
 ### CK-182 — Rollen en e-mailadressen bij commissies (Platform-laag P0, masterdata)
-**Status:** uitgewerkt, besluiten genomen (4 december 2026) · **gebouwd en gecontroleerd, v0.20.0 op tst; wacht op test door Paul** (testlijst: `.claude/reports/CK-182-eindoordeel.md`) · route groot, ingekort (twee nieuwe collecties, nieuwe regels, e-mailadressen) · spec en besluiten: `.claude/specs/CK-182-commissierollen.md` · docs: `.claude/docs/CK-182.md`
+**Status:** uitgewerkt, besluiten genomen (4 december 2026) · **gebouwd en gecontroleerd, v0.20.1 op tst; wacht op test door Paul** (testlijst: `.claude/reports/CK-182-eindoordeel.md`) · route groot, ingekort (twee nieuwe collecties, nieuwe regels, e-mailadressen) · spec en besluiten: `.claude/specs/CK-182-commissierollen.md` · docs: `.claude/docs/CK-182.md`
 
 *Als beheerder wil ik bij een commissie een primair e-mailadres en rollen uit een eigen clublijst vastleggen, met eventueel een eigen adres per rol, zodat duidelijk is welke taken er zijn en hoe je ze bereikt. Het werkt zoals uitvoeringen bij activiteiten: een blok in het formulier en één keer Opslaan.*
 
@@ -804,7 +804,7 @@ Besluiten van Paul: een verdiepend e-mailadres is een specifieker adres voor die
 - [x] Paul: de inhoudelijke keuzes gemaakt (4 december 2026)
 - [x] Paul: akkoord op de route en de bouw (4 december 2026)
 - [x] Beheer → Commissierollen: lijst zoals Bestuursfuncties (collectie `commissierollen`: `naam`, `volgorde`); een rol in gebruik kan niet weg
-- [x] Commissie: primair e-mailadres (optioneel), ook zichtbaar in de lijst
+- [x] Commissie: primair e-mailadres (optioneel), in de lijst in een eigen kolom (v0.20.1)
 - [x] Collectie `rolkoppelingen` (`commissieId`, `commissierolId`, `email`, `volgorde`): de rol bij een commissie, met een verwijzing in plaats van een gekopieerde naam
 - [x] Blok Rollen in het venster: kiezen uit de lijst, wijzigen, ordenen met ↑/↓ en weghalen, samen met de commissie in één batch
 - [x] Een commissie verwijderen haalt haar koppelingen mee weg; een commissie met activiteiten blijft geblokkeerd

@@ -55,29 +55,30 @@ Alleen bij `commissies` krijgt de rij de klasse `commissie-rij` in plaats van `s
 | Kolom (kop) | Klasse van de cel | Inhoud |
 |---|---|---|
 | # | `cel-nr` | zoals nu |
-| Commissie | `cel-project` | `cel-naam`, met daaronder het adres |
+| Commissie | `cel-project` | `cel-naam` |
+| E-mailadres | `cel-mail` | het primaire adres, of een streepje |
 | Rollen | `cel-rollen` | `1 rol`, `3 rollen`, of `<span class="geen">Geen rollen</span>` |
 | Eerste aanspreekpunt | `cel-eigenaar` | zoals nu, met `cel-label` |
 | Acties | `cel-acties` | zoals nu |
 
-- **Adres**, alleen als het er is: `<span class="cel-mail"><span class="sr-only">, e-mailadres </span>{email}</span>`. Eigen regel, grijs, gewone tekst, geen link. Zonder adres komt er geen lege regel.
+- **Adres** (aangepast op 4 december 2026, akkoord van Paul): een eigen kolom in gewone tekst, geen link. Gestapeld staat het label "E-mailadres: " ervoor. Zonder adres een streepje met `sr-only` "geen e-mailadres".
 - **Aantal rollen:** alle koppelingen van de commissie, ook als de commissierol niet meer bestaat. Zo klopt het met het blok in het venster.
 - **Koppelingen niet geladen:** `<span class="cel-label" aria-hidden="true">Rollen: </span>` en het streepje met `sr-only` "niet geladen". Dit label staat er alleen bij het streepje, want "3 rollen" is zonder label duidelijk.
 - De zin "De rollen konden niet worden geladen. Herlaad de pagina." staat in een nieuwe `<p class="vermogens-hint" id="onderdeel-rollen-hint" role="status">`, direct na `#onderdeel-functies-hint`. Dit element staat er alleen bij commissies.
 - Mislukt alleen de lijst met commissierollen, dan blijven de aantallen staan, zonder zin. Het venster meldt het wel.
 
 ### Gedrag per breedte
-De grens ligt op **700px breedte van de lijst zelf** (container query), niet van het scherm. Onder die grens stapelt elke rij en is de kop alleen voor de schermlezer.
+De grens ligt op **920px breedte van de lijst zelf** (container query), niet van het scherm. Met de kolom E-mailadres breken gewone adressen daaronder te vaak af. De CSS in hoofdstuk 4 is hierop aangepast in `src/style.css`; die is leidend. Onder die grens stapelt elke rij en is de kop alleen voor de schermlezer.
 
 | Scherm | Lijst | Beeld |
 |---|---|---|
 | 320 | ca. 250px | Gestapeld: nummer links; naam, adres, rollen en aanspreekpunt onder elkaar. Daaronder de knoppen: ↑ ↓ potlood links, prullenbak rechts, elk 44px (samen 194px, past). |
 | 375 | ca. 300px | Zelfde |
 | 700 | ca. 630px | Zelfde |
-| 701 tot ca. 960 met open zijmenu | 437–700px | Zelfde, met knoppen van 32px |
-| Breder | vanaf 701px | Tabel met vijf kolommen. Een lang adres breekt af binnen zijn kolom; de knoppen blijven rechts. |
+| Breder dan 700 | tot en met 920px | Zelfde, met knoppen van 32px |
+| Breder | vanaf 921px | Tabel met zes kolommen. Een lang adres breekt af binnen zijn kolom; de knoppen blijven rechts. |
 
-Een lang adres of een lange naam breekt desnoods midden in het woord af. Niets mag buiten beeld vallen (CK-178). Commissierollen gebruikt dezelfde grens en stapelt hetzelfde.
+Een lang adres of een lange naam breekt desnoods midden in het woord af. Niets mag buiten beeld vallen (CK-178). Commissierollen stapelt hetzelfde, met de grens op 700px.
 
 ## 3. Venster van een commissie
 

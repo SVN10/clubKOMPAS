@@ -45,7 +45,7 @@ Per commissie vastleggen welke rollen er zijn en op welk adres je de commissie o
 
 - [ ] Het formulier (toevoegen en bewerken) heeft het veld "Primair e-mailadres (optioneel)". Na opslaan en herladen staat het adres er nog.
 - [ ] Een ongeldig adres geeft een fout bij het veld en er wordt niets opgeslagen. Leegmaken mag.
-- [ ] De lijst toont het adres onder de naam van de commissie. Zonder adres staat daar niets.
+- [ ] De lijst toont het adres in een eigen kolom E-mailadres. Zonder adres staat daar een streepje.
 - [ ] Een bestaande commissie zonder adres kun je openen, opslaan, verplaatsen en verwijderen zonder fout.
 
 ### Story 3: rollen bij een commissie
@@ -142,7 +142,7 @@ Een klein eigen scherm naar het voorbeeld van Bestuursfuncties. Het hoort niet i
 ## Gedrag: Beheer → Commissies
 
 ### Lijst
-- Kolommen: #, Commissie (met het primaire adres eronder), **Rollen**, Eerste aanspreekpunt, acties. De pijlen voor de volgorde van commissies blijven.
+- Kolommen: #, Commissie, **E-mailadres** (eigen kolom: nooit twee waarden onder elkaar, CK-046 besluit 21), **Rollen**, Eerste aanspreekpunt, acties. De pijlen voor de volgorde van commissies blijven.
 - Rollen toont "1 rol", "3 rollen" of "Geen rollen". De rij klapt niet uit; de rollen zie je in het venster.
 - Het adres is gewone tekst en breekt af op een smal scherm. Commissies krijgen een eigen rasterklasse, want `.samenwerking-rij` is nu gedeeld met Samenwerkingen. Let op CK-178: op 320 en 375 px mag niets buiten beeld vallen.
 - **Geen commissies:** het bestaande lege blok blijft.

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.20.1] – 2026-12-04
+
+### Gewijzigd (CK-182)
+- Commissies: het primaire e-mailadres staat in een eigen kolom in plaats van onder de naam. Is de lijst smaller dan 921px, dan staan de gegevens per commissie onder elkaar.
+
 ## [0.20.0] – 2026-12-04
 
 ### Toegevoegd (CK-182: rollen en e-mailadressen bij commissies)
