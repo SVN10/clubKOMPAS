@@ -926,7 +926,7 @@ a.btn { text-decoration: none; }
 :is([role="table"], :has(> [role="table"])) + .toevoeg-regel { border-top: 0; }
 .sectie-lijf > :is([role="table"], :has(> [role="table"])) + .toevoeg-regel { margin-top: -16px; }   /* tegen de tabel aan: de sectie zet 16px tussen blokken */
 .beheer-balk[hidden] ~ .toevoeg-regel { display: none; }   /* laden of laadfout: geen toevoegen */
-.beheer-balk:not(:has(*)) { display: none; }               /* Bestuursfuncties: de balk is leeg sinds de plusregel */
+.beheer-balk:not(:has(*)) { display: none; }               /* Rollen: de balk is leeg sinds de plusregel */
 .btn-plus:disabled { opacity: .35; cursor: not-allowed; }
 .btn-plus:disabled:hover { border-color: var(--border); color: var(--muted); }
 .structuur-rij.beheer-rij *:not(.tip, .tip *) { font-size: inherit; }
@@ -947,24 +947,13 @@ a.btn { text-decoration: none; }
 .tip-uit .btn-icoon .tip { display: none; }
 
 /* Rasters met de smallere actiekolom (152px) */
-#structuur-lijst, #functie-lijst { container-type: inline-size; }
+#structuur-lijst { container-type: inline-size; }
 .domein-rij  { grid-template-columns: 28px 24px minmax(120px, 1.2fr) 140px minmax(120px, 1fr) 152px; }
-.functie-rij { grid-template-columns: 28px minmax(140px, 1.2fr) minmax(140px, 1fr) 152px; }
-@media (max-width: 700px) {
-  /* 44px-knoppen: 4 × 44 + tussenruimte past niet in 152px; vóór de container queries, zodat stapelen wint */
-  .functie-rij { grid-template-columns: 28px minmax(100px, 1.2fr) minmax(100px, 1fr) 200px; }
-}
 @container (max-width: 660px) {
   .beheer-rij.beheer-kop.domein-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } /* alleen voor de schermlezer (CK-050) */
   .domein-rij { grid-template-columns: 24px 24px 1fr; row-gap: 4px; }
   .domein-rij > :nth-child(4), .domein-rij > :nth-child(5), .domein-rij > :nth-child(6) { grid-column: 3; }
   .domein-rij .cel-acties { grid-column: 1 / -1; justify-content: flex-start; flex-wrap: wrap; }
-}
-@container (max-width: 500px) {
-  .beheer-rij.beheer-kop.functie-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } /* alleen voor de schermlezer (CK-050) */
-  .functie-rij { grid-template-columns: 24px 1fr; row-gap: 4px; }
-  .functie-rij > :nth-child(3) { grid-column: 2; }
-  .functie-rij .cel-acties { grid-column: 1 / -1; justify-content: flex-start; flex-wrap: wrap; }
 }
 
 /* Club: één rij met logo, naam, afkorting en seizoen (26-11-2026) */
@@ -1124,27 +1113,21 @@ a.btn { text-decoration: none; }
 /* CK-046: kolommen in één raster voor de hele tabel (subgrid). Kolommen staan van links
    achter elkaar, zo breed als hun langste waarde, met 30px ertussen. Een lege kolom vult de rest
    (omschrijvingen staan nooit in een tabel); de knoppen staan altijd rechts. Op smalle breedte stapelt elke rij. */
-#structuur-lijst[role="table"], #functie-lijst[role="table"], #onderdeel-lijst > [role="table"], #activiteit-lijst > [role="table"] {
+#structuur-lijst[role="table"], #onderdeel-lijst > [role="table"], #activiteit-lijst > [role="table"] {
   display: grid; column-gap: 30px; row-gap: 0;
 }
 #structuur-lijst[role="table"]                             { grid-template-columns: 28px auto auto auto auto auto minmax(0, 1fr) 152px; }
-#functie-lijst[role="table"]                               { grid-template-columns: 28px auto auto minmax(0, 1fr) 152px; }
 #onderdeel-lijst > [role="table"]:has(> .project-rij)      { grid-template-columns: 28px auto auto auto minmax(0, 1fr) 152px; }
 #onderdeel-lijst > [role="table"]:has(> .samenwerking-rij) { grid-template-columns: 28px auto auto minmax(0, 1fr) 152px; }
 #activiteit-lijst > [role="table"]                         { grid-template-columns: 28px auto auto auto auto auto minmax(0, 1fr) 152px; }
 @media (max-width: 700px) {
-  #functie-lijst[role="table"]                               { grid-template-columns: 28px auto auto minmax(0, 1fr) 200px; }
   #onderdeel-lijst > [role="table"]:has(> .samenwerking-rij) { grid-template-columns: 28px auto auto minmax(0, 1fr) 200px; }
 }
-#structuur-lijst[role="table"] > *, #functie-lijst[role="table"] > *, #onderdeel-lijst > [role="table"] > *, #activiteit-lijst > [role="table"] > * { grid-column: 1 / -1; }
-#structuur-lijst .beheer-rij, #functie-lijst .beheer-rij, #onderdeel-lijst .beheer-rij, #activiteit-lijst .beheer-rij { column-gap: 30px; }
+#structuur-lijst[role="table"] > *, #onderdeel-lijst > [role="table"] > *, #activiteit-lijst > [role="table"] > * { grid-column: 1 / -1; }
+#structuur-lijst .beheer-rij, #onderdeel-lijst .beheer-rij, #activiteit-lijst .beheer-rij { column-gap: 30px; }
 @container (min-width: 661px) {
   #structuur-lijst .beheer-rij.domein-rij { grid-template-columns: subgrid; }
   #structuur-lijst .domein-rij > :last-child { grid-column: -2 / -1; }
-}
-@container (min-width: 501px) {
-  #functie-lijst .beheer-rij.functie-rij { grid-template-columns: subgrid; }
-  #functie-lijst .functie-rij > :last-child { grid-column: -2 / -1; }
 }
 @container (min-width: 761px) {
   #onderdeel-lijst .beheer-rij.project-rij { grid-template-columns: subgrid; }
@@ -1366,12 +1349,12 @@ a.btn { text-decoration: none; }
 @media (max-width: 700px) {
   .beheer-venster { padding: 0; }
   .venster-kaart { width: 100%; min-height: 100%; margin: 0; border: 0; border-radius: 0; align-self: flex-start; } /* groeit mee met een lang formulier */
-  .venster-lijf { flex: 1 0 auto; }
+  .venster-lijf { flex: 1 0 auto; align-content: start; } /* schermvullend: velden bovenaan, niet uitgerekt */
 }
 
-/* CK-182: Commissies en Commissierollen */
+/* CK-182, CK-183: Commissies en Rollen (commissierol-rij) */
 #commissierol-lijst { container-type: inline-size; }
-#commissierol-lijst > [role="table"] { display: grid; column-gap: 30px; row-gap: 0; grid-template-columns: 28px auto auto minmax(0, 1fr) 152px; }
+#commissierol-lijst > [role="table"] { display: grid; column-gap: 30px; row-gap: 0; grid-template-columns: 28px auto auto auto auto minmax(0, 1fr) 152px; }
 #commissierol-lijst > [role="table"] > * { grid-column: 1 / -1; }
 #onderdeel-lijst > [role="table"]:has(> .commissie-rij) { grid-template-columns: 28px auto auto auto auto minmax(0, 1fr) 152px; }
 .commissie-rij .cel-project { min-width: 0; }
@@ -1393,11 +1376,11 @@ a.btn { text-decoration: none; }
   .commissie-rij .cel-label { display: inline; }
   .commissie-rij .cel-acties { grid-column: 1 / -1; justify-content: flex-start; flex-wrap: wrap; }
 }
-@container (min-width: 701px) {
+@container (min-width: 921px) {
   #commissierol-lijst .beheer-rij.commissierol-rij { grid-template-columns: subgrid; column-gap: 30px; }
   #commissierol-lijst .commissierol-rij > :last-child { grid-column: -2 / -1; }
 }
-@container (max-width: 700px) {
+@container (max-width: 920px) {
   #commissierol-lijst > [role="table"] { grid-template-columns: minmax(0, 1fr); }
   .beheer-rij.beheer-kop.commissierol-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } /* alleen voor de schermlezer */
   #commissierol-lijst .beheer-rij.commissierol-rij { grid-template-columns: 24px minmax(0, 1fr); column-gap: 10px; row-gap: 6px; }
@@ -1426,3 +1409,10 @@ a.btn { text-decoration: none; }
 @media (max-width: 700px) {
   .rol-acties .btn-volgorde { width: 44px; height: 44px; }                    /* de prullenbak is al 44px via .uv-regel .btn-icoon */
 }
+
+/* CK-183: vinkje in het venster van een rol; geen form-groep, zodat het venster smal blijft */
+.vink-veld { display: grid; gap: 4px; justify-items: start; }
+.vink-veld .soort-optie { min-height: 32px; gap: 10px; }
+.vink-veld input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--petrol); cursor: pointer; }
+.vink-veld input:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+@media (max-width: 700px) { .vink-veld .soort-optie { min-height: 44px; } }

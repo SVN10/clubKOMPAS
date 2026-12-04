@@ -46,7 +46,7 @@ const lees = async naam => (await getDocs(collection(db, 'clubs', clubId, naam))
 let domeinen, functies, projecten, samenwerkingen
 try {
   ;[domeinen, functies, projecten, samenwerkingen] = await Promise.all([
-    lees('structuurelementen'), lees('bestuursfuncties'), lees('projecten'), lees('samenwerkingen'),
+    lees('structuurelementen'), lees('commissierollen'), lees('projecten'), lees('samenwerkingen'),
   ])
 } catch (e) {
   geweigerd(e, { projectId, clubId, uid: user.uid, actie: 'het lezen' })

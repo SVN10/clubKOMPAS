@@ -48,7 +48,7 @@ const clubId = await zoekClubId(db, { getDoc, doc }, user, { projectId, omgeving
 
 const sleutel = naam => (naam || '').trim().toLowerCase()
 const profielRef = doc(db, 'clubs', clubId, 'instellingen', 'profiel')
-const colF = collection(db, 'clubs', clubId, 'bestuursfuncties')
+const colF = collection(db, 'clubs', clubId, 'commissierollen')   // rollen met het vinkje bestuursfunctie (CK-183)
 const colD = collection(db, 'clubs', clubId, 'structuurelementen')
 
 let profiel, functies, domeinen
@@ -67,7 +67,7 @@ FUNCTIES.forEach((naam, i) => {
   const id = functies.get(sleutel(naam))
   const ref = id ? doc(colF, id) : doc(colF)
   functieId.set(naam, ref.id)
-  plan.push({ soort: 'Bestuursfunctie', naam, ref, nieuw: !id, data: { naam, volgorde: i + 1 } })
+  plan.push({ soort: 'Bestuursfunctie', naam, ref, nieuw: !id, data: { naam, volgorde: i + 1, bestuursfunctie: true } })
 })
 for (const [volgorde, type, naam, functie, icoon] of DOMEINEN) {
   const id = domeinen.get(sleutel(naam))

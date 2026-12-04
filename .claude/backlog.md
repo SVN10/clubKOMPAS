@@ -812,4 +812,21 @@ Besluiten van Paul: een verdiepend e-mailadres is een specifieker adres voor die
 - [x] Regeltests, met 30 verschillende rollen in één batch (229 tests groen)
 - [ ] Op tst 11 nieuwe rollen tegelijk opslaan
 - [x] Regels in test gepubliceerd (4 december 2026)
-- [ ] Uitrol productie: regels vóór de app; geen omzetscript nodig, de club vult de lijst zelf
+- [x] Uitrol productie: regels vóór de app (4 december 2026); geen omzetscript nodig, de club vult de lijst zelf
+
+### CK-183 — Eén lijst Rollen (Platform-laag P0, masterdata)
+**Status:** **gebouwd en lokaal getest (4 december 2026), nog niet op tst** · route middel (veld erbij, regels, omzetscript) · spec en besluiten: `.claude/specs/CK-183-rollen.md` · docs, uitrol en testlijst: `.claude/docs/CK-183.md`
+
+*Als beheerder wil ik alle rollen van de club in één lijst beheren en per rol aangeven of het ook een bestuursfunctie is, zodat ik niet twee bijna gelijke lijsten bijhoud.*
+
+Besluiten van Paul: Bestuursfuncties en Commissierollen worden Beheer → Rollen, met het pictogram van Bestuursfuncties; een vinkje per rol voor bestuursfunctie; de keuzelijst bestuursfunctie blijft overal bestaan; Voorzitter van het bestuur en van een commissie is dezelfde rol.
+
+- [x] Paul: één rol bij dezelfde naam (4 december 2026)
+- [x] Paul: akkoord op de specificatie en de bouw
+- [x] Scherm Rollen met vinkje; oude schermen en menu-items weg
+- [x] Keuzelijsten bestuursfunctie tonen alleen rollen met vinkje
+- [x] Verwijderen en uitvinken geblokkeerd zolang de rol in gebruik is
+- [x] Regels en regeltests
+- [x] Omzetscript `npm run rollen:omzetten` (met `--droog`), voegt dubbele namen samen
+- [ ] Uitrol per omgeving: regels, script, app
+- [ ] Later: oude collectie `bestuursfuncties` opruimen

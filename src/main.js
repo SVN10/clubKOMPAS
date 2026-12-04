@@ -16,7 +16,8 @@ import {
 } from './onderdelen.js'
 import {
   ROL_WEG, ROL_DUBBEL, koppelingenPerCommissie, telRolGebruik, rolRegelFouten, koppelingWijzigingen, heeftKoppelingWijzigingen,
-  koppelingWijzigingTekst, laadCommissierollen, voegCommissierolToe, hernoemCommissierol, verwijderCommissierol,
+  koppelingWijzigingTekst, laadCommissierollen, voegCommissierolToe, bewerkCommissierol, verwijderCommissierol,
+  FUNCTIE_BRONNEN, gebruikVan, alsBestuursfunctie,
   laadRolkoppelingen, telRollenVanCommissie, bewaarCommissie, verwijderCommissie,
 } from './commissierollen.js'
 import {
@@ -198,22 +199,10 @@ async function verwijderStructuurelement(id) {
   await deleteDoc(doc(db, 'clubs', huidigClubId, 'structuurelementen', id))
 }
 
-// ── Bestuursfuncties (masterdata) ─────────────────────────────────────────────
-// Vaste lijst per club; een domein verwijst naar een functie via `bestuursfunctieId`.
-
-async function laadBestuursfuncties() {
-  const snap = await getDocs(collection(db, 'clubs', huidigClubId, 'bestuursfuncties'))
-  return sorteerDomeinen(snap.docs.map(d => ({ id: d.id, ...d.data() })))
-}
-async function voegBestuursfunctieToe(item) {
-  await addDoc(collection(db, 'clubs', huidigClubId, 'bestuursfuncties'), item)
-}
-async function bewerkBestuursfunctie(id, data) {
-  await updateDoc(doc(db, 'clubs', huidigClubId, 'bestuursfuncties', id), data)
-}
-async function verwijderBestuursfunctie(id) {
-  await deleteDoc(doc(db, 'clubs', huidigClubId, 'bestuursfuncties', id))
-}
+// ── Bestuursfuncties (CK-183) ─────────────────────────────────────────────────
+// Een bestuursfunctie is een rol met het vinkje; domeinen, commissies, projecten en samenwerkingen verwijzen ernaar met
+// `bestuursfunctieId`. Geeft alle rollen, zodat een gemaakte keuze altijd een naam houdt; de keuzelijst filtert zelf.
+const laadBestuursfuncties = () => laadCommissierollen(db, huidigClubId)
 
 // Hernummer 1 t/m n in één batch: alles of niets, nooit een half geschreven volgorde
 async function schrijfVolgorde(subcollectie, items, clubId = huidigClubId) {
@@ -257,7 +246,7 @@ const rollenTekst = n => (n === 1 ? '1 rol' : `${n} rollen`)
 const commissiesTekst = n => (n === 1 ? '1 commissie' : `${n} commissies`)
 
 function bestuursfunctieKeuzeHTML(id, huidig, functies, leeg = 'Kies een bestuursfunctie') {
-  const opties = functies.map(f =>
+  const opties = functies.filter(f => f.bestuursfunctie === true || f.id === huidig).map(f =>
     `<option value="${esc(f.id)}"${f.id === huidig ? ' selected' : ''}>${esc(f.naam)}</option>`).join('')
   return `<select class="form-input" id="${esc(id)}"><option value="">${esc(leeg)}</option>${opties}</select>`
 }
@@ -395,7 +384,6 @@ const FOUTTEKSTEN = {
   'auth/wrong-password': WW_KLOPT_NIET,
   'auth/invalid-credential': WW_KLOPT_NIET,
   'auth/operation-not-allowed': 'E-mailwijziging niet toegestaan in dit project.',
-  'dubbele-naam': 'Er is al een bestuursfunctie met deze naam.',
   aborted: 'Iemand anders wijzigde dit tegelijk. De lijst is bijgewerkt. Kijk of je wijziging nodig is en probeer het zo nodig opnieuw.',
   'vermogen-weg': 'Dit vermogen bestaat niet meer, misschien is het net door iemand anders verwijderd. De lijst is bijgewerkt.',
   'dubbel-project': 'Er is al een project met deze naam.',
@@ -404,8 +392,8 @@ const FOUTTEKSTEN = {
   'samenwerking-weg': 'Deze samenwerking bestaat niet meer.',
   'dubbele-commissie': 'Er is al een commissie met deze naam.',
   'commissie-weg': 'Deze commissie bestaat niet meer.',
-  'dubbele-commissierol': 'Er is al een commissierol met deze naam.',
-  'commissierol-intussen-weg': `Er is niets opgeslagen. Een commissierol is intussen door iemand anders verwijderd. Kijk bij de regel met de melding.${STAART_INVOER}`,
+  'dubbele-commissierol': 'Er is al een rol met deze naam.',
+  'commissierol-intussen-weg': `Er is niets opgeslagen. Een rol is intussen door iemand anders uit de lijst verwijderd. Kijk bij de regel met de melding.${STAART_INVOER}`,
   'rolkoppeling-intussen-weg': `Er is niets opgeslagen. Een rol is intussen door iemand anders weggehaald. Kijk bij de regel met de melding.${STAART_INVOER}`,
   'dubbele-rol-vers': `Er is niets opgeslagen. Iemand anders heeft intussen dezelfde rol toegevoegd. Kijk bij de regel met de melding.${STAART_INVOER}`,
   'dubbele-activiteit': 'Er is al een activiteit met deze naam.',
@@ -1381,9 +1369,8 @@ const ZIJMENU = [
   ]},
   { id: 'beheer', kop: 'Beheer', zichtbaar: () => isBeheerder(), items: [
     { id: 'club', naam: 'Club', ico: 'vlag' },
-    { id: 'functies', naam: 'Bestuursfuncties', ico: 'persoon' },
+    { id: 'rollen', naam: 'Rollen', ico: 'persoon' },
     { id: 'commissies', naam: 'Commissies', ico: 'groep' },
-    { id: 'commissierollen', naam: 'Commissierollen', ico: 'account' },
     { id: 'domeinen', naam: 'Domeinen', ico: 'plaat' },
     { id: 'vermogensbeheer', naam: 'Vermogens', ico: 'puzzel' },
     { id: 'activiteiten', naam: 'Activiteiten', ico: 'kalender' },
@@ -1408,10 +1395,9 @@ const NAV_DOEL = new Map([
   ['vermogensbeheer', renderVermogensBeheer],
   ['activiteiten', renderActiviteitenBeheer],
   ['commissies', g => renderOnderdeelBeheer(g, 'commissies')],
-  ['commissierollen', renderCommissierollenBeheer],
   ['projecten', g => renderOnderdeelBeheer(g, 'projecten')],
   ['samenwerkingen', g => renderOnderdeelBeheer(g, 'samenwerkingen')],
-  ['functies', renderBestuursfunctiesBeheer],
+  ['rollen', renderRollenBeheer],
   ['club', renderClubBeheer],
   ['account', renderMijnAccount],
 ])
@@ -1496,7 +1482,7 @@ function kruimelpadHTML(delen) {
   return `<nav class="kruimelpad" aria-label="Kruimelpad">${html}</nav>`
 }
 
-// actief: 'home' | 'domeinenoverzicht' | 'vermogens' | 'domeinen' | 'vermogensbeheer' | 'functies' | 'club' | 'account'
+// actief: 'home' | 'domeinenoverzicht' | 'vermogens' | 'domeinen' | 'vermogensbeheer' | 'rollen' | 'club' | 'account'
 function appShellHTML({ actief, kruimels, inhoud }) {
   const logoSrc = veiligLogo(huidigProfiel?.logo)
   return `
@@ -3319,7 +3305,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
     }
     const n = rolOud.length
     const geenLijst = commissierollen.length ? '' : `
-                <p class="vermogens-hint">Er zijn nog geen commissierollen. Maak ze eerst aan in Beheer → Commissierollen.</p>`
+                <p class="vermogens-hint">Er zijn nog geen rollen. Maak ze eerst aan in Beheer → Rollen.</p>`
     const tabel = !n && geenLijst ? '' : `
                 <div class="uv-tabel">
                   <div class="uv-kop" aria-hidden="true"${n ? '' : ' hidden'}><span>#</span><span>Rol</span><span>Verdiepend e-mailadres (optioneel)</span></div>
@@ -3565,8 +3551,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
   }
 
   async function laadEnRender() {
-    const bijzaken = Promise.allSettled([laadBestuursfuncties(), laadStructuurelementen(),
-      ...(cfg.rollen ? [laadRolkoppelingen(db, clubId), laadCommissierollen(db, clubId)] : [])])
+    const bijzaken = Promise.allSettled([laadBestuursfuncties(), laadStructuurelementen(), ...(cfg.rollen ? [laadRolkoppelingen(db, clubId)] : [])])
     try {
       onderdelen = await laadOnderdelen(db, clubId, soort)
     } catch (e) {
@@ -3574,13 +3559,12 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
       toonLaadfout(e)
       return false
     }
-    const [f, d, rk, cr] = await bijzaken
+    const [f, d, rk] = await bijzaken
     if (!lijstEl.isConnected) return false
     if (cfg.rollen) {
       if (rk.status === 'rejected') console.error('Rolkoppelingen laden mislukt:', rk.reason?.code)
-      if (cr.status === 'rejected') console.error('Commissierollen laden mislukt:', cr.reason?.code)
       perCommissie = rk.status === 'fulfilled' ? koppelingenPerCommissie(rk.value) : null
-      commissierollen = cr.status === 'fulfilled' ? cr.value : null
+      commissierollen = f.status === 'fulfilled' ? f.value : null   // dezelfde lijst (CK-183)
       rollenHint.textContent = perCommissie ? '' : 'De rollen konden niet worden geladen. Herlaad de pagina.'
     }
     if (f.status === 'rejected') console.error('Bestuursfuncties laden mislukt:', f.reason?.code)
@@ -3871,23 +3855,33 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
   await laadEnRender()
 }
 
-// ── Commissierollen (CK-182) ──────────────────────────────────────────────────
-// De lijst met rollen van de club, naar het voorbeeld van Bestuursfuncties. Een rol in gebruik kan niet weg.
+// ── Rollen (CK-182, CK-183) ───────────────────────────────────────────────────
+// Eén lijst met alle rollen van de club. Met het vinkje is een rol ook te kiezen als bestuursfunctie: eindverantwoordelijke
+// van een domein of eerste aanspreekpunt van een commissie, project of samenwerking. Een rol in gebruik kan niet weg.
 
-async function renderCommissierollenBeheer(gebruiker) {
+const BRON_WOORD = { domeinen: ['domein', 'domeinen'], ...Object.fromEntries(Object.entries(SOORT_ONDERDEEL).map(([k, c]) => [k, [c.enkel, c.meer]])) }
+const functieDelen = g => FUNCTIE_BRONNEN.filter(k => g[k]).map(k => `${g[k]} ${BRON_WOORD[k][g[k] === 1 ? 0 : 1]}`)
+const enLijst = delen => (delen.length < 2 ? delen.join('') : `${delen.slice(0, -1).join(', ')} en ${delen[delen.length - 1]}`)
+// 'eindverantwoordelijke van 2 domeinen' of 'eindverantwoordelijke of eerste aanspreekpunt van 1 domein en 3 projecten'
+function functieGebruikTekst(g) {
+  const anders = alsBestuursfunctie(g) - g.domeinen
+  return `${g.domeinen && anders ? 'eindverantwoordelijke of eerste aanspreekpunt' : g.domeinen ? 'eindverantwoordelijke' : 'eerste aanspreekpunt'} van ${enLijst(functieDelen(g))}`
+}
+
+async function renderRollenBeheer(gebruiker) {
   if (geenBeheer(gebruiker)) return
-  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'commissierollen', kruimels: [['Home', 'home'], ['Beheer', 'beheer'], [navNaam('commissierollen')]], inhoud: `
+  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'rollen', kruimels: [['Home', 'home'], ['Beheer', 'beheer'], [navNaam('rollen')]], inhoud: `
         <div class="sectie" data-meldblok role="region" aria-labelledby="sectie-kop-10">
           <div class="sectie-kop">
-            <h1 id="sectie-kop-10">Commissierollen</h1>
+            <h1 id="sectie-kop-10">Rollen</h1>
           </div>
           <div class="sectie-lijf">
             <div class="beheer-balk" id="commissierol-balk" hidden></div>
             ${meldingenHTML('commissierol-ok', 'commissierol-fout')}
             <div class="sr-only" id="commissierol-volgorde" role="status"></div>
             <p class="vermogens-hint" id="commissierol-hint" role="status"></p>
-            <div id="commissierol-lijst"><p class="lijst-laden">Commissierollen worden geladen...</p></div>
-            ${toevoegRegelHTML('commissierol-toevoegen-knop', 'Commissierol toevoegen')}
+            <div id="commissierol-lijst"><p class="lijst-laden">Rollen worden geladen...</p></div>
+            ${toevoegRegelHTML('commissierol-toevoegen-knop', 'Rol toevoegen')}
           </div>
         </div>
 ` })
@@ -3907,11 +3901,18 @@ async function renderCommissierollenBeheer(gebruiker) {
   const terugval = () => toevoegKnop
 
   let commissierollen = []
-  let gebruik = null   // Map van rol naar aantal commissies; null = niet geteld
+  let gebruik = null   // Map uit telRolGebruik; null = niet geteld
 
-  function gebruikHTML(id) {
-    if (!gebruik) return '<span class="leeg-streep"><span aria-hidden="true">—</span><span class="sr-only">niet geteld</span></span>'
-    const n = gebruik.get(id) || 0
+  const streep = uitleg => `<span class="leeg-streep"><span aria-hidden="true">—</span><span class="sr-only">${uitleg}</span></span>`
+  function functieHTML(x) {
+    if (!gebruik) return streep('niet geteld')
+    const delen = functieDelen(gebruikVan(gebruik, x.id))
+    if (delen.length) return delen.join(', ')
+    return x.bestuursfunctie === true ? '<span class="geen">Niets</span>' : streep('niet van toepassing')
+  }
+  function rolBijHTML(x) {
+    if (!gebruik) return streep('niet geteld')
+    const n = gebruikVan(gebruik, x.id).rolBij
     return n ? commissiesTekst(n) : '<span class="geen">Geen commissies</span>'
   }
 
@@ -3920,7 +3921,9 @@ async function renderCommissierollenBeheer(gebruiker) {
         <div class="structuur-rij beheer-rij commissierol-rij" role="row" data-id="${esc(x.id)}">
           <span class="cel-nr" role="cell">${i + 1}</span>
           <span class="cel-naam" role="cell">${esc(x.naam)}</span>
-          <span class="cel-functie cel-gebruik" role="cell"><span class="cel-label" aria-hidden="true">Gebruikt door: </span>${gebruikHTML(x.id)}</span>
+          <span class="cel-functie" role="cell"><span class="cel-label" aria-hidden="true">Bestuursfunctie: </span>${x.bestuursfunctie === true ? 'Ja' : streep('nee')}</span>
+          <span class="cel-functie cel-gebruik" role="cell"><span class="cel-label" aria-hidden="true">Eindverantwoordelijk voor: </span>${functieHTML(x)}</span>
+          <span class="cel-functie cel-gebruik" role="cell"><span class="cel-label" aria-hidden="true">Rol bij: </span>${rolBijHTML(x)}</span>
           <div class="kaart-acties cel-acties" role="cell">
             <button class="btn-kaart-actie btn-volgorde" type="button" data-actie="omhoog" data-id="${esc(x.id)}" aria-label="Omhoog: ${esc(x.naam)}"${i === 0 ? ' disabled' : ''}>${menuIcoon('pijl-omhoog')}</button>
             <button class="btn-kaart-actie btn-volgorde" type="button" data-actie="omlaag" data-id="${esc(x.id)}" aria-label="Omlaag: ${esc(x.naam)}"${i === n - 1 ? ' disabled' : ''}>${menuIcoon('pijl-omlaag')}</button>
@@ -3930,30 +3933,30 @@ async function renderCommissierollenBeheer(gebruiker) {
   }
 
   async function laadEnRender() {
-    const telling = telRolGebruik(db, clubId).catch(e => { console.error('Commissies tellen mislukt:', e?.code); return null })
+    const telling = telRolGebruik(db, clubId).catch(e => { console.error('Gebruik van rollen tellen mislukt:', e?.code); return null })
     try {
       commissierollen = await laadCommissierollen(db, clubId)
     } catch (e) {
-      console.error('Commissierollen laden mislukt:', e?.code)
+      console.error('Rollen laden mislukt:', e?.code)
       if (!lijstEl.isConnected) return false
       balk.hidden = true
       venster.sluit()
       hint.textContent = ''
-      lijstEl.innerHTML = laadfoutHTML('De commissierollen konden niet worden geladen.', 'commissierol-herlaad', e, 'commissierollen')
+      lijstEl.innerHTML = laadfoutHTML('De rollen konden niet worden geladen.', 'commissierol-herlaad', e, 'rollen')
       return false
     }
     gebruik = await telling
     if (!lijstEl.isConnected) return false
     balk.hidden = false
-    hint.textContent = gebruik ? '' : 'De commissies konden niet worden geteld. Een commissierol verwijderen kan pas als dat wel lukt. Herlaad de pagina om het opnieuw te proberen.'
+    hint.textContent = gebruik ? '' : 'Waar de rollen gebruikt worden, kon niet worden geteld. Een rol verwijderen of het vinkje uitzetten kan pas als dat wel lukt. Herlaad de pagina om het opnieuw te proberen.'
     lijstEl.innerHTML = commissierollen.length ? `
-          <div role="table" aria-label="Commissierollen">
-            <div class="beheer-rij beheer-kop commissierol-rij" role="row"><span role="columnheader">#</span><span role="columnheader">Commissierol</span><span role="columnheader">Gebruikt door</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>
+          <div role="table" aria-label="Rollen">
+            <div class="beheer-rij beheer-kop commissierol-rij" role="row"><span role="columnheader">#</span><span role="columnheader">Rol</span><span role="columnheader">Bestuursfunctie</span><span role="columnheader">Eindverantwoordelijk voor</span><span role="columnheader">Rol bij</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>
             ${commissierollen.map((x, i) => rijHTML(x, i, commissierollen.length)).join('')}
           </div>` : `
         <div class="leeg-blok">
-          <h3>Nog geen commissierollen</h3>
-          <p>Een commissierol is een taak in een commissie, zoals voorzitter of secretaris. Maak hier de rollen van je club. Daarna kies je ze bij een commissie.</p>
+          <h3>Nog geen rollen</h3>
+          <p>Een rol is een taak in het bestuur of in een commissie, zoals voorzitter of secretaris. Maak hier de rollen van je club. Daarna kies je ze bij een commissie. Een rol die ook een bestuursfunctie is, kies je ook bij domeinen, projecten en samenwerkingen.</p>
         </div>`
     return true
   }
@@ -3963,8 +3966,10 @@ async function renderCommissierollenBeheer(gebruiker) {
     const naamId = x ? `cr-${x.id}` : 'commissierol-naam'
     const naamFoutId = x ? `cr-fout-${x.id}` : 'commissierol-naam-fout'
     const formFoutId = x ? `crm-fout-${x.id}` : 'commissierol-form-fout'
+    const vinkId = x ? `cr-functie-${x.id}` : 'commissierol-functie'
+    const vinkFoutId = `${vinkId}-fout`
     venster.open({
-      titel: x ? `Commissierol bewerken: ${x.naam}` : 'Commissierol toevoegen',
+      titel: x ? `Rol bewerken: ${x.naam}` : 'Rol toevoegen',
       klasse: x ? 'pijler-bewerk-form' : 'pijler-form',
       inhoud: `
               <div class="form-groep">
@@ -3972,23 +3977,34 @@ async function renderCommissierollenBeheer(gebruiker) {
                 <input class="form-input" id="${esc(naamId)}" type="text" value="${esc(x?.naam || '')}" placeholder="Bijv. Voorzitter" ${NAAM_VELD_ATTR} aria-describedby="${esc(naamFoutId)}">
                 <span class="form-fout" id="${esc(naamFoutId)}"></span>
               </div>
+              <div class="vink-veld">
+                <label class="soort-optie"><input type="checkbox" id="${esc(vinkId)}"${x?.bestuursfunctie === true ? ' checked' : ''} aria-describedby="${esc(vinkFoutId)} ${esc(vinkId)}-hint"> Is ook een bestuursfunctie</label>
+                <span class="form-fout" id="${esc(vinkFoutId)}"></span>
+                <p class="vermogens-hint" id="${esc(vinkId)}-hint">Met het vinkje kun je de rol kiezen als eindverantwoordelijke of eerste aanspreekpunt.</p>
+              </div>
               ${meldingenHTML(null, formFoutId)}`,
-      opslaan: knop => bewaar(knop, x, { naamId, naamFoutId, formFoutId }),
+      opslaan: knop => bewaar(knop, x, { naamId, naamFoutId, formFoutId, vinkId, vinkFoutId }),
       terug: () => (x && lijstEl.querySelector(`[data-actie="bewerk"][data-id="${CSS.escape(x.id)}"]`)) || toevoegKnop,
     })
   }
 
-  async function bewaar(knop, x, { naamId, naamFoutId, formFoutId }) {
+  async function bewaar(knop, x, { naamId, naamFoutId, formFoutId, vinkId, vinkFoutId }) {
     const naam = normaliseerNaam(el(naamId)?.value)
-    if (!valideerVelden([[naamId, naamFoutId, onderdeelnaamFout(naam)]])) return
+    const bestuursfunctie = !!el(vinkId)?.checked
+    if (!valideerVelden([[naamId, naamFoutId, onderdeelnaamFout(naam)], [vinkId, vinkFoutId, '']])) return
     const wegMelding = document.createElement('div')
     const uitkomst = await metOpslaan(knop, async () => {
       if (naamBezet(await laadCommissierollen(db, clubId), naam, x?.id)) throw { code: 'dubbele-commissierol' }
-      if (x) await hernoemCommissierol(db, clubId, x.id, naam)
-      else await voegCommissierolToe(db, clubId, naam)
+      if (!x) { await voegCommissierolToe(db, clubId, { naam, bestuursfunctie }); return }
+      try {
+        await bewerkCommissierol(db, clubId, x.id, { was: x, naam, bestuursfunctie })
+      } catch (e) {
+        if (e?.code !== 'bestuursfunctie-in-gebruik') throw e
+        throw { ...e, tekst: `Er is niets opgeslagen. Deze rol is nog ${functieGebruikTekst(e.gebruik)}. Kies daar eerst een andere bestuursfunctie.` }
+      }
     }, {
       soort: 'formulier-lijst', fout: el(formFoutId), weg: x ? wegMelding : el(formFoutId),
-      veldFouten: { 'dubbele-commissierol': [naamFoutId, naamId] },
+      veldFouten: { 'dubbele-commissierol': [naamFoutId, naamId], 'bestuursfunctie-in-gebruik': [vinkFoutId, vinkId] },
     })
     if (uitkomst === 'fout' || !lijstEl.isConnected || (uitkomst === 'weg' && !x)) return
     venster.sluit()
@@ -3996,7 +4012,7 @@ async function renderCommissierollenBeheer(gebruiker) {
     if (uitkomst === 'weg') { stilFocus(terugval()); zetNaVenster(sectieFout, wegMelding); return }
     if (x) focusInLijst(lijstEl, 'bewerk', x.id, terugval())
     else stilFocus(terugval())
-    toonOk(sectieOk, `Commissierol ${naam} ${x ? 'opgeslagen' : 'toegevoegd'}.`)
+    toonOk(sectieOk, `Rol ${naam} ${x ? 'opgeslagen' : 'toegevoegd'}.`)
     meldingInBeeld(sectieOk)
   }
 
@@ -4011,7 +4027,7 @@ async function renderCommissierollenBeheer(gebruiker) {
       if (j < 0 || j >= vers.length) return
       ;[vers[i], vers[j]] = [vers[j], vers[i]]
       await schrijfVolgorde('commissierollen', vers, clubId)
-      plaats = `Commissierol ${vers[j].naam} staat nu op plaats ${j + 1} van ${vers.length}.`
+      plaats = `Rol ${vers[j].naam} staat nu op plaats ${j + 1} van ${vers.length}.`
     }, { soort: 'lijstactie', lijst: lijstEl, bezig: null, fout: sectieFout })
     await laadEnRender()
     focusInLijst(lijstEl, actie, id, terugval())
@@ -4025,35 +4041,39 @@ async function renderCommissierollenBeheer(gebruiker) {
       sectieFout.textContent = tekst
       meldingInBeeld(sectieFout)
     }
-    let n
+    let g
     try {
-      n = (await metTijdslimiet(telRolGebruik(db, clubId))).get(x.id) || 0
+      g = gebruikVan(await metTijdslimiet(telRolGebruik(db, clubId)), x.id)
     } catch (e) {
-      console.error('Commissies tellen mislukt:', e?.code)
-      if (lijstEl.isConnected) blokkeer(`Commissierol ${x.naam} kan nu niet worden verwijderd: de commissies konden niet worden geteld. Herlaad de pagina en probeer het opnieuw.`)
+      console.error('Gebruik van rollen tellen mislukt:', e?.code)
+      if (lijstEl.isConnected) blokkeer(`Rol ${x.naam} kan nu niet worden verwijderd: waar de rol gebruikt wordt, kon niet worden geteld. Herlaad de pagina en probeer het opnieuw.`)
       return
     }
     if (!lijstEl.isConnected) return
-    const meldInGebruik = () => blokkeer(`Commissierol ${x.naam} hoort nog bij ${commissiesTekst(n)}. Haal de rol daar eerst weg, in Beheer → Commissies.`)
-    if (n) { meldInGebruik(); return }
-    if (!bevestigVerwijderen('Commissierol', x.naam)) return
+    const inGebruik = () => !!(alsBestuursfunctie(g) || g.rolBij)
+    const meldInGebruik = () => blokkeer([
+      alsBestuursfunctie(g) ? `Rol ${x.naam} is nog ${functieGebruikTekst(g)}. Kies daar eerst een andere bestuursfunctie.` : '',
+      g.rolBij ? `Rol ${x.naam} hoort nog bij ${commissiesTekst(g.rolBij)}. Haal de rol daar eerst weg, in Beheer → Commissies.` : '',
+    ].filter(Boolean).join(' '))
+    if (inGebruik()) { meldInGebruik(); return }
+    if (!bevestigVerwijderen('Rol', x.naam)) return
     const uitkomst = await metOpslaan(knop, async () => {
       try {
         await verwijderCommissierol(db, clubId, x.id)
       } catch (e) {
         if (e?.code !== 'commissierol-in-gebruik') throw e
-        n = e.aantal   // intussen door een ander gekozen: er is niets verwijderd
+        g = e.gebruik   // intussen door een ander gekozen: er is niets verwijderd
       }
     }, { soort: 'lijstactie', lijst: lijstEl, fout: sectieFout, bezig: null })
     await laadEnRender()
-    if (n) {
+    if (inGebruik()) {
       focusInLijst(lijstEl, 'verwijder', x.id, terugval())
       meldInGebruik()
       return
     }
     if (uitkomst === 'ok') {
       stilFocus(terugval())
-      toonOk(sectieOk, `Commissierol ${x.naam} verwijderd.`)
+      toonOk(sectieOk, `Rol ${x.naam} verwijderd.`)
       meldingInBeeld(sectieOk)
       return
     }
@@ -4077,244 +4097,6 @@ async function renderCommissierollenBeheer(gebruiker) {
   })
 
   await laadEnRender()
-}
-
-async function renderBestuursfunctiesBeheer(gebruiker) {
-  if (geenBeheer(gebruiker)) return
-  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'functies', kruimels: [['Home', 'home'], ['Beheer', 'beheer'], [navNaam('functies')]], inhoud: `
-        <div class="sectie" data-meldblok role="region" aria-labelledby="sectie-kop-5">
-          <div class="sectie-kop">
-            <h1 id="sectie-kop-5">Bestuursfuncties</h1>
-          </div>
-          <div class="sectie-lijf">
-            <div class="beheer-balk"></div>
-            ${meldingenHTML('functie-ok', 'functie-fout')}
-            <div class="sr-only" id="functie-volgorde" role="status"></div>
-            <p class="vermogens-hint" id="functie-hint" role="status"></p>
-            <div id="functie-lijst"></div>
-            ${toevoegRegelHTML('functie-toevoegen-knop', 'Bestuursfunctie toevoegen')}
-          </div>
-        </div>
-` })
-  bindAppShell(gebruiker)
-  bindMeldblokken()
-  const mijnLijst = document.getElementById('functie-lijst')   // eigen lijst, ook na weg en terug (CK-057)
-  const venster = maakVenster(mijnLijst.parentElement)
-
-
-  // Waar een functie eindverantwoordelijke (domeinen) of eerste aanspreekpunt (commissies, projecten, samenwerkingen) van is (CK-046, CK-041)
-  // Domeinen moeten laden; commissies, projecten en samenwerkingen fail-soft (null), dan is de telling onvolledig
-  const laadVerwijzers = async () => {
-    const [domeinen, ...rest] = await Promise.all([
-      laadStructuurelementen(),
-      ...Object.keys(SOORT_ONDERDEEL).map(soort => laadOnderdelen(db, huidigClubId, soort).catch(e => {
-        console.error(`${SOORT_ONDERDEEL[soort].Meer} laden mislukt:`, e?.code)
-        return null
-      })),
-    ])
-    return [domeinen, ...rest]
-  }
-  const telling = (verwijzers, id) => {
-    const [domeinen, ...onderdelen] = verwijzers
-    const tel = lijst => (lijst || []).filter(x => x.bestuursfunctieId === id).length
-    const delen = [[tel(domeinen), 'domein', 'domeinen']]
-    Object.values(SOORT_ONDERDEEL).forEach((cfg, k) => delen.push([tel(onderdelen[k]), cfg.enkel, cfg.meer]))
-    const tekst = delen.filter(([n]) => n > 0).map(([n, enkel, meer]) => `${n} ${n === 1 ? enkel : meer}`)
-    const volledig = onderdelen.every(Boolean)
-    return { domeinen: delen[0][0], overig: delen.slice(1).reduce((a, [n]) => a + n, 0), tekst, volledig }
-  }
-  const ONVOLLEDIG = 'De commissies, projecten en samenwerkingen konden niet worden geladen. De kolom Eindverantwoordelijk voor telt daarom alleen de domeinen, en een bestuursfunctie verwijderen kan pas als alles geteld kan worden. Herlaad de pagina om het opnieuw te proberen.'
-  const enLijst = delen => (delen.length < 2 ? delen.join('') : `${delen.slice(0, -1).join(', ')} en ${delen[delen.length - 1]}`)
-
-  async function laadEnRender() {
-    const lijst = mijnLijst
-    if (!lijst) return false
-    const balk = document.querySelector('.beheer-balk')
-    let functies, verwijzers
-    try {
-      [functies, verwijzers] = await Promise.all([laadBestuursfuncties(), laadVerwijzers()])
-    } catch (e) {
-      if (!lijst.isConnected) return false
-      console.error('Bestuursfuncties laden mislukt:', e?.code)
-      balk.hidden = true
-      venster.sluit()
-      document.getElementById('functie-hint').textContent = ''
-      lijst.removeAttribute('role')
-      lijst.removeAttribute('aria-label')
-      lijst.innerHTML = laadfoutHTML('De bestuursfuncties konden niet worden geladen.', 'functie-herlaad', e, 'bestuursfuncties')
-      return false
-    }
-    if (!lijst.isConnected) return false
-    balk.hidden = false
-    const hint = document.getElementById('functie-hint')
-    if (hint) hint.textContent = verwijzers.slice(1).every(Boolean) ? '' : ONVOLLEDIG
-    if (functies.length === 0) {
-      lijst.innerHTML = `<p class="lijst-leeg">Nog geen bestuursfuncties.</p>`
-      return
-    }
-    lijst.setAttribute('role', 'table')
-    lijst.setAttribute('aria-label', 'Bestuursfuncties')
-    lijst.innerHTML = `
-        <div class="beheer-rij beheer-kop functie-rij" role="row">
-          <span role="columnheader">#</span>
-          <span role="columnheader">Bestuursfunctie</span>
-          <span role="columnheader">Eindverantwoordelijk voor</span>
-          <span role="columnheader"><span class="sr-only">Acties</span></span>
-        </div>` + functies.map((f, i) => {
-      const { tekst, volledig } = telling(verwijzers, f.id)
-      return `
-        <div class="structuur-rij beheer-rij functie-rij" role="row" data-id="${esc(f.id)}">
-          <span class="cel-nr" role="cell">${i + 1}</span>
-          <span class="cel-naam" role="cell">${esc(f.naam)}</span>
-          <span class="cel-functie" role="cell">${tekst.length ? tekst.join(', ') : volledig ? 'Niets' : 'Geen domeinen'}</span>
-          <div class="kaart-acties cel-acties" role="cell">
-            <button class="btn-kaart-actie btn-volgorde" type="button" data-actie="omhoog" data-id="${esc(f.id)}" aria-label="Omhoog: ${esc(f.naam)}"${i === 0 ? ' disabled' : ''}>${menuIcoon('pijl-omhoog')}</button>
-            <button class="btn-kaart-actie btn-volgorde" type="button" data-actie="omlaag" data-id="${esc(f.id)}" aria-label="Omlaag: ${esc(f.naam)}"${i === functies.length - 1 ? ' disabled' : ''}>${menuIcoon('pijl-omlaag')}</button>
-            ${actieKnopHTML('bewerk', f.id, 'bewerk', f.naam)}
-            ${actieKnopHTML('verwijder', f.id, 'verwijder', f.naam)}
-          </div>
-        </div>`
-    }).join('')
-  }
-
-  await laadEnRender()
-
-  const lijstEl = mijnLijst
-  if (!lijstEl?.isConnected) return   // intussen naar een andere pagina gegaan (CK-056)
-  const toevoegKnop = document.getElementById('functie-toevoegen-knop')
-  bindHerlaad(lijstEl, 'functie-herlaad', async () => (await laadEnRender()) !== false, () => toevoegKnop)
-  const sectieOk = document.getElementById('functie-ok')
-  const sectieFout = document.getElementById('functie-fout')
-  const terugval = () => toevoegKnop
-  const volgordeStatus = document.getElementById('functie-volgorde')
-  const naamRegel = naam => naamFout(naam, 100)
-
-  toevoegKnop.addEventListener('click', () => {
-    venster.open({
-      titel: 'Bestuursfunctie toevoegen', opslaan: bewaarNieuw, terug: () => toevoegKnop,
-      inhoud: `
-              <div class="form-groep">
-                <label class="form-label" for="functie-naam">Naam</label>
-                <input class="form-input" id="functie-naam" type="text" placeholder="Bijv. Bestuurslid Hockey" autocomplete="off" maxlength="100" aria-describedby="functie-naam-fout">
-                <span class="form-fout" id="functie-naam-fout"></span>
-              </div>
-              ${meldingenHTML(null, 'functie-form-fout')}`,
-    })
-  })
-
-  async function bewaarNieuw(knop) {
-    const naam = document.getElementById('functie-naam').value.trim()
-    if (!valideerVelden([['functie-naam', 'functie-naam-fout', naamRegel(naam)]])) return
-    const uitkomst = await metOpslaan(knop, async () => {
-      const functies = await laadBestuursfuncties()
-      if (functies.some(f => f.naam.toLowerCase() === naam.toLowerCase())) throw { code: 'dubbele-naam' }
-      const hoogste = functies.reduce((m, x) => (typeof x.volgorde === 'number' ? Math.max(m, x.volgorde) : m), 0)
-      await voegBestuursfunctieToe({ naam, volgorde: hoogste + 1 })
-    }, {
-      soort: 'formulier-lijst',
-      fout: document.getElementById('functie-form-fout'),
-      veldFouten: { 'dubbele-naam': ['functie-naam-fout', 'functie-naam'] },
-    })
-    if (uitkomst !== 'ok' || !lijstEl.isConnected) return
-    venster.sluit()
-    await laadEnRender().catch(e => console.error(e))
-    stilFocus(terugval())
-    toonOk(sectieOk, `Bestuursfunctie ${naam} toegevoegd.`)
-  }
-
-  async function bewaarBewerk(knop, id) {
-    const naam = document.getElementById(`fn-${id}`)?.value.trim() || ''
-    if (!valideerVelden([[`fn-${id}`, `fn-fout-${id}`, naamRegel(naam)]])) return
-    const wegMelding = document.createElement('div')
-    const uitkomst = await metOpslaan(knop, async () => {
-      const functies = await laadBestuursfuncties()
-      if (functies.some(x => x.id !== id && x.naam.toLowerCase() === naam.toLowerCase())) throw { code: 'dubbele-naam' }
-      await bewerkBestuursfunctie(id, { naam })
-    }, {
-      soort: 'formulier-lijst',
-      fout: document.getElementById(`fm-fout-${id}`),
-      weg: wegMelding,
-      veldFouten: { 'dubbele-naam': [`fn-fout-${id}`, `fn-${id}`] },
-    })
-    if (uitkomst === 'fout' || !lijstEl.isConnected) return
-    venster.sluit()
-    await laadEnRender().catch(e => console.error(e))
-    if (uitkomst === 'weg') { stilFocus(terugval()); zetNaVenster(sectieFout, wegMelding); return }
-    focusInLijst(lijstEl, 'bewerk', id, terugval())
-    toonOk(sectieOk, `Bestuursfunctie ${naam} opgeslagen.`)
-    meldingInBeeld(sectieOk)
-  }
-
-  lijstEl.addEventListener('click', async e => {
-    const knop = e.target.closest('[data-actie]')
-    if (!knop) return
-    if (lijstEl.getAttribute('aria-busy') === 'true' || knop.getAttribute('aria-disabled') === 'true') return
-    const { actie, id } = knop.dataset
-    const rij = knop.closest('.structuur-rij')
-    if (actie === 'omhoog' || actie === 'omlaag') {
-      let plaats = ''
-      volgordeStatus.textContent = ''
-      const uitkomst = await metOpslaan(knop, async () => {
-        const functies = await laadBestuursfuncties()
-        const i = functies.findIndex(x => x.id === id)
-        const j = actie === 'omhoog' ? i - 1 : i + 1
-        if (i < 0 || j < 0 || j >= functies.length) return
-        ;[functies[i], functies[j]] = [functies[j], functies[i]]
-        await schrijfVolgorde('bestuursfuncties', functies)
-        plaats = `Bestuursfunctie ${functies[j].naam} staat nu op plaats ${j + 1} van ${functies.length}.`
-      }, { soort: 'lijstactie', lijst: lijstEl, bezig: null, fout: sectieFout })
-      await laadEnRender().catch(e => console.error(e))
-      focusInLijst(lijstEl, actie, id, terugval())
-      if (uitkomst === 'ok' && plaats && volgordeStatus.isConnected) volgordeStatus.textContent = plaats
-      else meldingInBeeld(sectieFout)
-    } else if (actie === 'verwijder') {
-      // Masterdata: een functie die nog bij een domein, commissie, project of samenwerking hoort, kan niet weg. Vers tellen.
-      let t
-      try {
-        t = telling(await metTijdslimiet(laadVerwijzers()), id)
-      } catch (fout) {
-        console.error('Telling voor verwijderen mislukt:', fout?.code)
-        toonFout(sectieFout, fout, 'lijstactie')
-        meldingInBeeld(sectieFout)
-        return
-      }
-      if (!lijstEl.isConnected) return
-      if (t.tekst.length) {
-        const rol = t.domeinen && t.overig ? 'eindverantwoordelijke of eerste aanspreekpunt' : t.domeinen ? 'eindverantwoordelijke' : 'eerste aanspreekpunt'
-        sectieFout.textContent = `Deze bestuursfunctie is nog ${rol} van ${enLijst(t.tekst)}. Kies daar eerst een andere bestuursfunctie.`
-        meldingInBeeld(sectieFout)
-        return
-      }
-      if (!t.volledig) {
-        sectieFout.textContent = 'Deze bestuursfunctie kan nu niet worden verwijderd: de commissies, projecten en samenwerkingen konden niet worden geteld. Herlaad de pagina en probeer het opnieuw.'
-        meldingInBeeld(sectieFout)
-        return
-      }
-      const naam = rij?.querySelector('.cel-naam')?.textContent || ''
-      if (!bevestigVerwijderen('Bestuursfunctie', naam)) return
-      const uitkomst = await metOpslaan(knop, () => verwijderBestuursfunctie(id), { soort: 'lijstactie', lijst: lijstEl, fout: sectieFout, bezig: null })
-      await laadEnRender().catch(e => console.error(e))
-      if (uitkomst === 'ok') {
-        stilFocus(terugval())
-        toonOk(sectieOk, `Bestuursfunctie ${naam} verwijderd.`)
-      } else if (uitkomst === 'weg') stilFocus(terugval())
-      else { focusInLijst(lijstEl, 'verwijder', id, terugval()); meldingInBeeld(sectieFout) }
-    } else if (actie === 'bewerk') {
-      const f = (await laadBestuursfuncties()).find(x => x.id === id)
-      if (!f || !lijstEl.isConnected) return
-      venster.open({
-        titel: `Bestuursfunctie bewerken: ${f.naam}`, klasse: 'pijler-bewerk-form',
-        opslaan: k => bewaarBewerk(k, id), terug: () => lijstEl.querySelector(`[data-actie="bewerk"][data-id="${CSS.escape(id)}"]`) || terugval(),
-        inhoud: `
-          <div class="form-groep">
-            <label class="form-label" for="fn-${esc(id)}">Naam</label>
-            <input class="form-input" id="fn-${esc(id)}" type="text" maxlength="100" value="${esc(f.naam)}" placeholder="Bijv. Bestuurslid Hockey" autocomplete="off" aria-describedby="fn-fout-${esc(id)}">
-            <span class="form-fout" id="fn-fout-${esc(id)}"></span>
-          </div>
-          ${meldingenHTML(null, `fm-fout-${id}`)}`,
-      })
-    }
-  })
 }
 
 // Club: overzicht van het clubprofiel (met logo) en een venster om te bewerken (26-11-2026, Paul)

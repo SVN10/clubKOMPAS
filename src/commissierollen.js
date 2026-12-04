@@ -1,11 +1,12 @@
-// Commissierollen en de rollen per commissie (CK-182), modellaag.
-// commissierollen: de lijst met rollen van de club. rolkoppelingen: welke rol een commissie heeft, met eigen adres en volgorde.
+// Rollen van de club (CK-183) en de rollen per commissie (CK-182), modellaag.
+// commissierollen: de lijst met alle rollen van de club; bestuursfunctie: true = ook te kiezen als eindverantwoordelijke of
+// eerste aanspreekpunt (bestuursfunctieId bij domeinen, commissies, projecten en samenwerkingen). rolkoppelingen: welke rol een commissie heeft, met eigen adres en volgorde.
 // Pure functies met db en clubId als parameter, zonder DOM: gedeeld door de app en de regeltests.
 
 import {
   collection, doc, getDoc, getDocsFromServer, addDoc, updateDoc, deleteDoc, deleteField, query, where, getCountFromServer, writeBatch,
 } from 'firebase/firestore'
-import { geldigeOnderdeelnaam, geldigEmail, emailFout, laadOnderdelen, onderdeelVelden, hoogsteVolgorde, sorteerOnderdelen } from './onderdelen.js'
+import { SOORT_ONDERDEEL, geldigeOnderdeelnaam, geldigEmail, emailFout, laadOnderdelen, onderdeelVelden, hoogsteVolgorde, sorteerOnderdelen } from './onderdelen.js'
 
 const ROL_VELDEN = ['naam', 'volgorde']
 const KOPPELING_VELDEN = ['commissieId', 'commissierolId', 'email', 'volgorde']
@@ -19,7 +20,9 @@ const precies = (d, velden) => {
 
 // Spiegel van geldigeCommissierol in firestore.rules
 export function geldigeCommissierol(d) {
-  return !!d && typeof d === 'object' && precies(d, ROL_VELDEN) && geldigeOnderdeelnaam(d.naam) && geldigeVolgorde(d.volgorde)
+  if (!d || typeof d !== 'object') return false
+  const { bestuursfunctie = false, ...rest } = d
+  return precies(rest, ROL_VELDEN) && geldigeOnderdeelnaam(d.naam) && geldigeVolgorde(d.volgorde) && typeof bestuursfunctie === 'boolean'
 }
 
 // Spiegel van geldigeRolkoppeling in firestore.rules (zonder existsAfter op de commissie)
@@ -53,6 +56,24 @@ export function telCommissiesPerRol(koppelingen, commissies) {
     per.get(k.commissierolId).add(k.commissieId)
   }
   return new Map([...per].map(([id, commissieIds]) => [id, commissieIds.size]))
+}
+
+// Waar elke rol gebruikt wordt: Map van rol-id naar { domeinen, commissies, projecten, samenwerkingen, rolBij }.
+// De eerste vier tellen bestuursfunctieId; rolBij telt de commissies die de rol in hun blok Rollen hebben.
+export const FUNCTIE_BRONNEN = ['domeinen', ...Object.keys(SOORT_ONDERDEEL)]
+const ONGEBRUIKT = Object.freeze({ ...Object.fromEntries(FUNCTIE_BRONNEN.map(k => [k, 0])), rolBij: 0 })
+export const gebruikVan = (gebruik, id) => gebruik.get(id) || ONGEBRUIKT
+export const alsBestuursfunctie = g => FUNCTIE_BRONNEN.reduce((n, k) => n + g[k], 0)
+
+export function bepaalRolGebruik({ koppelingen, ...bronnen }) {
+  const per = new Map()
+  const van = id => {
+    if (!per.has(id)) per.set(id, { ...ONGEBRUIKT })
+    return per.get(id)
+  }
+  for (const bron of FUNCTIE_BRONNEN) for (const x of bronnen[bron]) if (x.bestuursfunctieId) van(x.bestuursfunctieId)[bron]++
+  for (const [id, n] of telCommissiesPerRol(koppelingen, bronnen.commissies)) van(id).rolBij = n
+  return per
 }
 
 export const ROL_WEG = 'Deze rol staat niet meer in de lijst. Kies een andere rol, of haal deze regel weg.'
@@ -159,9 +180,9 @@ export async function laadCommissierollen(db, clubId) {
   return sorteerOnderdelen(await metId(rolKolom(db, clubId)))
 }
 
-export async function voegCommissierolToe(db, clubId, naam) {
+export async function voegCommissierolToe(db, clubId, { naam, bestuursfunctie = false }) {
   const volgorde = hoogsteVolgorde(await laadCommissierollen(db, clubId)) + 1
-  return (await addDoc(rolKolom(db, clubId), { naam, volgorde })).id
+  return (await addDoc(rolKolom(db, clubId), { naam, volgorde, bestuursfunctie })).id
 }
 
 // Eerst lezen: op een verdwenen document geven de regels permission-denied, niet not-found
@@ -169,23 +190,36 @@ async function controleerRolBestaat(ref) {
   if (!(await getDoc(ref)).exists()) throw { code: 'not-found' }
 }
 
-export async function hernoemCommissierol(db, clubId, id, naam) {
+// was: de rol bij het openen. Alleen wat daarvan afwijkt wordt geschreven, zodat een wijziging van een ander blijft staan.
+// Uitvinken telt vers: zolang de rol ergens als bestuursfunctie gekozen is, wordt er niets opgeslagen.
+export async function bewerkCommissierol(db, clubId, id, { was, naam, bestuursfunctie }) {
   const ref = rolRef(db, clubId, id)
   await controleerRolBestaat(ref)
-  await updateDoc(ref, { naam })
+  const data = {}
+  if (naam !== was.naam) data.naam = naam
+  if (bestuursfunctie !== (was.bestuursfunctie === true)) data.bestuursfunctie = bestuursfunctie
+  if (data.bestuursfunctie === false) {
+    const gebruik = gebruikVan(await telRolGebruik(db, clubId), id)
+    if (alsBestuursfunctie(gebruik)) throw { code: 'bestuursfunctie-in-gebruik', gebruik }
+  }
+  if (Object.keys(data).length) await updateDoc(ref, data)
 }
 
-// Aantal commissies per rol, vers van de server
+// Vers van de server; mislukt één lijst, dan mislukt de telling
 export async function telRolGebruik(db, clubId) {
-  return telCommissiesPerRol(...await Promise.all([laadRolkoppelingen(db, clubId), metId(collection(db, 'clubs', clubId, 'commissies'))]))
+  const lees = naam => metId(collection(db, 'clubs', clubId, naam))
+  const [koppelingen, ...lijsten] = await Promise.all([
+    laadRolkoppelingen(db, clubId), ...FUNCTIE_BRONNEN.map(bron => lees(bron === 'domeinen' ? 'structuurelementen' : bron)),
+  ])
+  return bepaalRolGebruik({ koppelingen, ...Object.fromEntries(FUNCTIE_BRONNEN.map((bron, i) => [bron, lijsten[i]])) })
 }
 
 // Telt vlak voor het verwijderen: een ander kan de rol kiezen zolang de bevestigingsvraag openstaat
 export async function verwijderCommissierol(db, clubId, id) {
   const ref = rolRef(db, clubId, id)
   await controleerRolBestaat(ref)
-  const aantal = (await telRolGebruik(db, clubId)).get(id) || 0
-  if (aantal) throw { code: 'commissierol-in-gebruik', aantal }
+  const gebruik = gebruikVan(await telRolGebruik(db, clubId), id)
+  if (alsBestuursfunctie(gebruik) || gebruik.rolBij) throw { code: 'commissierol-in-gebruik', gebruik }
   await deleteDoc(ref)
 }
 

@@ -20,8 +20,9 @@ import {
 import {
   ROL_WEG, geldigeCommissierol, geldigeRolkoppeling, sorteerKoppelingen, koppelingenPerCommissie, telCommissiesPerRol, rolRegelFouten,
   koppelingWijzigingen, heeftKoppelingWijzigingen, bepaalKoppelingEindstand, koppelingWijzigingTekst,
-  laadCommissierollen, voegCommissierolToe, hernoemCommissierol, verwijderCommissierol, laadRolkoppelingen, laadRollenVanCommissie,
+  laadCommissierollen, voegCommissierolToe, bewerkCommissierol, verwijderCommissierol, laadRolkoppelingen, laadRollenVanCommissie,
   telRollenVanCommissie, bewaarCommissie, verwijderCommissie, telRolGebruik, ruimRollenNa,
+  bepaalRolGebruik, gebruikVan, alsBestuursfunctie,
 } from '../src/commissierollen.js'
 import { HCA_ONDERDELEN, maakOnderdelenPlan } from '../scripts/lib/onderdelen-hca.mjs'
 import {
@@ -33,6 +34,7 @@ import {
   uitvoeringRegelFouten, uitvoeringWijzigingen, controleerUitvoeringEindstand, uitvoeringWijzigingTekst, bewaarActiviteit,
 } from '../src/activiteiten.js'
 import { planOmzetting, BLOKKEREND } from '../scripts/lib/uitvoeringen-omzetten.mjs'
+import { planRollen, voerRollenUit } from '../scripts/lib/rollen-omzetten.mjs'
 import { planOpruimen } from '../scripts/lib/omschrijvingen-opruimen.mjs'
 
 const CLUB = 'club1'
@@ -2426,13 +2428,13 @@ describe('CK-182 regels', () => {
   })
 
   test('commissierol via de app-functies: onderaan toevoegen, hernoemen, verplaatsen, verwijderen', async () => {
-    const id = await assertSucceeds(voegCommissierolToe(db, CLUB, 'Penningmeester'))
-    assert.deepEqual(await lees('commissierollen', id), { naam: 'Penningmeester', volgorde: 4 })
-    await assertSucceeds(hernoemCommissierol(db, CLUB, id, 'Kashouder'))
+    const id = await assertSucceeds(voegCommissierolToe(db, CLUB, { naam: 'Penningmeester' }))
+    assert.deepEqual(await lees('commissierollen', id), { naam: 'Penningmeester', volgorde: 4, bestuursfunctie: false })
+    await assertSucceeds(bewerkCommissierol(db, CLUB, id, { was: { naam: 'Penningmeester' }, naam: 'Kashouder', bestuursfunctie: false }))
     await assertSucceeds(updateDoc(ref(db, 'commissierollen', id), { volgorde: 1 }))
     assert.equal((await laadCommissierollen(db, CLUB)).length, 4)
     await assertSucceeds(verwijderCommissierol(db, CLUB, id))
-    assert.equal((await fout(hernoemCommissierol(db, CLUB, id, 'Weg'))).code, 'not-found')
+    assert.equal((await fout(bewerkCommissierol(db, CLUB, id, { was: { naam: 'Kashouder' }, naam: 'Weg', bestuursfunctie: false }))).code, 'not-found')
     assert.equal((await fout(verwijderCommissierol(db, CLUB, id))).code, 'not-found')
   })
 
@@ -2640,12 +2642,144 @@ describe('CK-182 bewaarCommissie en verwijderCommissie', () => {
   })
 
   test('commissierol verwijderen telt vers: in gebruik blijft staan, een wees telt niet', async () => {
-    assert.equal((await telRolGebruik(db, CLUB)).get('r1'), 1)
+    assert.equal((await telRolGebruik(db, CLUB)).get('r1').rolBij, 1)
     const e = await fout(verwijderCommissierol(db, CLUB, 'r1'))
-    assert.deepEqual([e.code, e.aantal], ['commissierol-in-gebruik', 1])
+    assert.deepEqual([e.code, e.gebruik.rolBij], ['commissierol-in-gebruik', 1])
     assert.ok(await lees('commissierollen', 'r1'))
     await admin(x => deleteDoc(ref(x, 'commissies', 'c1')))
     await assertSucceeds(verwijderCommissierol(db, CLUB, 'r1'))
     assert.equal(await lees('commissierollen', 'r1'), null)
+  })
+})
+
+describe('CK-183 rollen met het vinkje bestuursfunctie', () => {
+  const ref = (fs, ...delen) => doc(fs, ...pad(...delen))
+  const zet = (col, id, data) => admin(x => setDoc(ref(x, col, id), data))
+
+  test('regels: bestuursfunctie mag ontbreken en is anders waar of onwaar', async () => {
+    for (const extra of [{}, { bestuursfunctie: true }, { bestuursfunctie: false }]) {
+      assert.ok(geldigeCommissierol({ naam: 'Lid', volgorde: 1, ...extra }))
+      await assertSucceeds(setDoc(ref(db, 'commissierollen', 'x'), { naam: 'Lid', volgorde: 1, ...extra }))
+    }
+    for (const bestuursfunctie of ['true', 1, null, []]) {
+      assert.ok(!geldigeCommissierol({ naam: 'Lid', volgorde: 1, bestuursfunctie }))
+      await assertFails(setDoc(ref(db, 'commissierollen', 'x'), { naam: 'Lid', volgorde: 1, bestuursfunctie }))
+    }
+  })
+
+  test('bepaalRolGebruik telt per bron; een koppeling zonder commissie telt niet', () => {
+    const g = bepaalRolGebruik({
+      domeinen: [{ id: 'd', bestuursfunctieId: 'a' }, { id: 'e', bestuursfunctieId: 'a' }, { id: 'f' }],
+      commissies: [{ id: 'c1', bestuursfunctieId: 'a' }], projecten: [{ id: 'p', bestuursfunctieId: 'b' }], samenwerkingen: [{ id: 's', bestuursfunctieId: '' }],
+      koppelingen: [{ commissieId: 'c1', commissierolId: 'a' }, { commissieId: 'weg', commissierolId: 'b' }],
+    })
+    assert.deepEqual(g.get('a'), { domeinen: 2, commissies: 1, projecten: 0, samenwerkingen: 0, rolBij: 1 })
+    assert.equal(alsBestuursfunctie(g.get('a')), 3)
+    assert.deepEqual([g.get('b').projecten, g.get('b').rolBij], [1, 0])
+    assert.equal(alsBestuursfunctie(gebruikVan(g, 'onbekend')), 0)
+  })
+
+  test('verwijderen en uitvinken: geblokkeerd bij elke bron van bestuursfunctieId, hernoemen mag', async () => {
+    const was = { naam: 'Voorzitter', bestuursfunctie: true }
+    for (const [bron, col, data] of [
+      ['domeinen', 'structuurelementen', { type: 'domein', naam: 'Bestuur', volgorde: 1 }], ['commissies', 'commissies', COMMISSIE],
+      ['projecten', 'projecten', PROJECT], ['samenwerkingen', 'samenwerkingen', SAMENWERKING],
+    ]) {
+      await zet('commissierollen', 'vz', { ...was, volgorde: 1 })
+      await zet(col, 'x', { ...data, bestuursfunctieId: 'vz' })
+      for (const actie of [() => verwijderCommissierol(db, CLUB, 'vz'), () => bewerkCommissierol(db, CLUB, 'vz', { was, naam: 'Preses', bestuursfunctie: false })]) {
+        assert.equal((await fout(actie())).gebruik[bron], 1, bron)
+        assert.deepEqual(await lees('commissierollen', 'vz'), { ...was, volgorde: 1 })
+      }
+      await assertSucceeds(bewerkCommissierol(db, CLUB, 'vz', { was, naam: 'Preses', bestuursfunctie: true }))
+      assert.equal((await lees('commissierollen', 'vz')).naam, 'Preses')
+      await admin(x => deleteDoc(ref(x, col, 'x')))
+      await assertSucceeds(bewerkCommissierol(db, CLUB, 'vz', { was: { ...was, naam: 'Preses' }, naam: 'Preses', bestuursfunctie: false }))
+      assert.equal((await lees('commissierollen', 'vz')).bestuursfunctie, false)
+    }
+  })
+
+  test('uitvinken mag als de rol alleen bij een commissie hoort; een wijziging van een ander blijft staan', async () => {
+    const was = { naam: 'Voorzitter', bestuursfunctie: true }
+    await zet('commissies', 'c1', { ...COMMISSIE, bestuursfunctieId: '' })
+    await zet('rolkoppelingen', 'k', { commissieId: 'c1', commissierolId: 'vz', email: '', volgorde: 1 })
+    await zet('commissierollen', 'vz', { naam: 'Intussen hernoemd', bestuursfunctie: true, volgorde: 3 })
+    await assertSucceeds(bewerkCommissierol(db, CLUB, 'vz', { was, naam: 'Voorzitter', bestuursfunctie: false }))
+    assert.deepEqual(await lees('commissierollen', 'vz'), { naam: 'Intussen hernoemd', bestuursfunctie: false, volgorde: 3 })
+  })
+})
+
+describe('CK-183 omzetten van bestuursfuncties', () => {
+  const ref = (fs, ...delen) => doc(fs, ...pad(...delen))
+  const COLS = ['bestuursfuncties', 'commissierollen', 'rolkoppelingen', 'commissies']
+  const stand = async () => admin(async a => Object.fromEntries(await Promise.all(COLS.map(async c => [c, (await getDocs(collection(a, ...pad(c)))).docs.map(d => ({ id: d.id, ...d.data() }))]))))
+  const plan = async () => { const s = await stand(); return planRollen({ functies: s.bestuursfuncties, rollen: s.commissierollen, koppelingen: s.rolkoppelingen, commissies: s.commissies }) }
+  const rollen = async () => (await laadCommissierollen(db, CLUB)).map(r => [r.id, r.naam, r.bestuursfunctie === true])
+  const klaar = { fouten: [], nieuw: [], volgorde: [], samenvoegen: [] }
+
+  beforeEach(async () => {   // vz (Voorzitter) staat al in bestuursfuncties
+    await admin(async x => {
+      await setDoc(ref(x, 'bestuursfuncties', 'pm'), { naam: 'Penningmeester ', volgorde: 2 })
+      await setDoc(ref(x, 'commissierollen', 'r1'), { naam: 'Inkoop', volgorde: 1 })
+      await setDoc(ref(x, 'commissierollen', 'r2'), { naam: 'voorzitter', volgorde: 2 })
+      for (let i = 0; i < 25; i++) {
+        await setDoc(ref(x, 'commissies', `c${i}`), { ...COMMISSIE, naam: `Commissie ${i}`, bestuursfunctieId: 'vz' })
+        await setDoc(ref(x, 'rolkoppelingen', `k${i}`), { commissieId: `c${i}`, commissierolId: 'r2', email: `vz${i}@voorbeeld.nl`, volgorde: 2 })
+      }
+      await setDoc(ref(x, 'rolkoppelingen', 'inkoop'), { commissieId: 'c0', commissierolId: 'r1', email: '', volgorde: 1 })
+      await setDoc(ref(x, 'rolkoppelingen', 'wees'), { commissieId: 'weg', commissierolId: 'r2', email: '', volgorde: 1 })
+    })
+  })
+
+  test('zelfde id, bestuursfuncties bovenaan, dubbele naam samengevoegd in 25 commissies, adressen en volgorde blijven', async () => {
+    const voor = await stand()
+    assert.deepEqual(await voerRollenUit(db, CLUB, await plan()), { gebleven: [] })
+    assert.deepEqual(await rollen(), [['vz', 'Voorzitter', true], ['pm', 'Penningmeester', true], ['r1', 'Inkoop', false]])
+    const na = await stand()
+    assert.deepEqual(na.bestuursfuncties, voor.bestuursfuncties)
+    assert.deepEqual(na.commissies, voor.commissies)
+    assert.deepEqual(na.rolkoppelingen, voor.rolkoppelingen.filter(k => k.id !== 'wees').map(k => (k.commissierolId === 'r2' ? { ...k, commissierolId: 'vz' } : k)))
+    const g = gebruikVan(await telRolGebruik(db, CLUB), 'vz')
+    assert.deepEqual([g.commissies, g.rolBij], [25, 25])
+  })
+
+  test('tweede keer: niets te doen, en een latere naam, volgorde of vinkje blijft staan', async () => {
+    await voerRollenUit(db, CLUB, await plan())
+    assert.deepEqual(await plan(), klaar)
+    await admin(x => setDoc(ref(x, 'commissierollen', 'pm'), { naam: 'Kashouder', volgorde: 9, bestuursfunctie: false }))
+    assert.deepEqual(await plan(), klaar)
+  })
+
+  test('halverwege gestopt: opnieuw draaien maakt het af', async () => {
+    const p = await plan()
+    await voerRollenUit(db, CLUB, { ...p, samenvoegen: [] })
+    await voerRollenUit(db, CLUB, { nieuw: [], volgorde: [], samenvoegen: [{ ...p.samenvoegen[0], koppelingen: p.samenvoegen[0].koppelingen.slice(0, 5), wezen: [] }] })
+    assert.ok(await lees('commissierollen', 'r2'))   // nog in gebruik: blijft staan
+    assert.deepEqual(await voerRollenUit(db, CLUB, await plan()), { gebleven: [] })
+    assert.deepEqual((await rollen()).map(r => r[0]), ['vz', 'pm', 'r1'])
+    assert.ok((await stand()).rolkoppelingen.every(k => k.commissierolId !== 'r2'))
+  })
+
+  test('iemand kiest de dubbele rol tijdens het omzetten: die rol blijft staan en wordt gemeld', async () => {
+    const p = await plan()
+    await admin(async x => {
+      await setDoc(ref(x, 'commissies', 'nieuw'), COMMISSIE)
+      await setDoc(ref(x, 'rolkoppelingen', 'nieuw'), { commissieId: 'nieuw', commissierolId: 'r2', email: '', volgorde: 1 })
+    })
+    assert.deepEqual(await voerRollenUit(db, CLUB, p), { gebleven: ['Voorzitter'] })
+    assert.ok(await lees('commissierollen', 'r2'))
+    assert.deepEqual(await voerRollenUit(db, CLUB, await plan()), { gebleven: [] })
+  })
+
+  test('fouten vooraf: ongeldige naam, dubbele bestuursfunctie, dezelfde rol twee keer bij een commissie', () => {
+    const basis = { functies: [], rollen: [], koppelingen: [], commissies: [] }
+    const vz = { id: 'vz', naam: 'Voorzitter', volgorde: 1 }
+    assert.match(planRollen({ ...basis, functies: [{ id: 'a', naam: 'PR_media', volgorde: 1 }] }).fouten[0], /voldoet niet/)
+    assert.match(planRollen({ ...basis, functies: [{ id: 'a', volgorde: 1 }] }).fouten[0], /voldoet niet/)
+    assert.match(planRollen({ ...basis, functies: [vz, { ...vz, id: 'b', naam: ' voorzitter' }] }).fouten[0], /twee keer/)
+    assert.match(planRollen({
+      functies: [vz], rollen: [vz, { id: 'r', naam: 'voorzitter', volgorde: 2 }], commissies: [{ id: 'c', naam: 'Kas' }],
+      koppelingen: [{ id: '1', commissieId: 'c', commissierolId: 'vz' }, { id: '2', commissieId: 'c', commissierolId: 'r' }],
+    }).fouten[0], /Commissie "Kas" heeft de rol "voorzitter" twee keer/)
   })
 })

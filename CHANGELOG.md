@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.21.0] – 2026-12-04
+
+### Gewijzigd (CK-183: één lijst Rollen)
+- Beheer → Rollen vervangt Bestuursfuncties en Commissierollen. Met het vinkje "Is ook een bestuursfunctie" staat een rol in de keuzelijsten bij domeinen, commissies, projecten en samenwerkingen.
+- Een rol kan niet weg zolang hij gebruikt wordt; het vinkje kan niet uit zolang de rol ergens als bestuursfunctie gekozen is.
+- Vensters op de telefoon: de velden staan bovenaan in plaats van uitgerekt over het scherm.
+- Uitrol: eerst de Firestore-regels, dan `npm run rollen:omzetten`, dan de app. 238 regeltests.
+
 ## [0.20.1] – 2026-12-04
 
 ### Gewijzigd (CK-182)

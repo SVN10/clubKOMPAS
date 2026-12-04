@@ -229,11 +229,13 @@ service cloud.firestore {
         && geldigeBasis(d)
         && (!('email' in d) || geldigEmail(d.email));
     }
+    // Alle rollen van de club (CK-183). bestuursfunctie ontbreekt of false: de rol is geen bestuursfunctie.
     function geldigeCommissierol(d) {
-      return d.keys().hasOnly(['naam', 'volgorde'])
+      return d.keys().hasOnly(['naam', 'volgorde', 'bestuursfunctie'])
         && d.keys().hasAll(['naam', 'volgorde'])
         && geldigeOnderdeelnaam(d.naam)
-        && d.volgorde is int && d.volgorde >= 1 && d.volgorde <= 100000;
+        && d.volgorde is int && d.volgorde >= 1 && d.volgorde <= 100000
+        && (!('bestuursfunctie' in d) || d.bestuursfunctie is bool);
     }
     // existsAfter: een nieuwe commissie en haar koppelingen gaan samen in één batch. Van commissierolId alleen de
     // vorm: het bestaan controleren kost per rol een documentlezing (max. 20 per batch). De app controleert het vers.
@@ -333,7 +335,8 @@ service cloud.firestore {
           && geldigProfiel(request.resource.data);
       }
 
-      // Bestuursfuncties (masterdata): eindverantwoordelijken voor de domeinen
+      // Bestuursfuncties: de oude lijst, sinds CK-183 vervangen door commissierollen met bestuursfunctie == true.
+      // Blijft voorlopig staan als vangnet; npm run rollen:omzetten leest haar.
       match /bestuursfuncties/{id} {
         allow read: if isLid(clubId);
         allow delete: if isBeheerder(clubId);
@@ -405,7 +408,7 @@ service cloud.firestore {
         allow create, update: if isBeheerder(clubId) && geldigeCommissie(request.resource.data);
       }
 
-      // Commissierollen (CK-182): de lijst met rollen van de club. Geeft geen rechten in de app.
+      // Commissierollen (CK-182, CK-183): de lijst met alle rollen van de club, ook de bestuursfuncties. Geeft geen rechten in de app.
       match /commissierollen/{id} {
         allow read: if isLid(clubId);
         allow delete: if isBeheerder(clubId);

@@ -7,7 +7,7 @@
 import { initializeApp } from 'firebase/app'
 import { getAuth, signInWithEmailAndPassword } from 'firebase/auth'
 import { getFirestore, collection, addDoc, getDocs, getDoc, doc, updateDoc, deleteField } from 'firebase/firestore'
-import { startScript, vraag, inloggen, zoekClubId, geweigerd, gelukt, veilig } from './lib/omgeving.mjs'
+import { startScript, vraag, inloggen, zoekClubId, geweigerd, gelukt, veilig } from '../lib/omgeving.mjs'
 
 const FUNCTIES = ['Voorzitter', 'Secretaris', 'Penningmeester', 'Bestuurslid Hockey', 'Bestuurslid Accommodatie', 'Bestuurslid Hospitality']
 

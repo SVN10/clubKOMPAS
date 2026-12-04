@@ -109,7 +109,7 @@ Dit moet vóór stap 7, anders weigert Firestore het seed-script.
 node scripts/seed-testclub.mjs --droog   # laat zien wat er komt, schrijft niets
 node scripts/seed-testclub.mjs           # log in met de testgebruiker, typ "ja"
 ```
-Je ziet in de testconsole het clubprofiel, 6 bestuursfuncties en 15 domeinen. Opnieuw draaien maakt geen dubbelen ("0 toegevoegd, 21 bijgewerkt").
+Je ziet in de testconsole het clubprofiel, 6 rollen met het vinkje bestuursfunctie en 15 domeinen. Opnieuw draaien maakt geen dubbelen ("0 toegevoegd, 21 bijgewerkt").
 
 **8. Lokale app controleren.** `npm run dev` → localhost:5173 → petrol balk "Ontwikkelomgeving · op deze computer · project svn10-clubkompas-test" bovenaan → inloggen met de testgebruiker → Home toont "Testclub clubKOMPAS" met 15 domeinen, footer "Ontwikkel · Versie …".
 
@@ -217,7 +217,7 @@ De beveiligingsregels staan in `firestore.rules` in de root van deze repo. De re
 
 Terugval als de CLI niet werkt: plak de volledige inhoud van `firestore.rules` in de console (Firestore → Regels → Publiceren), eerst in test, dan in productie.
 
-De regels staan per collectie expliciet toe (`instellingen`, `bestuursfuncties`, `structuurelementen`, `vermogens`, `vermogensnamen`). Elke nieuwe collectie moet bewust aan `firestore.rules` worden toegevoegd; zonder regel is ze dicht.
+De regels staan per collectie expliciet toe (zoals `instellingen`, `structuurelementen`, `vermogens` en `commissierollen`, de lijst met alle rollen; `bestuursfuncties` is de oude lijst van vóór CK-183). Elke nieuwe collectie moet bewust aan `firestore.rules` worden toegevoegd; zonder regel is ze dicht.
 
 Vermogens (CK-020): een naam is uniek per club via een naamdocument `vermogensnamen/{sleutel}`, en elk domein houdt een teller `aantalVermogens` bij. Alles loopt via transacties (`src/vermogens.js`); de regels weigeren een vermogen zonder naamdocument of tellerstap, een tweede vermogen met dezelfde naam, en het verwijderen of overkoepelend maken van een domein met vermogens. `npm run test:regels` toetst dat in de emulator (`tests/regels.test.mjs`) vóór je publiceert.
 
