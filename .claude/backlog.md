@@ -795,7 +795,7 @@ Per verschil gekozen welke versie leidend is (Paul, 29-11-2026).
 ## Nieuwe wensen (december 2026)
 
 ### CK-182 — Rollen en e-mailadressen bij commissies (Platform-laag P0, masterdata)
-**Status:** uitgewerkt, besluiten genomen (4 december 2026) · **gebouwd en gecontroleerd, v0.20.1 op tst; wacht op test door Paul** (testlijst: `.claude/reports/CK-182-eindoordeel.md`) · route groot, ingekort (twee nieuwe collecties, nieuwe regels, e-mailadressen) · spec en besluiten: `.claude/specs/CK-182-commissierollen.md` · docs: `.claude/docs/CK-182.md`
+**Status:** uitgewerkt, besluiten genomen (4 december 2026) · **live in v0.20.2 (4 december 2026), regels in test en productie** (testlijst: `.claude/reports/CK-182-eindoordeel.md`) · route groot, ingekort (twee nieuwe collecties, nieuwe regels, e-mailadressen) · spec en besluiten: `.claude/specs/CK-182-commissierollen.md` · docs: `.claude/docs/CK-182.md`
 
 *Als beheerder wil ik bij een commissie een primair e-mailadres en rollen uit een eigen clublijst vastleggen, met eventueel een eigen adres per rol, zodat duidelijk is welke taken er zijn en hoe je ze bereikt. Het werkt zoals uitvoeringen bij activiteiten: een blok in het formulier en één keer Opslaan.*
 
