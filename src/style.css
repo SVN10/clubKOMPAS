@@ -146,7 +146,7 @@ body {
 .sectie-kop {
   background: var(--card);
   color: var(--petrol);
-  border-bottom: 3px solid var(--petrol);
+  border-bottom: 2px solid var(--petrol);
   margin: 0 20px;
   padding: 8px 14px;
   display: flex;
@@ -487,7 +487,8 @@ footer {
   display: grid;
   align-items: center;
   gap: 30px;
-  padding: 8px 12px;
+  padding: 6px 12px;
+  box-sizing: border-box; min-height: 46px; align-content: center;   /* elke rij 46px, lijn meegerekend (Paul, 5-12-2026) */
   /* CK-046: rijen als witte kaart op het grijze vlak, zoals in het prototype */
   /* CK-188: geen buitenrand; alleen de lijnen tussen de rijen. Het lichtgroen eromheen doet het werk van de rand. */
   background: var(--card);
@@ -514,7 +515,7 @@ footer {
   text-transform: uppercase;
   color: var(--muted);
 }
-.beheer-kop + .structuur-rij.beheer-rij { border-top: 1px solid var(--border); padding-top: 7px; }   /* 1px rand erbij: 7px houdt de rij op 49px */
+.beheer-kop + .structuur-rij.beheer-rij { border-top: 1px solid var(--border); }
 .beheer-kop > span:first-child, .cel-nr { text-align: right; }
 .cel-nr { font-size: var(--fs-toelichting); color: var(--muted); }
 .cel-picto { display: flex; align-items: center; }
@@ -525,7 +526,7 @@ footer {
 
 /* Keuzelijsten even hoog als tekstvelden */
 input.form-input, select.form-input {
-  height: 38px;
+  height: 46px;   /* even hoog als een tabelrij (Paul, 5-12-2026; was 38px) */
   box-sizing: border-box;
   line-height: 1.2;
 }
@@ -565,7 +566,7 @@ select.form-input {
 }
 
 /* Kopbalken alleen met de titel links (geen toelichting rechts) */
-.sectie-kop { min-height: 40px; }
+.sectie-kop { box-sizing: border-box; min-height: 50px; align-items: center; }   /* 50px, onderlijn meegerekend (Paul, 5-12-2026) */
 
 /* Knoppen overal even hoog: vaste regelhoogte */
 .btn { line-height: 1.2; display: inline-flex; align-items: center; justify-content: center; }
@@ -925,13 +926,15 @@ a.btn { text-decoration: none; }
 /* Alle tekst in een tabelrij even groot (26-11-2026): naam, nummer, labels, pillen en links. Eén regel, dus makkelijk te wijzigen. */
 .structuur-rij.beheer-rij { font-size: var(--fs-toelichting); }
 /* Eén rijhoogte in alle tabellen (26-11-2026): kop, rij en plusregel 49px = 8 + 32 (knop of veld) + 8 + 1px rand */
-.beheer-rij.beheer-kop, .uv-kop { box-sizing: border-box; min-height: 49px; align-content: center; }
+.beheer-rij.beheer-kop { box-sizing: border-box; min-height: 46px; align-content: center; }
+.uv-kop { box-sizing: border-box; min-height: 49px; align-content: center; }
 .uv-regel .form-input, .uv-regel .eigen-datum-knop { height: 32px; }
+.uv-regel .eigen-datum-knop { width: 32px; }   /* vierkant, ook nu het knopje elders 46px is */
 .uv-regel .form-input { padding-top: 4px; padding-bottom: 4px; font-size: var(--fs-toelichting); }
 .uv-veld .form-fout:empty { display: none; }   /* geen lege ruimte onder het veld; een foutmelding maakt de rij wel hoger */
 /* Toevoegregel onder een beheertabel (26-11-2026): een plusknop rechts, op de plek van de prullenbak.
    Sluit aan op de tabel erboven; zonder tabel (lege lijst) krijgt de regel een eigen bovenrand. */
-.toevoeg-regel { display: flex; justify-content: flex-end; padding: 8px 12px; background: var(--card); border-top: 1px solid var(--border); }   /* CK-188: geen buitenrand */
+.toevoeg-regel { display: flex; justify-content: flex-end; align-items: center; box-sizing: border-box; min-height: 46px; padding: 6px 12px; background: var(--card); border-top: 1px solid var(--border); }   /* CK-188: geen buitenrand */
 .sectie-lijf > :is([role="table"], :has(> [role="table"])) + .toevoeg-regel { margin-top: -16px; }   /* tegen de tabel aan: de sectie zet 16px tussen blokken */
 .beheer-balk[hidden] ~ .toevoeg-regel { display: none; }   /* laden of laadfout: geen toevoegen */
 .beheer-balk:not(:has(*)) { display: none; }               /* Rollen: de balk is leeg sinds de plusregel */
@@ -1182,7 +1185,7 @@ a.btn { text-decoration: none; }
 @media (max-width: 700px) {
   .beheer-balk { flex-direction: column; align-items: stretch; }
   .filter-keuze { flex-direction: column; align-items: stretch; gap: 4px; }
-  .filter-keuze select { min-width: 0; width: 100%; height: 44px; }
+  .filter-keuze select { min-width: 0; width: 100%; height: 46px; }
   .cel-acties .btn-volgorde, .cel-acties .btn-icoon { width: 44px; height: 44px; }
   .cel-acties .btn-icoon.gevaar { margin-left: auto; }
   .uv-regel .btn-icoon, .toevoeg-regel .btn-icoon, .uv-toevoeg-regel .btn-icoon { width: 44px; height: 44px; }
@@ -1238,7 +1241,7 @@ a.btn { text-decoration: none; }
 .filter-keuze .eigen-keuze { min-width: 220px; }
 .eigen-knop {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  width: 100%; height: 38px; box-sizing: border-box; text-align: left; cursor: pointer; font: inherit; color: var(--text);
+  width: 100%; height: 46px; box-sizing: border-box; text-align: left; cursor: pointer; font: inherit; color: var(--text);
 }
 .eigen-knop:disabled { cursor: default; opacity: .6; }
 .eigen-tekst { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1272,7 +1275,7 @@ a.btn { text-decoration: none; }
 .eigen-datum:is(:hover, :focus-within) > :is(.eigen-datum-tekst, .eigen-datum-knop) { border-color: var(--border); outline: none; }
 .eigen-datum:has(.eigen-datum-tekst.fout) > :is(.eigen-datum-tekst, .eigen-datum-knop) { border-color: var(--fout); }
 .eigen-datum-knop {
-  flex: none; width: 38px; display: inline-flex; align-items: center; justify-content: center;
+  flex: none; width: 46px; display: inline-flex; align-items: center; justify-content: center;
   background-color: var(--vlak-invoer); border: 1.5px solid transparent; color: var(--petrol); cursor: pointer; padding: 0;
 }
 .eigen-datum-knop svg, .eigen-kal-nav svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -1301,7 +1304,7 @@ a.btn { text-decoration: none; }
 .eigen-kal-actie { font: inherit; font-size: var(--fs-label); font-weight: 400; color: var(--petrol); background: transparent; border: 0; cursor: pointer; padding: 6px 4px; text-decoration: underline; text-underline-offset: 2px; }
 @media (max-width: 700px) {
   .filter-keuze .eigen-keuze { min-width: 0; width: 100%; }
-  .filter-keuze .eigen-knop { height: 44px; }
+  .filter-keuze .eigen-knop { height: 46px; }
   .eigen-kalender { width: min(288px, calc(100vw - 32px)); }
 }
 
@@ -1463,37 +1466,38 @@ a.btn { text-decoration: none; }
 .org-knop[aria-pressed="true"] { background: var(--petrol-vlak); border-color: var(--petrol-vlak); color: var(--on-petrol); }
 .org-knop:focus-visible, .org-commissie summary:focus-visible { outline: 2px solid var(--orange); outline-offset: 1px; }
 .org-boom { container-type: inline-size; }
-/* Kopjes in de boom: wit kaartje met dunne rand, zoals de domeinen op de plaat. De petrol balk met oranje
-   streep is voor een sectie, niet voor herhaalde elementen (Paul, 5-12-2026) */
+/* Opbouw als een sectie op Beheer → Domeinen (CK-188): wit kopje met petrol onderlijn, wat groen ertussen en de inhoud
+   op wit zonder buitenrand, met dunne lijntjes tussen de regels (Paul, 5-12-2026) */
 .org-top {
-  max-width: 380px; margin: 0 auto; background: var(--card); color: var(--petrol); border: 1px solid var(--border);
+  max-width: 380px; margin: 0 auto; background: var(--card); color: var(--petrol); border: 0; border-bottom: 2px solid var(--petrol);
   padding: 8px 14px; font-size: var(--fs-bloknaam); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;
 }
 .org-top span { font-style: italic; }
 .org-lijn { width: 2px; height: 20px; background: var(--petrol); margin: 0 auto; }
 .org-bestuur {
-  max-width: 380px; margin: 0 auto; text-align: center; color: var(--petrol); border: 1px solid var(--border);
+  max-width: 380px; margin: 0 auto; text-align: center; color: var(--petrol); border: 0; border-bottom: 2px solid var(--petrol);
   background: var(--card); padding: 6px; font-size: var(--fs-bloknaam); letter-spacing: .06em; text-transform: uppercase;
 }
 .org-kolommen {
   display: grid; grid-template-columns: repeat(var(--kolommen, 6), minmax(0, 1fr)); gap: 8px;   /* alle bestuursfuncties naast elkaar (Paul) */
   border-top: 2px solid var(--petrol); padding-top: 12px; align-items: start;
 }
+.org-kolom { background: var(--surface); padding-top: 8px; }
 .org-kolom-kop {
-  background: var(--card); color: var(--petrol); border: 1px solid var(--border); margin: 8px 8px 0; padding: 8px 10px;
+  background: var(--card); color: var(--petrol); border-bottom: 2px solid var(--petrol); margin: 0 8px; padding: 8px 10px;
   font-size: var(--fs-bloknaam); line-height: 20px; font-weight: 400; display: flex; flex-direction: column; gap: 2px;
 }
-.org-kolom { background: var(--surface); }
-.org-kolom.zonder .org-kolom-kop { color: var(--muted); }
+.org-kolom.zonder .org-kolom-kop { color: var(--muted); border-bottom-color: var(--muted); }
 .org-kolom-lijf { padding: 8px; display: flex; flex-direction: column; gap: 8px; }
-/* De inhoud van een kolom op een wit vlak in het lichte lijf, zoals een tabel op Beheer → Club (Paul, 5-12-2026) */
-.org-vlak { background: var(--card); border: 1px solid var(--border); padding: 8px; display: flex; flex-direction: column; gap: 8px; }
-.org-domeinen, .org-commissies, .org-rollen { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.org-vlak { background: var(--card); display: flex; flex-direction: column; }
+.org-domeinen, .org-commissies, .org-rollen { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+/* Lijntje boven elke regel, behalve de allereerste in het vlak */
+.org-domein, .org-commissie { border-top: 1px solid var(--border); }
+.org-vlak > :first-child > li:first-child { border-top: 0; }
 .org-domein {
-  display: flex; align-items: center; gap: 8px; color: var(--petrol); text-transform: uppercase;
-  font-size: var(--fs-lopend); line-height: 19px; padding: 4px 2px; overflow-wrap: break-word; hyphens: auto; letter-spacing: .03em;
+  display: flex; align-items: center; gap: 8px; color: var(--petrol); text-transform: uppercase; min-height: 44px;
+  font-size: var(--fs-lopend); line-height: 19px; padding: 6px 10px; overflow-wrap: break-word; hyphens: auto; letter-spacing: .03em;
 }
-.org-commissie { background: var(--card); border: 1px solid var(--border); }
 .org-commissie-kop { display: flex; align-items: center; gap: 8px; padding: 8px 10px; min-height: 44px; overflow-wrap: break-word; hyphens: auto; }
 .org-commissie-kop > span { flex: 1; min-width: 0; }
 .org-commissie summary { list-style: none; cursor: pointer; }
@@ -1501,8 +1505,7 @@ a.btn { text-decoration: none; }
 .org-commissie summary svg { width: 18px; height: 18px; flex: none; color: var(--petrol); transition: transform .15s; }
 .org-commissie details[open] > summary svg { transform: rotate(90deg); }
 .org-sub { display: block; color: var(--muted); font-size: var(--fs-toelichting); font-style: italic; }
-.org-rollen { gap: 0; }
-.org-rol { padding: 6px 10px 6px 14px; border-top: 1px solid var(--surface); }
+.org-rol { padding: 6px 10px 6px 20px; border-top: 1px solid var(--border); }
 @container (max-width: 900px) { .org-kolommen { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (max-width: 600px) { .org-kolommen { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (max-width: 480px) { .org-kolommen { grid-template-columns: minmax(0, 1fr); } }

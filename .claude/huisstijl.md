@@ -49,12 +49,12 @@ nieuwe kleuren zonder besluit.
   item: wit vlak, oranje lijn van 4px links, vet. Inklapbaar; op de telefoon een paneel via de menuknop.
 - Kruimelpad onder de balk; huidige pagina vet in petrol.
 - Elk onderdeel in een blok (`.sectie`): het hele blok is lichtgroen (`--surface`). De kop (`.sectie-kop`) is
-  een witte balk in dat vlak met petrol tekst en een petrol onderlijn van 3px, alleen de naam links, geen
+  een witte balk in dat vlak met petrol tekst en een petrol onderlijn van 2px, alleen de naam links, geen
   toelichting. Op beheerpagina's is die kop de paginatitel (h1, 24px). Knoppen en filters in het lichte lijf
   (`.sectie-lijf`). (CK-188)
 - De petrol balk met oranje streep is alleen de titelbalk bovenaan; nooit voor secties, kaartjes of kolommen.
 - Tabellen: wit op het lichtgroene vlak, zonder buitenrand; alleen dunne lijnen tussen de rijen, onder de
-  kolomkop en boven de plusregel. (CK-188)
+  kolomkop en boven de plusregel. Kolomkop, rijen en plusregel elk 46px; de sectiekop 50px (lijnen meegerekend). (CK-188)
 - Kerncijfers (`.cijfers`/`.cijfer`): wit vlak, rand petrol-rand, getal 28px petrol, label eronder.
 - Voetregel onderaan in petrol met witte tekst.
 
@@ -72,6 +72,7 @@ Focus met het toetsenbord: oranje rand van 2px.
 ## Formulieren, vensters en meldingen
 
 - Label boven elk veld (`.form-label`: 14px, hoofdletters, petrol). Tekst in het veld is alleen een voorbeeld.
+- Invoervelden, keuzelijsten en datumvelden zijn 46px hoog, even hoog als een tabelrij (CK-188); velden in een tabelrij 32px.
 - Invoerveld (`.form-input`): invoervlak zonder rand; rand petrol-rand bij aanwijzen en focus, donkerrood bij fout.
 - Venster (`.venster-kaart`): wit, rand petrol-rand, links een petrol lijn van 4px; witte kop met dunne
   lijn eronder; knoppenbalk vast onderin.

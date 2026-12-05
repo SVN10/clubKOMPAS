@@ -870,10 +870,14 @@ Bron: mockup "Het organogram HCA" (schets 4, artifact TexCjsyAxZcSsnRrM3SRV3). B
 
 Besluit Paul na voorbeelden (wit, lichtgrijs, grijs met witte letters, alleen organogram): koppen als witte balk in het lichtgroene vlak, zoals de kolommen van het organogram.
 
-- [x] Sectieblok helemaal lichtgroen; sectiekop een witte balk met petrol tekst en petrol onderlijn van 3px, groen erboven en ernaast
+- [x] Sectieblok helemaal lichtgroen; sectiekop een witte balk met petrol tekst en petrol onderlijn van 2px, groen erboven en ernaast
 - [x] Sectiekop als paginatitel (h1 op de beheerpagina's) groter: 24px
 - [x] Tabellen zonder buitenrand; lijnen tussen de rijen, onder de kolomkop en boven de plusregel blijven
 - [x] Telefoon: smallere groene rand (12px)
+- [x] Organogram in dezelfde opbouw: kolomkop wit met petrol onderlijn, groen ertussen, inhoud op wit zonder buitenrand met lijntjes tussen de regels; Leden en Bestuur alleen met onderlijn
+- [x] Onderlijn sectiekop 2px (Paul)
+- [x] Sectiekop 50px; kolomkop, rijen en plusregel van de tabellen 46px (was 49px), gemeten op alle beheerpagina's (Paul)
+- [x] Invoervelden, keuzelijsten en datumvelden 46px (was 38px); velden in de tabel met uitvoeringen blijven 32px (Paul)
 - [x] Huisstijlregels voor de agents (`.claude/huisstijl.md`) bijgewerkt
 - [x] Gecontroleerd: Club, Domeinen, Domeinenoverzicht, Vermogensoverzicht, donker thema, telefoon (375px)
 - [ ] Paul test op tst
