@@ -1319,6 +1319,8 @@ const MENU_ICOON = {
   // Volgorde-knoppen (CK-046): pijl in dezelfde lijnstijl als potlood en prullenbak
   'pijl-omhoog': '<path d="M24 38 V10"/><path d="M13 21 L24 10 L35 21"/>',
   'pijl-omlaag': '<path d="M24 10 V38"/><path d="M13 27 L24 38 L35 27"/>',
+  // Verplaatsen naar een ander domein (CK-185): pijl naar rechts, in dezelfde lijnstijl
+  verplaatsen: '<path d="M8 24 H38"/><path d="M27 13 L38 24 L27 35"/>',
   potlood: '<path d="M31 9 L39 17 L18 38 L9 39 L10 30 Z"/><path d="M27 13 L35 21"/>',
   klembord: '<rect x="10" y="10" width="28" height="32" rx="3"/><rect x="18" y="6" width="12" height="8" rx="2"/><path d="M17 22 H31"/><path d="M17 29 H31"/><path d="M17 36 H25"/>',
   kalender: '<rect x="7" y="10" width="34" height="30" rx="3"/><path d="M7 20 H41"/><path d="M16 6 V14"/><path d="M32 6 V14"/>',
@@ -1727,18 +1729,18 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
   let vmDomein = null
   let vmTeller = 0
   const VM_NIEUW = 'vm-nieuw'
-  const VM_ACTIES = { omhoog: 'Omhoog', omlaag: 'Omlaag', weg: 'Verwijderen' }
+  const VM_ACTIES = { verplaats: 'Verplaatsen', omhoog: 'Omhoog', omlaag: 'Omlaag', weg: 'Verwijderen' }
   const vmKnopLabel = (actie, nr, naam) => `${VM_ACTIES[actie]}: vermogen ${nr}${naam ? ` (${naam})` : ''}`
   const vmBlokVan = id => (id ? `vm-${id}` : VM_NIEUW)
 
-  // Keuzelijst Domein van een regel: '' = dit domein, daarna de andere pijlers en ondersteunende domeinen
+  // Keuzelijst Verplaatsen naar van een regel: '' = niet verplaatsen, daarna de andere pijlers en ondersteunende domeinen
+  const andereDomeinen = () => huidigeItems.filter(d => KAN_VERMOGENS.has(d.type) && d.id !== vmDomein?.id)
   function vmDomeinOpties(gekozen) {
-    const eigen = vmDomein?.naam ? `${vmDomein.naam} (dit domein)` : 'Dit domein'
     const groep = (type, label) => {
       const lijst = huidigeItems.filter(d => d.type === type && d.id !== vmDomein?.id)
       return lijst.length ? `<optgroup label="${label}">${lijst.map(d => `<option value="${esc(d.id)}"${d.id === gekozen ? ' selected' : ''}>${esc(d.naam)}</option>`).join('')}</optgroup>` : ''
     }
-    return `<option value=""${gekozen ? '' : ' selected'}>${esc(eigen)}</option>${groep('pijler', 'Pijlers')}${groep('domein', 'Ondersteunende domeinen')}`
+    return `<option value=""${gekozen ? '' : ' selected'}>Niet verplaatsen</option>${groep('pijler', 'Pijlers')}${groep('domein', 'Ondersteunende domeinen')}`
   }
 
   function vmRegelHTML(p, { sleutel, id = '', naam = '', domeinId = '' }, nr, n) {
@@ -1752,12 +1754,13 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
                     <input class="form-input" id="${r}-naam" type="text" value="${esc(naam)}" placeholder="Bijv. Ledenwerving" ${NAAM_VELD_ATTR} aria-describedby="${r}-naam-fout">
                     <span class="form-fout" id="${r}-naam-fout"></span>
                   </div>
-                  <div class="uv-veld vm-domein">
-                    <label class="uv-label" for="${r}-domein">Domein<span class="sr-only"> vermogen ${nr}</span></label>
+                  <div class="uv-veld vm-domein" id="${r}-verplaats"${domeinId ? '' : ' hidden'}>
+                    <label class="vm-verplaats-label" for="${r}-domein">Bij Opslaan verplaatsen naar<span class="sr-only"> (vermogen ${nr})</span></label>
                     <select class="form-input" id="${r}-domein" aria-describedby="${r}-domein-fout">${vmDomeinOpties(domeinId)}</select>
                     <span class="form-fout" id="${r}-domein-fout"></span>
                   </div>
-                  <div class="rol-acties">
+                  <div class="rol-acties vm-acties">
+                    ${andereDomeinen().length ? `<button class="btn-kaart-actie btn-icoon" type="button" data-vm-actie="verplaats" aria-expanded="${domeinId ? 'true' : 'false'}" aria-controls="${r}-verplaats" aria-label="${esc(vmKnopLabel('verplaats', nr, naam))}">${menuIcoon('verplaatsen')}<span class="tip" aria-hidden="true">Verplaatsen</span></button>` : ''}
                     ${pijl('omhoog', nr === 1)}${pijl('omlaag', nr === n)}
                     <button class="btn-kaart-actie btn-icoon gevaar uv-weg" type="button" data-vm-actie="weg" aria-label="${esc(vmKnopLabel('weg', nr, naam))}">${menuIcoon('prullenbak')}<span class="tip" aria-hidden="true">Verwijderen</span></button>
                   </div>
@@ -1782,13 +1785,13 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
               <fieldset class="uv-blok rol-blok vm-blok" id="${esc(p)}" data-vm-blok${verborgen}>
                 <legend class="form-label">Vermogens <span class="uv-aantal">(${n})</span></legend>
                 <div class="uv-tabel">
-                  <div class="uv-kop" aria-hidden="true"${n ? '' : ' hidden'}><span>#</span><span>Naam</span><span>Domein</span></div>
+                  <div class="uv-kop" aria-hidden="true"${n ? '' : ' hidden'}><span>#</span><span>Naam</span></div>
                   <ol class="uv-regels" id="${esc(p)}-regels">${vmOud.map((v, i) => vmRegelHTML(p, { sleutel: v.id, id: v.id, naam: v.naam }, i + 1, n)).join('')}
                   </ol>
                   <p class="lijst-leeg uv-leeg" id="${esc(p)}-leeg"${n ? ' hidden' : ''}>Nog geen vermogens.</p>
                   <div class="uv-toevoeg-regel"><button class="btn-kaart-actie btn-icoon btn-plus" type="button" data-vm-actie="toevoegen" aria-label="Vermogen toevoegen">${menuIcoon('plus')}<span class="tip" aria-hidden="true">Toevoegen</span></button></div>
                 </div>
-                <p class="vermogens-hint">Kies bij Domein een ander domein om een vermogen te verplaatsen. Zijn activiteiten gaan mee.</p>
+                <p class="vermogens-hint">Met de pijl naar rechts verplaats je een vermogen naar een ander domein. Zijn activiteiten gaan mee.</p>
                 <p class="vermogens-hint uv-weg-hint" id="${esc(p)}-weg" hidden></p>
                 <div class="sr-only" id="${esc(p)}-status" role="status"></div>
               </fieldset>`
@@ -1815,7 +1818,8 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
     regels.forEach((r, i) => {
       const nr = i + 1
       r.li.querySelector('.uv-nr').textContent = String(nr)
-      r.li.querySelectorAll('.uv-label .sr-only').forEach(s => { s.textContent = ` vermogen ${nr}` })
+      r.li.querySelector('.uv-label .sr-only').textContent = ` vermogen ${nr}`
+      r.li.querySelector('.vm-verplaats-label .sr-only').textContent = ` (vermogen ${nr})`
       r.li.querySelectorAll('[data-vm-actie]').forEach(k => k.setAttribute('aria-label', vmKnopLabel(k.dataset.vmActie, nr, r.naam)))
       r.li.querySelector('[data-vm-actie="omhoog"]').disabled = i === 0
       r.li.querySelector('[data-vm-actie="omlaag"]').disabled = i === n - 1
@@ -1861,6 +1865,24 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
     const i = voor.findIndex(r => r.li === li)
     if (i < 0) return
 
+    // Verplaatsen: de keuzelijst in deze regel tonen, of weer verbergen (dan wordt het vermogen niet verplaatst)
+    if (actie === 'verplaats') {
+      const r = voor[i]
+      const vak = el(`${p}-${r.sleutel}-verplaats`)
+      const open = vak.hidden
+      vak.hidden = !open
+      knop.setAttribute('aria-expanded', String(open))
+      if (open) {
+        // Na de eigen keuzelijst (MutationObserver, een microtaak): die stuurt focus() door naar zijn knop
+        queueMicrotask(() => el(r.domeinVeldId)?.focus())
+        return
+      }
+      el(r.domeinVeldId).value = ''
+      wisVeldFout(r.domeinVeldId, `${r.domeinVeldId}-fout`)
+      zetStatus(status, `${r.naam || 'Dit vermogen'} wordt niet verplaatst.`)
+      return
+    }
+
     if (actie === 'weg') {
       const opgeslagen = vmOud.find(v => v.id === voor[i].id)
       li.remove()
@@ -1888,6 +1910,13 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
   function vmWijzig(e) {
     const p = e.target.closest?.('.vm-naam')?.closest('[data-vm-blok]')?.id
     if (p) werkVmBlokBij(p)
+    const vak = e.target.closest?.('.vm-domein')
+    if (vak && e.type === 'change') {
+      const blok = vak.closest('[data-vm-blok]')
+      const doel = huidigeItems.find(d => d.id === e.target.value)
+      const naam = normaliseerVermogensnaam(vak.closest('.uv-regel')?.querySelector('.vm-naam input')?.value)
+      zetStatus(el(`${blok.id}-status`), doel ? `${naam || 'Dit vermogen'} gaat bij Opslaan naar ${doel.naam}.` : `${naam || 'Dit vermogen'} wordt niet verplaatst.`)
+    }
     const naam = e.target?.name || ''
     if (naam === 'structuur-type' || naam.startsWith('bewerk-type-')) {
       const p = vmBlokVan(naam === 'structuur-type' ? '' : naam.slice('bewerk-type-'.length))
