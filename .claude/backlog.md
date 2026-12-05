@@ -832,7 +832,7 @@ Besluiten van Paul: Bestuursfuncties en Commissierollen worden Beheer → Rollen
 - [ ] Later: oude collectie `bestuursfuncties` opruimen
 
 ### CK-184 — Maildomein van de club en duidelijker woorden bij e-mailadressen (Platform-laag P0)
-**Status:** v0.22.0 op tst (5 december 2026), regels in test; wacht op test door Paul · route klein (één veld, kleine regelwijziging)
+**Status:** live in v0.22.0 (5 december 2026), getest op tst door Paul, regels in test en productie · route klein (één veld, kleine regelwijziging)
 
 *Als beheerder wil ik dat e-mailadressen bij commissies en rollen op het domein van de club eindigen, zodat er geen privéadressen in clubKOMPAS komen.*
 
@@ -842,5 +842,6 @@ Besluiten van Paul: "Algemeen e-mailadres" (commissie) en "Eigen e-mailadres" (r
 - [x] Beheer → Club: veld Maildomein (`instellingen/profiel.maildomein`, leeg = geen controle)
 - [x] App weigert nieuwe of gewijzigde adressen buiten het domein; opgeslagen adressen blijven toegestaan
 - [x] Regels en regeltests (242 groen)
-- [ ] Uitrol: `npm run regels:test`, app op tst, testen; dan `npm run regels:productie`, app live; daarna in productie bij Club `hcalphen.nl` invullen
+- [x] Uitrol: regels en app in test en productie (5 december 2026)
+- [ ] Paul: in productie bij Beheer → Club het maildomein `hcalphen.nl` invullen
 - Bewust niet: controle in de Firestore-regels (kost bij elke schrijfactie een extra documentlezing)
