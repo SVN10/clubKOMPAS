@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0] – 2026-12-05
+
+### Gewijzigd (CK-184: maildomein en duidelijker woorden)
+- Commissies: "Primair e-mailadres" heet nu "Algemeen e-mailadres", en "Verdiepend e-mailadres" bij een rol heet "Eigen e-mailadres". Onder het blok Rollen staat dat je het eigen adres leeg laat als mail naar het algemene adres mag.
+- Beheer → Club: nieuw veld Maildomein, zoals hcalphen.nl. Is het ingevuld, dan accepteert de app bij commissies en rollen alleen nieuwe of gewijzigde adressen die daarop eindigen. Al opgeslagen adressen blijven staan. Alleen de app controleert dit, de Firestore-regels niet.
+- Firestore-regels: het clubprofiel mag een veld maildomein hebben. Eerst de regels publiceren, dan de app. 242 regeltests.
+
 ## [0.21.0] – 2026-12-04
 
 ### Gewijzigd (CK-183: één lijst Rollen)

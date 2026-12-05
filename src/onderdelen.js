@@ -44,7 +44,16 @@ export function geldigeOnderdeelnaam(naam) {
 const EMAIL = /^[a-z0-9][a-z0-9._%+-]*@([a-z0-9]([a-z0-9-]*[a-z0-9])?[.])+[a-z]{2,63}$/
 export const normaliseerEmail = v => String(v ?? '').trim().toLowerCase()
 export const geldigEmail = v => v === '' || (typeof v === 'string' && v.length <= 254 && EMAIL.test(v))
-export const emailFout = v => (geldigEmail(v) ? '' : 'Dit is geen geldig e-mailadres. Vul één adres in, zoals naam@voorbeeld.nl.')
+// Maildomein van de club (CK-184): leeg = geen controle. Alleen de app controleert het, de regels niet.
+const DOMEIN = /^([a-z0-9]([a-z0-9-]*[a-z0-9])?[.])+[a-z]{2,63}$/
+export const normaliseerMaildomein = v => String(v ?? '').trim().toLowerCase().replace(/^@/, '')
+export const geldigMaildomein = v => v === '' || (typeof v === 'string' && v.length <= 253 && DOMEIN.test(v))
+export const maildomeinFout = v => (geldigMaildomein(v) ? '' : 'Dit is geen geldig domein. Vul alleen het deel na de @ in, zoals voorbeeld.nl, of laat het veld leeg.')
+export function emailFout(v, domein = '') {
+  if (!geldigEmail(v)) return 'Dit is geen geldig e-mailadres. Vul één adres in, zoals naam@voorbeeld.nl.'
+  if (v && domein && !v.endsWith(`@${domein}`)) return `Gebruik een adres van de club dat eindigt op @${domein}.`
+  return ''
+}
 
 const DATUM = /^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/
 const MAANDEN = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec']

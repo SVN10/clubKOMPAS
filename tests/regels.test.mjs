@@ -16,6 +16,7 @@ import { HCA_VERMOGENS, maakImportplan, controleerVermogens } from '../scripts/l
 import {
   SOORT_ONDERDEEL, PLAAT_SOORTEN, onderdeelnaamFout, periodeTekst, datumFout, geldigOnderdeel, onderdeelVelden, naamBezet,
   laadOnderdelen, voegOnderdeelToe, bewerkOnderdeel, verwijderOnderdeel, normaliseerEmail, geldigEmail, emailFout,
+  normaliseerMaildomein, geldigMaildomein, maildomeinFout,
 } from '../src/onderdelen.js'
 import {
   ROL_WEG, geldigeCommissierol, geldigeRolkoppeling, sorteerKoppelingen, koppelingenPerCommissie, telCommissiesPerRol, rolRegelFouten,
@@ -2781,5 +2782,46 @@ describe('CK-183 omzetten van bestuursfuncties', () => {
       functies: [vz], rollen: [vz, { id: 'r', naam: 'voorzitter', volgorde: 2 }], commissies: [{ id: 'c', naam: 'Kas' }],
       koppelingen: [{ id: '1', commissieId: 'c', commissierolId: 'vz' }, { id: '2', commissieId: 'c', commissierolId: 'r' }],
     }).fouten[0], /Commissie "Kas" heeft de rol "voorzitter" twee keer/)
+  })
+})
+
+describe('CK-184 maildomein van de club', () => {
+  const profiel = () => doc(db, ...pad('instellingen', 'profiel'))
+  const GOED = ['', 'hcalphen.nl', 'mail.hcalphen.nl', 'hc-alphen.nl', 'x1.com']
+  const FOUT = ['@hcalphen.nl', 'HCAlphen.nl', 'hcalphen', 'hcalphen.n', '.hcalphen.nl', 'hcalphen..nl', '-hc.nl', 'hc-.nl', 'hc alphen.nl', 'hcalphen.nl ', 'kas@hcalphen.nl', 42, null]
+
+  test('normaliseren en controleren in de app', () => {
+    assert.equal(normaliseerMaildomein('  @HCAlphen.NL '), 'hcalphen.nl')
+    assert.equal(normaliseerMaildomein(undefined), '')
+    for (const v of GOED) { assert.ok(geldigMaildomein(v), v); assert.equal(maildomeinFout(v), '') }
+    for (const v of FOUT) assert.ok(!geldigMaildomein(v), String(v))
+  })
+
+  test('regels: maildomein mag ontbreken, leeg zijn of een geldig domein', async () => {
+    for (const maildomein of GOED) await assertSucceeds(setDoc(profiel(), { maildomein }, { merge: true }), maildomein)
+    for (const maildomein of FOUT) await assertFails(setDoc(profiel(), { maildomein }, { merge: true }), String(maildomein))
+    const lid = env.authenticatedContext('kees').firestore()
+    await admin(a => setDoc(doc(a, ...pad('leden', 'kees')), { rol: 'lid' }))
+    await assertFails(setDoc(doc(lid, ...pad('instellingen', 'profiel')), { maildomein: 'hcalphen.nl' }, { merge: true }))
+  })
+
+  test('emailFout met domein: alleen exact @domein, leeg mag, zonder domein geen controle', () => {
+    assert.equal(emailFout('kas@hcalphen.nl', 'hcalphen.nl'), '')
+    assert.equal(emailFout('', 'hcalphen.nl'), '')
+    assert.equal(emailFout('kas@gmail.com', 'hcalphen.nl'), 'Gebruik een adres van de club dat eindigt op @hcalphen.nl.')
+    assert.ok(emailFout('kas@mail.hcalphen.nl', 'hcalphen.nl'))
+    assert.ok(emailFout('kas@nothcalphen.nl', 'hcalphen.nl'))
+    assert.equal(emailFout('kas@gmail.com'), '')
+    assert.match(emailFout('kas', 'hcalphen.nl'), /geen geldig e-mailadres/)
+  })
+
+  test('rolRegelFouten: een al opgeslagen adres blijft toegestaan, een nieuw of gewijzigd adres niet', () => {
+    const R = [{ id: 'r1', naam: 'Voorzitter' }, { id: 'r2', naam: 'Secretaris' }, { id: 'r3', naam: 'Inkoop' }]
+    const fouten = rolRegelFouten([
+      { commissierolId: 'r1', email: 'oud@gmail.com', oudEmail: 'oud@gmail.com' },
+      { commissierolId: 'r2', email: 'nieuw@gmail.com', oudEmail: 'oud@gmail.com' },
+      { commissierolId: 'r3', email: 'kas@hcalphen.nl' },
+    ], R, 'hcalphen.nl')
+    assert.deepEqual([fouten[0].mail, !!fouten[1].mail, fouten[2].mail], [undefined, true, undefined])
   })
 })

@@ -12,7 +12,7 @@ import {
 import {
   SOORT_ONDERDEEL, PLAAT_SOORTEN, STATUSSEN, STATUS_LABEL, OP_PLAAT, normaliseerNaam, onderdeelnaamFout,
   periodeTekst, datumFout, geldigeDatum, naamBezet, laadOnderdelen, voegOnderdeelToe,
-  bewerkOnderdeel, verwijderOnderdeel, normaliseerEmail, emailFout,
+  bewerkOnderdeel, verwijderOnderdeel, normaliseerEmail, emailFout, normaliseerMaildomein, maildomeinFout,
 } from './onderdelen.js'
 import {
   ROL_WEG, ROL_DUBBEL, koppelingenPerCommissie, telRolGebruik, rolRegelFouten, koppelingWijzigingen, heeftKoppelingWijzigingen,
@@ -2006,7 +2006,7 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
 const NAAM_VELD_ATTR = 'autocomplete="off" autocapitalize="sentences" autocorrect="off" spellcheck="false"'
 // type="text": Enter = Opslaan blijft werken en de browser past de invoer niet aan (CK-182)
 const EMAIL_VELD_ATTR = 'type="text" inputmode="email" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"'
-const CLUBADRES_HINT = 'Gebruik een adres van de club, geen privéadres of adres met een persoonsnaam.'
+const clubadresHint = domein => `Gebruik een adres van de club${domein ? ` dat eindigt op @${domein}` : ''}, geen privéadres of adres met een persoonsnaam.`
 
 // Veldtekst bij een fout uit de vermogenstransacties; '' = de algemene CK-023-tekst
 function vermogenFoutTekst(e, domeinNaam = '') {
@@ -3204,6 +3204,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
 
   let onderdelen = []
   let functies = null
+  let maildomein = ''   // van het clubprofiel (CK-184); leeg = geen controle
   let actiefFilter = 'alle'
   // Alleen bij commissies (CK-182); null = niet geladen
   let perCommissie = null
@@ -3224,10 +3225,10 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
   function veldenHTML(ids, w, rolBlok = '') {
     const email = cfg.email ? `
               <div class="form-groep">
-                <label class="form-label" for="${esc(ids.email)}">Primair e-mailadres (optioneel)</label>
+                <label class="form-label" for="${esc(ids.email)}">Algemeen e-mailadres (optioneel)</label>
                 <input class="form-input" id="${esc(ids.email)}" ${EMAIL_VELD_ATTR} value="${esc(w.email ?? '')}" placeholder="Bijv. kascommissie@voorbeeld.nl" aria-describedby="${esc(ids.email)}-fout ${esc(ids.email)}-hint">
                 <span class="form-fout" id="${esc(ids.email)}-fout"></span>
-                <p class="vermogens-hint" id="${esc(ids.email)}-hint">${CLUBADRES_HINT}</p>
+                <p class="vermogens-hint" id="${esc(ids.email)}-hint">${esc(clubadresHint(maildomein))}</p>
               </div>` : ''
     const status = cfg.status ? `
               <div class="form-groep">
@@ -3281,7 +3282,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
                     <span class="form-fout" id="${r}-rol-fout"></span>
                   </div>
                   <div class="uv-veld rol-mail">
-                    <label class="uv-label" for="${r}-mail">Verdiepend e-mailadres (optioneel)<span class="sr-only"> rol ${nr}</span></label>
+                    <label class="uv-label" for="${r}-mail">Eigen e-mailadres (optioneel)<span class="sr-only"> rol ${nr}</span></label>
                     <input class="form-input" id="${r}-mail" ${EMAIL_VELD_ATTR} value="${esc(email)}" aria-describedby="${r}-mail-fout ${esc(p)}-clubadres">
                     <span class="form-fout" id="${r}-mail-fout"></span>
                   </div>
@@ -3294,7 +3295,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
 
   // Tekent het blok bij rolOud; zonder koppelingen of zonder de lijst met commissierollen alleen een uitleg
   function rolBlokHTML(p) {
-    const clubadres = `<p class="vermogens-hint" id="${esc(p)}-clubadres">${CLUBADRES_HINT}</p>`
+    const clubadres = `<p class="vermogens-hint" id="${esc(p)}-clubadres">Laat leeg als mail voor deze rol naar het algemene adres van de commissie mag. ${esc(clubadresHint(maildomein))}</p>`
     if (!rolOud) {
       return `
               <fieldset class="uv-blok rol-blok" id="${esc(p)}">
@@ -3308,7 +3309,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
                 <p class="vermogens-hint">Er zijn nog geen rollen. Maak ze eerst aan in Beheer → Rollen.</p>`
     const tabel = !n && geenLijst ? '' : `
                 <div class="uv-tabel">
-                  <div class="uv-kop" aria-hidden="true"${n ? '' : ' hidden'}><span>#</span><span>Rol</span><span>Verdiepend e-mailadres (optioneel)</span></div>
+                  <div class="uv-kop" aria-hidden="true"${n ? '' : ' hidden'}><span>#</span><span>Rol</span><span>Eigen e-mailadres (optioneel)</span></div>
                   <ol class="uv-regels" id="${esc(p)}-regels">${rolOud.map((k, i) => rolRegelHTML(p, { ...k, sleutel: k.id }, i + 1, n)).join('')}
                   </ol>
                   <p class="lijst-leeg uv-leeg" id="${esc(p)}-leeg"${n ? ' hidden' : ''}>Geen rollen.</p>${geenLijst ? '' : `
@@ -3476,10 +3477,12 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
     }
     if (cfg.email) {
       velden.email = normaliseerEmail(el(ids.email)?.value)
-      regels.push([ids.email, `${ids.email}-fout`, emailFout(velden.email)])
+      // Een adres dat al zo was opgeslagen, blijft toegestaan (CK-184)
+      regels.push([ids.email, `${ids.email}-fout`, emailFout(velden.email, velden.email === (bestaand?.email ?? '') ? '' : maildomein)])
     }
     if (rolRegels.length) {
-      const fouten = rolRegelFouten(rolRegels, commissierollen)
+      const oud = new Map((rolOud || []).map(k => [k.id, k.email ?? '']))
+      const fouten = rolRegelFouten(rolRegels.map(r => ({ ...r, oudEmail: r.id ? oud.get(r.id) : undefined })), commissierollen, maildomein)
       rolRegels.forEach((r, i) => regels.push([r.rolId, `${r.rolId}-fout`, fouten[i].rol || ''], [r.mailId, `${r.mailId}-fout`, fouten[i].mail || '']))
     }
     return valideerVelden(regels) ? velden : null
@@ -3552,6 +3555,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
 
   async function laadEnRender() {
     const bijzaken = Promise.allSettled([laadBestuursfuncties(), laadStructuurelementen(), ...(cfg.rollen ? [laadRolkoppelingen(db, clubId)] : [])])
+    const profielBelofte = cfg.email ? laadProfiel().catch(e => { console.error('Clubprofiel laden mislukt:', e?.code); return huidigProfiel }) : null
     try {
       onderdelen = await laadOnderdelen(db, clubId, soort)
     } catch (e) {
@@ -3560,6 +3564,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
       return false
     }
     const [f, d, rk] = await bijzaken
+    if (profielBelofte) maildomein = (await profielBelofte)?.maildomein || ''
     if (!lijstEl.isConnected) return false
     if (cfg.rollen) {
       if (rk.status === 'rejected') console.error('Rolkoppelingen laden mislukt:', rk.reason?.code)
@@ -4118,6 +4123,7 @@ function renderClubBeheer(gebruiker, { succes = '' } = {}) {
                 <span role="columnheader">Clubnaam</span>
                 <span role="columnheader">Afkorting</span>
                 <span role="columnheader">Huidig seizoen</span>
+                <span role="columnheader">Maildomein</span>
                 <span role="columnheader"><span class="sr-only">Acties</span></span>
               </div>
               <div class="structuur-rij beheer-rij club-rij" role="row">
@@ -4125,6 +4131,7 @@ function renderClubBeheer(gebruiker, { succes = '' } = {}) {
                 <span class="cel-naam" role="cell">${p.naam ? esc(p.naam) : leeg('Nog niet ingevuld')}</span>
                 <span role="cell"><span class="cel-label" aria-hidden="true">Afkorting: </span>${p.afkorting ? esc(p.afkorting) : leeg('Nog niet ingevuld')}</span>
                 <span role="cell"><span class="cel-label" aria-hidden="true">Huidig seizoen: </span>${p.seizoen ? esc(p.seizoen) : leeg('Nog niet ingevuld')}</span>
+                <span role="cell"><span class="cel-label" aria-hidden="true">Maildomein: </span>${p.maildomein ? `@${esc(p.maildomein)}` : leeg('Geen controle')}</span>
                 <div class="kaart-acties cel-acties" role="cell">
                   ${actieKnopHTML('bewerk', 'profiel', 'bewerk', 'Clubprofiel', ' id="club-bewerk"')}
                 </div>
@@ -4169,6 +4176,12 @@ function renderClubBeheer(gebruiker, { succes = '' } = {}) {
                 <label class="form-label" for="profiel-seizoen">Huidig seizoen</label>
                 <input class="form-input" id="profiel-seizoen" type="text" placeholder="Bijv. 2026–2027" autocomplete="off" maxlength="20" value="${esc(p.seizoen || '')}" aria-describedby="profiel-seizoen-fout">
                 <span class="form-fout" id="profiel-seizoen-fout"></span>
+              </div>
+              <div class="form-groep">
+                <label class="form-label" for="profiel-maildomein">Maildomein (optioneel)</label>
+                <input class="form-input" id="profiel-maildomein" type="text" inputmode="url" placeholder="Bijv. hockeyclubzuidwijk.nl" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254" value="${esc(p.maildomein || '')}" aria-describedby="profiel-maildomein-fout profiel-maildomein-hint">
+                <span class="form-fout" id="profiel-maildomein-fout"></span>
+                <p class="vermogens-hint" id="profiel-maildomein-hint">E-mailadressen bij commissies en rollen moeten hierop eindigen. Laat leeg om niet te controleren.</p>
               </div>
               <div class="form-groep form-breed logo-upload-wrap">
                 <span class="form-label" id="club-logo-label">Clublogo (optioneel)</span>
@@ -4216,19 +4229,21 @@ function renderClubBeheer(gebruiker, { succes = '' } = {}) {
     const naam = el('profiel-naam').value.trim()
     const afkorting = el('profiel-afkorting').value.trim()
     const seizoen = el('profiel-seizoen').value.trim()
+    const maildomein = normaliseerMaildomein(el('profiel-maildomein').value)
     if (!valideerVelden([
       ['profiel-naam', 'profiel-naam-fout', minFout(naam, 2) || maxFout(naam, 100) || (ONZICHTBARE_TEKENS.test(naam) ? ONZICHTBAAR_FOUT : '')],
       ['profiel-afkorting', 'profiel-afkorting-fout', minFout(afkorting, 2) || maxFout(afkorting, 20)],
       ['profiel-seizoen', 'profiel-seizoen-fout', minFout(seizoen, 4) || maxFout(seizoen, 20)],
+      ['profiel-maildomein', 'profiel-maildomein-fout', maildomeinFout(maildomein)],
     ])) return
-    const velden = { naam, afkorting, seizoen }
+    const velden = { naam, afkorting, seizoen, maildomein }
     const logoAnders = nieuwLogo !== undefined
     if (logoAnders) velden.logo = nieuwLogo || deleteField()
     const logo = nieuwLogo
     const sessie = profielSessie()
     const uitkomst = await metOpslaan(knop, () => sessie.schrijf(velden, ({ logo: oud, ...rest }) => {
       const logoNu = logoAnders ? logo : oud
-      return { ...rest, naam, afkorting, seizoen, ...(logoNu ? { logo: logoNu } : {}) }
+      return { ...rest, naam, afkorting, seizoen, maildomein, ...(logoNu ? { logo: logoNu } : {}) }
     }), { soort: logoAnders ? 'logo' : 'formulier', fout: el('club-form-fout') })
     if (uitkomst !== 'ok' || !lijstEl.isConnected || !sessie.geldig()) return
     venster.sluit()

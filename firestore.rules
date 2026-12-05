@@ -271,13 +271,19 @@ service cloud.firestore {
     function geldigeVolgorde(d) {
       return !('volgorde' in d) || (d.volgorde is int && d.volgorde >= 1 && d.volgorde <= 100000);
     }
-    // Clubprofiel: naam, afkorting, seizoen en logo; elk veld mag ontbreken (merge), maar niet leeg zijn
+    // Clubprofiel: naam, afkorting, seizoen, logo en maildomein; elk veld mag ontbreken (merge), maar niet leeg zijn
+    // Maildomein (CK-184): leeg of een domein in kleine letters, zoals het deel na de @ in geldigEmail
+    function geldigMaildomein(d) {
+      return !('maildomein' in d)
+        || (tekstTot(d.maildomein, 253) && (d.maildomein == '' || d.maildomein.matches('([a-z0-9]([a-z0-9-]*[a-z0-9])?[.])+[a-z]{2,63}')));
+    }
     function geldigProfiel(d) {
-      return d.keys().hasOnly(['naam', 'afkorting', 'seizoen', 'logo'])
+      return d.keys().hasOnly(['naam', 'afkorting', 'seizoen', 'logo', 'maildomein'])
         && (!('naam' in d) || (nietLeeg(d.naam, 100) && geenStuurtekens(d.naam)))
         && (!('afkorting' in d) || nietLeeg(d.afkorting, 20))
         && (!('seizoen' in d) || nietLeeg(d.seizoen, 20))
-        && geldigLogo(d);
+        && geldigLogo(d)
+        && geldigMaildomein(d);
     }
     function geldigeBestuursfunctie(d) {
       return d.keys().hasOnly(['naam', 'volgorde'])

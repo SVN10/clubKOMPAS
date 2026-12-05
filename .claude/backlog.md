@@ -830,3 +830,17 @@ Besluiten van Paul: Bestuursfuncties en Commissierollen worden Beheer → Rollen
 - [x] Omzetscript `npm run rollen:omzetten` (met `--droog`), voegt dubbele namen samen
 - [x] Uitrol per omgeving: regels, script, app (4 december 2026)
 - [ ] Later: oude collectie `bestuursfuncties` opruimen
+
+### CK-184 — Maildomein van de club en duidelijker woorden bij e-mailadressen (Platform-laag P0)
+**Status:** v0.22.0 op tst (5 december 2026), regels in test; wacht op test door Paul · route klein (één veld, kleine regelwijziging)
+
+*Als beheerder wil ik dat e-mailadressen bij commissies en rollen op het domein van de club eindigen, zodat er geen privéadressen in clubKOMPAS komen.*
+
+Besluiten van Paul: "Algemeen e-mailadres" (commissie) en "Eigen e-mailadres" (rol); het domein is een instelling per club, niet vast in de app.
+
+- [x] Teksten in het venster van een commissie aangepast
+- [x] Beheer → Club: veld Maildomein (`instellingen/profiel.maildomein`, leeg = geen controle)
+- [x] App weigert nieuwe of gewijzigde adressen buiten het domein; opgeslagen adressen blijven toegestaan
+- [x] Regels en regeltests (242 groen)
+- [ ] Uitrol: `npm run regels:test`, app op tst, testen; dan `npm run regels:productie`, app live; daarna in productie bij Club `hcalphen.nl` invullen
+- Bewust niet: controle in de Firestore-regels (kost bij elke schrijfactie een extra documentlezing)

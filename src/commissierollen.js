@@ -81,8 +81,9 @@ export const ROL_DUBBEL = 'Deze rol staat al op regel'
 const ROL_LEEG = 'Kies een rol, of haal deze regel weg.'
 
 // Fouten per regel, in de volgorde van het formulier: [{ rol?, mail? }].
-// regels: [{ commissierolId, email, rolWeg }] (rolWeg = de commissierol van deze regel bestaat niet meer)
-export function rolRegelFouten(regels, commissierollen) {
+// regels: [{ commissierolId, email, rolWeg, oudEmail }] (rolWeg = de commissierol van deze regel bestaat niet meer).
+// domein: het maildomein van de club; een adres dat gelijk is aan oudEmail (al opgeslagen) wordt daar niet aan getoetst (CK-184).
+export function rolRegelFouten(regels, commissierollen, domein = '') {
   const bekend = new Set(commissierollen.map(r => r.id))
   const eerste = new Map()
   return regels.map((r, i) => {
@@ -91,7 +92,7 @@ export function rolRegelFouten(regels, commissierollen) {
     else if (!bekend.has(r.commissierolId)) fout.rol = ROL_WEG
     else if (eerste.has(r.commissierolId)) fout.rol = `${ROL_DUBBEL} ${eerste.get(r.commissierolId)}.`
     else eerste.set(r.commissierolId, i + 1)
-    const mail = emailFout(r.email)
+    const mail = emailFout(r.email, r.email === r.oudEmail ? '' : domein)
     if (mail) fout.mail = mail
     return fout
   })
