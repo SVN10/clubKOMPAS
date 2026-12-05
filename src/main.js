@@ -1767,15 +1767,18 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
   // Tekent het blok bij vmOud; verborgen bij een overkoepelend domein (dat heeft geen vermogens)
   function vmBlokHTML(p, type) {
     const verborgen = KAN_VERMOGENS.has(type) ? '' : ' hidden'
+    // Een lijn erboven scheidt de velden van het domein van zijn vermogens; hij verdwijnt met het blok
+    const lijn = `
+              <hr class="vm-scheiding" id="${esc(p)}-lijn"${verborgen}>`
     if (!vmOud) {
-      return `
+      return `${lijn}
               <fieldset class="uv-blok rol-blok vm-blok" id="${esc(p)}"${verborgen}>
                 <legend class="form-label">Vermogens</legend>
                 <p class="vermogens-hint">De vermogens konden niet worden geladen. Herlaad de pagina om ze te wijzigen.</p>
               </fieldset>`
     }
     const n = vmOud.length
-    return `
+    return `${lijn}
               <fieldset class="uv-blok rol-blok vm-blok" id="${esc(p)}" data-vm-blok${verborgen}>
                 <legend class="form-label">Vermogens <span class="uv-aantal">(${n})</span></legend>
                 <div class="uv-tabel">
@@ -1887,8 +1890,8 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
     if (p) werkVmBlokBij(p)
     const naam = e.target?.name || ''
     if (naam === 'structuur-type' || naam.startsWith('bewerk-type-')) {
-      const blok = el(vmBlokVan(naam === 'structuur-type' ? '' : naam.slice('bewerk-type-'.length)))
-      if (blok) blok.hidden = !KAN_VERMOGENS.has(e.target.value)
+      const p = vmBlokVan(naam === 'structuur-type' ? '' : naam.slice('bewerk-type-'.length))
+      for (const x of [el(p), el(`${p}-lijn`)]) if (x) x.hidden = !KAN_VERMOGENS.has(e.target.value)
     }
   }
 

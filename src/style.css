@@ -1411,6 +1411,9 @@ a.btn { text-decoration: none; }
 }
 
 /* CK-185: blok Vermogens in het formulier van een domein, bovenop het blok Rollen (rol-blok) */
+.vm-scheiding { border: 0; border-top: 1px solid var(--border); margin: 24px 0 8px; }   /* zoals de lijn onder de vensterkop */
+.vm-scheiding[hidden] { display: none; }
+.vm-blok > legend { font-size: var(--fs-paragraaf); line-height: 22px; color: var(--petrol); margin-bottom: 8px; }  /* kop van het blok, groter dan een veldlabel */
 .venster-lijf .vm-blok :is(.uv-kop, .uv-regel) { grid-template-columns: 24px minmax(0, 1.3fr) minmax(0, 1fr) 114px; }
 @container uv-blok (max-width: 679px) {
   .venster-lijf .vm-blok .uv-regel { grid-template-areas: "nr naam" ". domein" ". acties"; }
