@@ -843,5 +843,5 @@ Besluiten van Paul: "Algemeen e-mailadres" (commissie) en "Eigen e-mailadres" (r
 - [x] App weigert nieuwe of gewijzigde adressen buiten het domein; opgeslagen adressen blijven toegestaan
 - [x] Regels en regeltests (242 groen)
 - [x] Uitrol: regels en app in test en productie (5 december 2026)
-- [ ] Paul: in productie bij Beheer → Club het maildomein `hcalphen.nl` invullen
+- [x] Paul: in productie bij Beheer → Club het maildomein `hcalphen.nl` invullen (5 december 2026)
 - Bewust niet: controle in de Firestore-regels (kost bij elke schrijfactie een extra documentlezing)
