@@ -48,8 +48,13 @@ nieuwe kleuren zonder besluit.
 - Zijmenu links in petrol-licht met pictogram per item en groepkopjes (OVERZICHT, BEHEER). Gekozen
   item: wit vlak, oranje lijn van 4px links, vet. Inklapbaar; op de telefoon een paneel via de menuknop.
 - Kruimelpad onder de balk; huidige pagina vet in petrol.
-- Elk onderdeel in een blok (`.sectie`): petrol kopbalk (`.sectie-kop`) met oranje lijn van 3px en
-  alleen de naam links, geen toelichting. Knoppen en filters in het lichte lijf (`.sectie-lijf`).
+- Elk onderdeel in een blok (`.sectie`): het hele blok is lichtgroen (`--surface`). De kop (`.sectie-kop`) is
+  een witte balk in dat vlak met petrol tekst en een petrol onderlijn van 3px, alleen de naam links, geen
+  toelichting. Op beheerpagina's is die kop de paginatitel (h1, 24px). Knoppen en filters in het lichte lijf
+  (`.sectie-lijf`). (CK-188)
+- De petrol balk met oranje streep is alleen de titelbalk bovenaan; nooit voor secties, kaartjes of kolommen.
+- Tabellen: wit op het lichtgroene vlak, zonder buitenrand; alleen dunne lijnen tussen de rijen, onder de
+  kolomkop en boven de plusregel. (CK-188)
 - Kerncijfers (`.cijfers`/`.cijfer`): wit vlak, rand petrol-rand, getal 28px petrol, label eronder.
 - Voetregel onderaan in petrol met witte tekst.
 

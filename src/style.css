@@ -140,11 +140,14 @@ body {
 }
 
 /* ── Sectie blokken ── */
-.sectie { margin-bottom: 20px; }
+/* CK-188: het hele blok is lichtgroen; de kop is een witte balk met petrol onderlijn in dat vlak, zoals de kolommen
+   van het organogram. De petrol balk met oranje streep is alleen nog de titelbalk (Paul, 5-12-2026). */
+.sectie { margin-bottom: 20px; background: var(--surface); padding-top: 20px; }
 .sectie-kop {
-  background: var(--petrol-vlak);
-  color: var(--on-petrol);
-  border-bottom: 3px solid var(--orange);
+  background: var(--card);
+  color: var(--petrol);
+  border-bottom: 3px solid var(--petrol);
+  margin: 0 20px;
   padding: 8px 14px;
   display: flex;
   justify-content: space-between;
@@ -159,9 +162,16 @@ body {
   font-weight: 400;
   letter-spacing: .08em;
   text-transform: uppercase;
-  color: var(--on-petrol);
+  color: var(--petrol);
   margin: 0;
 }
+@media (max-width: 700px) {   /* telefoon: smallere groene rand, meer ruimte voor de inhoud (CK-188) */
+  .sectie { padding-top: 12px; }
+  .sectie-kop { margin: 0 12px; }
+  .sectie-lijf { padding: 12px; }
+}
+/* Op de beheerpagina's is de sectiekop ook de paginatitel: groter, zoals een hoofdstuk in de huisstijl (CK-188) */
+.sectie-kop h1 { font-size: var(--fs-hoofdstuk); line-height: 28px; letter-spacing: .06em; }
 .sectie-lijf {
   background: var(--surface);
   padding: 20px;
@@ -479,12 +489,12 @@ footer {
   gap: 30px;
   padding: 8px 12px;
   /* CK-046: rijen als witte kaart op het grijze vlak, zoals in het prototype */
+  /* CK-188: geen buitenrand; alleen de lijnen tussen de rijen. Het lichtgroen eromheen doet het werk van de rand. */
   background: var(--card);
-  border: 1px solid var(--border);
-  border-top: 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
 }
-.structuur-rij.beheer-rij:last-child { border-bottom: 1px solid var(--border); }
-.structuur-rij.beheer-rij:first-child { border-top: 1px solid var(--border); }
+.structuur-rij.beheer-rij:last-child { border-bottom: 0; }
 /* CK-044: de kolommen geven mee met de breedte van de lijst (zijmenu in- of uitgeklapt).
    De actiekolom is vast, zodat de kop gelijk loopt met de rijen. Rasters en container queries:
    zie "Beheer en vermogens (CK-020)" onderaan. */
@@ -497,8 +507,7 @@ footer {
      op smalle schermen alleen voor de schermlezer is. */
   padding: 8px 12px;
   background: var(--card);
-  border: 1px solid var(--border);
-  border-bottom: 0;
+  border: 0;
   font-size: var(--fs-label);
   font-weight: 400;
   letter-spacing: .06em;
@@ -922,8 +931,7 @@ a.btn { text-decoration: none; }
 .uv-veld .form-fout:empty { display: none; }   /* geen lege ruimte onder het veld; een foutmelding maakt de rij wel hoger */
 /* Toevoegregel onder een beheertabel (26-11-2026): een plusknop rechts, op de plek van de prullenbak.
    Sluit aan op de tabel erboven; zonder tabel (lege lijst) krijgt de regel een eigen bovenrand. */
-.toevoeg-regel { display: flex; justify-content: flex-end; padding: 8px 12px; background: var(--card); border: 1px solid var(--border); }
-:is([role="table"], :has(> [role="table"])) + .toevoeg-regel { border-top: 0; }
+.toevoeg-regel { display: flex; justify-content: flex-end; padding: 8px 12px; background: var(--card); border-top: 1px solid var(--border); }   /* CK-188: geen buitenrand */
 .sectie-lijf > :is([role="table"], :has(> [role="table"])) + .toevoeg-regel { margin-top: -16px; }   /* tegen de tabel aan: de sectie zet 16px tussen blokken */
 .beheer-balk[hidden] ~ .toevoeg-regel { display: none; }   /* laden of laadfout: geen toevoegen */
 .beheer-balk:not(:has(*)) { display: none; }               /* Rollen: de balk is leeg sinds de plusregel */

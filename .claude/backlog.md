@@ -858,7 +858,25 @@ Bron: mockup "Het organogram HCA" (schets 4, artifact TexCjsyAxZcSsnRrM3SRV3). B
 - [x] Knoppen "Tonen tot": Commissies of Rollen (alles in- of uitklappen)
 - [x] Domeinen en commissies zonder (bestaande) bestuursfunctie in een grijze kolom "Zonder bestuursfunctie"
 - [x] Alle bestuursfuncties naast elkaar; per kolom een lichtgroen blok met de naam in een witte balk en de inhoud op een wit vlak daaronder (zoals de tabel op Beheer → Club) (zoals de tabel op Beheer → Club)
-- Huisstijlbesluit Paul (5 december 2026): de petrol balk met oranje streep alleen voor een sectie (één blok op een pagina), nooit voor herhaalde elementen zoals kaartjes of kolommen. Varianten wit, lichtgrijs en grijs met witte letters voor alle sectiekoppen bekeken en afgewezen
+- Huisstijlbesluit Paul (5 december 2026): de petrol balk met oranje streep niet voor herhaalde elementen zoals kaartjes of kolommen. Later in CK-188 aangescherpt: alleen nog de titelbalk. Varianten wit, lichtgrijs en grijs met witte letters voor alle sectiekoppen bekeken en afgewezen
 - [x] Oranje lijn onder de titelbalk en de sectiekoppen van 4 naar 3 pixels (Paul, 5 december 2026)
 - [ ] Paul test op tst
 - Later (eigen CK, route groot, nieuwe velden en regels): commissie onder een domein in plaats van direct onder een bestuursfunctie; lijn en teamsoort per rol met filters; status per rol (bezet, vacature, waarneming); "naam is voorstel"; commissies van de ALV (zoals de kascommissie)
+
+### CK-188 — Rustiger koppen en tabellen (huisstijl)
+**Status:** gebouwd op `test` (5 december 2026), nog niet getest door Paul · route klein (alleen CSS)
+
+*Als gebruiker wil ik minder herhaling van de petrol balk met oranje streep, zodat het scherm rustiger is en de inhoud opvalt.*
+
+Besluit Paul na voorbeelden (wit, lichtgrijs, grijs met witte letters, alleen organogram): koppen als witte balk in het lichtgroene vlak, zoals de kolommen van het organogram.
+
+- [x] Sectieblok helemaal lichtgroen; sectiekop een witte balk met petrol tekst en petrol onderlijn van 3px, groen erboven en ernaast
+- [x] Sectiekop als paginatitel (h1 op de beheerpagina's) groter: 24px
+- [x] Tabellen zonder buitenrand; lijnen tussen de rijen, onder de kolomkop en boven de plusregel blijven
+- [x] Telefoon: smallere groene rand (12px)
+- [x] Huisstijlregels voor de agents (`.claude/huisstijl.md`) bijgewerkt
+- [x] Gecontroleerd: Club, Domeinen, Domeinenoverzicht, Vermogensoverzicht, donker thema, telefoon (375px)
+- [ ] Paul test op tst
+- [ ] Ontwerpsysteem Huisstijl HCA en de Word-richtlijn bijwerken (sectiekop, tabel zonder buitenrand, oranje lijn 3px)
+- Niet opgelost: op de telefoon lopen de rijen nog buiten het vlak; dat is CK-178 en bestond al
+
