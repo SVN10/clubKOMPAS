@@ -67,6 +67,8 @@ nieuwe kleuren zonder besluit.
 | Startknop | `.btn.primary` | Oranje vlak, zwarte tekst. Alleen de enige handeling op een scherm zonder formulier (Inloggen, Opnieuw proberen) |
 | Verwijderknop | `.btn.gevaar` | Als gewone knop; bij aanwijzen rand en tekst donkerrood. Altijd een tweede klik ter bevestiging |
 
+Knoppen zijn 46px hoog, even hoog als velden en tabelrijen (CK-188); de pictogramknopjes in een tabelrij 32×32.
+
 Focus met het toetsenbord: oranje rand van 2px.
 
 ## Formulieren, vensters en meldingen

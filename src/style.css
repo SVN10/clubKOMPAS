@@ -569,7 +569,7 @@ select.form-input {
 .sectie-kop { box-sizing: border-box; min-height: 50px; align-items: center; }   /* 50px, onderlijn meegerekend (Paul, 5-12-2026) */
 
 /* Knoppen overal even hoog: vaste regelhoogte */
-.btn { line-height: 1.2; display: inline-flex; align-items: center; justify-content: center; }
+.btn { line-height: 1.2; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 46px; }   /* 46px, even hoog als velden en tabelrijen (Paul, 5-12-2026) */
 .btn.gevaar:hover { border-color: var(--fout); color: var(--fout); }
 
 /* Instellingen: logoblok even breed als de formulieren, links uitgelijnd */
@@ -1461,7 +1461,7 @@ a.btn { text-decoration: none; }
 .org-filters-kop { color: var(--petrol); font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; min-width: 110px; }
 .org-knop {
   background: var(--card); border: 1px solid var(--border); color: var(--petrol); font: inherit; font-size: var(--fs-label);
-  letter-spacing: .08em; text-transform: uppercase; padding: 8px 12px; min-height: 40px; cursor: pointer;
+  letter-spacing: .08em; text-transform: uppercase; padding: 8px 12px; min-height: 46px; cursor: pointer;
 }
 .org-knop[aria-pressed="true"] { background: var(--petrol-vlak); border-color: var(--petrol-vlak); color: var(--on-petrol); }
 .org-knop:focus-visible, .org-commissie summary:focus-visible { outline: 2px solid var(--orange); outline-offset: 1px; }

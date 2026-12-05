@@ -878,6 +878,7 @@ Besluit Paul na voorbeelden (wit, lichtgrijs, grijs met witte letters, alleen or
 - [x] Onderlijn sectiekop 2px (Paul)
 - [x] Sectiekop 50px; kolomkop, rijen en plusregel van de tabellen 46px (was 49px), gemeten op alle beheerpagina's (Paul)
 - [x] Invoervelden, keuzelijsten en datumvelden 46px (was 38px); velden in de tabel met uitvoeringen blijven 32px (Paul)
+- [x] Knoppen 46px (Annuleren, Opslaan, Inloggen, Opnieuw laden, Tonen tot); pictogramknopjes in de rijen blijven 32px (Paul)
 - [x] Huisstijlregels voor de agents (`.claude/huisstijl.md`) bijgewerkt
 - [x] Gecontroleerd: Club, Domeinen, Domeinenoverzicht, Vermogensoverzicht, donker thema, telefoon (375px)
 - [ ] Paul test op tst
