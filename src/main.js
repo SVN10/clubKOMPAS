@@ -1341,7 +1341,6 @@ const ZIJMENU = [
   ]},
   { id: 'beheer', kop: 'Beheer', zichtbaar: () => isBeheerder(), items: [
     { id: 'club', naam: 'Club', ico: 'vlag' },
-    { id: 'rollen', naam: 'Rollen', ico: 'persoon' },
     { id: 'commissies', naam: 'Commissies', ico: 'groep' },
     { id: 'domeinen', naam: 'Domeinen', ico: 'plaat' },
     { id: 'activiteiten', naam: 'Activiteiten', ico: 'kalender' },
@@ -1352,9 +1351,18 @@ const ZIJMENU = [
 const zichtbaar = x => x.zichtbaar ? x.zichtbaar() : true
 // Beheerpagina's (P0d): alleen voor de rol beheerder. Dit is gemak, geen beveiliging; de Firestore-regels
 // weigeren elke schrijfactie op masterdata van iemand die geen beheerder is.
-const BEHEER_PAGINAS = new Set(['beheer', ...ZIJMENU.find(g => g.id === 'beheer').items.map(i => i.id)])
+// Rollen staat sinds CK-186 als tabblad Keuzelijsten onder Club, niet meer in het menu
+const BEHEER_PAGINAS = new Set(['beheer', 'rollen', ...ZIJMENU.find(g => g.id === 'beheer').items.map(i => i.id)])
 const magNaar = id => !BEHEER_PAGINAS.has(id) || isBeheerder()
-const PAGINA_NAAM = { beheer: 'Domeinen', account: 'Mijn account' }
+const PAGINA_NAAM = { beheer: 'Domeinen', account: 'Mijn account', rollen: 'Keuzelijsten' }
+
+// Tabbladen op Beheer → Club (CK-186): clubgegevens en de keuzelijsten die de club zelf bepaalt.
+// Het zijn links naar twee pagina's (aria-current), geen tablist met panelen op één pagina.
+function clubTabbladenHTML(actief) {
+  const tab = (id, naam) => `<a href="#" class="tabblad" data-nav="${id}"${id === actief ? ' aria-current="page"' : ''}>${naam}</a>`
+  return `
+        <nav class="tabbladen" aria-label="Club">${tab('club', 'Clubgegevens')}${tab('rollen', 'Keuzelijsten')}</nav>`
+}
 const navNaam = id => ZIJMENU.flatMap(g => g.items).find(i => i.id === id)?.naam || PAGINA_NAAM[id] || id
 
 const NAV_DOEL = new Map([
@@ -1452,7 +1460,7 @@ function kruimelpadHTML(delen) {
   return `<nav class="kruimelpad" aria-label="Kruimelpad">${html}</nav>`
 }
 
-// actief: 'home' | 'domeinenoverzicht' | 'vermogens' | 'domeinen' | 'rollen' | 'club' | 'account'
+// actief: 'home' | 'domeinenoverzicht' | 'vermogens' | 'domeinen' | 'club' | 'account'
 function appShellHTML({ actief, kruimels, inhoud }) {
   const logoSrc = veiligLogo(huidigProfiel?.logo)
   return `
@@ -3058,7 +3066,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
     }
     const n = rolOud.length
     const geenLijst = commissierollen.length ? '' : `
-                <p class="vermogens-hint">Er zijn nog geen rollen. Maak ze eerst aan in Beheer → Rollen.</p>`
+                <p class="vermogens-hint">Er zijn nog geen rollen. Maak ze eerst aan in Beheer → Club, tabblad Keuzelijsten.</p>`
     const tabel = !n && geenLijst ? '' : `
                 <div class="uv-tabel">
                   <div class="uv-kop" aria-hidden="true"${n ? '' : ' hidden'}><span>#</span><span>Rol</span><span>Eigen e-mailadres (optioneel)</span></div>
@@ -3612,7 +3620,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
   await laadEnRender()
 }
 
-// ── Rollen (CK-182, CK-183) ───────────────────────────────────────────────────
+// ── Rollen (CK-182, CK-183; sinds CK-186 het tabblad Keuzelijsten onder Club) ───────────────────────────────────────────────────
 // Eén lijst met alle rollen van de club. Met het vinkje is een rol ook te kiezen als bestuursfunctie: eindverantwoordelijke
 // van een domein of eerste aanspreekpunt van een commissie, project of samenwerking. Een rol in gebruik kan niet weg.
 
@@ -3627,7 +3635,7 @@ function functieGebruikTekst(g) {
 
 async function renderRollenBeheer(gebruiker) {
   if (geenBeheer(gebruiker)) return
-  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'rollen', kruimels: [['Home', 'home'], ['Beheer', 'beheer'], [navNaam('rollen')]], inhoud: `
+  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'club', kruimels: [['Home', 'home'], ['Beheer', 'beheer'], [navNaam('club'), 'club'], [navNaam('rollen')]], inhoud: `${clubTabbladenHTML('rollen')}
         <div class="sectie" data-meldblok role="region" aria-labelledby="sectie-kop-10">
           <div class="sectie-kop">
             <h1 id="sectie-kop-10">Rollen</h1>
@@ -3862,7 +3870,7 @@ function renderClubBeheer(gebruiker, { succes = '' } = {}) {
   const p = huidigProfiel || {}
   const logoSrc = veiligLogo(p.logo)
   const leeg = tekst => `<span class="leeg-streep">${tekst}</span>`
-  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'club', kruimels: [['Home', 'home'], ['Beheer', 'beheer'], [navNaam('club')]], inhoud: `
+  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'club', kruimels: [['Home', 'home'], ['Beheer', 'beheer'], [navNaam('club')]], inhoud: `${clubTabbladenHTML('club')}
         <div class="sectie" data-meldblok role="region" aria-labelledby="sectie-kop-6">
           <div class="sectie-kop">
             <h1 id="sectie-kop-6">Club</h1>

@@ -1433,3 +1433,14 @@ a.btn { text-decoration: none; }
 .vink-veld input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--petrol); cursor: pointer; }
 .vink-veld input:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 @media (max-width: 700px) { .vink-veld .soort-optie { min-height: 44px; } }
+
+/* CK-186: tabbladen op Beheer → Club (Clubgegevens, Keuzelijsten). Gekozen tabblad petrol met lijn eronder; nooit oranje (huisstijl) */
+.tabbladen { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 0 0 16px; border-bottom: 1px solid var(--border); }
+.tabblad {
+  display: inline-flex; align-items: center; min-height: 44px; margin-bottom: -1px;
+  font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; text-decoration: none;
+  color: var(--muted); border-bottom: 3px solid transparent;
+}
+.tabblad:hover { color: var(--petrol); }
+.tabblad[aria-current="page"] { color: var(--petrol); border-bottom-color: var(--petrol); }
+.tabblad:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }

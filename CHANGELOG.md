@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.0] – 2026-12-05
+
+### Gewijzigd (CK-186: keuzelijsten onder Club)
+- Beheer → Club heeft twee tabbladen: Clubgegevens (zoals het was) en Keuzelijsten. Onder Keuzelijsten staat de lijst Rollen, met het vinkje bestuursfunctie, ↑/↓, bewerken en verwijderen zoals voorheen. Later komen hier meer lijsten bij, zoals de soorten activiteiten.
+- Beheer → Rollen staat niet meer in het menu. De hint bij een commissie zonder rollen wijst nu naar Club, tabblad Keuzelijsten.
+- Geen wijziging in de data of de Firestore-regels.
+
 ## [0.23.0] – 2026-12-05
 
 ### Gewijzigd (CK-185: vermogens in het formulier van het domein)
