@@ -1299,6 +1299,113 @@ async function renderPlaat(gebruiker) {
   await laadEnTeken()
 }
 
+// ── Organogram (CK-187) ───────────────────────────────────────────────────────
+// Alleen lezen. Per bestuursfunctie een kolom met de domeinen en commissies die eronder vallen, per commissie haar rollen.
+// Bron: bestuursfunctieId op domeinen en commissies, rolkoppelingen voor de rollen. Naar de mockup "Het organogram HCA"
+// (schets 4); lijn, teamsoort, status per rol en ALV-commissies komen later, als die gegevens bestaan.
+
+// Groepeert domeinen en commissies per bestuursfunctie; wat geen (bestaande) bestuursfunctie heeft, komt in een eigen kolom
+function organogramKolommen(functies, domeinen, commissies) {
+  const kolommen = functies.filter(f => f.bestuursfunctie === true).map(f => ({ id: f.id, naam: f.naam, domeinen: [], commissies: [] }))
+  const per = new Map(kolommen.map(k => [k.id, k]))
+  const zonder = { id: '', naam: 'Zonder bestuursfunctie', domeinen: [], commissies: [] }
+  for (const d of domeinen) (per.get(d.bestuursfunctieId) || zonder).domeinen.push(d)
+  for (const c of commissies) (per.get(c.bestuursfunctieId) || zonder).commissies.push(c)
+  return zonder.domeinen.length || zonder.commissies.length ? [...kolommen, zonder] : kolommen
+}
+
+async function renderOrganogram(gebruiker) {
+  const clubId = huidigClubId
+  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'organogram', kruimels: [['Home', 'home'], [navNaam('organogram')]], inhoud: `
+        <div class="pagina-kop">
+          <h1 class="pagina-titel">Organogram</h1>
+        </div>
+        <div id="organogram"><p class="lijst-laden">Het organogram wordt geladen...</p></div>
+` })
+  bindAppShell(gebruiker)
+  const orgEl = document.getElementById('organogram')
+  let rollenOpen = false
+
+  function commissieHTML(c, rollen) {
+    const sub = rollen.length ? rollenTekst(rollen.length) : 'Nog geen rollen'
+    if (!rollen.length) {
+      return `<li class="org-commissie"><div class="org-commissie-kop"><span>${esc(c.naam)}<span class="org-sub">${sub}</span></span></div></li>`
+    }
+    return `<li class="org-commissie"><details${rollenOpen ? ' open' : ''}><summary class="org-commissie-kop"><span>${esc(c.naam)}<span class="org-sub">${sub}</span></span>${menuIcoon('chevron')}</summary>
+              <ul class="org-rollen" role="list" aria-label="Rollen van ${esc(c.naam)}">${rollen.map(r => `<li class="org-rol">${esc(r)}</li>`).join('')}</ul></details></li>`
+  }
+
+  function teken(functies, domeinen, commissies, koppelingen) {
+    const rolNaam = new Map(functies.map(f => [f.id, f.naam]))
+    const perCommissie = koppelingenPerCommissie(koppelingen)
+    const rollenVan = c => (perCommissie.get(c.id) || []).map(k => rolNaam.get(k.commissierolId)).filter(Boolean)
+    const kolommen = organogramKolommen(functies, domeinen, commissies)
+    if (!kolommen.length) {
+      orgEl.innerHTML = `
+          <div class="leeg-blok">
+            <h2>Nog geen bestuursfuncties</h2>
+            <p>Het organogram toont per bestuursfunctie de domeinen en commissies die eronder vallen. ${isBeheerder() ? 'Zet bij Beheer → Club → Keuzelijsten het vinkje Bestuursfunctie aan bij een rol' : 'Een beheerder richt de bestuursfuncties in'}.</p>
+          </div>`
+      return
+    }
+    const kolomHTML = k => {
+      const dom = k.domeinen.length
+        ? `<ul class="org-domeinen" role="list" aria-label="Domeinen van ${esc(k.naam)}">${k.domeinen.map(d => `<li class="org-domein">${pictogramHTML(d, 'picto-klein')}<span>${esc(d.naam)}</span></li>`).join('')}</ul>`
+        : ''
+      const com = k.commissies.length
+        ? `<ul class="org-commissies" role="list" aria-label="Commissies van ${esc(k.naam)}">${k.commissies.map(c => commissieHTML(c, rollenVan(c))).join('')}</ul>`
+        : ''
+      const leeg = !dom && !com ? '<p class="plaat-leeg">Nog geen domeinen of commissies</p>' : ''
+      return `
+          <section class="org-kolom${k.id ? '' : ' zonder'}" aria-label="${esc(k.naam)}">
+            <h2 class="org-kolom-kop">${esc(k.naam)}</h2>
+            <div class="org-kolom-lijf">${dom || com ? `<div class="org-vlak">${dom}${com}</div>` : leeg}</div>
+          </section>`
+    }
+    const knop = (open, tekst) => `<button type="button" class="org-knop" data-rollen="${open ? '1' : '0'}" aria-pressed="${rollenOpen === open}">${tekst}</button>`
+    orgEl.innerHTML = `
+        <div class="org-filters" role="group" aria-label="Tonen tot">
+          <span class="org-filters-kop" aria-hidden="true">Tonen tot</span>${knop(false, 'Commissies')}${knop(true, 'Rollen')}
+        </div>
+        <div class="org-boom">
+          <div class="org-top">Leden <span>algemene ledenvergadering</span></div>
+          <div class="org-lijn" aria-hidden="true"></div>
+          <div class="org-bestuur">Bestuur</div>
+          <div class="org-lijn" aria-hidden="true"></div>
+          <div class="org-kolommen">${kolommen.map(kolomHTML).join('')}</div>
+        </div>
+        <p class="lijst-voetnoot">Klik op een commissie om haar rollen te zien.</p>`
+    // Via CSSOM, niet als style-attribuut: de CSP staat geen inline stijlen toe
+    orgEl.querySelector('.org-kolommen')?.style.setProperty('--kolommen', kolommen.length)
+  }
+
+  async function laadEnTeken() {
+    try {
+      const [functies, domeinen, commissies, koppelingen] = await Promise.all([
+        laadBestuursfuncties(), laadStructuurelementen(), laadOnderdelen(db, clubId, 'commissies'), laadRolkoppelingen(db, clubId),
+      ])
+      if (!orgEl.isConnected) return false
+      teken(functies, domeinen, commissies, koppelingen)
+      return true
+    } catch (e) {
+      console.error('Organogram laden mislukt:', e?.code)
+      if (orgEl.isConnected) orgEl.innerHTML = laadfoutHTML('Het organogram kon niet worden geladen.', 'org-herlaad', e, 'commissies en rollen')
+      return false
+    }
+  }
+
+  orgEl.addEventListener('click', e => {
+    const knop = e.target.closest('.org-knop')
+    if (!knop) return
+    rollenOpen = knop.dataset.rollen === '1'
+    orgEl.querySelectorAll('.org-knop').forEach(k => k.setAttribute('aria-pressed', String((k.dataset.rollen === '1') === rollenOpen)))
+    orgEl.querySelectorAll('.org-commissie details').forEach(d => { d.open = rollenOpen })
+  })
+  bindHerlaad(orgEl, 'org-herlaad', laadEnTeken, () => document.querySelector('.org-knop') || document.getElementById('inhoud'))
+
+  await laadEnTeken()
+}
+
 // ── App-shell: petrol balk, zijmenu, kruimelpad en footer (CK-044) ─────────────
 
 // Lijnpictogrammen voor het zijmenu (48×48, lijndikte 3), uit de clubKOMPAS-mockup
@@ -1315,6 +1422,8 @@ const MENU_ICOON = {
   inklappen: '<path d="M24 12 L12 24 L24 36"/><path d="M36 12 L24 24 L36 36"/>',
   menu: '<path d="M8 13 H40"/><path d="M8 24 H40"/><path d="M8 35 H40"/>',
   sluiten: '<path d="M12 12 L36 36"/><path d="M36 12 L12 36"/>',
+  organogram: '<rect x="17" y="6" width="14" height="10" rx="1.5"/><path d="M24 16 V24"/><path d="M10 31 V24 H38 V31"/><path d="M24 24 V31"/><rect x="4" y="31" width="12" height="10" rx="1.5"/><rect x="18" y="31" width="12" height="10" rx="1.5"/><rect x="32" y="31" width="12" height="10" rx="1.5"/>',
+  chevron: '<path d="M18 10 L32 24 L18 38"/>',
   puzzel: '<path d="M9 15 H19 A4 4 0 1 1 27 15 H37 V25 A4 4 0 1 1 37 33 V39 H9 Z"/>',
   // Volgorde-knoppen (CK-046): pijl in dezelfde lijnstijl als potlood en prullenbak
   'pijl-omhoog': '<path d="M24 38 V10"/><path d="M13 21 L24 10 L35 21"/>',
@@ -1338,6 +1447,7 @@ const ZIJMENU = [
     { id: 'home', naam: 'Home', ico: 'huis' },
     { id: 'domeinenoverzicht', naam: 'Domeinenoverzicht', ico: 'blokken' },
     { id: 'vermogens', naam: 'Vermogensoverzicht', ico: 'tegels' },
+    { id: 'organogram', naam: 'Organogram', ico: 'organogram' },
   ]},
   { id: 'beheer', kop: 'Beheer', zichtbaar: () => isBeheerder(), items: [
     { id: 'club', naam: 'Club', ico: 'vlag' },
@@ -1369,6 +1479,7 @@ const NAV_DOEL = new Map([
   ['home', renderHome],
   ['domeinenoverzicht', renderDomeinenoverzicht],
   ['vermogens', renderPlaat],
+  ['organogram', renderOrganogram],
   ['beheer', renderPijlersDomeinenBeheer],
   ['domeinen', renderPijlersDomeinenBeheer],
   ['activiteiten', renderActiviteitenBeheer],

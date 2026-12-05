@@ -845,3 +845,20 @@ Besluiten van Paul: "Algemeen e-mailadres" (commissie) en "Eigen e-mailadres" (r
 - [x] Uitrol: regels en app in test en productie (5 december 2026)
 - [x] Paul: in productie bij Beheer → Club het maildomein `hcalphen.nl` invullen (5 december 2026)
 - Bewust niet: controle in de Firestore-regels (kost bij elke schrijfactie een extra documentlezing)
+
+### CK-187 — Organogram onder Overzicht (Platform-laag P0, alleen lezen)
+**Status:** gebouwd op `test` (5 december 2026), nog niet getest door Paul · route middel (één scherm, geen nieuwe gegevens of regels)
+
+*Als lid wil ik in één plaat zien welke bestuursfunctie welke domeinen en commissies aanstuurt, en welke rollen een commissie heeft.*
+
+Bron: mockup "Het organogram HCA" (schets 4, artifact TexCjsyAxZcSsnRrM3SRV3). Besluit Paul: eerst bouwen met de gegevens die er al zijn.
+
+- [x] Overzicht → Organogram: Leden (ALV) → Bestuur → per bestuursfunctie een kolom met zijn domeinen en commissies; per commissie uitklapbaar de rollen
+- Geen kerncijfers en geen aantallen onder de bestuursfuncties (besluit Paul)
+- [x] Knoppen "Tonen tot": Commissies of Rollen (alles in- of uitklappen)
+- [x] Domeinen en commissies zonder (bestaande) bestuursfunctie in een grijze kolom "Zonder bestuursfunctie"
+- [x] Alle bestuursfuncties naast elkaar; per kolom een lichtgroen blok met de naam in een witte balk en de inhoud op een wit vlak daaronder (zoals de tabel op Beheer → Club) (zoals de tabel op Beheer → Club)
+- Huisstijlbesluit Paul (5 december 2026): de petrol balk met oranje streep alleen voor een sectie (één blok op een pagina), nooit voor herhaalde elementen zoals kaartjes of kolommen. Varianten wit, lichtgrijs en grijs met witte letters voor alle sectiekoppen bekeken en afgewezen
+- [x] Oranje lijn onder de titelbalk en de sectiekoppen van 4 naar 3 pixels (Paul, 5 december 2026)
+- [ ] Paul test op tst
+- Later (eigen CK, route groot, nieuwe velden en regels): commissie onder een domein in plaats van direct onder een bestuursfunctie; lijn en teamsoort per rol met filters; status per rol (bezet, vacature, waarneming); "naam is voorstel"; commissies van de ALV (zoals de kascommissie)

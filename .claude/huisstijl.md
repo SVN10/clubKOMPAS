@@ -44,11 +44,11 @@ nieuwe kleuren zonder besluit.
 
 ## Opbouw van een scherm
 
-- Bovenaan een petrol balk (80px) met oranje lijn van 4px, titel club**KOMPAS** in wit, clublogo rechtsboven.
+- Bovenaan een petrol balk (80px) met oranje lijn van 3px, titel club**KOMPAS** in wit, clublogo rechtsboven.
 - Zijmenu links in petrol-licht met pictogram per item en groepkopjes (OVERZICHT, BEHEER). Gekozen
   item: wit vlak, oranje lijn van 4px links, vet. Inklapbaar; op de telefoon een paneel via de menuknop.
 - Kruimelpad onder de balk; huidige pagina vet in petrol.
-- Elk onderdeel in een blok (`.sectie`): petrol kopbalk (`.sectie-kop`) met oranje lijn van 4px en
+- Elk onderdeel in een blok (`.sectie`): petrol kopbalk (`.sectie-kop`) met oranje lijn van 3px en
   alleen de naam links, geen toelichting. Knoppen en filters in het lichte lijf (`.sectie-lijf`).
 - Kerncijfers (`.cijfers`/`.cijfer`): wit vlak, rand petrol-rand, getal 28px petrol, label eronder.
 - Voetregel onderaan in petrol met witte tekst.

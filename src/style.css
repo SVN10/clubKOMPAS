@@ -144,7 +144,7 @@ body {
 .sectie-kop {
   background: var(--petrol-vlak);
   color: var(--on-petrol);
-  border-bottom: 4px solid var(--orange);
+  border-bottom: 3px solid var(--orange);
   padding: 8px 14px;
   display: flex;
   justify-content: space-between;
@@ -591,7 +591,7 @@ select.form-input {
   display: flex; align-items: center; gap: 10px;
   padding: 0 var(--logo-ruimte) 0 16px;
   background: var(--petrol-vlak); color: var(--on-petrol);
-  border-bottom: 4px solid var(--orange);
+  border-bottom: 3px solid var(--orange);
 }
 .top-bar .app-icon { width: 35px; height: 35px; color: var(--on-petrol); }   /* 2× 20% groter (Paul, 23-11-2026) */
 .top-bar .app-title {
@@ -1444,3 +1444,58 @@ a.btn { text-decoration: none; }
 .tabblad:hover { color: var(--petrol); }
 .tabblad[aria-current="page"] { color: var(--petrol); border-bottom-color: var(--petrol); }
 .tabblad:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+
+/* ── Organogram (CK-187): alleen lezen, naar de mockup "Het organogram HCA" ── */
+.org-filters { background: var(--surface); padding: 10px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 20px; }
+.org-filters-kop { color: var(--petrol); font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; min-width: 110px; }
+.org-knop {
+  background: var(--card); border: 1px solid var(--border); color: var(--petrol); font: inherit; font-size: var(--fs-label);
+  letter-spacing: .08em; text-transform: uppercase; padding: 8px 12px; min-height: 40px; cursor: pointer;
+}
+.org-knop[aria-pressed="true"] { background: var(--petrol-vlak); border-color: var(--petrol-vlak); color: var(--on-petrol); }
+.org-knop:focus-visible, .org-commissie summary:focus-visible { outline: 2px solid var(--orange); outline-offset: 1px; }
+.org-boom { container-type: inline-size; }
+/* Kopjes in de boom: wit kaartje met dunne rand, zoals de domeinen op de plaat. De petrol balk met oranje
+   streep is voor een sectie, niet voor herhaalde elementen (Paul, 5-12-2026) */
+.org-top {
+  max-width: 380px; margin: 0 auto; background: var(--card); color: var(--petrol); border: 1px solid var(--border);
+  padding: 8px 14px; font-size: var(--fs-bloknaam); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+.org-top span { font-style: italic; }
+.org-lijn { width: 2px; height: 20px; background: var(--petrol); margin: 0 auto; }
+.org-bestuur {
+  max-width: 380px; margin: 0 auto; text-align: center; color: var(--petrol); border: 1px solid var(--border);
+  background: var(--card); padding: 6px; font-size: var(--fs-bloknaam); letter-spacing: .06em; text-transform: uppercase;
+}
+.org-kolommen {
+  display: grid; grid-template-columns: repeat(var(--kolommen, 6), minmax(0, 1fr)); gap: 8px;   /* alle bestuursfuncties naast elkaar (Paul) */
+  border-top: 2px solid var(--petrol); padding-top: 12px; align-items: start;
+}
+.org-kolom-kop {
+  background: var(--card); color: var(--petrol); border: 1px solid var(--border); margin: 8px 8px 0; padding: 8px 10px;
+  font-size: var(--fs-bloknaam); line-height: 20px; font-weight: 400; display: flex; flex-direction: column; gap: 2px;
+}
+.org-kolom { background: var(--surface); }
+.org-kolom.zonder .org-kolom-kop { color: var(--muted); }
+.org-kolom-lijf { padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+/* De inhoud van een kolom op een wit vlak in het lichte lijf, zoals een tabel op Beheer → Club (Paul, 5-12-2026) */
+.org-vlak { background: var(--card); border: 1px solid var(--border); padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.org-domeinen, .org-commissies, .org-rollen { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.org-domein {
+  display: flex; align-items: center; gap: 8px; color: var(--petrol); text-transform: uppercase;
+  font-size: var(--fs-lopend); line-height: 19px; padding: 4px 2px; overflow-wrap: break-word; hyphens: auto; letter-spacing: .03em;
+}
+.org-commissie { background: var(--card); border: 1px solid var(--border); }
+.org-commissie-kop { display: flex; align-items: center; gap: 8px; padding: 8px 10px; min-height: 44px; overflow-wrap: break-word; hyphens: auto; }
+.org-commissie-kop > span { flex: 1; min-width: 0; }
+.org-commissie summary { list-style: none; cursor: pointer; }
+.org-commissie summary::-webkit-details-marker { display: none; }
+.org-commissie summary svg { width: 18px; height: 18px; flex: none; color: var(--petrol); transition: transform .15s; }
+.org-commissie details[open] > summary svg { transform: rotate(90deg); }
+.org-sub { display: block; color: var(--muted); font-size: var(--fs-toelichting); font-style: italic; }
+.org-rollen { gap: 0; }
+.org-rol { padding: 6px 10px 6px 14px; border-top: 1px solid var(--surface); }
+@container (max-width: 900px) { .org-kolommen { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (max-width: 600px) { .org-kolommen { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 480px) { .org-kolommen { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .org-commissie summary svg { transition: none; } }
