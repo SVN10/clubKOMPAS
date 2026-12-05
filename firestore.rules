@@ -29,10 +29,10 @@ service cloud.firestore {
             && data.logo.matches('data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}'));
     }
 
-    // ── Vermogens (CK-020) ──
-    // Uniek per club via een naamdocument vermogensnamen/{sleutelVan(naam)}; per domein een teller
-    // aantalVermogens (ontbreekt = 0) die alleen ±1 mag veranderen, gekoppeld aan het vermogen
-    // in laatsteVermogenId dat in dezelfde schrijfactie bij dat domein komt of eruit gaat.
+    // ── Vermogens (CK-020, CK-185) ──
+    // Uniek per club via een naamdocument vermogensnamen/{sleutelVan(naam)}. Sinds CK-185 geen teller meer
+    // op het domein, zodat meerdere vermogens in één batch kunnen (het formulier van het domein). Een domein
+    // met vermogens verwijderen of overkoepelend maken controleert de app vers, net als bij activiteiten.
     function vermogenPad(clubId, id) {
       return /databases/$(database)/documents/clubs/$(clubId)/vermogens/$(id);
     }
@@ -77,10 +77,6 @@ service cloud.firestore {
     function domeinPad(clubId, id) {
       return /databases/$(database)/documents/clubs/$(clubId)/structuurelementen/$(id);
     }
-    function teller(d) {
-      return d.get('aantalVermogens', 0);
-    }
-
     // Eerste teken letter of cijfer; daarna ook spatie en & ' - . , ( ) +. Letters: a-z, A-Z en Latin-1.
     function geldigeVermogensnaam(n) {
       return n is string && n.size() >= 2 && n.size() <= 100
@@ -98,12 +94,6 @@ service cloud.firestore {
     function domeinKanVermogens(clubId, domeinId) {
       return getAfter(domeinPad(clubId, domeinId)).data.type in ['pijler', 'domein'];
     }
-    // Teller van domein domeinId verandert in deze schrijfactie met precies stap, toegeschreven aan vermogen id
-    function tellerStap(clubId, domeinId, id, stap) {
-      let voor = get(domeinPad(clubId, domeinId)).data;
-      let na = getAfter(domeinPad(clubId, domeinId)).data;
-      return teller(na) == teller(voor) + stap && na.get('laatsteVermogenId', '') == id;
-    }
     function naamHoortNaBij(clubId, naam, id) {
       return getAfter(naamPad(clubId, naam)).data.vermogenId == id;
     }
@@ -111,27 +101,11 @@ service cloud.firestore {
       return !existsAfter(naamPad(clubId, naam))
         || getAfter(naamPad(clubId, naam)).data.vermogenId != id;
     }
-    function vermogenKomtBij(clubId, domeinId, v) {
-      return getAfter(vermogenPad(clubId, v)).data.domeinId == domeinId
-        && (!exists(vermogenPad(clubId, v)) || get(vermogenPad(clubId, v)).data.domeinId != domeinId);
-    }
-    function vermogenGaatWeg(clubId, domeinId, v) {
-      return get(vermogenPad(clubId, v)).data.domeinId == domeinId
-        && (!existsAfter(vermogenPad(clubId, v)) || getAfter(vermogenPad(clubId, v)).data.domeinId != domeinId);
-    }
-    // laatsteVermogenId: ontbreekt, of een korte string (ook als de teller gelijk blijft)
-    function geldigLaatste(d) {
-      return !('laatsteVermogenId' in d)
-        || (d.laatsteVermogenId is string && d.laatsteVermogenId.size() <= 100);
-    }
-    function tellerWijzigingKlopt(clubId, domeinId) {
-      let oud = teller(resource.data);
-      let nieuw = teller(request.resource.data);
-      let v = request.resource.data.get('laatsteVermogenId', '');
-      return nieuw is int && nieuw >= 0 && geldigLaatste(request.resource.data) && (
-        nieuw == oud
-        || (nieuw == oud + 1 && v is string && v.size() > 0 && vermogenKomtBij(clubId, domeinId, v))
-        || (nieuw == oud - 1 && v is string && v.size() > 0 && vermogenGaatWeg(clubId, domeinId, v)));
+    // Oude tellervelden (CK-020, vervallen in CK-185): op bestaande domeinen nog toegestaan, zonder betekenis.
+    // De app haalt ze weg bij de eerste keer opslaan van het domein. Een oude app (v0.22) mag ze nog bijwerken.
+    function geldigeOudeTeller(d) {
+      return (!('aantalVermogens' in d) || (d.aantalVermogens is int && d.aantalVermogens >= 0))
+        && (!('laatsteVermogenId' in d) || (d.laatsteVermogenId is string && d.laatsteVermogenId.size() <= 100));
     }
 
     // ── Projecten en samenwerkingen (CK-046) ──
@@ -305,7 +279,7 @@ service cloud.firestore {
         && optioneel(d, 'bestuursfunctieId', 100)
         && geldigIcoon(d)
         && geldigeVolgorde(d)
-        && geldigLaatste(d)
+        && geldigeOudeTeller(d)
         && geldigBevat(d)
         && (!('bevat' in d) || d.type == 'overkoepelend');   // bevat alleen op een overkoepelend domein (CK-056)
     }
@@ -350,30 +324,24 @@ service cloud.firestore {
           && geldigeBestuursfunctie(request.resource.data);
       }
 
-      // Domeinen (pijler, ondersteunend of overkoepelend). Met vermogens (teller > 0): niet
-      // verwijderen en niet naar overkoepelend. De app schrijft de tellervelden nooit los.
+      // Domeinen (pijler, ondersteunend of overkoepelend). Een nieuw domein krijgt geen tellervelden meer.
+      // Met vermogens niet verwijderen of overkoepelend maken: dat controleert de app vers (CK-185).
       match /structuurelementen/{id} {
         allow read: if isLid(clubId);
         allow create: if isBeheerder(clubId)
           && geldigDomein(request.resource.data)
-          && teller(request.resource.data) is int
-          && teller(request.resource.data) == 0;
-        allow update: if isBeheerder(clubId)
-          && geldigDomein(request.resource.data)
-          && tellerWijzigingKlopt(clubId, id)
-          && (request.resource.data.type != 'overkoepelend'
-              || resource.data.type == 'overkoepelend'
-              || teller(request.resource.data) == 0);
-        allow delete: if isBeheerder(clubId) && teller(resource.data) == 0;
+          && !('aantalVermogens' in request.resource.data)
+          && !('laatsteVermogenId' in request.resource.data);
+        allow update: if isBeheerder(clubId) && geldigDomein(request.resource.data);
+        allow delete: if isBeheerder(clubId);
       }
 
-      // Vermogens (CK-020): naam, domein (pijler of ondersteunend) en volgorde binnen het domein
+      // Vermogens (CK-020): naam, domein (pijler of ondersteunend) en volgorde binnen het domein; beheer in het formulier van het domein (CK-185)
       match /vermogens/{id} {
         allow read: if isLid(clubId);
         allow create: if isBeheerder(clubId)
           && geldigVermogen(request.resource.data)
           && domeinKanVermogens(clubId, request.resource.data.domeinId)
-          && tellerStap(clubId, request.resource.data.domeinId, id, 1)
           && naamHoortNaBij(clubId, request.resource.data.naam, id);
         allow update: if isBeheerder(clubId)
           && geldigVermogen(request.resource.data)
@@ -381,16 +349,12 @@ service cloud.firestore {
           && (sleutelVan(request.resource.data.naam) == sleutelVan(resource.data.naam)
               || (naamHoortNaBij(clubId, request.resource.data.naam, id)
                   && oudeNaamLos(clubId, resource.data.naam, id)))
-          // domein: ongewijzigd, of verplaatst met beide tellers ±1 (oud domein mag ontbreken)
+          // domein: ongewijzigd, of verplaatst naar een domein dat vermogens kan hebben (het id blijft)
+          // (bij een ongewijzigd domein geen controle: een vermogen bij een verdwenen domein blijft te hernoemen)
           && (request.resource.data.domeinId == resource.data.domeinId
-              || (domeinKanVermogens(clubId, request.resource.data.domeinId)
-                  && tellerStap(clubId, request.resource.data.domeinId, id, 1)
-                  && (!exists(domeinPad(clubId, resource.data.domeinId))
-                      || tellerStap(clubId, resource.data.domeinId, id, -1))));
+              || domeinKanVermogens(clubId, request.resource.data.domeinId));
         allow delete: if isBeheerder(clubId)
-          && oudeNaamLos(clubId, resource.data.naam, id)
-          && (!exists(domeinPad(clubId, resource.data.domeinId))
-              || tellerStap(clubId, resource.data.domeinId, id, -1));
+          && oudeNaamLos(clubId, resource.data.naam, id);
       }
 
       // Projecten (CK-046): tijdelijke trajecten met status en periode

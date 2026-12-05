@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.23.0] – 2026-12-05
+
+### Gewijzigd (CK-185: vermogens in het formulier van het domein)
+- Beheer → Vermogens is weg. Je beheert de vermogens nu in het formulier van een domein (Beheer → Domeinen, potlood of Domein toevoegen), in het blok Vermogens: toevoegen, hernoemen, ordenen met ↑/↓ en weghalen. Opslaan bewaart het domein en al zijn vermogens in één keer, Annuleren draait alles terug. Het blok staat alleen bij een pijler of ondersteunend domein.
+- Verplaatsen: kies bij een vermogen een ander domein. Het vermogen houdt zijn id, dus zijn activiteiten blijven gekoppeld.
+- Een domein met vermogens verwijderen haalt die vermogens mee weg, na één bevestiging met het aantal. Heeft een van die vermogens nog activiteiten, dan kan het domein niet weg.
+- De kolom Bevat telt de vermogens zelf; het Vermogensoverzicht (de plaat) blijft zoals het was.
+- Firestore-regels: de teller `aantalVermogens` en `laatsteVermogenId` op domeinen vervalt, zodat meerdere vermogens in één batch kunnen. Oude tellervelden worden nog geaccepteerd en verdwijnen bij de eerste keer opslaan van het domein. Eerst de regels publiceren, dan de app. 243 regeltests.
+
 ## [0.22.0] – 2026-12-05
 
 ### Gewijzigd (CK-184: maildomein en duidelijker woorden)

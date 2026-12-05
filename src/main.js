@@ -4,10 +4,10 @@ import { beheerVenster, stilFocus } from './venster.js'
 import { auth, db, projectId, configFout, SOORT, OMGEVING_LABEL, VERCEL_ENV } from './firebase.js'
 import { version } from '../package.json'
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile, verifyBeforeUpdateEmail, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from 'firebase/auth'
-import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, getDoc, setDoc, writeBatch, deleteField } from 'firebase/firestore'
+import { collection, getDocs, doc, getDoc, setDoc, writeBatch, deleteField } from 'firebase/firestore'
 import {
-  KAN_VERMOGENS, normaliseerVermogensnaam, vermogensnaamFout, laadVermogens, leesAantalVermogens, controleerNaamVrij,
-  voegVermogenToe, hernoemVermogen, verplaatsVermogen, verwijderVermogen,
+  KAN_VERMOGENS, normaliseerVermogensnaam, laadVermogens, laadVermogensVanDomein, NAAM_DUBBEL, vermogenRegelFouten,
+  vermogenWijzigingTekst, bewaarDomein, bekijkDomeinVoorVerwijderen, verwijderDomein,
 } from './vermogens.js'
 import {
   SOORT_ONDERDEEL, PLAAT_SOORTEN, STATUSSEN, STATUS_LABEL, OP_PLAAT, normaliseerNaam, onderdeelnaamFout,
@@ -22,7 +22,7 @@ import {
 } from './commissierollen.js'
 import {
   ACTIVITEIT_SOORTEN, ACTIVITEIT_SOORT_LABEL, activiteitSoort, activiteitSoortLabel, datumTekst,
-  sorteerActiviteiten, activiteitBezet, laadActiviteiten, laadActiviteitenVanVermogen, telActiviteitenVanCommissie,
+  sorteerActiviteiten, activiteitBezet, laadActiviteiten, telActiviteitenVanCommissie,
   verwijderActiviteit, bewaarActiviteit,
   vandaagTekst, uitvoeringStand, sorteerUitvoeringen, uitvoeringenPerActiviteit, eerstvolgendeUitvoering,
   laadUitvoeringen, telUitvoeringenVanActiviteit,
@@ -187,18 +187,6 @@ async function laadStructuurelementen() {
   return sorteerDomeinen(snap.docs.map(d => ({ id: d.id, ...d.data() })))
 }
 
-async function voegStructuurelementToe(item) {
-  await addDoc(collection(db, 'clubs', huidigClubId, 'structuurelementen'), item)
-}
-
-async function bewerkStructuurelement(id, data) {
-  await updateDoc(doc(db, 'clubs', huidigClubId, 'structuurelementen', id), data)
-}
-
-async function verwijderStructuurelement(id) {
-  await deleteDoc(doc(db, 'clubs', huidigClubId, 'structuurelementen', id))
-}
-
 // ── Bestuursfuncties (CK-183) ─────────────────────────────────────────────────
 // Een bestuursfunctie is een rol met het vinkje; domeinen, commissies, projecten en samenwerkingen verwijzen ernaar met
 // `bestuursfunctieId`. Geeft alle rollen, zodat een gemaakte keuze altijd een naam houdt; de keuzelijst filtert zelf.
@@ -213,21 +201,7 @@ async function schrijfVolgorde(subcollectie, items, clubId = huidigClubId) {
   await batch.commit()
 }
 
-// Keuzelijst met pijlers en ondersteunende domeinen (CK-020); overkoepelende domeinen staan er nooit in
-function domeinOptiesHTML(domeinen, gekozen, { alle = false } = {}) {
-  const groep = (type, label) => {
-    const lijst = domeinen.filter(d => d.type === type)
-    if (!lijst.length) return ''
-    const opties = lijst.map(d => `<option value="${esc(d.id)}"${d.id === gekozen ? ' selected' : ''}>${esc(d.naam)}</option>`).join('')
-    return `<optgroup label="${label}">${opties}</optgroup>`
-  }
-  const eerste = alle
-    ? `<option value="alle"${gekozen === 'alle' ? ' selected' : ''}>Alle vermogens</option>`
-    : `<option value=""${gekozen ? '' : ' selected'}>Kies een domein</option>`
-  return eerste + groep('pijler', 'Pijlers') + groep('domein', 'Ondersteunende domeinen')
-}
-
-// Keuzelijst Vermogen (CK-170): per domein een groep, in de volgorde van domeinOptiesHTML. Zonder domeinen: plat op naam.
+// Keuzelijst Vermogen (CK-170): per domein een groep (eerst de pijlers, dan de ondersteunende domeinen). Zonder domeinen: plat op naam.
 function vermogenOptiesHTML(vermogens, domeinen, gekozen) {
   const optie = v => `<option value="${esc(v.id)}"${v.id === gekozen ? ' selected' : ''}>${esc(v.naam)}</option>`
   const eerste = `<option value=""${vermogens.some(v => v.id === gekozen) ? '' : ' selected'}>Kies een vermogen</option>`
@@ -359,7 +333,7 @@ function supportLinkHTML(accountEmail, onderwerp = 'Toegang clubKOMPAS') {
 
 const OPSLAAN_TIJDSLIMIET = 15000
 const INLOG_CODES = new Set(['unauthenticated', 'auth/user-token-expired', 'auth/requires-recent-login'])
-const WEG_CODES = new Set(['not-found', 'failed-precondition', 'vermogen-weg', 'project-weg', 'samenwerking-weg', 'commissie-weg', 'activiteit-weg'])
+const WEG_CODES = new Set(['not-found', 'failed-precondition', 'project-weg', 'samenwerking-weg', 'commissie-weg', 'activiteit-weg'])
 const VERBINDING_CODES = new Set(['unavailable', 'deadline-exceeded', 'auth/network-request-failed'])
 const STAART_INVOER = ' Wat je hebt ingevuld, staat er nog.'
 const STAART_LIJST = ' De lijst is niet gewijzigd.'
@@ -385,7 +359,6 @@ const FOUTTEKSTEN = {
   'auth/invalid-credential': WW_KLOPT_NIET,
   'auth/operation-not-allowed': 'E-mailwijziging niet toegestaan in dit project.',
   aborted: 'Iemand anders wijzigde dit tegelijk. De lijst is bijgewerkt. Kijk of je wijziging nodig is en probeer het zo nodig opnieuw.',
-  'vermogen-weg': 'Dit vermogen bestaat niet meer, misschien is het net door iemand anders verwijderd. De lijst is bijgewerkt.',
   'dubbel-project': 'Er is al een project met deze naam.',
   'dubbele-samenwerking': 'Er is al een samenwerking met deze naam.',
   'project-weg': 'Dit project bestaat niet meer.',
@@ -400,6 +373,15 @@ const FOUTTEKSTEN = {
   'activiteit-weg': 'Deze activiteit bestaat niet meer.',
   'uitvoering-intussen-weg': `Er is niets opgeslagen. Een uitvoering is intussen door iemand anders verwijderd. Kijk bij de regel met de melding.${STAART_INVOER}`,
   'dubbele-uitvoering-vers': `Er is niets opgeslagen. Deze activiteit heeft intussen al een uitvoering op een van deze datums.${STAART_INVOER}`,
+  'vermogen-intussen-weg': `Er is niets opgeslagen. Een vermogen is intussen door iemand anders verwijderd of verplaatst. Kijk bij de regel met de melding.${STAART_INVOER}`,
+  'vermogen-heeft-activiteiten': `Er is niets opgeslagen. Een vermogen hoort nog bij activiteiten. Koppel die eerst aan een ander vermogen in Beheer → Activiteiten.${STAART_INVOER}`,
+  'domein-weg': `Er is niets opgeslagen. Kijk bij de regel met de melding.${STAART_INVOER}`,
+  'domein-overkoepelend': `Er is niets opgeslagen. Kijk bij de regel met de melding.${STAART_INVOER}`,
+  'dubbel-vermogen': `Er is niets opgeslagen. Kijk bij de regel met de melding.${STAART_INVOER}`,
+  'naam-bezet': `Er is niets opgeslagen. Kijk bij de regel met de melding.${STAART_INVOER}`,
+  'naam-nog-bezet': `Er is niets opgeslagen. Kijk bij de regel met de melding.${STAART_INVOER}`,
+  'domein-heeft-vermogens': `Er is niets opgeslagen. Een overkoepelend domein heeft geen vermogens.${STAART_INVOER}`,
+  'te-veel-vermogens': `Er is niets opgeslagen. Dit zijn te veel wijzigingen aan de vermogens om in één keer op te slaan (meer dan 500). Sla ze in delen op.${STAART_INVOER}`,
   'te-veel-uitvoeringen': `Er is niets opgeslagen. Dit zijn te veel wijzigingen aan de uitvoeringen om in één keer op te slaan (meer dan 499). Sla ze in delen op.${STAART_INVOER}`,
 }
 
@@ -645,18 +627,6 @@ function zetStatus(el, tekst) {
   if (!el) return
   el.textContent = ''
   setTimeout(() => { if (el.isConnected) el.textContent = tekst }, 100)
-}
-
-// Melding bij een domein met vermogens (CK-020): tekst + knop naar Beheer → Vermogens met het filter op dat domein
-function toonVermogensBlokkade(el, domein, tekst) {
-  if (!el) return
-  const link = document.createElement('a')
-  link.href = '#'
-  link.className = 'btn melding-actie'
-  link.dataset.nav = 'vermogensbeheer'
-  link.dataset.filter = domein.id
-  link.textContent = `Naar de vermogens van ${domein.naam}`
-  el.replaceChildren(tekst, link)
 }
 
 // Laadfout: één melding met "Opnieuw laden", op elke pagina gelijk (CK-048).
@@ -1261,7 +1231,7 @@ async function renderPlaat(gebruiker) {
       leeg = `
           <div class="leeg-blok">
             <h2>Nog geen vermogens</h2>
-            <p>Een vermogen is iets wat de club moet kunnen om een domein te laten werken. ${isBeheerder() ? 'Ze worden toegevoegd via Beheer → Vermogens' : 'Een beheerder voegt ze toe'}.</p>
+            <p>Een vermogen is iets wat de club moet kunnen om een domein te laten werken. ${isBeheerder() ? 'Ze worden toegevoegd in het formulier van een domein, via Beheer → Domeinen' : 'Een beheerder voegt ze toe'}.</p>
           </div>`
     }
     const voetnoot = aantalWees
@@ -1279,7 +1249,7 @@ async function renderPlaat(gebruiker) {
         <div class="cijfers cijfers-5" aria-label="Kerncijfers">
           ${cijfer(pijlers.length, 'Pijlers', 'domeinen', 'pijler')}
           ${cijfer(steun.length, 'Ondersteunende domeinen', 'domeinen', 'domein')}
-          ${cijfer(vermogens.length - aantalWees, 'Vermogens', 'vermogensbeheer')}
+          ${cijfer(vermogens.length - aantalWees, 'Vermogens', 'domeinen')}
           ${cijfer(aantalOnderdelen('projecten'), 'Projecten', 'projecten')}
           ${cijfer(aantalOnderdelen('samenwerkingen'), 'Samenwerkingen', 'samenwerkingen')}
         </div>`
@@ -1372,7 +1342,6 @@ const ZIJMENU = [
     { id: 'rollen', naam: 'Rollen', ico: 'persoon' },
     { id: 'commissies', naam: 'Commissies', ico: 'groep' },
     { id: 'domeinen', naam: 'Domeinen', ico: 'plaat' },
-    { id: 'vermogensbeheer', naam: 'Vermogens', ico: 'puzzel' },
     { id: 'activiteiten', naam: 'Activiteiten', ico: 'kalender' },
     { id: 'projecten', naam: 'Projecten', ico: 'klembord' },
     { id: 'samenwerkingen', naam: 'Samenwerkingen', ico: 'schakels' },
@@ -1392,7 +1361,6 @@ const NAV_DOEL = new Map([
   ['vermogens', renderPlaat],
   ['beheer', renderPijlersDomeinenBeheer],
   ['domeinen', renderPijlersDomeinenBeheer],
-  ['vermogensbeheer', renderVermogensBeheer],
   ['activiteiten', renderActiviteitenBeheer],
   ['commissies', g => renderOnderdeelBeheer(g, 'commissies')],
   ['projecten', g => renderOnderdeelBeheer(g, 'projecten')],
@@ -1403,7 +1371,7 @@ const NAV_DOEL = new Map([
 ])
 
 // Paginawissel door de gebruiker: titel bijwerken en focus naar de nieuwe inhoud (niet bij de eerste render).
-// opties gaan naar de render-functie, bijv. { filter: domeinId } voor Beheer → Vermogens.
+// opties gaan naar de render-functie, bijv. { filter: 'pijler' } voor Beheer → Domeinen.
 let navTeller = 0
 async function navigeer(id, gebruiker, opties = {}) {
   if (!magNaar(id)) return navigeer('home', gebruiker)
@@ -1482,7 +1450,7 @@ function kruimelpadHTML(delen) {
   return `<nav class="kruimelpad" aria-label="Kruimelpad">${html}</nav>`
 }
 
-// actief: 'home' | 'domeinenoverzicht' | 'vermogens' | 'domeinen' | 'vermogensbeheer' | 'rollen' | 'club' | 'account'
+// actief: 'home' | 'domeinenoverzicht' | 'vermogens' | 'domeinen' | 'rollen' | 'club' | 'account'
 function appShellHTML({ actief, kruimels, inhoud }) {
   const logoSrc = veiligLogo(huidigProfiel?.logo)
   return `
@@ -1634,11 +1602,14 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
   // Deze render werkt alleen op zijn eigen lijst, ook als de gebruiker intussen weg en terug ging (CK-057)
   const mijnLijst = document.getElementById('structuur-lijst')
   const venster = maakVenster(mijnLijst.parentElement)
+  const el = id => document.getElementById(id)
 
   const clubId = huidigClubId
   // Filter kan meekomen vanaf een kerncijfer (Domeinenoverzicht, Vermogensoverzicht)
   let actiefFilter = ['alles', 'pijler', 'domein', 'overkoepelend'].includes(filter) ? filter : 'alles'
   let huidigeItems = []
+  // Alle vermogens, voor de kolom Bevat; null = niet geladen (dan een streep)
+  let alleVermogens = null
 
   function toonLaadfout(e) {
     const lijst = mijnLijst
@@ -1656,8 +1627,9 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
     const lijst = mijnLijst
     if (!lijst) return false
     let items
-    // Aantal projecten/samenwerkingen voor de kolom Bevat; mislukt dat, dan staat er een streep (fail-soft)
+    // Aantal projecten/samenwerkingen en vermogens voor de kolom Bevat; mislukt dat, dan staat er een streep (fail-soft)
     const onderdelenBelofte = Promise.allSettled(PLAAT_SOORTEN.map(soort => laadOnderdelen(db, clubId, soort)))
+    const vermogensBelofte = laadVermogens(db, clubId).catch(e => { console.error('Vermogens laden mislukt:', e?.code); return null })
     try {
       ;[functies, items] = await Promise.all([laadBestuursfuncties(), laadStructuurelementen()])
     } catch (e) {
@@ -1666,6 +1638,7 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
     }
     functieNaam = new Map(functies.map(f => [f.id, f.naam]))
     const aantalVan = new Map((await onderdelenBelofte).map((u, i) => [PLAAT_SOORTEN[i], u.status === 'fulfilled' ? u.value.length : null]))
+    alleVermogens = await vermogensBelofte
     if (!lijst.isConnected) return false
     document.querySelector('.beheer-balk').hidden = false
     huidigeItems = items
@@ -1696,16 +1669,17 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
       const pijlen = kanVerplaatsen ? `
             <button class="btn-kaart-actie btn-volgorde" type="button" data-actie="omhoog" data-id="${esc(item.id)}" aria-label="Omhoog: ${esc(item.naam)}"${i === 0 ? ' disabled' : ''}>${menuIcoon('pijl-omhoog')}</button>
             <button class="btn-kaart-actie btn-volgorde" type="button" data-actie="omlaag" data-id="${esc(item.id)}" aria-label="Omlaag: ${esc(item.naam)}"${i === gefilterd.length - 1 ? ' disabled' : ''}>${menuIcoon('pijl-omlaag')}</button>` : ''
-      const aantal = Number.isInteger(item.aantalVermogens) ? item.aantalVermogens : 0
-      let link = ''
+      let bevat = ''
       if (KAN_VERMOGENS.has(item.type)) {
-        link = `<a href="#" class="tussen-link cel-sub" data-nav="vermogensbeheer" data-filter="${esc(item.id)}" aria-label="${aantal ? `${vermogensTekst(aantal)} van ${esc(item.naam)}` : `Nog geen vermogens bij ${esc(item.naam)}`}">${aantal ? vermogensTekst(aantal) : 'Nog geen vermogens'}</a>`
+        // De vermogens beheer je in het formulier van het domein (CK-185); hier alleen het aantal
+        const aantal = alleVermogens ? alleVermogens.filter(v => v.domeinId === item.id).length : null
+        bevat = aantal === null ? '—' : aantal ? vermogensTekst(aantal) : '<span class="geen">Nog geen vermogens</span>'
       } else if (item.type === 'overkoepelend' && Object.hasOwn(SOORT_ONDERDEEL, item.bevat || '')) {
         // Overkoepelend blok met bevat: link naar Beheer → Projecten of Samenwerkingen (Paul, 26-11-2026)
         const cfg = SOORT_ONDERDEEL[item.bevat]
         const n = aantalVan.get(item.bevat)
         const tekst = n === null || n === undefined ? cfg.Meer : n ? `${n} ${n === 1 ? cfg.enkel : cfg.meer}` : `Nog geen ${cfg.meer}`
-        link = `<a href="#" class="tussen-link cel-sub" data-nav="${esc(item.bevat)}" aria-label="${esc(`${tekst} in ${item.naam}`)}">${esc(tekst)}</a>`
+        bevat = `<a href="#" class="tussen-link cel-sub" data-nav="${esc(item.bevat)}" aria-label="${esc(`${tekst} in ${item.naam}`)}">${esc(tekst)}</a>`
       }
       return `
         <div class="structuur-rij beheer-rij domein-rij" role="row" data-id="${esc(item.id)}">
@@ -1714,7 +1688,7 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
           <span class="cel-naam" role="cell">${esc(item.naam)}</span>
           <span role="cell">${SOORT_LABEL[item.type] || ''}</span>
           <span class="cel-functie" role="cell">${esc(functieNaam.get(item.bestuursfunctieId) || '—')}</span>
-          <span class="cel-vermogens" role="cell">${link}</span>
+          <span class="cel-vermogens" role="cell">${bevat}</span>
           <div class="kaart-acties cel-acties" role="cell">${pijlen}
             ${actieKnopHTML('bewerk', item.id, 'bewerk', item.naam)}
             ${actieKnopHTML('verwijder', item.id, 'verwijder', item.naam)}
@@ -1747,6 +1721,221 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
     zetStatus(filterStatus, FILTER_TEKST[actiefFilter](n) + (actiefFilter === 'alles' ? '' : ' Volgorde wijzigen kan bij Alle domeinen.'))
   })
 
+  // ── Blok Vermogens in het formulier van het domein (CK-185), in de vorm van het blok Rollen ──
+  // vmOud: de vermogens van het domein bij het openen (op volgorde); null = niet geladen. vmDomein: het domein in het venster.
+  let vmOud = null
+  let vmDomein = null
+  let vmTeller = 0
+  const VM_NIEUW = 'vm-nieuw'
+  const VM_ACTIES = { omhoog: 'Omhoog', omlaag: 'Omlaag', weg: 'Verwijderen' }
+  const vmKnopLabel = (actie, nr, naam) => `${VM_ACTIES[actie]}: vermogen ${nr}${naam ? ` (${naam})` : ''}`
+  const vmBlokVan = id => (id ? `vm-${id}` : VM_NIEUW)
+
+  // Keuzelijst Domein van een regel: '' = dit domein, daarna de andere pijlers en ondersteunende domeinen
+  function vmDomeinOpties(gekozen) {
+    const eigen = vmDomein?.naam ? `${vmDomein.naam} (dit domein)` : 'Dit domein'
+    const groep = (type, label) => {
+      const lijst = huidigeItems.filter(d => d.type === type && d.id !== vmDomein?.id)
+      return lijst.length ? `<optgroup label="${label}">${lijst.map(d => `<option value="${esc(d.id)}"${d.id === gekozen ? ' selected' : ''}>${esc(d.naam)}</option>`).join('')}</optgroup>` : ''
+    }
+    return `<option value=""${gekozen ? '' : ' selected'}>${esc(eigen)}</option>${groep('pijler', 'Pijlers')}${groep('domein', 'Ondersteunende domeinen')}`
+  }
+
+  function vmRegelHTML(p, { sleutel, id = '', naam = '', domeinId = '' }, nr, n) {
+    const r = esc(`${p}-${sleutel}`)
+    const pijl = (actie, uit) => `<button class="btn-kaart-actie btn-volgorde" type="button" data-vm-actie="${actie}" aria-label="${esc(vmKnopLabel(actie, nr, naam))}"${uit ? ' disabled' : ''}>${menuIcoon(`pijl-${actie}`)}</button>`
+    return `
+                <li class="uv-regel" data-sleutel="${esc(sleutel)}" data-vermogen="${esc(id)}">
+                  <span class="uv-nr" aria-hidden="true">${nr}</span>
+                  <div class="uv-veld vm-naam">
+                    <label class="uv-label" for="${r}-naam">Naam<span class="sr-only"> vermogen ${nr}</span></label>
+                    <input class="form-input" id="${r}-naam" type="text" value="${esc(naam)}" placeholder="Bijv. Ledenwerving" ${NAAM_VELD_ATTR} aria-describedby="${r}-naam-fout">
+                    <span class="form-fout" id="${r}-naam-fout"></span>
+                  </div>
+                  <div class="uv-veld vm-domein">
+                    <label class="uv-label" for="${r}-domein">Domein<span class="sr-only"> vermogen ${nr}</span></label>
+                    <select class="form-input" id="${r}-domein" aria-describedby="${r}-domein-fout">${vmDomeinOpties(domeinId)}</select>
+                    <span class="form-fout" id="${r}-domein-fout"></span>
+                  </div>
+                  <div class="rol-acties">
+                    ${pijl('omhoog', nr === 1)}${pijl('omlaag', nr === n)}
+                    <button class="btn-kaart-actie btn-icoon gevaar uv-weg" type="button" data-vm-actie="weg" aria-label="${esc(vmKnopLabel('weg', nr, naam))}">${menuIcoon('prullenbak')}<span class="tip" aria-hidden="true">Verwijderen</span></button>
+                  </div>
+                </li>`
+  }
+
+  // Tekent het blok bij vmOud; verborgen bij een overkoepelend domein (dat heeft geen vermogens)
+  function vmBlokHTML(p, type) {
+    const verborgen = KAN_VERMOGENS.has(type) ? '' : ' hidden'
+    if (!vmOud) {
+      return `
+              <fieldset class="uv-blok rol-blok vm-blok" id="${esc(p)}"${verborgen}>
+                <legend class="form-label">Vermogens</legend>
+                <p class="vermogens-hint">De vermogens konden niet worden geladen. Herlaad de pagina om ze te wijzigen.</p>
+              </fieldset>`
+    }
+    const n = vmOud.length
+    return `
+              <fieldset class="uv-blok rol-blok vm-blok" id="${esc(p)}" data-vm-blok${verborgen}>
+                <legend class="form-label">Vermogens <span class="uv-aantal">(${n})</span></legend>
+                <div class="uv-tabel">
+                  <div class="uv-kop" aria-hidden="true"${n ? '' : ' hidden'}><span>#</span><span>Naam</span><span>Domein</span></div>
+                  <ol class="uv-regels" id="${esc(p)}-regels">${vmOud.map((v, i) => vmRegelHTML(p, { sleutel: v.id, id: v.id, naam: v.naam }, i + 1, n)).join('')}
+                  </ol>
+                  <p class="lijst-leeg uv-leeg" id="${esc(p)}-leeg"${n ? ' hidden' : ''}>Nog geen vermogens.</p>
+                  <div class="uv-toevoeg-regel"><button class="btn-kaart-actie btn-icoon btn-plus" type="button" data-vm-actie="toevoegen" aria-label="Vermogen toevoegen">${menuIcoon('plus')}<span class="tip" aria-hidden="true">Toevoegen</span></button></div>
+                </div>
+                <p class="vermogens-hint">Kies bij Domein een ander domein om een vermogen te verplaatsen. Zijn activiteiten gaan mee.</p>
+                <p class="vermogens-hint uv-weg-hint" id="${esc(p)}-weg" hidden></p>
+                <div class="sr-only" id="${esc(p)}-status" role="status"></div>
+              </fieldset>`
+  }
+
+  // De regels van boven naar beneden, met hun huidige waarden
+  function leesVmRegels(p) {
+    return [...(el(`${p}-regels`)?.children || [])].map(li => {
+      const { sleutel } = li.dataset
+      const naamId = `${p}-${sleutel}-naam`
+      const domeinVeldId = `${p}-${sleutel}-domein`
+      return {
+        li, sleutel, naamId, domeinVeldId, id: li.dataset.vermogen,
+        naam: normaliseerVermogensnaam(el(naamId)?.value), domeinId: el(domeinVeldId)?.value || '',
+      }
+    })
+  }
+
+  // Nummers, labels, knoppen, (n), de lege tekst en de zin over weghalen bijwerken
+  function werkVmBlokBij(p) {
+    const blok = el(p)
+    const regels = leesVmRegels(p)
+    const n = regels.length
+    regels.forEach((r, i) => {
+      const nr = i + 1
+      r.li.querySelector('.uv-nr').textContent = String(nr)
+      r.li.querySelectorAll('.uv-label .sr-only').forEach(s => { s.textContent = ` vermogen ${nr}` })
+      r.li.querySelectorAll('[data-vm-actie]').forEach(k => k.setAttribute('aria-label', vmKnopLabel(k.dataset.vmActie, nr, r.naam)))
+      r.li.querySelector('[data-vm-actie="omhoog"]').disabled = i === 0
+      r.li.querySelector('[data-vm-actie="omlaag"]').disabled = i === n - 1
+    })
+    blok.querySelector('.uv-aantal').textContent = `(${n})`
+    blok.querySelector('.uv-kop').hidden = !n
+    el(`${p}-leeg`).hidden = n > 0
+    const w = vmOud.filter(v => !regels.some(r => r.id === v.id)).length
+    const wegHint = el(`${p}-weg`)
+    wegHint.textContent = w ? `Bij Opslaan ${w === 1 ? 'wordt 1 vermogen' : `worden ${w} vermogens`} verwijderd.` : ''
+    wegHint.hidden = !w
+    return regels
+  }
+
+  // "Deze naam staat al op regel 2." klopt niet meer als de nummers veranderen
+  function wisDubbeleNaamFouten(regels) {
+    for (const r of regels) if (el(`${r.naamId}-fout`)?.textContent.startsWith(NAAM_DUBBEL)) wisVeldFout(r.naamId, `${r.naamId}-fout`)
+  }
+
+  // De knoppen in het blok (data-vm-actie): toevoegen, ordenen en weghalen. Er wordt nog niets opgeslagen.
+  function vmBlokKlik(e) {
+    const knop = e.target.closest?.('[data-vm-actie]')
+    const blok = knop?.closest('[data-vm-blok]')
+    if (!blok || knop.disabled) return
+    if (venster.opslaanKnop.getAttribute('aria-disabled') === 'true') return
+    const p = blok.id
+    const status = el(`${p}-status`)
+    const actie = knop.dataset.vmActie
+
+    if (actie === 'toevoegen') {
+      const ol = el(`${p}-regels`)
+      const sleutel = `n${++vmTeller}`
+      const nr = ol.children.length + 1
+      ol.insertAdjacentHTML('beforeend', vmRegelHTML(p, { sleutel }, nr, nr))
+      werkVmBlokBij(p)
+      el(`${p}-${sleutel}-naam`)?.focus()
+      zetStatus(status, `Vermogen ${nr} toegevoegd.`)
+      return
+    }
+
+    const li = knop.closest('.uv-regel')
+    const voor = leesVmRegels(p)
+    const i = voor.findIndex(r => r.li === li)
+    if (i < 0) return
+
+    if (actie === 'weg') {
+      const opgeslagen = vmOud.find(v => v.id === voor[i].id)
+      li.remove()
+      const rest = werkVmBlokBij(p)
+      wisDubbeleNaamFouten(rest)
+      ;(rest[i] ? el(rest[i].naamId) : blok.querySelector('[data-vm-actie="toevoegen"]'))?.focus()
+      const naam = opgeslagen?.naam || voor[i].naam
+      const bijOpslaan = opgeslagen ? ' Het wordt verwijderd bij Opslaan.' : ''
+      const nog = rest.length ? `Nog ${vermogensTekst(rest.length)}.` : 'Geen vermogens meer.'
+      zetStatus(status, `Vermogen ${i + 1}${naam ? ` (${naam})` : ''} weggehaald.${bijOpslaan} ${nog}`)
+      return
+    }
+
+    // Verplaats de buurregel, niet de regel zelf: dan verliest de knop de focus niet door het verplaatsen
+    const j = actie === 'omhoog' ? i - 1 : i + 1
+    if (!voor[j]) return
+    if (actie === 'omhoog') li.after(voor[j].li)
+    else li.before(voor[j].li)
+    wisDubbeleNaamFouten(werkVmBlokBij(p))
+    ;(knop.disabled ? li.querySelector('.btn-volgorde:not(:disabled)') : knop)?.focus()
+    zetStatus(status, `${voor[i].naam || 'De regel zonder naam'} staat nu op plaats ${j + 1} van ${voor.length}.`)
+  }
+
+  // Een naam getypt: de namen van de knoppen volgen. Een andere soort gekozen: het blok verschijnt of verdwijnt.
+  function vmWijzig(e) {
+    const p = e.target.closest?.('.vm-naam')?.closest('[data-vm-blok]')?.id
+    if (p) werkVmBlokBij(p)
+    const naam = e.target?.name || ''
+    if (naam === 'structuur-type' || naam.startsWith('bewerk-type-')) {
+      const blok = el(vmBlokVan(naam === 'structuur-type' ? '' : naam.slice('bewerk-type-'.length)))
+      if (blok) blok.hidden = !KAN_VERMOGENS.has(e.target.value)
+    }
+  }
+
+  function bevestigVermogensWeg(naam, lijst) {
+    if (!lijst.length) return true
+    const namen = lijst.map(v => v.naam || 'zonder naam')
+    return confirm(namen.length === 1
+      ? `Vermogen ${namen[0]} van domein ${naam} verwijderen? Dit kan niet ongedaan worden gemaakt.`
+      : `${namen.length} vermogens van domein ${naam} verwijderen (${namen.join(', ')})? Dit kan niet ongedaan worden gemaakt.`)
+  }
+
+  // "Ledenbeheer (2 activiteiten) en Ledenbinding (1 activiteit)"
+  const metActiviteitenTekst = lijst => {
+    const delen = lijst.map(x => `${x.naam} (${activiteitenTekst(x.aantal)})`)
+    return delen.length < 2 ? delen.join('') : `${delen.slice(0, -1).join(', ')} en ${delen[delen.length - 1]}`
+  }
+
+  const VM_FOUT_REGEL = {
+    'vermogen-intussen-weg': ['naam', () => 'Dit vermogen is intussen door iemand anders verwijderd of verplaatst. Haal deze regel weg, of voeg het opnieuw toe.'],
+    'domein-weg': ['domein', () => 'Dit domein bestaat niet meer. Kies een ander domein.'],
+    'domein-overkoepelend': ['domein', c => `${c.domeinNaam || 'Dit domein'} is nu een overkoepelend domein en kan geen vermogens hebben. Kies een ander domein.`],
+    'dubbel-vermogen': ['naam', c => `Er is al een vermogen met deze naam${c.domeinNaam ? ` bij ${c.domeinNaam}` : ''}. Kies een andere naam.`],
+    'naam-bezet': ['naam', () => `Deze naam is al in gebruik, maar het vermogen is niet te vinden. Kies voorlopig een andere naam en meld het aan SVN10${SUPPORT_EMAIL ? `: ${SUPPORT_EMAIL}` : ''}.`],
+    'naam-nog-bezet': ['naam', () => 'Deze naam komt pas vrij als je opslaat. Kies nu een andere naam, of sla eerst op en voeg dit vermogen daarna toe.'],
+  }
+
+  // Een ander wijzigde intussen iets, of een naam of domein kan niet: de fout bij de regels zetten
+  function toonVmConflict(p, c, formFout) {
+    if (c.code === 'vermogen-heeft-activiteiten' && formFout) {
+      formFout.textContent = `Er is niets opgeslagen. ${c.vermogens.length === 1 ? 'Dit vermogen hoort' : 'Deze vermogens horen'} nog bij activiteiten: ${metActiviteitenTekst(c.vermogens)}. Koppel die activiteiten eerst aan een ander vermogen in Beheer → Activiteiten, of zet de regel terug met Annuleren.`
+      return
+    }
+    const regel = VM_FOUT_REGEL[c.code]
+    if (!regel || !el(p)) return
+    const [veld, tekst] = regel
+    const geraakt = leesVmRegels(p).filter(r => (c.sleutels || []).includes(r.sleutel))
+    if (c.code === 'vermogen-intussen-weg') {
+      for (const r of geraakt) r.li.dataset.vermogen = ''
+      vmOud = vmOud.filter(v => !geraakt.some(r => r.id === v.id))
+      werkVmBlokBij(p)
+    }
+    geraakt.forEach((r, i) => {
+      const id = veld === 'naam' ? r.naamId : r.domeinVeldId
+      zetVeldFout(id, `${id}-fout`, tekst(c), i === 0)
+    })
+  }
+
   function nieuwFormHTML() {
     return `
               <div class="form-groep" role="radiogroup" aria-labelledby="structuur-soort-label">
@@ -1774,6 +1963,7 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
                 <label class="form-label" for="structuur-icoon">Pictogram (optioneel)</label>
                 ${pictogramKeuzeHTML('structuur-icoon', '')}
               </div>
+              ${vmBlokHTML(VM_NIEUW, 'pijler')}
               ${meldingenHTML(null, 'structuur-form-fout')}`
   }
 
@@ -1805,6 +1995,7 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
             <label class="form-label" for="bi-${esc(id)}">Pictogram (optioneel)</label>
             ${pictogramKeuzeHTML(`bi-${id}`, item.icoon || '')}
           </div>
+          ${vmBlokHTML(vmBlokVan(id), item.type)}
           ${meldingenHTML(null, `bm-fout-${id}`)}`
   }
 
@@ -1817,11 +2008,13 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
   const sectieFout = document.getElementById('structuur-fout')
 
   toevoegKnop.addEventListener('click', () => {
-    venster.open({ titel: 'Domein toevoegen', inhoud: nieuwFormHTML(), opslaan: bewaarNieuw, terug: () => toevoegKnop })
+    vmDomein = null
+    vmOud = []
+    venster.open({ titel: 'Domein toevoegen', inhoud: nieuwFormHTML(), opslaan: k => bewaarFormulier(k, null), terug: () => toevoegKnop })
   })
-
-  // Aantal vermogens vers lezen; lukt dat niet, dan 0 (de regels beschermen toch)
-  const aantalVermogens = id => leesAantalVermogens(db, clubId, id).catch(() => 0)
+  venster.el.addEventListener('click', vmBlokKlik)
+  venster.el.addEventListener('change', vmWijzig)
+  venster.el.addEventListener('input', e => { if (e.target.closest?.('.vm-naam')) vmWijzig(e) })
 
   function wisSoortBlokkade(id) {
     const fout = document.getElementById(`bs-fout-${id}`)
@@ -1830,100 +2023,79 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
     document.querySelector(`[name="bewerk-type-${CSS.escape(id)}"][value="overkoepelend"]`)?.removeAttribute('aria-describedby')
   }
 
-  function toonSoortBlokkade(id, domein, aantal) {
+  function toonSoortBlokkade(id, naam, aantal) {
     const fout = document.getElementById(`bs-fout-${id}`)
     if (!fout) return
     const formFout = document.getElementById(`bm-fout-${id}`)
     if (formFout) formFout.textContent = ''
-    toonVermogensBlokkade(fout, domein, `Een overkoepelend domein heeft geen vermogens, en ${domein.naam} heeft er nog ${aantal}. Verplaats of verwijder die eerst, of kies Pijler of Ondersteunend domein.`)
+    fout.textContent = `Een overkoepelend domein heeft geen vermogens, en ${naam} heeft er nog ${aantal}. Kies Pijler of Ondersteunend domein en verplaats of verwijder ze eerst in het blok Vermogens.`
     document.getElementById(`bs-${id}`)?.closest('[role="radiogroup"]')?.setAttribute('aria-invalid', 'true')
     const rondje = document.querySelector(`[name="bewerk-type-${CSS.escape(id)}"][value="overkoepelend"]`)
     rondje?.setAttribute('aria-describedby', `bs-fout-${id}`)
     rondje?.focus()
   }
 
-  function toonVerwijderBlokkade(knop, domein, aantal) {
-    toonVermogensBlokkade(sectieFout, domein, `${domein.naam} heeft nog ${vermogensTekst(aantal)}. Een domein met vermogens kan niet weg. Verplaats of verwijder die vermogens eerst.`)
-    // De link in de melding is de volgende stap; de focus gaat erheen (bijstelling op besluit 15, toegankelijkheid)
-    ;(sectieFout.querySelector('a') || knop).focus()
-    meldingInBeeld(sectieFout)
-  }
-
-  async function bewaarNieuw(knop) {
-    const type = venster.lijf.querySelector('[name="structuur-type"]:checked').value
-    const naamEl = document.getElementById('structuur-naam')
-    const verAntwEl = document.getElementById('structuur-verantw')
-    const hashtag = document.getElementById('structuur-hashtag').value.trim()
+  // Opslaan van een domein met zijn vermogens (CK-185): item = het domein bij bewerken, null bij een nieuw domein
+  async function bewaarFormulier(knop, item) {
+    const id = item?.id || null
+    const veld = id
+      ? { type: `bewerk-type-${id}`, naam: `bn-${id}`, naamFout: `bn-fout-${id}`, hashtag: `bh-${id}`, hashtagFout: `bh-fout-${id}`, verantw: `bv-${id}`, verantwFout: `bv-fout-${id}`, icoon: `bi-${id}`, formFout: `bm-fout-${id}` }
+      : { type: 'structuur-type', naam: 'structuur-naam', naamFout: 'structuur-naam-fout', hashtag: 'structuur-hashtag', hashtagFout: 'structuur-hashtag-fout', verantw: 'structuur-verantw', verantwFout: 'structuur-verantw-fout', icoon: 'structuur-icoon', formFout: 'structuur-form-fout' }
+    const p = vmBlokVan(id)
+    const type = venster.lijf.querySelector(`[name="${CSS.escape(veld.type)}"]:checked`)?.value
+    const naam = el(veld.naam)?.value.trim() || ''
+    const verantw = el(veld.verantw)?.value.trim() || ''
+    const hashtag = el(veld.hashtag)?.value.trim() || ''
+    if (id) wisSoortBlokkade(id)
+    const metVermogens = vmOud !== null && KAN_VERMOGENS.has(type)
+    const vmRegels = metVermogens ? leesVmRegels(p) : []
+    const vmFouten = vermogenRegelFouten(vmRegels)
     if (!valideerVelden([
-      ['structuur-naam', 'structuur-naam-fout', naamFout(naamEl.value.trim(), 200)],
-      ['structuur-hashtag', 'structuur-hashtag-fout', hashtagFout(hashtag)],
-      ['structuur-verantw', 'structuur-verantw-fout', verAntwEl.value.trim() ? '' : KIES_FUNCTIE],
+      [veld.naam, veld.naamFout, naamFout(naam, 200)],
+      [veld.hashtag, veld.hashtagFout, hashtagFout(hashtag)],
+      [veld.verantw, veld.verantwFout, verantw ? '' : KIES_FUNCTIE],
+      ...vmRegels.map((r, i) => [r.naamId, `${r.naamId}-fout`, vmFouten[i].naam || '']),
     ])) return
-
-    const item = {
-      type, naam: naamEl.value.trim(), hashtag, bestuursfunctieId: verAntwEl.value,
-      icoon: document.getElementById('structuur-icoon').value,
-    }
-    const uitkomst = await metOpslaan(knop, async () => {
-      const bestaand = await laadStructuurelementen()
-      const hoogste = bestaand.reduce((m, x) => (typeof x.volgorde === 'number' ? Math.max(m, x.volgorde) : m), 0)
-      await voegStructuurelementToe({ ...item, volgorde: hoogste + 1 })
-    }, { soort: 'formulier-lijst', fout: document.getElementById('structuur-form-fout') })
-    if (uitkomst !== 'ok' || !lijstEl.isConnected) return
-    venster.sluit()
-    await laadEnRender().catch(e => console.error(e))
-    stilFocus(terugval())
-    toonOk(sectieOk, `Domein ${item.naam} toegevoegd.`)
-  }
-
-  async function bewaarBewerk(knop, item) {
-    const id = item.id
-    const type = venster.lijf.querySelector(`[name="bewerk-type-${CSS.escape(id)}"]:checked`)?.value
-    const naam = document.getElementById(`bn-${id}`)?.value.trim()
-    const verantw = document.getElementById(`bv-${id}`)?.value.trim()
-    const hashtag = document.getElementById(`bh-${id}`)?.value.trim() || ''
-    wisSoortBlokkade(id)
-    if (!valideerVelden([
-      [`bn-${id}`, `bn-fout-${id}`, naamFout(naam, 200)],
-      [`bh-${id}`, `bh-fout-${id}`, hashtagFout(hashtag)],
-      [`bv-${id}`, `bv-fout-${id}`, verantw ? '' : KIES_FUNCTIE],
-    ])) return
-    const domein = { id, naam: item.naam || naam }
-    // Naar overkoepelend kan alleen zonder vermogens: eerst vers tellen, dan pas opslaan
-    const naarOverkoepelend = type === 'overkoepelend' && item.type !== 'overkoepelend'
-    if (naarOverkoepelend) {
-      wisMeldingen(knop.closest('[data-meldblok]'))
-      const vooraf = await aantalVermogens(id)
-      if (!knop.isConnected || !venster.isOpen) return
-      if (vooraf > 0) { toonSoortBlokkade(id, domein, vooraf); return }
-    }
-    const icoon = document.getElementById(`bi-${id}`)?.value || ''
-    // Een oude omschrijving gaat bij opslaan weg (CK-179)
-    const data = { type, naam, hashtag, bestuursfunctieId: verantw, icoon, omschrijving: deleteField() }
-    // bevat hoort alleen bij een overkoepelend domein; bij een andere soort weghalen (CK-057)
-    if (type !== 'overkoepelend') data.bevat = deleteField()
-    let blokkade = 0
-    const wegMelding = document.createElement('div')
-    const uitkomst = await metOpslaan(knop, async () => {
-      try {
-        await bewerkStructuurelement(id, data)
-      } catch (fout) {
-        if (naarOverkoepelend && fout?.code === 'permission-denied') blokkade = await aantalVermogens(id)
-        throw fout
-      }
-    }, {
-      soort: 'formulier-lijst', fout: document.getElementById(`bm-fout-${id}`), weg: wegMelding,
-    })
-    if (!lijstEl.isConnected) return
-    if (uitkomst === 'fout') {
-      if (blokkade > 0) toonSoortBlokkade(id, domein, blokkade)
+    // Naar overkoepelend kan alleen zonder vermogens; de opslaanfunctie telt nog eens vers
+    if (id && type === 'overkoepelend' && item.type !== 'overkoepelend' && vmOud?.length) {
+      toonSoortBlokkade(id, item.naam, vmOud.length)
       return
     }
+    const velden = { type, naam, hashtag, bestuursfunctieId: verantw, icoon: el(veld.icoon)?.value || '' }
+    const oud = vmOud
+    const regels = vmRegels.map(({ sleutel, id: vid, naam: n, domeinId }) => ({ sleutel, id: vid, naam: n, domeinId }))
+    if (metVermogens && !bevestigVermogensWeg(naam, (oud || []).filter(v => !regels.some(r => r.id === v.id)))) {
+      knop.focus()
+      return
+    }
+
+    const formFout = el(veld.formFout)
+    const wegMelding = document.createElement('div')
+    let uit = null
+    let conflict = {}
+    const uitkomst = await metOpslaan(knop, async () => {
+      try {
+        uit = await bewaarDomein(db, clubId, { id, was: item || {}, velden, oud, regels })
+      } catch (e) { conflict = e || {}; throw e }
+    }, { soort: 'formulier-lijst', fout: formFout, weg: id ? wegMelding : formFout })
+    if (!lijstEl.isConnected) return
+    if (uitkomst === 'fout') {
+      if (conflict.code === 'domein-heeft-vermogens' && id) toonSoortBlokkade(id, item.naam, conflict.aantal)
+      else toonVmConflict(p, conflict, formFout)
+      return
+    }
+    if (uitkomst === 'weg' && !id) return   // de melding staat in het venster; dat blijft open
     venster.sluit()
     await laadEnRender().catch(e => console.error(e))
     if (uitkomst === 'weg') { stilFocus(terugval()); zetNaVenster(sectieFout, wegMelding); return }
+    const wijziging = vermogenWijzigingTekst(uit)
+    if (!id) {
+      stilFocus(terugval())
+      toonOk(sectieOk, `Domein ${uit.naam} toegevoegd${uit.toegevoegd ? ` (${vermogensTekst(uit.toegevoegd)})` : ''}.`)
+      return
+    }
     focusInLijst(lijstEl, 'bewerk', id, terugval())
-    toonOk(sectieOk, `Domein ${naam} opgeslagen.`)
+    toonOk(sectieOk, `Domein ${uit.naam} opgeslagen${wijziging ? ` (${wijziging})` : ''}.`)
     meldingInBeeld(sectieOk)
   }
 
@@ -1931,6 +2103,14 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
     const naam = e.target?.name || ''
     if (naam.startsWith('bewerk-type-')) wisSoortBlokkade(naam.slice('bewerk-type-'.length))
   })
+
+  // Melding in de sectie bij een domein dat niet weg kan; focus terug op de knop
+  function meldNietWeg(knop, tekst) {
+    sectieOk.textContent = ''
+    sectieFout.textContent = tekst
+    knop.focus()
+    meldingInBeeld(sectieFout)
+  }
 
   lijstEl.addEventListener('click', async e => {
     const knop = e.target.closest('[data-actie]')
@@ -1959,44 +2139,54 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
     } else if (actie === 'verwijder') {
       const domein = huidigeItems.find(x => x.id === id) || { id, naam: rij?.querySelector('.cel-naam')?.textContent || '' }
       wisMeldingen(knop.closest('[data-meldblok]'))
-      // Domein met vermogens: geen bevestigingsvraag, meteen de melding (besluit 15)
-      const vooraf = await aantalVermogens(id)
+      // Zijn vermogens gaan mee weg (CK-185). Vers tellen, en ook of een ervan nog activiteiten heeft; mislukt dat, dan niet.
+      let vooraf
+      try {
+        vooraf = await metTijdslimiet(bekijkDomeinVoorVerwijderen(db, clubId, id))
+      } catch (fout) {
+        console.error('Vermogens tellen mislukt:', fout?.code)
+        if (lijstEl.isConnected) meldNietWeg(knop, `Domein ${domein.naam} kan nu niet worden verwijderd: de vermogens en activiteiten konden niet worden geteld. Herlaad de pagina en probeer het opnieuw.`)
+        return
+      }
       if (!knop.isConnected) return
-      if (vooraf > 0) { toonVerwijderBlokkade(knop, domein, vooraf); return }
-      if (!bevestigVerwijderen('Domein', domein.naam)) return
-      let blokkade = 0
+      if (vooraf.metActiviteiten.length) {
+        meldNietWeg(knop, `Domein ${domein.naam} kan niet weg: ${metActiviteitenTekst(vooraf.metActiviteiten)} ${vooraf.metActiviteiten.length === 1 ? 'hoort' : 'horen'} nog bij activiteiten. Koppel die eerst aan een ander vermogen in Beheer → Activiteiten.`)
+        return
+      }
+      const n = vooraf.vermogens.length
+      if (!bevestigVerwijderen('Domein', n ? `${domein.naam} met ${vermogensTekst(n)}` : domein.naam)) return
+      let weg = 0
       const uitkomst = await metOpslaan(knop, async () => {
-        try {
-          await verwijderStructuurelement(id)
-        } catch (fout) {
-          if (fout?.code === 'permission-denied') blokkade = await aantalVermogens(id)
-          throw fout
-        }
+        weg = (await verwijderDomein(db, clubId, id)).aantal
       }, { soort: 'lijstactie', lijst: lijstEl, fout: sectieFout, bezig: null })
       await laadEnRender().catch(e => console.error(e))
       if (uitkomst === 'ok') {
         stilFocus(terugval())
-        toonOk(sectieOk, `Domein ${domein.naam} verwijderd.`)
+        toonOk(sectieOk, `Domein ${domein.naam}${weg ? ` en ${vermogensTekst(weg)}` : ''} verwijderd.`)
       } else if (uitkomst === 'weg') {
         stilFocus(terugval())
       } else {
-        const nieuweKnop = lijstEl.querySelector(`[data-actie="verwijder"][data-id="${CSS.escape(id)}"]`)
-        if (blokkade > 0 && nieuweKnop) toonVerwijderBlokkade(nieuweKnop, domein, blokkade)
-        else { focusInLijst(lijstEl, 'verwijder', id, terugval()); meldingInBeeld(sectieFout) }
+        focusInLijst(lijstEl, 'verwijder', id, terugval())
+        meldingInBeeld(sectieFout)
       }
     } else if (actie === 'bewerk') {
-      const items = await laadStructuurelementen()
+      const [items, vermogens] = await Promise.all([
+        laadStructuurelementen(),
+        laadVermogensVanDomein(db, clubId, id).catch(fout => { console.error('Vermogens laden mislukt:', fout?.code); return null }),
+      ])
       const item = items.find(x => x.id === id)
       if (!item || !lijstEl.isConnected) return
+      vmDomein = item
+      vmOud = vermogens
       venster.open({
         titel: `Domein bewerken: ${item.naam}`, klasse: 'pijler-bewerk-form', inhoud: bewerkFormHTML(id, item),
-        opslaan: k => bewaarBewerk(k, item), terug: () => potlood(id) || terugval(),
+        opslaan: k => bewaarFormulier(k, item), terug: () => potlood(id) || terugval(),
       })
     }
   })
 }
 
-// ── Beheer → Vermogens (CK-020) ───────────────────────────────────────────────
+// ── Invoervelden ──────────────────────────────────────────────────────────────
 
 // Hints in invoervelden (26-11-2026): een tekstveld krijgt "Bijv. <voorbeeld>" (ook bij bewerken), een keuzelijst
 // "Kies een …" (verplicht) of "Geen …" (mag leeg). Optioneel staat in het label: "(optioneel)". Geen hint in een
@@ -2007,479 +2197,6 @@ const NAAM_VELD_ATTR = 'autocomplete="off" autocapitalize="sentences" autocorrec
 // type="text": Enter = Opslaan blijft werken en de browser past de invoer niet aan (CK-182)
 const EMAIL_VELD_ATTR = 'type="text" inputmode="email" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"'
 const clubadresHint = domein => `Gebruik een adres van de club${domein ? ` dat eindigt op @${domein}` : ''}, geen privéadres of adres met een persoonsnaam.`
-
-// Veldtekst bij een fout uit de vermogenstransacties; '' = de algemene CK-023-tekst
-function vermogenFoutTekst(e, domeinNaam = '') {
-  const bij = e?.domeinNaam ? ` bij ${e.domeinNaam}` : ''
-  switch (e?.code) {
-    case 'dubbel-vermogen':
-      return e.zelfdeDomein
-        ? `Dit vermogen staat al${bij}. Misschien is een eerdere poging toch gelukt: kijk in de lijst.`
-        : `Dit vermogen bestaat al${bij}. Kies een andere naam, of verplaats het bestaande vermogen via Bewerken.`
-    case 'naam-bezet':
-      return `Deze naam is al in gebruik, maar het vermogen is niet te vinden. Kies voorlopig een andere naam en meld het aan SVN10${SUPPORT_EMAIL ? `: ${SUPPORT_EMAIL}` : ''}.`
-    case 'domein-weg':
-      return `Het domein ${domeinNaam} bestaat niet meer. Kies een ander domein.`
-    case 'domein-overkoepelend':
-      return `${e.domeinNaam || domeinNaam} is nu een overkoepelend domein en kan geen vermogens hebben. Kies een ander domein.`
-    default:
-      return ''
-  }
-}
-
-const NAAM_CODES = new Set(['dubbel-vermogen', 'naam-bezet'])
-const DOMEIN_CODES = new Set(['domein-weg', 'domein-overkoepelend'])
-const VERVERS_CODES = new Set([...NAAM_CODES, ...DOMEIN_CODES, 'aborted'])
-
-function vermogenVeldFouten(naamId, domeinId) {
-  const naam = [`${naamId}-fout`, naamId]
-  const domein = [`${domeinId}-fout`, domeinId]
-  return { 'dubbel-vermogen': naam, 'naam-bezet': naam, 'domein-weg': domein, 'domein-overkoepelend': domein }
-}
-
-async function renderVermogensBeheer(gebruiker, { filter = 'alle' } = {}) {
-  if (geenBeheer(gebruiker)) return
-  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'vermogensbeheer', kruimels: [['Home', 'home'], ['Beheer', 'beheer'], [navNaam('vermogensbeheer')]], inhoud: `
-        <div class="sectie" data-meldblok role="region" aria-labelledby="sectie-kop-3">
-          <div class="sectie-kop">
-            <h1 id="sectie-kop-3">Vermogens</h1>
-          </div>
-          <div class="sectie-lijf">
-            <div class="beheer-balk" id="vermogen-balk" hidden>
-              <div class="filter-keuze">
-                <label class="sr-only" for="vermogen-filter">Toon</label>
-                <select class="form-input" id="vermogen-filter"></select>
-              </div>
-            </div>
-            ${meldingenHTML('vermogen-ok', 'vermogen-fout')}
-            <div class="sr-only" id="vermogen-volgorde" role="status"></div>
-            <div class="sr-only" id="vermogen-filter-status" role="status"></div>
-            <div id="vermogen-lijst"><p class="lijst-laden">Vermogens worden geladen...</p></div>
-          </div>
-        </div>
-` })
-
-  bindAppShell(gebruiker)
-  bindMeldblokken()
-
-  const clubId = huidigClubId
-  const el = id => document.getElementById(id)
-  const balk = el('vermogen-balk')
-  const filterEl = el('vermogen-filter')
-  const lijstEl = el('vermogen-lijst')
-  const venster = maakVenster(lijstEl.parentElement)
-  const sectieOk = el('vermogen-ok')
-  const sectieFout = el('vermogen-fout')
-  const volgordeStatus = el('vermogen-volgorde')
-  const filterStatus = el('vermogen-filter-status')
-  // Toevoegen gaat per domein: elke domeintabel heeft een eigen plusregel (26-11-2026)
-  const plusVan = domeinId => lijstEl.querySelector(`.btn-plus[data-domein="${CSS.escape(domeinId || '')}"]`)
-
-  let domeinen = []
-  let vermogens = []
-  let actiefFilter = filter
-
-  const geldigeDomeinen = () => domeinen.filter(d => KAN_VERMOGENS.has(d.type))
-  const geldigDomein = id => geldigeDomeinen().find(d => d.id === id) || null
-  const vanDomein = id => sorteerDomeinen(vermogens.filter(v => v.domeinId === id))
-  const zonderDomein = () => sorteerDomeinen(vermogens.filter(v => !geldigDomein(v.domeinId)))
-  const groepVan = v => (geldigDomein(v.domeinId) ? vanDomein(v.domeinId) : zonderDomein())
-  const terugval = () => lijstEl.querySelector('.btn-plus') || filterEl
-  const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"][data-id="${CSS.escape(id)}"]`)
-
-  const domeinOpties = gekozen => domeinOptiesHTML(geldigeDomeinen(), geldigDomein(gekozen) ? gekozen : '')
-
-  function rijHTML(v, k, n, { metVolgorde = true } = {}) {
-    const verborgen = metVolgorde ? '' : ' onzichtbaar" tabindex="-1" aria-hidden="true'
-    return `
-        <div class="structuur-rij beheer-rij vermogen-rij" role="row" data-id="${esc(v.id)}">
-          <span class="cel-nr" role="cell">${k + 1}</span>
-          <span class="cel-naam" role="cell">${esc(v.naam)}</span>
-          <div class="kaart-acties cel-acties" role="cell">
-            <button class="btn-kaart-actie btn-volgorde${verborgen}" type="button" data-actie="omhoog" data-id="${esc(v.id)}" aria-label="Omhoog: ${esc(v.naam)}"${!metVolgorde || k === 0 ? ' disabled' : ''}>${menuIcoon('pijl-omhoog')}</button>
-            <button class="btn-kaart-actie btn-volgorde${verborgen}" type="button" data-actie="omlaag" data-id="${esc(v.id)}" aria-label="Omlaag: ${esc(v.naam)}"${!metVolgorde || k === n - 1 ? ' disabled' : ''}>${menuIcoon('pijl-omlaag')}</button>
-            ${actieKnopHTML('bewerk', v.id, 'bewerk', v.naam)}
-            ${actieKnopHTML('verwijder', v.id, 'verwijder', v.naam)}
-          </div>
-        </div>`
-  }
-
-  function tabelHTML(lijst, label, opties) {
-    return `
-          <div role="table" aria-label="${esc(label)}">
-            <div class="beheer-rij beheer-kop vermogen-rij" role="row"><span role="columnheader">#</span><span role="columnheader">Vermogen</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>
-            ${lijst.map((v, k) => rijHTML(v, k, lijst.length, opties)).join('')}
-          </div>`
-  }
-
-  function groepHTML(d) {
-    const lijst = vanDomein(d.id)
-    return `
-        <section class="vermogen-groep" aria-labelledby="vg-kop-${esc(d.id)}">
-          <h3 class="groep-kop" id="vg-kop-${esc(d.id)}">
-            <span class="groep-picto">${pictogramHTML(d, 'picto-klein')}</span>
-            <span class="groep-naam">${esc(d.naam)}</span>
-          </h3>
-          ${lijst.length ? tabelHTML(lijst, `Vermogens bij ${d.naam}`) : '<p class="groep-leeg">Nog geen vermogens.</p>'}
-          ${toevoegRegelHTML('', `Vermogen toevoegen aan ${d.naam}`, ` data-actie="toevoegen" data-domein="${esc(d.id)}"`)}
-        </section>`
-  }
-
-  function zonderDomeinHTML(lijst) {
-    return `
-        <section class="vermogen-groep" aria-labelledby="vg-kop-zonder">
-          <h3 class="groep-kop" id="vg-kop-zonder">
-            <span class="groep-naam">Zonder geldig domein</span>
-          </h3>
-          <p class="groep-uitleg">Deze vermogens horen bij een domein dat niet meer bestaat of overkoepelend is. Kies via Bewerken een ander domein, of verwijder ze.</p>
-          ${tabelHTML(lijst, 'Vermogens zonder geldig domein', { metVolgorde: false })}
-        </section>`
-  }
-
-  function voetnootHTML() {
-    const namen = domeinen.filter(d => d.type === 'overkoepelend').map(d => d.naam)
-    if (!namen.length) return ''
-    const lijst = namen.length === 1 ? namen[0] : `${namen.slice(0, -1).join(', ')} en ${namen[namen.length - 1]}`
-    const zin = namen.length === 1
-      ? `${lijst} is een overkoepelend domein. Dat heeft geen vermogens.`
-      : `${lijst} zijn overkoepelende domeinen. Die hebben geen vermogens.`
-    return `<p class="lijst-voetnoot">${esc(zin)}</p>`
-  }
-
-  // Tekent de lijst uit de geladen gegevens; de toevoegknop staat in de balk of in de lege staat
-  function tekenLijst() {
-    if (!lijstEl.isConnected) return
-    const geldig = geldigeDomeinen()
-    if (actiefFilter !== 'alle' && !geldigDomein(actiefFilter)) actiefFilter = 'alle'
-    const wezen = zonderDomein()
-    if (!geldig.length) {
-      balk.hidden = true
-      lijstEl.innerHTML = `<p class="sectie-uitleg">Er zijn nog geen pijlers of ondersteunende domeinen. Een vermogen hoort altijd bij zo'n domein. <a href="#" class="tussen-link" data-nav="domeinen">Ga naar Domeinen</a> om er een toe te voegen.</p>${wezen.length ? zonderDomeinHTML(wezen) : ''}`
-      return
-    }
-    if (!vermogens.length) {
-      // Nog geen vermogens: de uitleg en per domein een lege groep met een plusregel
-      balk.hidden = true
-      actiefFilter = 'alle'
-      lijstEl.innerHTML = `
-        <p class="sectie-uitleg">Een vermogen is iets wat de club moet kunnen om een domein te laten werken, bijvoorbeeld <em>Ledenwerving</em> bij Leden of <em>Kascontrole</em> bij Financiën. Voeg met de plus het eerste vermogen toe bij een domein.</p>
-        ${geldig.map(groepHTML).join('')}${wezen.length ? zonderDomeinHTML(wezen) : ''}${voetnootHTML()}`
-      return
-    }
-    filterEl.innerHTML = domeinOptiesHTML(geldig, actiefFilter, { alle: true })
-    balk.hidden = false
-    if (actiefFilter === 'alle') {
-      lijstEl.innerHTML = geldig.map(groepHTML).join('') + (wezen.length ? zonderDomeinHTML(wezen) : '') + voetnootHTML()
-    } else {
-      lijstEl.innerHTML = groepHTML(geldigDomein(actiefFilter))
-    }
-  }
-
-  function toonLaadfout(e) {
-    if (!lijstEl.isConnected) return
-    balk.hidden = true
-    venster.sluit()
-    lijstEl.innerHTML = laadfoutHTML('De vermogens konden niet worden geladen.', 'vermogen-herlaad', e, 'vermogens')
-  }
-
-  async function laadEnRender() {
-    try {
-      const [d, v] = await Promise.all([laadStructuurelementen(), laadVermogens(db, clubId)])
-      domeinen = d
-      vermogens = v
-    } catch (e) {
-      console.error('Vermogens laden mislukt:', e?.code)
-      toonLaadfout(e)
-      return false
-    }
-    tekenLijst()
-    return true
-  }
-
-  function meldFilter() {
-    if (actiefFilter === 'alle') {
-      const n = vermogens.filter(v => geldigDomein(v.domeinId)).length
-      const m = geldigeDomeinen().length
-      zetStatus(filterStatus, `${vermogensTekst(n)} bij ${m} ${m === 1 ? 'domein' : 'domeinen'}.`)
-    } else {
-      const d = geldigDomein(actiefFilter)
-      const n = vanDomein(actiefFilter).length
-      zetStatus(filterStatus, n ? `${vermogensTekst(n)} bij ${d.naam}.` : `Nog geen vermogens bij ${d.naam}.`)
-    }
-  }
-
-  // Bewerkformulier in het venster; waarden = { naam, domeinId } (bijv. de invoer na een fout)
-  function openBewerk(id, waarden) {
-    const v = vermogens.find(x => x.id === id)
-    if (!v) return null
-    const naam = waarden?.naam ?? v.naam
-    const domeinId = waarden?.domeinId ?? v.domeinId
-    return venster.open({
-      titel: `Vermogen bewerken: ${v.naam}`, klasse: 'pijler-bewerk-form', opslaan: k => bewaarBewerk(k, id),
-      terug: () => potlood(id) || terugval(),
-      inhoud: `
-          <div class="form-groep">
-            <label class="form-label" for="vn-${esc(id)}">Naam</label>
-            <input class="form-input" id="vn-${esc(id)}" type="text" value="${esc(naam)}" placeholder="Bijv. Ledenwerving" ${NAAM_VELD_ATTR} aria-describedby="vn-${esc(id)}-fout">
-            <span class="form-fout" id="vn-${esc(id)}-fout"></span>
-          </div>
-          <div class="form-groep">
-            <label class="form-label" for="vd-${esc(id)}">Domein</label>
-            <select class="form-input" id="vd-${esc(id)}" aria-describedby="vd-${esc(id)}-fout">${domeinOpties(domeinId)}</select>
-            <span class="form-fout" id="vd-${esc(id)}-fout"></span>
-          </div>
-          ${meldingenHTML(null, `vm-fout-${id}`)}`,
-    })
-  }
-
-  // ── Toevoegen ──
-  function openToevoegen(domeinId, knop) {
-    venster.open({
-      titel: 'Vermogen toevoegen', opslaan: bewaarNieuw, terug: () => (knop.isConnected ? knop : plusVan(domeinId)) || terugval(),
-      inhoud: `
-              <div class="form-groep">
-                <label class="form-label" for="vermogen-naam">Naam</label>
-                <input class="form-input" id="vermogen-naam" type="text" placeholder="Bijv. Ledenwerving" ${NAAM_VELD_ATTR} aria-describedby="vermogen-naam-fout">
-                <span class="form-fout" id="vermogen-naam-fout"></span>
-              </div>
-              <div class="form-groep">
-                <label class="form-label" for="vermogen-domein">Domein</label>
-                <select class="form-input" id="vermogen-domein" aria-describedby="vermogen-domein-fout">${domeinOpties(domeinId || (actiefFilter === 'alle' ? '' : actiefFilter))}</select>
-                <span class="form-fout" id="vermogen-domein-fout"></span>
-              </div>
-              ${meldingenHTML(null, 'vermogen-form-fout')}`,
-    })
-  }
-  async function bewaarNieuw(knop) {
-    const naam = normaliseerVermogensnaam(el('vermogen-naam').value)
-    const domeinId = el('vermogen-domein').value
-    if (!valideerVelden([
-      ['vermogen-naam', 'vermogen-naam-fout', vermogensnaamFout(naam)],
-      ['vermogen-domein', 'vermogen-domein-fout', domeinId ? '' : 'Kies een domein.'],
-    ])) return
-    const domeinNaam = geldigDomein(domeinId)?.naam || ''
-    let foutCode = null
-    const uitkomst = await metOpslaan(knop, async () => {
-      try {
-        await voegVermogenToe(db, clubId, { naam, domeinId })
-      } catch (e) {
-        foutCode = e?.code
-        throw Object.assign(e, { tekst: vermogenFoutTekst(e, domeinNaam) })
-      }
-    }, { soort: 'formulier-lijst', fout: el('vermogen-form-fout'), veldFouten: vermogenVeldFouten('vermogen-naam', 'vermogen-domein') })
-    if (!lijstEl.isConnected) return
-    if (uitkomst !== 'ok') {
-      if (VERVERS_CODES.has(foutCode)) {
-        await laadEnRender()
-        const domeinEl = el('vermogen-domein')
-        if (DOMEIN_CODES.has(foutCode) && domeinEl) domeinEl.innerHTML = domeinOpties('')
-      }
-      return
-    }
-    venster.sluit()
-    if (actiefFilter !== 'alle' && actiefFilter !== domeinId) actiefFilter = domeinId
-    await laadEnRender()
-    stilFocus(plusVan(domeinId) || terugval())
-    toonOk(sectieOk, `Vermogen ${naam} toegevoegd aan ${domeinNaam}.`)
-  }
-
-  // ── Filter ──
-  filterEl.addEventListener('change', () => {
-    actiefFilter = filterEl.value
-    tekenLijst()
-    meldFilter()
-  })
-
-  // ── Opnieuw laden na een laadfout ──
-  lijstEl.addEventListener('click', async e => {
-    const knop = e.target.closest('#vermogen-herlaad')
-    if (!knop || knop.getAttribute('aria-disabled') === 'true') return
-    knop.textContent = 'Bezig...'
-    knop.setAttribute('aria-disabled', 'true')
-    const gelukt = await laadEnRender()
-    if (gelukt) (balk.hidden ? terugval() : filterEl)?.focus()
-    else el('vermogen-herlaad')?.focus()
-  })
-
-  // ── Rijacties ──
-  lijstEl.addEventListener('click', async e => {
-    const knop = e.target.closest('[data-actie]')
-    if (!knop) return
-    if (lijstEl.getAttribute('aria-busy') === 'true' || knop.getAttribute('aria-disabled') === 'true') return
-    if (knop.dataset.actie === 'toevoegen') { openToevoegen(knop.dataset.domein, knop); return }
-    const { actie, id } = knop.dataset
-    const v = vermogens.find(x => x.id === id)
-
-    if (actie === 'omhoog' || actie === 'omlaag') {
-      if (!v) return
-      const domeinId = v.domeinId
-      const domeinNaam = geldigDomein(domeinId)?.naam || ''
-      let plaats = ''
-      volgordeStatus.textContent = ''
-      const uitkomst = await metOpslaan(knop, async () => {
-        const vers = sorteerDomeinen((await laadVermogens(db, clubId)).filter(x => x.domeinId === domeinId))
-        const i = vers.findIndex(x => x.id === id)
-        if (i < 0) throw { code: 'vermogen-weg' }
-        const j = actie === 'omhoog' ? i - 1 : i + 1
-        if (j < 0 || j >= vers.length) return
-        ;[vers[i], vers[j]] = [vers[j], vers[i]]
-        await schrijfVolgorde('vermogens', vers, clubId)
-        plaats = `Vermogen ${vers[j].naam} staat nu op plaats ${j + 1} van ${vers.length} in ${domeinNaam}.`
-      }, { soort: 'lijstactie', lijst: lijstEl, bezig: null, fout: sectieFout })
-      await laadEnRender()
-      if (uitkomst === 'weg') stilFocus(terugval())
-      else focusInLijst(lijstEl, actie, id, terugval())
-      if (uitkomst === 'ok' && plaats) zetStatus(volgordeStatus, plaats)
-      else meldingInBeeld(sectieFout)
-    } else if (actie === 'verwijder') {
-      if (!v) return
-      // Een vermogen met activiteiten kan niet weg (CK-170). Vers tellen; mislukt dat, dan ook niet.
-      let n
-      try {
-        n = (await metTijdslimiet(laadActiviteitenVanVermogen(db, clubId, id))).length
-      } catch (e) {
-        console.error('Activiteiten tellen mislukt:', e?.code)
-        if (!lijstEl.isConnected) return
-        sectieOk.textContent = ''
-        sectieFout.textContent = `Vermogen ${v.naam} kan nu niet worden verwijderd: de activiteiten konden niet worden geteld. Herlaad de pagina en probeer het opnieuw.`
-        meldingInBeeld(sectieFout)
-        return
-      }
-      if (!lijstEl.isConnected) return
-      if (n > 0) {
-        sectieOk.textContent = ''
-        sectieFout.textContent = `Vermogen ${v.naam} hoort nog bij ${activiteitenTekst(n)}. Koppel die eerst aan een ander vermogen in Beheer → Activiteiten.`
-        meldingInBeeld(sectieFout)
-        return
-      }
-      if (!bevestigVerwijderen('Vermogen', v.naam)) return
-      const groep = groepVan(v)
-      const k = groep.findIndex(x => x.id === id)
-      const uitkomst = await metOpslaan(knop, () => verwijderVermogen(db, clubId, id), {
-        soort: 'lijstactie', lijst: lijstEl, fout: sectieFout, bezig: null,
-      })
-      await laadEnRender()
-      if (uitkomst === 'ok') {
-        const buur = potlood(groep[k + 1]?.id || '') || potlood(groep[k - 1]?.id || '')
-        stilFocus(buur || terugval())
-        toonOk(sectieOk, `Vermogen ${v.naam} verwijderd.`)
-        meldingInBeeld(sectieOk)
-      } else if (uitkomst === 'weg') {
-        stilFocus(terugval())
-        meldingInBeeld(sectieFout)
-      } else {
-        focusInLijst(lijstEl, 'verwijder', id, terugval())
-        meldingInBeeld(sectieFout)
-      }
-    } else if (actie === 'bewerk') {
-      if (!v) return
-      openBewerk(id)
-    }
-  })
-
-  async function bewaarBewerk(knop, id) {
-    const v = vermogens.find(x => x.id === id)
-    if (!v) {
-      venster.sluit()
-      await laadEnRender()
-      stilFocus(terugval())
-      toonFout(sectieFout, { code: 'vermogen-weg' }, 'formulier-lijst')
-      meldingInBeeld(sectieFout)
-      return
-    }
-    const naamId = `vn-${id}`
-    const domeinVeldId = `vd-${id}`
-    const naam = normaliseerVermogensnaam(el(naamId)?.value)
-    const domeinId = el(domeinVeldId)?.value || ''
-    if (!valideerVelden([
-      [naamId, `${naamId}-fout`, vermogensnaamFout(naam)],
-      [domeinVeldId, `${domeinVeldId}-fout`, domeinId ? '' : 'Kies een domein.'],
-    ])) return
-    const naamAnders = naam !== v.naam
-    const domeinAnders = domeinId !== v.domeinId
-    if (!naamAnders && !domeinAnders) {
-      venster.sluit()
-      stilFocus(potlood(id))
-      return
-    }
-    const doelNaam = geldigDomein(domeinId)?.naam || ''
-    const oudeGroep = groepVan(v)
-    const k = oudeGroep.findIndex(x => x.id === id)
-    let verplaatst = false
-    let laatsteFout = null
-    const wegMelding = document.createElement('div')
-    const uitkomst = await metOpslaan(knop, async () => {
-      try {
-        if (naamAnders && domeinAnders) await controleerNaamVrij(db, clubId, naam, id, domeinId)
-        if (domeinAnders) { await verplaatsVermogen(db, clubId, id, domeinId); verplaatst = true }
-        if (naamAnders) await hernoemVermogen(db, clubId, id, naam)
-      } catch (fout) {
-        laatsteFout = fout
-        throw Object.assign(fout, { tekst: vermogenFoutTekst(fout, doelNaam) })
-      }
-    }, { soort: 'formulier-lijst', fout: el(`vm-fout-${id}`), weg: wegMelding, veldFouten: vermogenVeldFouten(naamId, domeinVeldId) })
-    if (!lijstEl.isConnected) return
-
-    if (uitkomst === 'weg') {
-      venster.sluit()
-      await laadEnRender()
-      stilFocus(terugval())
-      zetNaVenster(sectieFout, wegMelding)
-      return
-    }
-
-    if (uitkomst === 'fout') {
-      const code = laatsteFout?.code
-      // Halve uitkomst: wel verplaatst, naam niet. Formulier opnieuw open op de nieuwe plek.
-      if (verplaatst) {
-        if (actiefFilter !== 'alle') actiefFilter = domeinId
-        await laadEnRender()
-        if (!openBewerk(id, { naam, domeinId })) { venster.sluit(); stilFocus(terugval()); return }
-        const meld = el(`vm-fout-${id}`)
-        const begin = `Het vermogen is verplaatst naar ${doelNaam}, maar de nieuwe naam is niet opgeslagen.`
-        const slot = 'Klik nog eens op Opslaan om de naam te wijzigen.'
-        if (NAAM_CODES.has(code)) {
-          meld.textContent = `${begin} ${slot}`
-          zetVeldFout(naamId, `${naamId}-fout`, laatsteFout.tekst)
-        } else {
-          const reden = foutTekst(laatsteFout, 'formulier-lijst').replace(STAART_INVOER, '')
-          meld.textContent = `${begin} ${reden} ${slot}`
-          venster.opslaanKnop.focus()
-        }
-        return
-      }
-      // Dubbel, domein weg/overkoepelend of tegelijk gewijzigd: lijst verversen, invoer en fout terugzetten
-      if (VERVERS_CODES.has(code)) {
-        await laadEnRender()
-        if (!openBewerk(id, { naam, domeinId: DOMEIN_CODES.has(code) ? '' : domeinId })) { venster.sluit(); stilFocus(terugval()); return }
-        if (NAAM_CODES.has(code)) zetVeldFout(naamId, `${naamId}-fout`, laatsteFout.tekst)
-        else if (DOMEIN_CODES.has(code)) zetVeldFout(domeinVeldId, `${domeinVeldId}-fout`, laatsteFout.tekst)
-        else {
-          toonFout(el(`vm-fout-${id}`), laatsteFout, 'formulier-lijst')
-          venster.opslaanKnop.focus()
-        }
-      }
-      return
-    }
-
-    venster.sluit()
-    await laadEnRender()
-    if (!domeinAnders) stilFocus(potlood(id))
-    else if (actiefFilter === 'alle') stilFocus(potlood(id))
-    else {
-      const nu = vanDomein(actiefFilter)
-      const doel = nu[k] || nu[nu.length - 1]
-      stilFocus(doel ? potlood(doel.id) : terugval())
-    }
-    const tekst = naamAnders && domeinAnders ? `Vermogen ${naam} opgeslagen en verplaatst naar ${doelNaam}.`
-      : domeinAnders ? `Vermogen ${naam} verplaatst naar ${doelNaam}.`
-      : `Vermogen ${naam} opgeslagen.`
-    toonOk(sectieOk, tekst)
-    meldingInBeeld(sectieOk)
-  }
-
-  await laadEnRender()
-}
 
 // ── Activiteiten (CK-170) en uitvoeringen (CK-172, CK-174) ────────────────────
 // Eerstvolgend, dan voorbij, dan zonder uitvoering; zonder ↑ en ↓. Eén vermogen (verplicht) en eventueel een
@@ -2864,7 +2581,7 @@ async function renderActiviteitenBeheer(gebruiker) {
     else toevoegKnop.removeAttribute('aria-describedby')
     const uitvoeringZin = perActiviteit ? '' : 'De uitvoeringen konden niet worden geladen. De activiteiten staan daarom op naam, zonder datums. Herlaad de pagina.'
     if (!vermogens) hint.textContent = ['De vermogens konden niet worden geladen. Toevoegen en opslaan kan nu niet. Herlaad de pagina.', uitvoeringZin].filter(Boolean).join(' ')
-    else if (!vermogens.length) hint.innerHTML = `Maak eerst een vermogen aan in <a href="#" class="tussen-link" data-nav="vermogensbeheer">Beheer → Vermogens</a>. Daarna kun je activiteiten toevoegen.${uitvoeringZin ? ` ${esc(uitvoeringZin)}` : ''}`
+    else if (!vermogens.length) hint.innerHTML = `Maak eerst een vermogen aan in het formulier van een domein, via <a href="#" class="tussen-link" data-nav="domeinen">Beheer → Domeinen</a>. Daarna kun je activiteiten toevoegen.${uitvoeringZin ? ` ${esc(uitvoeringZin)}` : ''}`
     else if (!domeinen) hint.textContent = ['De domeinen konden niet worden geladen. De vermogens staan daarom op naam, zonder domein.', uitvoeringZin].filter(Boolean).join(' ')
     else hint.textContent = uitvoeringZin
   }

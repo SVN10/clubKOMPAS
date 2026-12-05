@@ -1410,6 +1410,14 @@ a.btn { text-decoration: none; }
   .rol-acties .btn-volgorde { width: 44px; height: 44px; }                    /* de prullenbak is al 44px via .uv-regel .btn-icoon */
 }
 
+/* CK-185: blok Vermogens in het formulier van een domein, bovenop het blok Rollen (rol-blok) */
+.venster-lijf .vm-blok :is(.uv-kop, .uv-regel) { grid-template-columns: 24px minmax(0, 1.3fr) minmax(0, 1fr) 114px; }
+@container uv-blok (max-width: 679px) {
+  .venster-lijf .vm-blok .uv-regel { grid-template-areas: "nr naam" ". domein" ". acties"; }
+  .vm-blok .vm-naam { grid-area: naam; }
+  .vm-blok .vm-domein { grid-area: domein; }
+}
+
 /* CK-183: vinkje in het venster van een rol; geen form-groep, zodat het venster smal blijft */
 .vink-veld { display: grid; gap: 4px; justify-items: start; }
 .vink-veld .soort-optie { min-height: 32px; gap: 10px; }

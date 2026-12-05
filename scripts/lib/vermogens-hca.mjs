@@ -86,15 +86,11 @@ export function controleerVermogens({ domeinen, vermogens, namen }) {
   const naamOpSleutel = new Map(namen.map(n => [n.id, n]))
   const label = v => `vermogens/${v.id} ("${typeof v.naam === 'string' ? v.naam : '?'}")`
 
-  // 1 en 6: teller per domein tegenover het echte aantal
+  // 6: een overkoepelend domein heeft geen vermogens (de teller aantalVermogens is vervallen in CK-185)
   for (const d of domeinen) {
     const echt = vermogens.filter(v => v.domeinId === d.id).length
-    const opgeslagen = d.aantalVermogens ?? 0
-    if (opgeslagen !== echt) {
-      afwijkingen.push(`structuurelementen/${d.id} (${d.naam}): aantalVermogens ${JSON.stringify(opgeslagen)} → ${echt}. Zet dit in de Firebase-console.`)
-    }
-    if (d.type === 'overkoepelend' && (echt > 0 || opgeslagen > 0)) {
-      afwijkingen.push(`structuurelementen/${d.id} (${d.naam}) is overkoepelend maar heeft ${echt} vermogen(s). Verplaats ze in Beheer → Vermogens naar een pijler of ondersteunend domein.`)
+    if (d.type === 'overkoepelend' && echt > 0) {
+      afwijkingen.push(`structuurelementen/${d.id} (${d.naam}) is overkoepelend maar heeft ${echt} vermogen(s). Maak het tijdelijk weer een pijler of ondersteunend domein en verplaats ze in het formulier (Beheer → Domeinen).`)
     }
   }
 
@@ -106,15 +102,15 @@ export function controleerVermogens({ domeinen, vermogens, namen }) {
     perSleutel.set(s, [...(perSleutel.get(s) || []), v])
   }
   for (const [s, lijst] of perSleutel) {
-    if (lijst.length > 1) afwijkingen.push(`${lijst.length} vermogens met de naam "${s}": ${lijst.map(label).join(', ')}. Hernoem of verwijder er één in Beheer → Vermogens.`)
+    if (lijst.length > 1) afwijkingen.push(`${lijst.length} vermogens met de naam "${s}": ${lijst.map(label).join(', ')}. Hernoem of verwijder er één in het formulier van het domein (Beheer → Domeinen).`)
   }
 
   // 5: ongeldige velden, ontbrekend of overkoepelend domein
   for (const v of vermogens) {
     if (!geldigVermogen(v)) afwijkingen.push(`${label(v)} heeft ongeldige velden (alleen naam, domeinId en volgorde ≥ 1 zijn toegestaan). Herstel of verwijder het in de Firebase-console.`)
     const d = domeinOpId.get(v.domeinId)
-    if (!d) afwijkingen.push(`${label(v)} hoort bij een domein dat niet bestaat (${JSON.stringify(v.domeinId)}). Kies in Beheer → Vermogens via Bewerken een ander domein, of verwijder het.`)
-    else if (!KAN_VERMOGENS.has(d.type)) afwijkingen.push(`${label(v)} hoort bij ${d.naam}, een ${d.type || 'onbekend'} domein. Kies in Beheer → Vermogens via Bewerken een ander domein.`)
+    if (!d) afwijkingen.push(`${label(v)} hoort bij een domein dat niet bestaat (${JSON.stringify(v.domeinId)}). Zet in de Firebase-console een bestaand domeinId, of verwijder het met zijn naamdocument.`)
+    else if (!KAN_VERMOGENS.has(d.type)) afwijkingen.push(`${label(v)} hoort bij ${d.naam}, een ${d.type || 'onbekend'} domein. Maak het domein tijdelijk weer een pijler of ondersteunend domein en verplaats het vermogen in het formulier (Beheer → Domeinen).`)
   }
 
   // 3: naamdocumenten zonder (passend) vermogen → verwijderen
@@ -135,7 +131,7 @@ export function controleerVermogens({ domeinen, vermogens, namen }) {
     if (n && n.vermogenId === v.id) continue
     const uniek = perSleutel.get(s)?.length === 1
     if (n && !weg.has(s)) {
-      afwijkingen.push(`${label(v)}: vermogensnamen/${s} wijst naar vermogens/${n.vermogenId}. Hernoem of verwijder een van beide in Beheer → Vermogens.`)
+      afwijkingen.push(`${label(v)}: vermogensnamen/${s} wijst naar vermogens/${n.vermogenId}. Hernoem of verwijder een van beide in het formulier van het domein (Beheer → Domeinen).`)
     } else if (uniek && geldigeVermogensnaam(v.naam) && bruikbaarId(s)) {
       herstel.push({ soort: 'naam-maken', sleutel: s, vermogenId: v.id, tekst: `vermogensnamen/${s} ontbreekt voor ${label(v)}: aanmaken.` })
     } else if (!uniek) {

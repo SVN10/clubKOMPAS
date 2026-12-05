@@ -9,8 +9,9 @@ import {
   doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, writeBatch, setLogLevel, deleteField,
 } from 'firebase/firestore'
 import {
-  voegVermogenToe, hernoemVermogen, verplaatsVermogen, verwijderVermogen, controleerNaamVrij,
-  laadVermogens, normaliseerVermogensnaam, vermogensnaamFout, naamSleutel,
+  voegVermogenToe, laadVermogens, normaliseerVermogensnaam, vermogensnaamFout, naamSleutel,
+  vermogenRegelFouten, vermogenWijzigingen, heeftVermogenWijzigingen, vermogenWijzigingTekst,
+  laadVermogensVanDomein, bewaarDomein, bekijkDomeinVoorVerwijderen, verwijderDomein,
 } from '../src/vermogens.js'
 import { HCA_VERMOGENS, maakImportplan, controleerVermogens } from '../scripts/lib/vermogens-hca.mjs'
 import {
@@ -97,12 +98,11 @@ beforeEach(async () => {
 // Schrijft een vermogen buiten het app-protocol om (zoals via devtools), met instelbare onderdelen
 function rauwToevoegen(fs, {
   id = 'v1', naam = 'Teamindeling', domeinId = 'speelt', volgorde = 1, extra = {},
-  sleutel = naam.toLowerCase(), metNaam = true, naamVoor = id, stap = 1, laatste = id, metTeller = true, tellerVan = 0,
+  sleutel = naam.toLowerCase(), metNaam = true, naamVoor = id,
 } = {}) {
   const b = writeBatch(fs)
   b.set(doc(fs, ...pad('vermogens', id)), { naam, domeinId, volgorde, ...extra })
   if (metNaam) b.set(doc(fs, ...pad('vermogensnamen', sleutel)), { vermogenId: naamVoor })
-  if (metTeller) b.update(doc(fs, ...pad('structuurelementen', domeinId)), { aantalVermogens: tellerVan + stap, laatsteVermogenId: laatste })
   return b.commit()
 }
 
@@ -137,18 +137,15 @@ describe('naamregels in de app', () => {
   })
 })
 
-describe('app-protocol (transacties) slaagt', () => {
-  test('toevoegen: vermogen, naamdocument en teller +1', async () => {
+describe('app-protocol: voegVermogenToe (inrichtscript)', () => {
+  test('toevoegen: vermogen en naamdocument, geen teller op het domein (CK-185)', async () => {
     const { id, volgorde } = await voegVermogenToe(db, CLUB, { naam: 'Teamindeling', domeinId: 'speelt' })
     assert.equal(volgorde, 1)
     assert.deepEqual(await lees('vermogens', id), { naam: 'Teamindeling', domeinId: 'speelt', volgorde: 1 })
     assert.deepEqual(await lees('vermogensnamen', 'teamindeling'), { vermogenId: id })
-    const d = await lees('structuurelementen', 'speelt')
-    assert.equal(d.aantalVermogens, 1)
-    assert.equal(d.laatsteVermogenId, id)
+    assert.deepEqual(await lees('structuurelementen', 'speelt'), DOMEINEN.speelt)
     const tweede = await voegVermogenToe(db, CLUB, { naam: 'Coachaanstelling', domeinId: 'speelt' })
     assert.equal(tweede.volgorde, 2)
-    assert.equal((await lees('structuurelementen', 'speelt')).aantalVermogens, 2)
   })
 
   test('namen met accenten (Latin-1) en hoofdletters: regex en lower() in de regels', async () => {
@@ -163,7 +160,7 @@ describe('app-protocol (transacties) slaagt', () => {
   test('hoofdletter met accent: zelfde sleutel als in de app, hernoemen alleen hoofdletters', async () => {
     const { id } = await voegVermogenToe(db, CLUB, { naam: 'Éénheid', domeinId: 'leden' })
     assert.deepEqual(await lees('vermogensnamen', 'éénheid'), { vermogenId: id })
-    await assertSucceeds(hernoemVermogen(db, CLUB, id, 'ÉÉNHEID'))
+    await assertSucceeds(updateDoc(doc(db, ...pad('vermogens', id)), { naam: 'ÉÉNHEID' }))
     assert.deepEqual(await lees('vermogensnamen', 'éénheid'), { vermogenId: id })
     await assertFails(rauwToevoegen(db, { id: 'v9', naam: 'ÉénHeid', domeinId: 'fin', sleutel: 'Éénheid' }))
     await assertFails(rauwToevoegen(db, { id: 'v9', naam: 'Öland', domeinId: 'fin', sleutel: 'Öland' }))
@@ -176,7 +173,6 @@ describe('app-protocol (transacties) slaagt', () => {
     }
     assert.equal(await aantal('vermogens'), BRON_AANTAL)
     assert.equal(await aantal('vermogensnamen'), BRON_AANTAL)
-    assert.equal((await lees('structuurelementen', 'leden')).aantalVermogens, BRON_AANTAL)
   })
 
   test('dubbele naam (andere hoofdletters, extra spaties, ander domein) geweigerd met het domein', async () => {
@@ -202,53 +198,6 @@ describe('app-protocol (transacties) slaagt', () => {
     assert.equal(await aantal('vermogens'), 0)
   })
 
-  test('hernoemen: alleen hoofdletters houdt het naamdocument; andere naam ruimt het oude op', async () => {
-    const { id } = await voegVermogenToe(db, CLUB, { naam: 'Teamindeling', domeinId: 'speelt' })
-    await hernoemVermogen(db, CLUB, id, 'teamindeling')
-    assert.equal((await lees('vermogens', id)).naam, 'teamindeling')
-    assert.deepEqual(await lees('vermogensnamen', 'teamindeling'), { vermogenId: id })
-    await hernoemVermogen(db, CLUB, id, 'Teamsamenstelling')
-    assert.equal(await lees('vermogensnamen', 'teamindeling'), null)
-    assert.deepEqual(await lees('vermogensnamen', 'teamsamenstelling'), { vermogenId: id })
-    await assertSucceeds(voegVermogenToe(db, CLUB, { naam: 'Teamindeling', domeinId: 'leden' }))
-    const e = await fout(hernoemVermogen(db, CLUB, id, 'TEAMINDELING'))
-    assert.equal(e.code, 'dubbel-vermogen')
-    assert.equal(e.domeinNaam, 'Leden')
-  })
-
-  test('verplaatsen: onderaan in het nieuwe domein, tellers −1 en +1', async () => {
-    const a = await voegVermogenToe(db, CLUB, { naam: 'Ledenwerving', domeinId: 'leden' })
-    await voegVermogenToe(db, CLUB, { naam: 'Vrijwilligerswerving', domeinId: 'vrijw' })
-    const { volgorde } = await verplaatsVermogen(db, CLUB, a.id, 'vrijw')
-    assert.equal(volgorde, 2)
-    assert.equal((await lees('vermogens', a.id)).domeinId, 'vrijw')
-    assert.equal((await lees('structuurelementen', 'leden')).aantalVermogens, 0)
-    assert.equal((await lees('structuurelementen', 'vrijw')).aantalVermogens, 2)
-    assert.equal((await fout(verplaatsVermogen(db, CLUB, a.id, 'proj'))).code, 'domein-overkoepelend')
-  })
-
-  test('hernoemen én verplaatsen: naamcheck vooraf, dan twee transacties', async () => {
-    const a = await voegVermogenToe(db, CLUB, { naam: 'Kledingpartnerschap', domeinId: 'leden' })
-    await voegVermogenToe(db, CLUB, { naam: 'Contentcreatie', domeinId: 'fin' })
-    const e = await fout(controleerNaamVrij(db, CLUB, 'contentcreatie', a.id, 'vrijw'))
-    assert.equal(e.code, 'dubbel-vermogen')
-    assert.equal(e.domeinNaam, 'Financiën')
-    await controleerNaamVrij(db, CLUB, 'Kledingafspraken', a.id, 'vrijw')
-    await verplaatsVermogen(db, CLUB, a.id, 'vrijw')
-    await hernoemVermogen(db, CLUB, a.id, 'Kledingafspraken')
-    assert.deepEqual(await lees('vermogens', a.id), { naam: 'Kledingafspraken', domeinId: 'vrijw', volgorde: 1 })
-  })
-
-  test('verwijderen: vermogen en naamdocument weg, teller −1, naam weer vrij', async () => {
-    const { id } = await voegVermogenToe(db, CLUB, { naam: 'Kascontrole', domeinId: 'fin' })
-    await verwijderVermogen(db, CLUB, id)
-    assert.equal(await lees('vermogens', id), null)
-    assert.equal(await lees('vermogensnamen', 'kascontrole'), null)
-    assert.equal((await lees('structuurelementen', 'fin')).aantalVermogens, 0)
-    await assertSucceeds(voegVermogenToe(db, CLUB, { naam: 'Kascontrole', domeinId: 'fin' }))
-    assert.equal((await fout(verwijderVermogen(db, CLUB, 'bestaatniet'))).code, 'vermogen-weg')
-  })
-
   test('↑/↓: alleen volgorde in één batch, ook voor alle HCA-vermogens tegelijk', async () => {
     for (const [, lijst] of HCA_VERMOGENS) for (const naam of lijst) await voegVermogenToe(db, CLUB, { naam, domeinId: 'leden' })
     const lijst = (await laadVermogens(db, CLUB)).sort((x, y) => x.volgorde - y.volgorde).reverse()
@@ -257,16 +206,7 @@ describe('app-protocol (transacties) slaagt', () => {
     await assertSucceeds(b.commit())
   })
 
-  test('verweesd vermogen (domein via de console verwijderd) is te verplaatsen en te verwijderen', async () => {
-    const a = await voegVermogenToe(db, CLUB, { naam: 'Een', domeinId: 'leden' })
-    const b = await voegVermogenToe(db, CLUB, { naam: 'Twee', domeinId: 'leden' })
-    await admin(x => deleteDoc(doc(x, ...pad('structuurelementen', 'leden'))))
-    await assertSucceeds(verplaatsVermogen(db, CLUB, a.id, 'fin'))
-    await assertSucceeds(verwijderVermogen(db, CLUB, b.id))
-    assert.equal((await lees('structuurelementen', 'fin')).aantalVermogens, 1)
-  })
-
-  test('twee tabbladen tegelijk dezelfde naam: één wint, tellers kloppen', async () => {
+  test('twee tabbladen tegelijk dezelfde naam: één wint', async () => {
     const db2 = env.authenticatedContext('jan').firestore()
     const uitkomst = await Promise.allSettled([
       voegVermogenToe(db, CLUB, { naam: 'Ledenwerving', domeinId: 'leden' }),
@@ -277,26 +217,13 @@ describe('app-protocol (transacties) slaagt', () => {
     assert.ok(['dubbel-vermogen', 'aborted', 'permission-denied'].includes(mis.code), mis.code)
     assert.equal(await aantal('vermogens'), 1)
     assert.equal(await aantal('vermogensnamen'), 1)
-    const som = ((await lees('structuurelementen', 'leden')).aantalVermogens ?? 0) + ((await lees('structuurelementen', 'vrijw')).aantalVermogens ?? 0)
-    assert.equal(som, 1)
   })
 })
 
 describe('regels weigeren buiten het protocol om', () => {
-  test('vermogen zonder naamdocument en teller (addDoc)', async () => {
+  test('vermogen zonder naamdocument (addDoc)', async () => {
     await assertFails(addDoc(collection(db, ...pad('vermogens')), { naam: 'Teamindeling', domeinId: 'speelt', volgorde: 1 }))
-  })
-  test('vermogen zonder teller +1', async () => {
-    await assertFails(rauwToevoegen(db, { metTeller: false }))
-  })
-  test('vermogen zonder naamdocument', async () => {
     await assertFails(rauwToevoegen(db, { metNaam: false }))
-  })
-  test('vermogen met teller +2', async () => {
-    await assertFails(rauwToevoegen(db, { stap: 2 }))
-  })
-  test('teller +1 toegeschreven aan een ander vermogen', async () => {
-    await assertFails(rauwToevoegen(db, { laatste: 'ander' }))
   })
   test('naamdocument dat naar een ander vermogen wijst', async () => {
     await assertFails(rauwToevoegen(db, { naamVoor: 'ander' }))
@@ -306,7 +233,7 @@ describe('regels weigeren buiten het protocol om', () => {
   })
   test('bij een overkoepelend of niet-bestaand domein', async () => {
     await assertFails(rauwToevoegen(db, { domeinId: 'proj' }))
-    await assertFails(rauwToevoegen(db, { domeinId: 'bestaatniet', metTeller: false }))
+    await assertFails(rauwToevoegen(db, { domeinId: 'bestaatniet' }))
   })
   test('extra velden of geen geldige volgorde', async () => {
     await assertFails(rauwToevoegen(db, { extra: { status: 'x' } }))
@@ -314,8 +241,16 @@ describe('regels weigeren buiten het protocol om', () => {
     await assertFails(rauwToevoegen(db, { volgorde: 0 }))
     await assertFails(rauwToevoegen(db, { volgorde: '1' }))
   })
-  test('het protocol zelf is geldig (controle op rauwToevoegen)', async () => {
+  test('het protocol zelf is geldig (controle op rauwToevoegen), zonder tellerveld op het domein', async () => {
     await assertSucceeds(rauwToevoegen(db))
+  })
+  test('meerdere vermogens in één batch mogen sinds CK-185', async () => {
+    const b = writeBatch(db)
+    for (const [k, naam] of ['Eerste', 'Tweede', 'Derde'].entries()) {
+      b.set(doc(db, ...pad('vermogens', `a${k}`)), { naam, domeinId: 'speelt', volgorde: k + 1 })
+      b.set(doc(db, ...pad('vermogensnamen', naam.toLowerCase())), { vermogenId: `a${k}` })
+    }
+    await assertSucceeds(b.commit())
   })
   test('ongeldige namen, ook met correct protocol', async () => {
     const namen = ['A', 'x'.repeat(101), 'a_b', 'Feest 🎉', 'İstanbul', '<b>', ' Voorspatie', 'Achterspatie ', 'Dubbel  spatie', '-Catering', 'a:b', 'Tab\tje', 'µ-meting', 'a×b', 'Œuvre']
@@ -323,8 +258,7 @@ describe('regels weigeren buiten het protocol om', () => {
   })
   test('lengtegrenzen 2 en 100 tekens toegestaan', async () => {
     await assertSucceeds(rauwToevoegen(db, { id: 'kort', naam: 'Ab' }))
-    const lang = 'L'.repeat(100)
-    await assertSucceeds(rauwToevoegen(db, { id: 'lang', naam: lang, tellerVan: 1 }))
+    await assertSucceeds(rauwToevoegen(db, { id: 'lang', naam: 'L'.repeat(100) }))
   })
   test('tweede vermogen met een bestaande sleutel', async () => {
     const { id } = await voegVermogenToe(db, CLUB, { naam: 'Teamindeling', domeinId: 'speelt' })
@@ -347,21 +281,19 @@ describe('regels weigeren buiten het protocol om', () => {
     b.set(doc(db, ...pad('vermogensnamen', 'teamsamenstelling')), { vermogenId: id })
     await assertFails(b.commit())
   })
-  test('vermogen verwijderen zonder teller −1 of met het naamdocument nog staand', async () => {
+  test('vermogen verwijderen met het naamdocument nog staand: geweigerd; samen weg: toegestaan', async () => {
     const { id } = await voegVermogenToe(db, CLUB, { naam: 'Kascontrole', domeinId: 'fin' })
     await assertFails(deleteDoc(doc(db, ...pad('vermogens', id))))
     const b = writeBatch(db)
     b.delete(doc(db, ...pad('vermogens', id)))
-    b.update(doc(db, ...pad('structuurelementen', 'fin')), { aantalVermogens: 0, laatsteVermogenId: id })
-    await assertFails(b.commit())
+    b.delete(doc(db, ...pad('vermogensnamen', 'kascontrole')))
+    await assertSucceeds(b.commit())
   })
-  test('verplaatsen met maar één teller', async () => {
+  test('verplaatsen: naar een pijler of ondersteunend domein wel, naar overkoepelend of niet-bestaand niet', async () => {
     const { id } = await voegVermogenToe(db, CLUB, { naam: 'Ledenwerving', domeinId: 'leden' })
-    const b = writeBatch(db)
-    b.update(doc(db, ...pad('vermogens', id)), { domeinId: 'vrijw', volgorde: 1 })
-    b.update(doc(db, ...pad('structuurelementen', 'vrijw')), { aantalVermogens: 1, laatsteVermogenId: id })
-    await assertFails(b.commit())
-    await assertFails(updateDoc(doc(db, ...pad('vermogens', id)), { domeinId: 'vrijw' }))
+    await assertFails(updateDoc(doc(db, ...pad('vermogens', id)), { domeinId: 'proj' }))
+    await assertFails(updateDoc(doc(db, ...pad('vermogens', id)), { domeinId: 'bestaatniet' }))
+    await assertSucceeds(updateDoc(doc(db, ...pad('vermogens', id)), { domeinId: 'vrijw', volgorde: 1 }))
   })
   test('niet-lid kan niets lezen of schrijven', async () => {
     await voegVermogenToe(db, CLUB, { naam: 'Teamindeling', domeinId: 'speelt' })
@@ -371,66 +303,53 @@ describe('regels weigeren buiten het protocol om', () => {
   })
 })
 
-describe('domeinen en de teller', () => {
-  test('domein met vermogens: niet verwijderen, niet naar overkoepelend', async () => {
+describe('CK-185 domeinen zonder teller', () => {
+  test('een domein met vermogens weghalen of overkoepelend maken: de regels staan het toe, de app controleert vers', async () => {
     await voegVermogenToe(db, CLUB, { naam: 'Ledenwerving', domeinId: 'leden' })
-    await assertFails(deleteDoc(doc(db, ...pad('structuurelementen', 'leden'))))
-    await assertFails(updateDoc(doc(db, ...pad('structuurelementen', 'leden')), { type: 'overkoepelend' }))
-  })
-  test('pijler ↔ ondersteunend mag met vermogens; overkoepelend blijft bewerkbaar', async () => {
-    await voegVermogenToe(db, CLUB, { naam: 'Ledenwerving', domeinId: 'leden' })
-    await assertSucceeds(updateDoc(doc(db, ...pad('structuurelementen', 'leden')), { type: 'pijler', naam: 'Leden' }))
-    await assertSucceeds(updateDoc(doc(db, ...pad('structuurelementen', 'proj')), { naam: 'Projecten 2027' }))
-  })
-  test('na verwijderen van alle vermogens (teller 0) kan het domein weg', async () => {
-    const { id } = await voegVermogenToe(db, CLUB, { naam: 'Ledenwerving', domeinId: 'leden' })
-    await verwijderVermogen(db, CLUB, id)
+    await assertSucceeds(updateDoc(doc(db, ...pad('structuurelementen', 'leden')), { type: 'pijler' }))
     await assertSucceeds(updateDoc(doc(db, ...pad('structuurelementen', 'leden')), { type: 'overkoepelend' }))
     await assertSucceeds(deleteDoc(doc(db, ...pad('structuurelementen', 'leden'))))
   })
-  test('teller vervalsen: los wijzigen, met laatsteVermogenId, onder 0, of +1 zonder echte wijziging', async () => {
-    const { id } = await voegVermogenToe(db, CLUB, { naam: 'Ledenwerving', domeinId: 'leden' })
+  test('oude tellervelden op een bestaand domein: bewerken, bijwerken (oude app) en weghalen mag', async () => {
+    await admin(a => updateDoc(doc(a, ...pad('structuurelementen', 'leden')), { aantalVermogens: 3, laatsteVermogenId: 'x' }))
     const ref = doc(db, ...pad('structuurelementen', 'leden'))
-    await assertFails(updateDoc(ref, { aantalVermogens: 0 }))
-    await assertFails(updateDoc(ref, { aantalVermogens: 0, laatsteVermogenId: id }))
-    await assertFails(updateDoc(ref, { aantalVermogens: 2, laatsteVermogenId: id }))
+    await assertSucceeds(updateDoc(ref, { naam: 'Leden & co' }))
+    await assertSucceeds(updateDoc(ref, { aantalVermogens: 4, laatsteVermogenId: 'y' }))
+    await assertSucceeds(updateDoc(ref, { aantalVermogens: deleteField(), laatsteVermogenId: deleteField() }))
+    const d = await lees('structuurelementen', 'leden')
+    assert.ok(!('aantalVermogens' in d) && !('laatsteVermogenId' in d))
+  })
+  test('oude tellervelden met een ongeldige waarde: geweigerd', async () => {
+    const ref = doc(db, ...pad('structuurelementen', 'leden'))
+    await assertFails(updateDoc(ref, { aantalVermogens: -1 }))
     await assertFails(updateDoc(ref, { aantalVermogens: 1.5 }))
-    await assertFails(updateDoc(doc(db, ...pad('structuurelementen', 'fin')), { aantalVermogens: -1, laatsteVermogenId: id }))
-    await assertFails(updateDoc(doc(db, ...pad('structuurelementen', 'fin')), { aantalVermogens: 1, laatsteVermogenId: id }))
-    await assertSucceeds(updateDoc(ref, { laatsteVermogenId: 'onschuldig' }))
+    await assertFails(updateDoc(ref, { aantalVermogens: '1' }))
+    await assertSucceeds(updateDoc(ref, { laatsteVermogenId: 'x'.repeat(100) }))
+    await assertFails(updateDoc(ref, { laatsteVermogenId: 'x'.repeat(101) }))
+    await assertFails(updateDoc(ref, { laatsteVermogenId: 42 }))
   })
-  test('nieuw domein alleen met teller 0 (of zonder)', async () => {
+  test('een nieuw domein krijgt geen tellervelden meer', async () => {
     await assertSucceeds(addDoc(collection(db, ...pad('structuurelementen')), { type: 'domein', naam: 'Nieuw', volgorde: 20 }))
-    await assertSucceeds(addDoc(collection(db, ...pad('structuurelementen')), { type: 'domein', naam: 'Nieuw2', aantalVermogens: 0 }))
-    await assertFails(addDoc(collection(db, ...pad('structuurelementen')), { type: 'domein', naam: 'Nep', aantalVermogens: 3 }))
+    await assertFails(addDoc(collection(db, ...pad('structuurelementen')), { type: 'domein', naam: 'Nieuw2', aantalVermogens: 0 }))
+    await assertFails(addDoc(collection(db, ...pad('structuurelementen')), { type: 'domein', naam: 'Nieuw3', laatsteVermogenId: 'x' }))
   })
-})
-
-describe('bestaande bewerkingen (v0.6.0-app en scripts) blijven werken', () => {
-  test('domein bewerken zoals de app (updateDoc zonder tellervelden), ook met teller > 0', async () => {
-    const data = { type: 'domein', naam: 'Leden', hashtag: '', bestuursfunctieId: 'vz', icoon: 'leden' }
-    await assertSucceeds(updateDoc(doc(db, ...pad('structuurelementen', 'leden')), data))
-    await voegVermogenToe(db, CLUB, { naam: 'Ledenwerving', domeinId: 'leden' })
-    await assertSucceeds(updateDoc(doc(db, ...pad('structuurelementen', 'leden')), { ...data, naam: 'Leden & co' }))
-    assert.equal((await lees('structuurelementen', 'leden')).aantalVermogens, 1)
+  test('oude app (v0.22): vermogen toevoegen met teller +1 in dezelfde transactie blijft werken', async () => {
+    const b = writeBatch(db)
+    b.set(doc(db, ...pad('vermogens', 'o1')), { naam: 'Oud', domeinId: 'leden', volgorde: 1 })
+    b.set(doc(db, ...pad('vermogensnamen', 'oud')), { vermogenId: 'o1' })
+    b.update(doc(db, ...pad('structuurelementen', 'leden')), { aantalVermogens: 1, laatsteVermogenId: 'o1' })
+    await assertSucceeds(b.commit())
   })
-  test('domein toevoegen en een leeg domein verwijderen', async () => {
+  test('bestaande bewerkingen: domein toevoegen, bewerken, ↑/↓ en seed met merge', async () => {
     const ref = await addDoc(collection(db, ...pad('structuurelementen')), { type: 'pijler', naam: 'Test', hashtag: '', bestuursfunctieId: 'vz', icoon: '', volgorde: 16 })
+    await assertSucceeds(updateDoc(ref, { type: 'domein', naam: 'Test', hashtag: '', bestuursfunctieId: 'vz', icoon: 'leden' }))
     await assertSucceeds(deleteDoc(ref))
-    await assertSucceeds(deleteDoc(doc(db, ...pad('structuurelementen', 'proj'))))
-  })
-  test('↑/↓ van domeinen in één batch (schrijfVolgorde)', async () => {
-    await voegVermogenToe(db, CLUB, { naam: 'Ledenwerving', domeinId: 'leden' })
     const b = writeBatch(db)
     Object.keys(DOMEINEN).forEach((id, k) => b.update(doc(db, ...pad('structuurelementen', id)), { volgorde: k + 1 }))
     await assertSucceeds(b.commit())
-  })
-  test('seed-testclub: batch.set met merge laat de teller staan', async () => {
-    await voegVermogenToe(db, CLUB, { naam: 'Ledenwerving', domeinId: 'leden' })
-    const b = writeBatch(db)
-    b.set(doc(db, ...pad('structuurelementen', 'leden')), { type: 'domein', naam: 'Leden', icoon: 'leden', volgorde: 2, bestuursfunctieId: 'vz' }, { merge: true })
-    await assertSucceeds(b.commit())
-    assert.equal((await lees('structuurelementen', 'leden')).aantalVermogens, 1)
+    const s = writeBatch(db)
+    s.set(doc(db, ...pad('structuurelementen', 'leden')), { type: 'domein', naam: 'Leden', icoon: 'leden', volgorde: 2, bestuursfunctieId: 'vz' }, { merge: true })
+    await assertSucceeds(s.commit())
   })
   test('bestuursfuncties en clubprofiel', async () => {
     const ref = await assertSucceeds(addDoc(collection(db, ...pad('bestuursfuncties')), { naam: 'Secretaris', volgorde: 2 }))
@@ -441,24 +360,201 @@ describe('bestaande bewerkingen (v0.6.0-app en scripts) blijven werken', () => {
   })
 })
 
-describe('limieten van get/getAfter (max. 10 per document, 20 per verzoek)', () => {
-  test('toevoegen, verplaatsen, hernoemen en verwijderen blijven binnen de limiet (zie boven)', async () => {
-    const { id } = await voegVermogenToe(db, CLUB, { naam: 'Een', domeinId: 'leden' })
-    await assertSucceeds(verplaatsVermogen(db, CLUB, id, 'fin'))
-    await assertSucceeds(hernoemVermogen(db, CLUB, id, 'Twee'))
-    await assertSucceeds(verwijderVermogen(db, CLUB, id))
+// ── CK-185: vermogens in het formulier van het domein ──
+const vregel = (sleutel, naam, extra = {}) => ({ sleutel, id: '', naam, domeinId: '', ...extra })
+const DOMEIN_VELDEN = d => ({ type: d.type, naam: d.naam, hashtag: d.hashtag || '', bestuursfunctieId: d.bestuursfunctieId || '', icoon: d.icoon || '' })
+
+describe('CK-185 pure functies', () => {
+  test('vermogenRegelFouten: naamregels en dubbele namen binnen het formulier', () => {
+    const f = vermogenRegelFouten([vregel('a', 'Kas'), vregel('b', ''), vregel('c', 'KAS'), vregel('d', 'a/b')])
+    assert.deepEqual(f[0], {})
+    assert.equal(f[1].naam, 'Vul een naam in.')
+    assert.equal(f[2].naam, 'Deze naam staat al op regel 1.')
+    assert.match(f[3].naam, /^Het teken \/ kan niet/)
   })
-  test('hernoemen én verplaatsen in één schrijfactie (ter informatie; de app splitst dit)', async t => {
-    const { id } = await voegVermogenToe(db, CLUB, { naam: 'Een', domeinId: 'leden' })
-    const b = writeBatch(db)
-    b.update(doc(db, ...pad('vermogens', id)), { naam: 'Twee', domeinId: 'fin', volgorde: 1 })
-    b.delete(doc(db, ...pad('vermogensnamen', 'een')))
-    b.set(doc(db, ...pad('vermogensnamen', 'twee')), { vermogenId: id })
-    b.update(doc(db, ...pad('structuurelementen', 'leden')), { aantalVermogens: 0, laatsteVermogenId: id })
-    b.update(doc(db, ...pad('structuurelementen', 'fin')), { aantalVermogens: 1, laatsteVermogenId: id })
-    let uitkomst = 'toegestaan'
-    try { await b.commit() } catch (e) { uitkomst = e.code }
-    t.diagnostic(`gecombineerde schrijfactie: ${uitkomst}`)
+  test('vermogenWijzigingen: nieuw, hernoemd, verplaatst, weg en volgorde', () => {
+    const oud = [{ id: 'v1', naam: 'Een' }, { id: 'v2', naam: 'Twee' }, { id: 'v3', naam: 'Drie' }, { id: 'v4', naam: 'Vier' }]
+    const w = vermogenWijzigingen(oud, [
+      { sleutel: 'v3', id: 'v3', naam: 'Drie', domeinId: '' },
+      { sleutel: 'v1', id: 'v1', naam: 'Eén', domeinId: '' },
+      { sleutel: 'v2', id: 'v2', naam: 'Twee', domeinId: 'fin' },
+      vregel('n1', 'Vijf'),
+    ])
+    assert.deepEqual(w.nieuw.map(x => x.naam), ['Vijf'])
+    assert.deepEqual(w.gewijzigd.map(x => x.id), ['v1', 'v2'])
+    assert.equal(w.verplaatst, 1)
+    assert.deepEqual(w.weg, ['v4'])
+    assert.equal(w.volgordeAnders, true)
+    assert.equal(heeftVermogenWijzigingen(vermogenWijzigingen(oud, oud.map(v => ({ sleutel: v.id, id: v.id, naam: v.naam, domeinId: '' })))), false)
+  })
+  test('vermogenWijzigingTekst', () => {
+    assert.equal(vermogenWijzigingTekst({ toegevoegd: 2, verplaatst: 1, verwijderd: 1 }), '2 vermogens toegevoegd, 1 verplaatst, 1 verwijderd')
+    assert.equal(vermogenWijzigingTekst({ gewijzigd: 1 }), '1 vermogen gewijzigd')
+    assert.equal(vermogenWijzigingTekst({ volgordeAnders: true }), 'volgorde van de vermogens gewijzigd')
+    assert.equal(vermogenWijzigingTekst({}), '')
+  })
+})
+
+describe('CK-185 bewaarDomein en verwijderDomein', () => {
+  const openLeden = async () => {
+    const vers = await laadVermogensVanDomein(db, CLUB, 'leden')
+    return { was: await lees('structuurelementen', 'leden'), oud: vers, regels: vers.map(v => ({ sleutel: v.id, id: v.id, naam: v.naam, domeinId: '' })) }
+  }
+  const metDrie = async () => {
+    for (const naam of ['Ledenwerving', 'Ledenbeheer', 'Ledenbinding']) await voegVermogenToe(db, CLUB, { naam, domeinId: 'leden' })
+    return openLeden()
+  }
+
+  test('nieuw domein met drie vermogens in één batch', async () => {
+    const velden = { type: 'pijler', naam: 'Jeugd', hashtag: '', bestuursfunctieId: 'vz', icoon: '' }
+    const uit = await bewaarDomein(db, CLUB, { velden, regels: [vregel('a', 'Jeugdplan'), vregel('b', 'Trainers'), vregel('c', 'Toernooien')] })
+    assert.equal(uit.toegevoegd, 3)
+    assert.deepEqual(await lees('structuurelementen', uit.id), { ...velden, volgorde: 15 })
+    const lijst = await laadVermogensVanDomein(db, CLUB, uit.id)
+    assert.deepEqual(lijst.map(v => [v.naam, v.volgorde]), [['Jeugdplan', 1], ['Trainers', 2], ['Toernooien', 3]])
+    assert.deepEqual(await lees('vermogensnamen', 'trainers'), { vermogenId: lijst[1].id })
+  })
+
+  test('nieuw overkoepelend domein: de regels van het blok tellen niet mee', async () => {
+    const uit = await bewaarDomein(db, CLUB, { velden: { type: 'overkoepelend', naam: 'Blok', hashtag: '', bestuursfunctieId: 'vz', icoon: '' }, regels: [vregel('a', 'Iets')] })
+    assert.equal(await aantal('vermogens'), 0)
+    assert.equal((await lees('structuurelementen', uit.id)).type, 'overkoepelend')
+  })
+
+  test('bewerken: toevoegen, hernoemen, ordenen en weghalen in één keer', async () => {
+    const { was, oud, regels } = await metDrie()
+    const [werving, beheer, binding] = regels
+    const uit = await bewaarDomein(db, CLUB, {
+      id: 'leden', was, velden: DOMEIN_VELDEN(was), oud,
+      regels: [binding, { ...werving, naam: 'Werving van leden' }, vregel('n', 'Ledenadministratie')],
+    })
+    assert.deepEqual([uit.toegevoegd, uit.gewijzigd, uit.verwijderd, uit.volgordeAnders], [1, 1, 1, true])
+    const lijst = await laadVermogensVanDomein(db, CLUB, 'leden')
+    assert.deepEqual(lijst.map(v => [v.naam, v.volgorde]), [['Ledenbinding', 1], ['Werving van leden', 2], ['Ledenadministratie', 3]])
+    assert.equal(await lees('vermogens', beheer.id), null)
+    assert.equal(await lees('vermogensnamen', 'ledenbeheer'), null)
+    assert.equal(await lees('vermogensnamen', 'ledenwerving'), null)
+    assert.deepEqual(await lees('vermogensnamen', 'werving van leden'), { vermogenId: werving.id })
+  })
+
+  test('verplaatsen: zelfde id, onderaan in het andere domein, de activiteit blijft gekoppeld', async () => {
+    await voegVermogenToe(db, CLUB, { naam: 'Kascontrole', domeinId: 'fin' })
+    const { was, oud, regels } = await metDrie()
+    await admin(a => setDoc(doc(a, ...pad('activiteiten', 'a1')), { ...ACTIVITEIT, vermogenIds: [regels[0].id] }))
+    const uit = await bewaarDomein(db, CLUB, { id: 'leden', was, velden: DOMEIN_VELDEN(was), oud, regels: [{ ...regels[0], domeinId: 'fin' }, regels[1], regels[2]] })
+    assert.equal(uit.verplaatst, 1)
+    assert.deepEqual(await lees('vermogens', regels[0].id), { naam: 'Ledenwerving', domeinId: 'fin', volgorde: 2 })
+    assert.deepEqual((await laadVermogensVanDomein(db, CLUB, 'leden')).map(v => v.volgorde), [1, 2])
+    assert.deepEqual((await lees('activiteiten', 'a1')).vermogenIds, [regels[0].id])
+  })
+
+  test('verplaatsen naar een overkoepelend of verdwenen domein: niets opgeslagen', async () => {
+    const { was, oud, regels } = await metDrie()
+    const e = await fout(bewaarDomein(db, CLUB, { id: 'leden', was, velden: DOMEIN_VELDEN(was), oud, regels: [{ ...regels[0], domeinId: 'proj' }, regels[1], vregel('n', 'Nieuw')] }))
+    assert.equal(e.code, 'domein-overkoepelend')
+    assert.deepEqual(e.sleutels, [regels[0].sleutel])
+    const w = await fout(bewaarDomein(db, CLUB, { id: 'leden', was, velden: DOMEIN_VELDEN(was), oud, regels: [{ ...regels[0], domeinId: 'weg' }] }))
+    assert.equal(w.code, 'domein-weg')
+    assert.equal(await aantal('vermogens'), 3)
+  })
+
+  test('een vermogen met activiteiten weghalen: geblokkeerd, niets opgeslagen', async () => {
+    const { was, oud, regels } = await metDrie()
+    await admin(a => setDoc(doc(a, ...pad('activiteiten', 'a1')), { ...ACTIVITEIT, vermogenIds: [regels[1].id] }))
+    const e = await fout(bewaarDomein(db, CLUB, { id: 'leden', was, velden: { ...DOMEIN_VELDEN(was), naam: 'Leden 2' }, oud, regels: [regels[0]] }))
+    assert.equal(e.code, 'vermogen-heeft-activiteiten')
+    assert.deepEqual(e.vermogens, [{ id: regels[1].id, naam: 'Ledenbeheer', aantal: 1 }])
+    assert.equal(await aantal('vermogens'), 3)
+    assert.equal((await lees('structuurelementen', 'leden')).naam, 'Leden')
+  })
+
+  test('namen: dubbel bij een ander domein, en een naam die pas in deze batch vrijkomt', async () => {
+    await voegVermogenToe(db, CLUB, { naam: 'Kascontrole', domeinId: 'fin' })
+    const { was, oud, regels } = await metDrie()
+    const d = await fout(bewaarDomein(db, CLUB, { id: 'leden', was, velden: DOMEIN_VELDEN(was), oud, regels: [...regels, vregel('n', 'KASCONTROLE')] }))
+    assert.equal(d.code, 'dubbel-vermogen')
+    assert.equal(d.domeinNaam, 'Financiën')
+    assert.deepEqual(d.sleutels, ['n'])
+    const v = await fout(bewaarDomein(db, CLUB, { id: 'leden', was, velden: DOMEIN_VELDEN(was), oud, regels: [{ ...regels[0], naam: 'Anders' }, regels[1], regels[2], vregel('n', 'Ledenwerving')] }))
+    assert.equal(v.code, 'naam-nog-bezet')
+    const b = await fout(bewaarDomein(db, CLUB, { id: 'leden', was, velden: DOMEIN_VELDEN(was), oud, regels: [regels[0], regels[2], vregel('n', 'Ledenbeheer')] }))
+    assert.equal(b.code, 'naam-nog-bezet')
+    assert.equal(await aantal('vermogens'), 4)
+  })
+
+  test('intussen door een ander weggehaald of toegevoegd', async () => {
+    const { was, oud, regels } = await metDrie()
+    await admin(async a => {
+      await deleteDoc(doc(a, ...pad('vermogens', regels[0].id)))
+      await deleteDoc(doc(a, ...pad('vermogensnamen', 'ledenwerving')))
+    })
+    const e = await fout(bewaarDomein(db, CLUB, { id: 'leden', was, velden: DOMEIN_VELDEN(was), oud, regels: [{ ...regels[0], naam: 'Werving' }, regels[1], regels[2]] }))
+    assert.equal(e.code, 'vermogen-intussen-weg')
+    assert.deepEqual(e.sleutels, [regels[0].sleutel])
+    await voegVermogenToe(db, CLUB, { naam: 'Van een ander', domeinId: 'leden' })
+    await bewaarDomein(db, CLUB, { id: 'leden', was, velden: DOMEIN_VELDEN(was), oud, regels: [regels[2], regels[1]] })
+    assert.deepEqual((await laadVermogensVanDomein(db, CLUB, 'leden')).map(v => [v.naam, v.volgorde]),
+      [['Ledenbinding', 1], ['Ledenbeheer', 2], ['Van een ander', 3]])
+  })
+
+  test('oude tellervelden en een oude omschrijving gaan weg bij opslaan; ongewijzigde velden worden niet geschreven', async () => {
+    await admin(a => updateDoc(doc(a, ...pad('structuurelementen', 'leden')), { aantalVermogens: 2, laatsteVermogenId: 'x', omschrijving: 'oud' }))
+    const was = await lees('structuurelementen', 'leden')
+    await bewaarDomein(db, CLUB, { id: 'leden', was, velden: DOMEIN_VELDEN(was), oud: [], regels: [] })
+    assert.deepEqual(await lees('structuurelementen', 'leden'), DOMEINEN.leden)
+  })
+
+  test('naar overkoepelend: met vermogens geblokkeerd (vers geteld), zonder toegestaan', async () => {
+    const { was, oud, regels } = await metDrie()
+    const e = await fout(bewaarDomein(db, CLUB, { id: 'leden', was, velden: { ...DOMEIN_VELDEN(was), type: 'overkoepelend' }, oud, regels }))
+    assert.deepEqual([e.code, e.aantal], ['domein-heeft-vermogens', 3])
+    await bewaarDomein(db, CLUB, { id: 'vrijw', was: DOMEINEN.vrijw, velden: { ...DOMEIN_VELDEN(DOMEINEN.vrijw), type: 'overkoepelend' }, oud: [], regels: [] })
+    assert.equal((await lees('structuurelementen', 'vrijw')).type, 'overkoepelend')
+  })
+
+  test('vermogens niet geladen (oud = null): alleen het domein; verdwenen domein: not-found', async () => {
+    const { was } = await metDrie()
+    await bewaarDomein(db, CLUB, { id: 'leden', was, velden: { ...DOMEIN_VELDEN(was), naam: 'Leden 2' }, oud: null, regels: [] })
+    assert.equal(await aantal('vermogens'), 3)
+    assert.equal((await lees('structuurelementen', 'leden')).naam, 'Leden 2')
+    const e = await fout(bewaarDomein(db, CLUB, { id: 'bestaatniet', was: {}, velden: DOMEIN_VELDEN(DOMEINEN.fin), oud: [], regels: [] }))
+    assert.equal(e.code, 'not-found')
+  })
+
+  test('30 nieuwe vermogens in één batch blijven binnen de limieten', async () => {
+    const was = await lees('structuurelementen', 'leden')
+    const regels = Array.from({ length: 30 }, (_, k) => vregel(`n${k}`, `Vermogen ${k + 1}`))
+    const uit = await bewaarDomein(db, CLUB, { id: 'leden', was, velden: DOMEIN_VELDEN(was), oud: [], regels })
+    assert.equal(uit.toegevoegd, 30)
+    assert.equal(await aantal('vermogensnamen'), 30)
+  })
+
+  test('verwijderDomein: domein, vermogens en naamdocumenten samen weg', async () => {
+    await metDrie()
+    await voegVermogenToe(db, CLUB, { naam: 'Kascontrole', domeinId: 'fin' })
+    assert.equal((await bekijkDomeinVoorVerwijderen(db, CLUB, 'leden')).vermogens.length, 3)
+    const { aantal: n, nacontrole } = await verwijderDomein(db, CLUB, 'leden')
+    assert.equal(n, 3)
+    assert.equal(await nacontrole, true)
+    assert.equal(await lees('structuurelementen', 'leden'), null)
+    assert.equal(await aantal('vermogens'), 1)
+    assert.equal(await aantal('vermogensnamen'), 1)
+    assert.equal((await fout(verwijderDomein(db, CLUB, 'leden'))).code, 'not-found')
+  })
+
+  test('verwijderDomein met een vermogen dat activiteiten heeft: geblokkeerd, niets weg', async () => {
+    const { regels } = await metDrie()
+    await admin(a => setDoc(doc(a, ...pad('activiteiten', 'a1')), { ...ACTIVITEIT, vermogenIds: [regels[2].id] }))
+    const { metActiviteiten } = await bekijkDomeinVoorVerwijderen(db, CLUB, 'leden')
+    assert.deepEqual(metActiviteiten.map(x => x.naam), ['Ledenbinding'])
+    assert.equal((await fout(verwijderDomein(db, CLUB, 'leden'))).code, 'vermogen-heeft-activiteiten')
+    assert.equal(await aantal('vermogens'), 3)
+    assert.ok(await lees('structuurelementen', 'leden'))
+  })
+
+  test('na het verwijderen weigeren de regels een nieuw vermogen bij dat domein', async () => {
+    await verwijderDomein(db, CLUB, 'leden')
+    await assertFails(rauwToevoegen(db, { id: 'z1', naam: 'Te laat', domeinId: 'leden' }))
   })
 })
 
@@ -491,8 +587,6 @@ describe('scripts: importplan en controle', () => {
     assert.equal(tweede.overgeslagen.length, BRON_AANTAL)
     const c = controleerVermogens(await leesAlles())
     assert.deepEqual(c, { afwijkingen: [], herstel: [] })
-    const accommodatie = (await leesAlles()).domeinen.find(d => d.naam === 'Accommodatie')
-    assert.equal(accommodatie.aantalVermogens, 2)
   })
 
   test('import vindt een pijler op hashtag en stopt bij een ontbrekend of overkoepelend domein', async () => {
@@ -524,7 +618,7 @@ describe('scripts: importplan en controle', () => {
       await deleteDoc(doc(x, ...pad('structuurelementen', 'fin')))
     })
     const { afwijkingen, herstel } = controleerVermogens(await leesAlles())
-    assert.ok(afwijkingen.some(t => t.includes('structuurelementen/leden (Leden): aantalVermogens 2 → 1')), afwijkingen.join('\n'))
+    assert.ok(!afwijkingen.some(t => t.includes('aantalVermogens')), afwijkingen.join('\n'))
     assert.ok(afwijkingen.some(t => t.includes('domein dat niet bestaat')), afwijkingen.join('\n'))
     assert.deepEqual(herstel.map(h => [h.soort, h.sleutel]).sort(), [['naam-maken', 'ledenbeheer'], ['naam-weg', 'ledenwerving']])
     for (const h of herstel.sort((x, y) => (x.soort === 'naam-weg' ? -1 : 1))) {
@@ -574,42 +668,22 @@ describe('aanvullend: rechtstreekse updates en regressie (tester)', () => {
     await assertSucceeds(updateDoc(vRef(id), { volgorde: 7 }))
   })
 
-  test('verplaatsen rechtstreeks naar overkoepelend of niet-bestaand domein: geweigerd, ook met tellers', async () => {
+  test('verplaatsen rechtstreeks naar overkoepelend of niet-bestaand domein: geweigerd', async () => {
     const { id } = await voegVermogenToe(db, CLUB, { naam: 'Ledenwerving', domeinId: 'leden' })
-    const b = writeBatch(db)
-    b.update(vRef(id), { domeinId: 'proj', volgorde: 1 })
-    b.update(dRef('proj'), { aantalVermogens: 1, laatsteVermogenId: id })
-    b.update(dRef('leden'), { aantalVermogens: 0, laatsteVermogenId: id })
-    await assertFails(b.commit())
+    await assertFails(updateDoc(vRef(id), { domeinId: 'proj', volgorde: 1 }))
     await assertFails(updateDoc(vRef(id), { domeinId: 'bestaatniet', volgorde: 1 }))
-    assert.equal((await lees('structuurelementen', 'leden')).aantalVermogens, 1)
+    assert.equal((await lees('vermogens', id)).domeinId, 'leden')
   })
 
-  test('verplaatsen rechtstreeks volgens het protocol slaagt; twee vermogens met één tellerstap niet', async () => {
+  test('twee vermogens tegelijk verplaatsen en hernoemen in één batch slaagt (CK-185)', async () => {
     const a = await voegVermogenToe(db, CLUB, { naam: 'Een', domeinId: 'leden' })
     const c = await voegVermogenToe(db, CLUB, { naam: 'Twee', domeinId: 'leden' })
-    const dubbel = writeBatch(db)
-    dubbel.update(vRef(a.id), { domeinId: 'fin', volgorde: 1 })
-    dubbel.update(vRef(c.id), { domeinId: 'fin', volgorde: 2 })
-    dubbel.update(dRef('fin'), { aantalVermogens: 2, laatsteVermogenId: a.id })
-    dubbel.update(dRef('leden'), { aantalVermogens: 0, laatsteVermogenId: a.id })
-    await assertFails(dubbel.commit())
     const b = writeBatch(db)
-    b.update(vRef(a.id), { domeinId: 'fin', volgorde: 1 })
-    b.update(dRef('fin'), { aantalVermogens: 1, laatsteVermogenId: a.id })
-    b.update(dRef('leden'), { aantalVermogens: 1, laatsteVermogenId: a.id })
+    b.update(vRef(a.id), { naam: 'Eén', domeinId: 'fin', volgorde: 1 })
+    b.delete(nRef('een'))
+    b.set(nRef('eén'), { vermogenId: a.id })
+    b.update(vRef(c.id), { domeinId: 'fin', volgorde: 2 })
     await assertSucceeds(b.commit())
-  })
-
-  test('verwijderen rechtstreeks volgens het protocol slaagt; teller onder 0 niet', async () => {
-    const { id } = await voegVermogenToe(db, CLUB, { naam: 'Kascontrole', domeinId: 'fin' })
-    const b = writeBatch(db)
-    b.delete(vRef(id))
-    b.delete(nRef('kascontrole'))
-    b.update(dRef('fin'), { aantalVermogens: 0, laatsteVermogenId: id })
-    await assertSucceeds(b.commit())
-    await assertFails(updateDoc(dRef('fin'), { aantalVermogens: -1, laatsteVermogenId: id }))
-    await assertFails(updateDoc(dRef('leden'), { aantalVermogens: -1, laatsteVermogenId: id }))
   })
 
   test('domein zonder tellerveld: bewerken en verwijderen zoals voorheen; ongeldig type of naam blijft geweigerd', async () => {
@@ -646,7 +720,6 @@ describe('beveiliging: aanvallen via de API worden geweigerd', () => {
     const b = writeBatch(db)
     b.set(doc(db, 'clubs', 'club2', 'vermogens', 'x1'), { naam: 'Inbraak', domeinId: 'd2', volgorde: 1 })
     b.set(doc(db, 'clubs', 'club2', 'vermogensnamen', 'inbraak'), { vermogenId: 'x1' })
-    b.update(doc(db, 'clubs', 'club2', 'structuurelementen', 'd2'), { aantalVermogens: 1, laatsteVermogenId: 'x1' })
     await assertFails(b.commit())
   })
 
@@ -658,7 +731,6 @@ describe('beveiliging: aanvallen via de API worden geweigerd', () => {
       const b = writeBatch(db)
       b.set(ref(db, 'vermogens', 'v9'), { naam: 'Padtruc', domeinId, volgorde: 1 })
       b.set(ref(db, 'vermogensnamen', 'padtruc'), { vermogenId: 'v9' })
-      b.update(ref(db, 'structuurelementen', 'speelt'), { aantalVermogens: 1, laatsteVermogenId: 'v9' })
       await assertFails(b.commit())
     }
   })
@@ -669,46 +741,30 @@ describe('beveiliging: aanvallen via de API worden geweigerd', () => {
     b.delete(ref(db, 'vermogensnamen', 'teamindeling'))
     b.set(ref(db, 'vermogensnamen', 'teamindeling'), { vermogenId: 'v2' })
     b.set(ref(db, 'vermogens', 'v2'), { naam: 'TEAMINDELING', domeinId: 'leden', volgorde: 1 })
-    b.update(ref(db, 'structuurelementen', 'leden'), { aantalVermogens: 1, laatsteVermogenId: 'v2' })
     await assertFails(b.commit())
     assert.deepEqual(await lees('vermogensnamen', 'teamindeling'), { vermogenId: id })
     assert.equal(await lees('vermogens', 'v2'), null)
-  })
-
-  test('twee vermogens in één batch met één tellerstap: geweigerd', async () => {
-    const b = writeBatch(db)
-    b.set(ref(db, 'vermogens', 'a1'), { naam: 'Eerste', domeinId: 'speelt', volgorde: 1 })
-    b.set(ref(db, 'vermogensnamen', 'eerste'), { vermogenId: 'a1' })
-    b.set(ref(db, 'vermogens', 'a2'), { naam: 'Tweede', domeinId: 'speelt', volgorde: 2 })
-    b.set(ref(db, 'vermogensnamen', 'tweede'), { vermogenId: 'a2' })
-    b.update(ref(db, 'structuurelementen', 'speelt'), { aantalVermogens: 2, laatsteVermogenId: 'a2' })
-    await assertFails(b.commit())
   })
 
   test('domein naar overkoepelend in dezelfde batch als een nieuw vermogen: geweigerd', async () => {
     const b = writeBatch(db)
     b.set(ref(db, 'vermogens', 'o1'), { naam: 'Stiekem', domeinId: 'leden', volgorde: 1 })
     b.set(ref(db, 'vermogensnamen', 'stiekem'), { vermogenId: 'o1' })
-    b.update(ref(db, 'structuurelementen', 'leden'), { type: 'overkoepelend', aantalVermogens: 1, laatsteVermogenId: 'o1' })
+    b.update(ref(db, 'structuurelementen', 'leden'), { type: 'overkoepelend' })
     await assertFails(b.commit())
   })
 
-  test('domein met vermogens verwijderen samen met zijn laatste vermogen: geweigerd (teller is nog 1)', async () => {
-    const { id } = await voegVermogenToe(db, CLUB, { naam: 'Kascontrole', domeinId: 'fin' })
-    const b = writeBatch(db)
-    b.delete(ref(db, 'vermogens', id))
-    b.delete(ref(db, 'vermogensnamen', 'kascontrole'))
-    b.delete(ref(db, 'structuurelementen', 'fin'))
-    await assertFails(b.commit())
-  })
-
-  test('teller verlagen door het vermogen naar een niet-bestaand domein te zetten: geweigerd', async () => {
-    const { id } = await voegVermogenToe(db, CLUB, { naam: 'Kascontrole', domeinId: 'fin' })
-    const b = writeBatch(db)
-    b.update(ref(db, 'vermogens', id), { domeinId: 'bestaatniet' })
-    b.update(ref(db, 'structuurelementen', 'fin'), { aantalVermogens: 0, laatsteVermogenId: id })
-    await assertFails(b.commit())
-    assert.equal((await lees('structuurelementen', 'fin')).aantalVermogens, 1)
+  test('nieuw domein en zijn vermogen in één batch: toegestaan; met een nieuw overkoepelend domein niet', async () => {
+    const goed = writeBatch(db)
+    goed.set(ref(db, 'structuurelementen', 'n1'), { type: 'pijler', naam: 'Nieuw' })
+    goed.set(ref(db, 'vermogens', 'nv'), { naam: 'Meteen', domeinId: 'n1', volgorde: 1 })
+    goed.set(ref(db, 'vermogensnamen', 'meteen'), { vermogenId: 'nv' })
+    await assertSucceeds(goed.commit())
+    const fout = writeBatch(db)
+    fout.set(ref(db, 'structuurelementen', 'n2'), { type: 'overkoepelend', naam: 'Blok' })
+    fout.set(ref(db, 'vermogens', 'nw'), { naam: 'Mag niet', domeinId: 'n2', volgorde: 1 })
+    fout.set(ref(db, 'vermogensnamen', 'mag niet'), { vermogenId: 'nw' })
+    await assertFails(fout.commit())
   })
 
   test('nieuw domein met teller als string: geweigerd', async () => {
@@ -721,27 +777,11 @@ describe('beveiliging: aanvallen via de API worden geweigerd', () => {
 
   // Herstelronde (beveiliging 2): volgorde heeft nu een bovengrens van 100000
   test('volgorde boven 100000 geweigerd, 100000 toegestaan', async () => {
-    const poging = (id, naam, volgorde, teller) => {
-      const b = writeBatch(db)
-      b.set(ref(db, 'vermogens', id), { naam, domeinId: 'speelt', volgorde })
-      b.set(ref(db, 'vermogensnamen', naam.toLowerCase()), { vermogenId: id })
-      b.update(ref(db, 'structuurelementen', 'speelt'), { aantalVermogens: teller, laatsteVermogenId: id })
-      return b.commit()
-    }
-    await assertFails(poging('g1', 'Groot', Number.MAX_SAFE_INTEGER, 1))
-    await assertFails(poging('g1', 'Groot', 100001, 1))
-    await assertSucceeds(poging('g2', 'Grens', 100000, 1))
+    const poging = (id, naam, volgorde) => rauwToevoegen(db, { id, naam, volgorde })
+    await assertFails(poging('g1', 'Groot', Number.MAX_SAFE_INTEGER))
+    await assertFails(poging('g1', 'Groot', 100001))
+    await assertSucceeds(poging('g2', 'Grens', 100000))
     await assertFails(updateDoc(ref(db, 'vermogens', 'g2'), { volgorde: 100001 }))
-  })
-
-  test('laatsteVermogenId altijd een string van max. 100 tekens', async () => {
-    const d = ref(db, 'structuurelementen', 'leden')
-    await assertSucceeds(updateDoc(d, { laatsteVermogenId: 'x'.repeat(100) }))
-    await assertFails(updateDoc(d, { laatsteVermogenId: 'x'.repeat(101) }))
-    await assertFails(updateDoc(d, { laatsteVermogenId: 42 }))
-    await assertFails(updateDoc(d, { laatsteVermogenId: { groot: 'x' } }))
-    await assertFails(setDoc(ref(db, 'structuurelementen', 'n2'), { type: 'domein', naam: 'Nieuw', laatsteVermogenId: 7 }))
-    await assertSucceeds(setDoc(ref(db, 'structuurelementen', 'n3'), { type: 'domein', naam: 'Nieuw' }))
   })
 })
 
@@ -1119,13 +1159,16 @@ describe('P0d: alleen een beheerder schrijft', () => {
     assert.equal((await fout(voegVermogenToe(kees, CLUB, { naam: 'Teamindeling', domeinId: 'speelt' }))).code, 'permission-denied')
     await assertFails(rauwToevoegen(kees))
     const { id } = await voegVermogenToe(db, CLUB, { naam: 'Teamindeling', domeinId: 'speelt' })
-    await assertFails(hernoemVermogen(kees, CLUB, id, 'Teamplanning'))
-    await assertFails(verplaatsVermogen(kees, CLUB, id, 'leden'))
-    await assertFails(verwijderVermogen(kees, CLUB, id))
+    const was = await lees('structuurelementen', 'speelt')
+    const velden = { type: 'pijler', naam: was.naam, hashtag: '', bestuursfunctieId: '', icoon: '' }
+    const oud = await laadVermogensVanDomein(db, CLUB, 'speelt')
+    await assertFails(bewaarDomein(kees, CLUB, { id: 'speelt', was, velden, oud, regels: [{ sleutel: id, id, naam: 'Teamplanning', domeinId: '' }] }))
+    await assertFails(bewaarDomein(kees, CLUB, { id: 'speelt', was, velden, oud, regels: [{ sleutel: id, id, naam: 'Teamindeling', domeinId: 'leden' }] }))
+    await assertFails(verwijderDomein(kees, CLUB, 'speelt'))
     await assertFails(updateDoc(doc(kees, ...pad('vermogens', id)), { volgorde: 2 }))
     await assertFails(setDoc(doc(kees, ...pad('vermogensnamen', 'los')), { vermogenId: id }))
     await assertFails(deleteDoc(doc(kees, ...pad('vermogensnamen', 'teamindeling'))))
-    await assertSucceeds(verwijderVermogen(db, CLUB, id))
+    await assertSucceeds(verwijderDomein(db, CLUB, 'speelt'))
   })
 
   test('projecten, samenwerkingen en commissies: lid geweigerd, beheerder toegestaan', async () => {
