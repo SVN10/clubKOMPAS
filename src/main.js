@@ -1341,8 +1341,8 @@ const ZIJMENU = [
   ]},
   { id: 'beheer', kop: 'Beheer', zichtbaar: () => isBeheerder(), items: [
     { id: 'club', naam: 'Club', ico: 'vlag' },
-    { id: 'commissies', naam: 'Commissies', ico: 'groep' },
     { id: 'domeinen', naam: 'Domeinen', ico: 'plaat' },
+    { id: 'commissies', naam: 'Commissies', ico: 'groep' },
     { id: 'activiteiten', naam: 'Activiteiten', ico: 'kalender' },
     { id: 'projecten', naam: 'Projecten', ico: 'klembord' },
     { id: 'samenwerkingen', naam: 'Samenwerkingen', ico: 'schakels' },
