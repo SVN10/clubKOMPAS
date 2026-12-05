@@ -1411,9 +1411,10 @@ a.btn { text-decoration: none; }
 }
 
 /* CK-185: blok Vermogens in het formulier van een domein, bovenop het blok Rollen (rol-blok) */
-.vm-scheiding { border: 0; border-top: 1px solid var(--border); margin: 24px 0 8px; }   /* zoals de lijn onder de vensterkop */
-.vm-scheiding[hidden] { display: none; }
-.vm-blok > legend { font-size: var(--fs-paragraaf); line-height: 22px; color: var(--petrol); margin-bottom: 8px; }  /* kop van het blok, groter dan een veldlabel */
+/* Lijn en kop boven een blok in een venster (Vermogens bij een domein, Rollen bij een commissie) */
+.blok-scheiding { border: 0; border-top: 1px solid var(--border); margin: 24px 0 8px; }   /* zoals de lijn onder de vensterkop */
+.blok-scheiding[hidden] { display: none; }
+.rol-blok > legend { font-size: var(--fs-paragraaf); line-height: 22px; color: var(--petrol); margin-bottom: 8px; }  /* kop van het blok, groter dan een veldlabel */
 /* Per regel naam en knoppen; de keuzelijst Verplaatsen naar verschijnt onder de naam na een klik op de pijl */
 .venster-lijf .vm-blok :is(.uv-kop, .uv-regel) { grid-template-columns: 24px minmax(0, 1fr) 152px; grid-template-areas: "nr naam acties" ". domein ."; } /* 152 = 4 × 32 + 3 × 6 + 6 */
 .vm-blok .uv-nr { grid-area: nr; }

@@ -1772,7 +1772,7 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
     const verborgen = KAN_VERMOGENS.has(type) ? '' : ' hidden'
     // Een lijn erboven scheidt de velden van het domein van zijn vermogens; hij verdwijnt met het blok
     const lijn = `
-              <hr class="vm-scheiding" id="${esc(p)}-lijn"${verborgen}>`
+              <hr class="blok-scheiding" id="${esc(p)}-lijn"${verborgen}>`
     if (!vmOud) {
       return `${lijn}
               <fieldset class="uv-blok rol-blok vm-blok" id="${esc(p)}"${verborgen}>
@@ -3045,8 +3045,11 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
   // Tekent het blok bij rolOud; zonder koppelingen of zonder de lijst met commissierollen alleen een uitleg
   function rolBlokHTML(p) {
     const clubadres = `<p class="vermogens-hint" id="${esc(p)}-clubadres">Laat leeg als mail voor deze rol naar het algemene adres van de commissie mag. ${esc(clubadresHint(maildomein))}</p>`
+    // Een lijn erboven scheidt de velden van de commissie van haar rollen (zoals bij de vermogens van een domein, CK-185)
+    const lijn = `
+              <hr class="blok-scheiding">`
     if (!rolOud) {
-      return `
+      return `${lijn}
               <fieldset class="uv-blok rol-blok" id="${esc(p)}">
                 <legend class="form-label">Rollen</legend>
                 <p class="vermogens-hint">De rollen konden niet worden geladen. Herlaad de pagina om ze te wijzigen.</p>
@@ -3064,7 +3067,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
                   <p class="lijst-leeg uv-leeg" id="${esc(p)}-leeg"${n ? ' hidden' : ''}>Geen rollen.</p>${geenLijst ? '' : `
                   <div class="uv-toevoeg-regel"><button class="btn-kaart-actie btn-icoon btn-plus" type="button" data-rol-actie="toevoegen" aria-label="Rol toevoegen">${menuIcoon('plus')}<span class="tip" aria-hidden="true">Toevoegen</span></button></div>`}
                 </div>`
-    return `
+    return `${lijn}
               <fieldset class="uv-blok rol-blok" id="${esc(p)}" data-rol-blok>
                 <legend class="form-label">Rollen <span class="uv-aantal">(${n})</span></legend>${tabel}${geenLijst}
                 ${clubadres}
