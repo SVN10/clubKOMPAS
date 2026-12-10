@@ -55,7 +55,7 @@ Credits zijn beperkt. Daarom:
 
 - **Live: v0.25.0** (main = test). CK-187 Organogram onder Overzicht (kerncijfers met links naar Beheer, tabbladen Domeinen/Commissies, strook Overkoepelend) en CK-188 (sectiekop petrol met oranje lijn in lichtgroen blok, tabellen zonder buitenrand, alles 46px; Vermogensoverzicht in dezelfde opbouw).
 - Eerder: v0.24.0 CK-186 keuzelijsten onder Club; v0.23.0 CK-185 vermogens in het domeinformulier; v0.22.0 CK-184 maildomein; v0.21 CK-183 één rollenlijst; v0.20 CK-182 commissierollen. Volledige geschiedenis: CHANGELOG.md en git.
-- Artefacten op claude.ai zijn op 10-12-2026 opgeruimd. Opnieuw opgebouwd: Huisstijl HCA. Nog op te bouwen: het backlog-artefact (bron `.claude/backlog.md`).
+- Op 10-12-2026 opgeruimd: artefacten op claude.ai, dode links, eenmalige README-stappen en scripts (nu in `.claude/archief/` en `scripts/archief/`). Opnieuw opgebouwd: Huisstijl HCA. Nog op te bouwen: het backlog-artefact (bron `.claude/backlog.md`).
 
 ## Volgende stappen
 
