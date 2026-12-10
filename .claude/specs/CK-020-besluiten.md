@@ -47,7 +47,7 @@ Gebruikersreis: `.claude/specs/CK-020-gebruikersreis.md`.
 17. Het beheeritem Vermogens krijgt nu een eigen pictogram; de naam "Vermogens beheren" pas bij CK-021.
 
 ## Bijstelling Paul na het prototype (23 november 2026)
-Prototype: https://claude.ai/artifact/Eheb3a9Svkq87B1oqan3Lc
+Prototype: (klikbaar prototype, opgeruimd 10-12-2026)
 18. De manier van filteren (keuzelijst links in de balk, + Toevoegen rechts) geldt op **alle beheerpagina's**. Domeinen: keuzelijst op soort (vervangt de filterknoppen Alles/Pijlers/Ondersteunend/Overkoepelend). Bestuursfuncties: dezelfde balk; een filter alleen als er iets zinnigs te filteren valt (ontwerper adviseert).
 19. **Bewerken** en **Verwijderen** worden knoppen met een pictogram in plaats van tekst, op alle beheerpagina's (met toegankelijke naam en tooltip).
 20. De introtekst "Wat moet de club kunnen? Per pijler en ondersteunend domein de vermogens, in de volgorde van de plaat." vervalt.

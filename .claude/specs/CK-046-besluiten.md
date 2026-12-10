@@ -39,7 +39,7 @@ Spec: `.claude/specs/CK-046-projecten-samenwerkingen.md`. Waar de spec iets ande
 15. **`bevat`:** er komt nog geen keuze voor `bevat` in het domeinformulier. Dat wordt een vervolgpunt. Voor HCA zet het inrichtscript het veld.
 
 ## Besluiten na het ontwerp (23 november 2026)
-Ontwerp: `.claude/specs/CK-046-ontwerp.md`. Prototype: https://claude.ai/artifact/RENY5LyFsyvUSMELuvvj8y
+Ontwerp: `.claude/specs/CK-046-ontwerp.md`. Prototype: (klikbaar prototype, opgeruimd 10-12-2026)
 
 16. **#-kolom met een filter:** de kolom toont de plaats in de hele lijst. Met een filter kunnen er dus gaten in de nummers zitten.
 17. **Laadfout op de plaat:** lukt het laden niet, dan staat in het blok de omschrijving van het domein zoals nu, met een melding erbij.

@@ -105,7 +105,7 @@ Elke melding zegt wat er aan de hand is. Er staat ook bij dat er niets is opgesl
 | "LET OP: er staat nog een bestand .env" | Waarschuwing. Het script gaat gewoon door. | Verwijder `.env` zodra je test-app werkt. |
 
 ### Wat je zelf nog moet doen
-De eenmalige inrichting staat in de README onder "Omgevingen (test en productie)", stappen 1 tot en met 10. Kort samengevat:
+De eenmalige inrichting stond in de README; sinds 10-12-2026 staat die in `.claude/archief/README-eenmalig.md`. Kort samengevat:
 1. Waarden van het testproject in `.env.test.local` zetten (kopieer het voorbeeldbestand).
 2. Inloggen met e-mail/wachtwoord aanzetten en de database in dezelfde regio als productie maken.
 3. `npx firebase login` en `npm run regels:test`.

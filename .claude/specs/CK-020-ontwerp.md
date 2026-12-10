@@ -2,7 +2,7 @@
 
 Fase 3 (ontwerp), 23 november 2026, bijgewerkt dezelfde dag met besluiten 18–20 (Paul, na het prototype) · Spec: `CK-020-vermogens-beheren.md` · Reis: `CK-020-gebruikersreis.md` · Besluiten: `CK-020-besluiten.md` (1–20, leidend) · Shell: `CK-044-ontwerp.md` · Meldingen: `CK-023-ontwerp.md`
 
-**Prototype (klikbaar, privé, versie 2):** https://claude.ai/artifact/Eheb3a9Svkq87B1oqan3Lc
+**Prototype (klikbaar, privé, versie 2):** (klikbaar prototype, opgeruimd 10-12-2026)
 Bevat Beheer → Vermogens (60 HCA-vermogens, Digitaal bewust leeg), toevoegen/bewerken/verplaatsen/↑↓/verwijderen, veldfouten (dubbel, ongeldig teken), een verbindingsfout (schakelaar bovenaan), de lege staat, Domeinen met de keuzelijst op soort en de blokkade-melding, Bestuursfuncties met de balk, pictogramknoppen met tooltip op alle drie de lijsten, en Home met vier kerncijfers (ook "vermogens laden niet"). Licht/donker te wisselen. Vereenvoudigd in het prototype: de domeinpictogrammen zijn vervangers (cirkel met letter), `confirm()` is een inline bevestigingsregel (een artifact kan geen systeemdialoog tonen), het domeinformulier is ingekort, Bewerken/Verwijderen bij Bestuursfuncties doen niets.
 
 ### Wat besluiten 18–20 veranderen (t.o.v. versie 1 van dit ontwerp)

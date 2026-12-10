@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact (v4.1) gebruikt dezelfde nummers. "Clubidentiteit vastleggen" heet daar CK-018.
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-189).
 
 ## Sprint 1 — Fundament
 
@@ -789,7 +789,7 @@ Per verschil gekozen welke versie leidend is (Paul, 29-11-2026).
 - [ ] Nog open: titel (plek en kleur), voetregel (slogan, datum), menupictogrammen (eigen set of HCA-pictogrammen)
 - [ ] Richtlijn Huisstijl in Word bijwerken naar v0.12 (domein Communicatie). Die is leidend; het ontwerpsysteem loopt nu voor
 - [x] HCA Huisstijlboek (artifact) van v0.6 naar v0.12; huisstijlregels voor de pipeline-agents in `.claude/huisstijl.md`, ontwerp- en huisstijl-medewerker verwijzen ernaar (29-11-2026)
-- [ ] Projectdocument Richtlijn Huisstijl in het Claude-project Hockey Club Alphen vervangen door `.claude/docs/Richtlijn-Huisstijl-v0.12.md` (Paul)
+- [ ] Projectdocument Richtlijn Huisstijl in het Claude-project Hockey Club Alphen vervangen door de README van het ontwerpsysteem Huisstijl HCA (https://claude.ai/artifact/15d8bvTvm223z6titLPwm4); de oude tekst v0.12 staat in `.claude/archief/` (Paul)
 - [ ] PDF van het Huisstijlboek opnieuw maken
 
 ## Nieuwe wensen (december 2026)
@@ -851,7 +851,7 @@ Besluiten van Paul: "Algemeen e-mailadres" (commissie) en "Eigen e-mailadres" (r
 
 *Als lid wil ik in één plaat zien welke bestuursfunctie welke domeinen en commissies aanstuurt, en welke rollen een commissie heeft.*
 
-Bron: mockup "Het organogram HCA" (schets 4, artifact TexCjsyAxZcSsnRrM3SRV3). Besluit Paul: eerst bouwen met de gegevens die er al zijn.
+Bron: mockup "Het organogram HCA" (schets 4; artifact opgeruimd 10-12-2026). Besluit Paul: eerst bouwen met de gegevens die er al zijn.
 
 - [x] Overzicht → Organogram: Leden (ALV) → Bestuur → per bestuursfunctie een kolom met zijn domeinen en commissies; per commissie uitklapbaar de rollen
 - Geen kerncijfers en geen aantallen onder de bestuursfuncties (besluit Paul)

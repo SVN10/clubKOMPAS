@@ -15,8 +15,6 @@
     "vermogens:import": "node scripts/inrichten-vermogens-hca.mjs",
     "vermogens:controle": "node scripts/controleer-vermogens.mjs",
     "projecten:import": "node scripts/inrichten-projecten-samenwerkingen-hca.mjs",
-    "uitvoeringen:omzetten": "node scripts/zet-uitvoeringen-om.mjs",
-    "rollen:omzetten": "node scripts/zet-rollen-om.mjs",
     "omschrijvingen:opruimen": "node scripts/ruim-omschrijvingen-op.mjs"
   },
   "devDependencies": {

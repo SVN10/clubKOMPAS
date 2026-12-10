@@ -5,7 +5,7 @@
 import { initializeApp } from 'firebase/app'
 import { getAuth, signInWithEmailAndPassword } from 'firebase/auth'
 import { getFirestore, collection, getDocs, getDoc, doc, writeBatch, serverTimestamp } from 'firebase/firestore'
-import { startScript, vraag, inloggen, stop, waarschuw, gelukt, veilig } from './lib/omgeving.mjs'
+import { startScript, vraag, inloggen, stop, waarschuw, gelukt, veilig } from '../lib/omgeving.mjs'
 
 const MAX_DOCS = 450
 

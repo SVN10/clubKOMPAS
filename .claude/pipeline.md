@@ -3,9 +3,9 @@
 Vastgesteld door Paul (PO) op 23 november 2026, om zuiniger met credits te werken. Aanleiding: CK-020 kostte ongeveer 2,5 miljoen agent-tokens, doordat 12 agents elk de specs en `src/main.js` opnieuw lazen, plus een zeer lange hoofdsessie.
 
 ## Altijd
-- **Eén sessie per feature.** De stand staat in `.claude/backlog.md` en het geheugen.
+- **Eén sessie per feature.** De stand staat in `CLAUDE.md` en `.claude/backlog.md`.
 - **Eerst de grootte bepalen** (klein, middel of groot) en aan Paul voorleggen.
-- Werken op branch `test`. Commit en push alleen na "Commit and push". Paul zet live met `git merge --ff-only test`.
+- Werken op branch `test`. Commit en push alleen na "Commit and push". Live zetten met `git merge --ff-only test`, alleen op verzoek van Paul.
 - Agents krijgen een korte opdracht met precies de bestanden die ze nodig hebben, en geven een korte samenvatting terug.
 - Weinig meekijken in de browser: alleen gericht controleren wat niet anders kan. Paul doet de testlijst.
 - Een prototype alleen als het scherm echt verandert.

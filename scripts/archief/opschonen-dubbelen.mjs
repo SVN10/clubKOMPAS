@@ -4,7 +4,7 @@
 import { initializeApp } from 'firebase/app'
 import { getAuth, signInWithEmailAndPassword } from 'firebase/auth'
 import { getFirestore, collection, getDocs, getDoc, doc, deleteDoc } from 'firebase/firestore'
-import { startScript, vraag, inloggen, zoekClubId, geweigerd, gelukt, veilig } from './lib/omgeving.mjs'
+import { startScript, vraag, inloggen, zoekClubId, geweigerd, gelukt, veilig } from '../lib/omgeving.mjs'
 
 const { omgeving, projectId, firebaseConfig } = await startScript({ droogMogelijk: false })
 const email = await vraag('E-mailadres: ')

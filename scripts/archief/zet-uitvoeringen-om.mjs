@@ -7,8 +7,8 @@
 import { initializeApp } from 'firebase/app'
 import { getAuth, signInWithEmailAndPassword } from 'firebase/auth'
 import { getFirestore, collection, getDocs, getDoc, doc, writeBatch, deleteField } from 'firebase/firestore'
-import { DROOG, kiesOmgeving, startScript, vraag, inloggen, zoekClubId, geweigerd, gelukt, waarschuw, stop, veilig } from './lib/omgeving.mjs'
-import { planOmzetting, BLOKKEREND } from './lib/uitvoeringen-omzetten.mjs'
+import { DROOG, kiesOmgeving, startScript, vraag, inloggen, zoekClubId, geweigerd, gelukt, waarschuw, stop, veilig } from '../lib/omgeving.mjs'
+import { planOmzetting, BLOKKEREND } from '../lib/uitvoeringen-omzetten.mjs'
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
   console.log(`Activiteiten omzetten naar uitvoeringen (CK-172)

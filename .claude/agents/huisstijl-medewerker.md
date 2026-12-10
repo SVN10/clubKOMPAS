@@ -28,7 +28,7 @@ eindoordeel.
 
 ## clubKOMPAS huisstijlregels
 
-De regels staan in `.claude/huisstijl.md` (Richtlijn Huisstijl HCA v0.12). Lees dat bestand
+De regels staan in `.claude/huisstijl.md` (samenvatting van het ontwerpsysteem Huisstijl HCA, https://claude.ai/artifact/15d8bvTvm223z6titLPwm4). Lees dat bestand
 altijd eerst en toets elke regel ervan. De belangrijkste:
 
 - Alleen tokens uit `src/style.css`, nooit hardcoded kleuren. Oranje alleen voor de lijnen onder

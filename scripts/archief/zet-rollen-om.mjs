@@ -6,8 +6,8 @@
 import { initializeApp } from 'firebase/app'
 import { getAuth, signInWithEmailAndPassword } from 'firebase/auth'
 import { getFirestore, collection, getDocs, getDoc, doc } from 'firebase/firestore'
-import { DROOG, startScript, vraag, inloggen, zoekClubId, geweigerd, gelukt, stop, veilig } from './lib/omgeving.mjs'
-import { planRollen, voerRollenUit } from './lib/rollen-omzetten.mjs'
+import { DROOG, startScript, vraag, inloggen, zoekClubId, geweigerd, gelukt, stop, veilig } from '../lib/omgeving.mjs'
+import { planRollen, voerRollenUit } from '../lib/rollen-omzetten.mjs'
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
   console.log(`Bestuursfuncties omzetten naar rollen (CK-183)

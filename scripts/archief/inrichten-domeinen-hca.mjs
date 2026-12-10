@@ -6,7 +6,7 @@
 import { initializeApp } from 'firebase/app'
 import { getAuth, signInWithEmailAndPassword } from 'firebase/auth'
 import { getFirestore, collection, addDoc, getDocs, getDoc, doc, updateDoc } from 'firebase/firestore'
-import { startScript, vraag, inloggen, zoekClubId, geweigerd, gelukt, veilig } from './lib/omgeving.mjs'
+import { startScript, vraag, inloggen, zoekClubId, geweigerd, gelukt, veilig } from '../lib/omgeving.mjs'
 
 // [volgorde, type, naam, eindverantwoordelijke, icoon, omschrijving (alleen voor nieuwe domeinen)]
 const DOMEINEN = [

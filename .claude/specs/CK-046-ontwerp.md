@@ -2,7 +2,7 @@
 
 Fase 3 (ontwerp), 23 november 2026 · Spec: `CK-046-projecten-samenwerkingen.md` · Besluiten: `CK-046-besluiten.md` (1–15, leidend) · Patroon: `CK-020-ontwerp.md` (beheerbalk, rijen, pictogramknoppen, meldingen)
 
-**Prototype (klikbaar, privé):** https://claude.ai/artifact/RENY5LyFsyvUSMELuvvj8y
+**Prototype (klikbaar, privé):** (klikbaar prototype, opgeruimd 10-12-2026)
 Bevat Beheer → Projecten (filter, lijst met 6 projecten, ↑/↓, bewerken, verwijderen, open formulier met de datumfout) en het blok Projecten/Samenwerkingen op de plaat. Licht/donker te wisselen. Vereenvoudigd: geen shell/zijmenu, verwijderen zonder `confirm()`, bewerken opent het formulier bovenaan (in de app: in de rij).
 
 **Voorrang:** besluiten 10–15 > dit ontwerp > spec. Wat dit verandert t.o.v. de spec:

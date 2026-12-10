@@ -4,7 +4,7 @@
 import { initializeApp } from 'firebase/app'
 import { getAuth, signInWithEmailAndPassword } from 'firebase/auth'
 import { getFirestore, collection, addDoc, getDocs, getDoc, doc } from 'firebase/firestore'
-import { startScript, argumenten, vraag, inloggen, zoekClubId, geweigerd, gelukt } from './lib/omgeving.mjs'
+import { startScript, argumenten, vraag, inloggen, zoekClubId, geweigerd, gelukt } from '../lib/omgeving.mjs'
 
 const items = [
   { type: 'pijler', naam: '#HCASpeelt', omschrijving: 'Hockey', verantwoordelijke: '' },
