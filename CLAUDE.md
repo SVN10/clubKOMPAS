@@ -59,7 +59,7 @@ Credits zijn beperkt. Daarom:
 
 ## Volgende stappen
 
-- Richtlijn Huisstijl v0.13 (concept) staat sinds 10-12-2026 in OneDrive Domein Communicatie (General/Huisstijl, v0.12 in Archief). Nog mee te laten gaan: HCA Huisstijlboek (HTML en PDF) en het projectdocument Richtlijn Huisstijl in Claude.
+- Richtlijn Huisstijl v0.13 (concept) staat sinds 10-12-2026 in OneDrive Domein Communicatie (General/Huisstijl, v0.12 in Archief). Het HCA Huisstijlboek (HTML en PDF) volgt v0.13 sinds 10-12-2026. Nog mee te laten gaan: het projectdocument Richtlijn Huisstijl in Claude.
 - CK-178: tabelrijen op de telefoon te breed.
 - CK-181 open: plek en kleur van de titel, voetregel, menupictogrammen.
 - CK-019: clubprofiel veilig opslaan, vóór een tweede bestuurder.
