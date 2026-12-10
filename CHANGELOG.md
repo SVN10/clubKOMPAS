@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.25.0] – 2026-12-10
+
+### Nieuw (CK-187: organogram)
+- Overzicht → Organogram (alleen lezen): Leden (ALV), Bestuur en per bestuursfunctie een kolom met de domeinen en commissies. Domeinen en commissies zonder bestuursfunctie staan in een grijze kolom.
+- Bovenaan kerncijfers: Bestuursfuncties, Commissies, Rollen in commissies, Projecten en Samenwerkingen. Elk kerncijfer is een link naar Beheer.
+- Tabbladen Domeinen en Commissies. Klik op een commissie om haar rollen te zien.
+- De overkoepelende domeinen (Projecten, Samenwerkingen) staan in een eigen strook "Overkoepelend", met wie verantwoordelijk is.
+
+### Gewijzigd (CK-188: koppen en tabellen)
+- De sectiekop is een petrol balk met een oranje lijn van 3px, binnen een lichtgroen blok. Op beheerpagina's is die kop de paginatitel.
+- Tabellen zijn wit op het lichtgroene vlak, zonder buitenrand. Kolomkop, rijen, plusregel, knoppen en invoervelden zijn allemaal 46px hoog.
+- Het Vermogensoverzicht heeft dezelfde opbouw als het organogram: witte vlakken met de naam in petrol en regels met dunne lijnen.
+- Geen wijziging in de data of de Firestore-regels.
+
 ## [0.24.0] – 2026-12-05
 
 ### Gewijzigd (CK-186: keuzelijsten onder Club)
