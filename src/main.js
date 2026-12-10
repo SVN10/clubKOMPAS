@@ -1144,7 +1144,7 @@ function plaatOnderdelenHTML(d, { soort, items }) {
     // "In voorbereiding" toont de plaat alleen met de stippellijn (Paul); voor schermlezers blijft het als verborgen tekst
     const sub = soort === 'projecten' ? periodeTekst(x.begindatum, x.einddatum) : ''
     const voorbereiding = soort === 'projecten' && x.status === 'in-voorbereiding'
-    return `<li class="plaat-onderdeel${voorbereiding ? ' voorbereiding' : ''}">${esc(x.naam)}${voorbereiding ? `<span class="sr-only">, ${STATUS_LABEL['in-voorbereiding'].toLowerCase()}</span>` : ''}${sub ? `<span class="plaat-onderdeel-sub"><span class="sr-only">, </span>${esc(sub)}</span>` : ''}</li>`
+    return `<li class="plaat-onderdeel${voorbereiding ? ' voorbereiding' : ''}">${esc(x.naam)}${voorbereiding ? `<span class="plaat-status"><span class="sr-only">, </span>${STATUS_LABEL['in-voorbereiding'].toLowerCase()}</span>` : ''}${sub ? `<span class="plaat-onderdeel-sub"><span class="sr-only">, </span>${esc(sub)}</span>` : ''}</li>`
   }
   return `<ul class="plaat-onderdelen" role="list" aria-label="${esc(d.naam)}">${items.map(kaartje).join('')}</ul>`
 }
@@ -1152,8 +1152,9 @@ function plaatOnderdelenHTML(d, { soort, items }) {
 function plaatKaartHTML(d, lijst, functieNaam, onderdelen = null) {
   const soort = d.type === 'pijler' ? 'pijler' : d.type === 'domein' ? 'steun' : 'over'
   const sub = d.type !== 'overkoepelend' && d.hashtag ? `<p class="plaat-sub">${esc(d.hashtag)}</p>` : ''
+  // Eindverantwoordelijke rechts in de titelregel, zoals in het organogram (Paul, 9-12-2026)
   const verantw = functieNaam
-    ? `<p class="plaat-verantw"><span class="sr-only">Eindverantwoordelijke: </span><strong>${esc(functieNaam.get(d.bestuursfunctieId) || 'nog niet gekozen')}</strong></p>`
+    ? `<span class="plaat-verantw"><span class="sr-only">, eindverantwoordelijke: </span>${esc(functieNaam.get(d.bestuursfunctieId) || 'nog niet gekozen')}</span>`
     : ''
   let rest
   if (d.type === 'overkoepelend' && onderdelen) {
@@ -1167,8 +1168,8 @@ function plaatKaartHTML(d, lijst, functieNaam, onderdelen = null) {
   }
   return `
                 <li class="plaat-domein ${soort}">
-                  <h3 class="plaat-kop">${pictogramHTML(d, 'picto-klein')}<span>${esc(d.naam)}</span></h3>
-                  ${sub}${verantw}${rest}
+                  <h3 class="plaat-kop"><span class="plaat-kop-naam">${pictogramHTML(d, 'picto-klein')}<span>${esc(d.naam)}</span></span>${verantw}</h3>
+                  ${sub}${rest}
                 </li>`
 }
 
@@ -1324,22 +1325,54 @@ async function renderOrganogram(gebruiker) {
 ` })
   bindAppShell(gebruiker)
   const orgEl = document.getElementById('organogram')
-  let rollenOpen = false
+  let metCommissies = false   // schakelaar Tonen tot: Domeinen of Commissies, nooit samen (Paul, 9-12-2026)
+  let laatste = null          // gegevens van de laatste keer tekenen, om bij de schakelaar opnieuw te tekenen
 
   function commissieHTML(c, rollen) {
     const sub = rollen.length ? rollenTekst(rollen.length) : 'Nog geen rollen'
     if (!rollen.length) {
       return `<li class="org-commissie"><div class="org-commissie-kop"><span>${esc(c.naam)}<span class="org-sub">${sub}</span></span></div></li>`
     }
-    return `<li class="org-commissie"><details${rollenOpen ? ' open' : ''}><summary class="org-commissie-kop"><span>${esc(c.naam)}<span class="org-sub">${sub}</span></span>${menuIcoon('chevron')}</summary>
+    return `<li class="org-commissie"><details><summary class="org-commissie-kop"><span>${esc(c.naam)}<span class="org-sub">${sub}</span></span>${menuIcoon('chevron')}</summary>
               <ul class="org-rollen" role="list" aria-label="Rollen van ${esc(c.naam)}">${rollen.map(r => `<li class="org-rol">${esc(r)}</li>`).join('')}</ul></details></li>`
   }
 
-  function teken(functies, domeinen, commissies, koppelingen) {
+  function teken(functies, domeinen, commissies, koppelingen, onderdelen = {}) {
+    laatste = [functies, domeinen, commissies, koppelingen, onderdelen]
     const rolNaam = new Map(functies.map(f => [f.id, f.naam]))
     const perCommissie = koppelingenPerCommissie(koppelingen)
     const rollenVan = c => (perCommissie.get(c.id) || []).map(k => rolNaam.get(k.commissierolId)).filter(Boolean)
-    const kolommen = organogramKolommen(functies, domeinen, commissies)
+    // Overkoepelende domeinen (Projecten, Samenwerkingen) lopen dwars door de club: niet in een kolom, maar in een eigen
+    // strook onder de boom, zoals op het Vermogensoverzicht (Paul, 9-12-2026)
+    const overkoepelend = domeinen.filter(d => d.type === 'overkoepelend')
+    const kolommen = organogramKolommen(functies, domeinen.filter(d => d.type !== 'overkoepelend'), commissies)
+    // Per overkoepelend domein de lopende projecten (en die in voorbereiding) of de samenwerkingen, elk met wie
+    // verantwoordelijk is (Paul, 9-12-2026). Zonder 'bevat' toont het blok alleen het eigen aanspreekpunt.
+    const verantw = id => rolNaam.get(id) || 'nog niet gekozen'
+    const overGroepHTML = d => {
+      const lijst = d.bevat ? onderdelen[d.bevat] : undefined
+      let rijen
+      if (lijst === null) rijen = `<p class="plaat-leeg org-over-leeg">De ${SOORT_ONDERDEEL[d.bevat].meer} konden niet worden geladen.</p>`
+      else if (!lijst) rijen = ''
+      else {
+        const items = d.bevat === 'projecten' ? lijst.filter(x => OP_PLAAT.has(x.status)) : lijst
+        rijen = items.length
+          ? `<ul class="org-over-items" role="list">${items.map(x => {
+              const voorbereiding = d.bevat === 'projecten' && x.status === 'in-voorbereiding'
+              return `<li class="org-domein"><span>${esc(x.naam)}${voorbereiding ? '<span class="org-status"><span class="sr-only">, </span>in voorbereiding</span>' : ''}</span><span class="org-sub"><span class="sr-only">Verantwoordelijk: </span>${esc(verantw(x.bestuursfunctieId))}</span></li>`
+            }).join('')}</ul>`
+          : `<p class="plaat-leeg org-over-leeg">Geen ${SOORT_ONDERDEEL[d.bevat].meer}</p>`
+      }
+      return `
+              <div class="org-vlak org-over-groep">
+                <h3 class="org-over-kop"><span class="org-over-naam">${pictogramHTML(d, 'picto-klein')}<span>${esc(d.naam)}</span></span></h3>${rijen}
+              </div>`
+    }
+    const overStrookHTML = () => `
+          <section class="org-kolom org-over" aria-labelledby="org-over-kop">
+            <h2 class="org-kolom-kop" id="org-over-kop">Overkoepelend</h2>
+            <div class="org-kolom-lijf org-over-groepen">${overkoepelend.map(overGroepHTML).join('')}</div>
+          </section>`
     if (!kolommen.length) {
       orgEl.innerHTML = `
           <div class="leeg-blok">
@@ -1355,37 +1388,63 @@ async function renderOrganogram(gebruiker) {
       const com = k.commissies.length
         ? `<ul class="org-commissies" role="list" aria-label="Commissies van ${esc(k.naam)}">${k.commissies.map(c => commissieHTML(c, rollenVan(c))).join('')}</ul>`
         : ''
-      const leeg = !dom && !com ? '<p class="plaat-leeg">Nog geen domeinen of commissies</p>' : ''
+      const inhoud = metCommissies ? com : dom
+      const leeg = `<p class="plaat-leeg">Geen ${metCommissies ? 'commissies' : 'domeinen'}</p>`
+      // "Bestuurslid" weglaten, zodat de koppen op één regel passen en even hoog blijven (Paul, 9-12-2026)
+      const kopNaam = k.naam.replace(/^Bestuurslid\s+/i, '')
       return `
           <section class="org-kolom${k.id ? '' : ' zonder'}" aria-label="${esc(k.naam)}">
-            <h2 class="org-kolom-kop">${esc(k.naam)}</h2>
-            <div class="org-kolom-lijf">${dom || com ? `<div class="org-vlak">${dom}${com}</div>` : leeg}</div>
+            <h2 class="org-kolom-kop"${kopNaam !== k.naam ? ` aria-label="${esc(k.naam)}"` : ''}>${esc(kopNaam)}</h2>
+            <div class="org-kolom-lijf">${inhoud ? `<div class="org-vlak">${inhoud}</div>` : leeg}</div>
           </section>`
     }
-    const knop = (open, tekst) => `<button type="button" class="org-knop" data-rollen="${open ? '1' : '0'}" aria-pressed="${rollenOpen === open}">${tekst}</button>`
+    const knop = (aan, tekst) => `<button type="button" class="org-knop" data-commissies="${aan ? '1' : '0'}" aria-pressed="${metCommissies === aan}">${tekst}</button>`
+    // Kerncijfers, zoals op het Vermogensoverzicht: wie doet wat. "Rollen bezet/open" kan pas als rollen aan personen
+    // gekoppeld zijn; nu het aantal rollen in commissies (Paul, 9-12-2026)
+    const telOnderdelen = soort => {
+      const lijst = onderdelen[soort]
+      if (!lijst) return '<span aria-hidden="true">–</span><span class="sr-only">niet geladen</span>'
+      return (soort === 'projecten' ? lijst.filter(x => OP_PLAAT.has(x.status)) : lijst).length
+    }
+    const aantalRollen = commissies.reduce((n, c) => n + (perCommissie.get(c.id) || []).length, 0)
+    const cijfer = (n, label, nav) => cijferHTML(`<span class="n">${n}</span>`, label, nav)
     orgEl.innerHTML = `
-        <div class="org-filters" role="group" aria-label="Tonen tot">
-          <span class="org-filters-kop" aria-hidden="true">Tonen tot</span>${knop(false, 'Commissies')}${knop(true, 'Rollen')}
+        <div class="cijfers cijfers-5" aria-label="Kerncijfers">
+          ${cijfer(kolommen.filter(k => k.id).length, 'Bestuursfuncties', 'rollen')}
+          ${cijfer(commissies.length, 'Commissies', 'commissies')}
+          ${cijfer(aantalRollen, 'Rollen in commissies', 'commissies')}
+          ${cijfer(telOnderdelen('projecten'), 'Projecten', 'projecten')}
+          ${cijfer(telOnderdelen('samenwerkingen'), 'Samenwerkingen', 'samenwerkingen')}
+        </div>
+        <div class="org-filters" role="group" aria-label="Tonen">
+          ${knop(false, 'Domeinen')}${knop(true, 'Commissies')}
         </div>
         <div class="org-boom">
           <div class="org-top">Leden <span>algemene ledenvergadering</span></div>
           <div class="org-lijn" aria-hidden="true"></div>
           <div class="org-bestuur">Bestuur</div>
           <div class="org-lijn" aria-hidden="true"></div>
-          <div class="org-kolommen">${kolommen.map(kolomHTML).join('')}</div>
+          <div class="org-kolommen">${kolommen.map(kolomHTML).join('')}</div>${!metCommissies && overkoepelend.length ? overStrookHTML() : ''}
         </div>
-        <p class="lijst-voetnoot">Klik op een commissie om haar rollen te zien.</p>`
+        <p class="lijst-voetnoot" id="org-voetnoot"${metCommissies ? '' : ' hidden'}>Klik op een commissie om haar rollen te zien.</p>`
     // Via CSSOM, niet als style-attribuut: de CSP staat geen inline stijlen toe
     orgEl.querySelector('.org-kolommen')?.style.setProperty('--kolommen', kolommen.length)
   }
 
   async function laadEnTeken() {
+    // Projecten en samenwerkingen zijn bijzaak: mislukt dat laden, dan toont de strook een melding (null)
+    const onderdelenBelofte = Promise.allSettled(PLAAT_SOORTEN.map(soort => laadOnderdelen(db, clubId, soort)))
     try {
       const [functies, domeinen, commissies, koppelingen] = await Promise.all([
         laadBestuursfuncties(), laadStructuurelementen(), laadOnderdelen(db, clubId, 'commissies'), laadRolkoppelingen(db, clubId),
       ])
+      const onderdelen = {}
+      ;(await onderdelenBelofte).forEach((u, k) => {
+        if (u.status === 'rejected') console.error(`${SOORT_ONDERDEEL[PLAAT_SOORTEN[k]].Meer} laden mislukt:`, u.reason?.code)
+        onderdelen[PLAAT_SOORTEN[k]] = u.status === 'fulfilled' ? u.value : null
+      })
       if (!orgEl.isConnected) return false
-      teken(functies, domeinen, commissies, koppelingen)
+      teken(functies, domeinen, commissies, koppelingen, onderdelen)
       return true
     } catch (e) {
       console.error('Organogram laden mislukt:', e?.code)
@@ -1397,9 +1456,9 @@ async function renderOrganogram(gebruiker) {
   orgEl.addEventListener('click', e => {
     const knop = e.target.closest('.org-knop')
     if (!knop) return
-    rollenOpen = knop.dataset.rollen === '1'
-    orgEl.querySelectorAll('.org-knop').forEach(k => k.setAttribute('aria-pressed', String((k.dataset.rollen === '1') === rollenOpen)))
-    orgEl.querySelectorAll('.org-commissie details').forEach(d => { d.open = rollenOpen })
+    metCommissies = knop.dataset.commissies === '1'
+    if (laatste) teken(...laatste)
+    orgEl.querySelector(`.org-knop[data-commissies="${metCommissies ? '1' : '0'}"]`)?.focus()
   })
   bindHerlaad(orgEl, 'org-herlaad', laadEnTeken, () => document.querySelector('.org-knop') || document.getElementById('inhoud'))
 

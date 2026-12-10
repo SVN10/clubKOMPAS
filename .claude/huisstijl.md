@@ -1,6 +1,6 @@
-# Huisstijl voor clubKOMPAS-schermen (Richtlijn Huisstijl HCA v0.12, concept)
+# Huisstijl voor clubKOMPAS-schermen (ontwerpsysteem Huisstijl HCA, opnieuw opgebouwd 10-12-2026)
 
-Bron: het ontwerpsysteem "Huisstijl HCA" (claude.ai artifact DNZAbwPgHz79tjf9B9fxpS), dat de
+Bron: het ontwerpsysteem "Huisstijl HCA" (https://claude.ai/artifact/15d8bvTvm223z6titLPwm4), dat de
 Richtlijn Huisstijl volgt. Dit bestand is de samenvatting voor de pipeline-agents. Bij een
 nieuwe versie van de huisstijl wordt dit bestand in dezelfde ronde bijgewerkt.
 
@@ -48,13 +48,17 @@ nieuwe kleuren zonder besluit.
 - Zijmenu links in petrol-licht met pictogram per item en groepkopjes (OVERZICHT, BEHEER). Gekozen
   item: wit vlak, oranje lijn van 4px links, vet. Inklapbaar; op de telefoon een paneel via de menuknop.
 - Kruimelpad onder de balk; huidige pagina vet in petrol.
-- Elk onderdeel in een blok (`.sectie`): het hele blok is lichtgroen (`--surface`). De kop (`.sectie-kop`) is
-  een witte balk in dat vlak met petrol tekst en een petrol onderlijn van 2px, alleen de naam links, geen
-  toelichting. Op beheerpagina's is die kop de paginatitel (h1, 24px). Knoppen en filters in het lichte lijf
-  (`.sectie-lijf`). (CK-188)
-- De petrol balk met oranje streep is alleen de titelbalk bovenaan; nooit voor secties, kaartjes of kolommen.
-- Tabellen: wit op het lichtgroene vlak, zonder buitenrand; alleen dunne lijnen tussen de rijen, onder de
-  kolomkop en boven de plusregel. Kolomkop, rijen en plusregel elk 46px; de sectiekop 50px (lijnen meegerekend). (CK-188)
+- Elk onderdeel in een blok (`.sectie`): het hele blok is lichtgroen (`--surface`). De kop (`.sectie-kop`) is een
+  petrol balk met witte tekst en een oranje lijn van 3px, met lichtgroen erboven en ernaast; alleen de naam links,
+  geen toelichting. Op beheerpagina's is die kop de paginatitel (h1, 24px), 50px hoog. Knoppen en filters in het
+  lichte lijf (`.sectie-lijf`). De kolomkoppen en het blok Leden in het organogram hebben dezelfde stijl; Bestuur is een wit blok met dunne rand. (CK-188)
+- Tabellen: wit op het lichtgroene vlak, zonder buitenrand; dunne lichte lijnen (1px) tussen de rijen, onder
+  de kolomkop en boven de plusregel. Kolomkop, rijen en plusregel elk 46px, binnenruimte
+  12px links en rechts; de sectiekop 50px (lijnen meegerekend). (CK-188)
+- Overzichten (Organogram, Vermogensoverzicht): per onderdeel een wit vlak op lichtgroen, 8px ertussen. Titel van
+  een vlak: pictogram en naam in petrol hoofdletters, verantwoordelijke eronder in grijs, dunne lichte lijn eronder; geen
+  petrol balk. Regels als tabelrijen: 46px, 12px binnenruimte, dunne lijnen ertussen; in een vlak met lege ruimte
+  eronder ook een lijn onder de laatste regel. (CK-188)
 - Kerncijfers (`.cijfers`/`.cijfer`): wit vlak, rand petrol-rand, getal 28px petrol, label eronder.
 - Voetregel onderaan in petrol met witte tekst.
 

@@ -855,7 +855,14 @@ Bron: mockup "Het organogram HCA" (schets 4, artifact TexCjsyAxZcSsnRrM3SRV3). B
 
 - [x] Overzicht → Organogram: Leden (ALV) → Bestuur → per bestuursfunctie een kolom met zijn domeinen en commissies; per commissie uitklapbaar de rollen
 - Geen kerncijfers en geen aantallen onder de bestuursfuncties (besluit Paul)
-- [x] Knoppen "Tonen tot": Commissies of Rollen (alles in- of uitklappen)
+- [x] Vermogensoverzicht: domeinblokken als de witte vlakken in het organogram; titel zoals Projecten/Samenwerkingen (pictogram, naam in petrol hoofdletters, verantwoordelijke rechts in grijs), geen petrol balk; vermogens en onderdelen als regels met dunne lijntjes; "in voorbereiding" achter de projectnaam (Paul, 9 december 2026)
+- [x] Kerncijfers bovenaan het organogram (eerder weggehaald, nu terug met andere cijfers): Bestuursfuncties, Commissies, Rollen in commissies, Projecten (lopend en in voorbereiding), Samenwerkingen; elk een link naar Beheer (Paul, 9 december 2026)
+- Idee voor later: kerncijfer "Rollen open" zodra rollen aan personen gekoppeld zijn (nu niet te tellen)
+- [x] Overzichten gelijk aan Beheer: regels 46px en 12px binnenruimte; 8px tussen de blokken; onder titels en tabelkoppen de dunne lichte lijn (2px en petrol geprobeerd, teruggezet); verantwoordelijke onder de titel; lijntje onder de laatste regel alleen bij lege ruimte eronder (Paul, 9 december 2026)
+- [x] Tabbladen Domeinen en Commissies (zelfde stijl als op Beheer → Club; eerst knoppen "Tonen tot"): Domeinen óf Commissies, nooit samen; standaard Domeinen; rollen via klik op een commissie (Paul, 9 december 2026; was Commissies of Rollen)
+- [x] Overkoepelende domeinen (Projecten, Samenwerkingen) niet in een kolom maar in een eigen strook "Overkoepelend" onder de boom; per domein de lopende projecten (en die in voorbereiding) of de samenwerkingen, elk met wie verantwoordelijk is; alleen bij Domeinen (Paul, 9 december 2026)
+- [x] Kolomkoppen zonder het woord "Bestuurslid" (Hockey, Accommodatie, Hospitality), zodat ze even hoog blijven; de schermlezer hoort de volledige naam (Paul, 9 december 2026)
+- [x] Domeinen in de kolommen rustig: gewone letters, zwarte tekst (Paul, 9 december 2026)
 - [x] Domeinen en commissies zonder (bestaande) bestuursfunctie in een grijze kolom "Zonder bestuursfunctie"
 - [x] Alle bestuursfuncties naast elkaar; per kolom een lichtgroen blok met de naam in een witte balk en de inhoud op een wit vlak daaronder (zoals de tabel op Beheer → Club) (zoals de tabel op Beheer → Club)
 - Huisstijlbesluit Paul (5 december 2026): de petrol balk met oranje streep niet voor herhaalde elementen zoals kaartjes of kolommen. Later in CK-188 aangescherpt: alleen nog de titelbalk. Varianten wit, lichtgrijs en grijs met witte letters voor alle sectiekoppen bekeken en afgewezen
@@ -878,6 +885,7 @@ Besluit Paul na voorbeelden (wit, lichtgrijs, grijs met witte letters, alleen or
 - [x] Onderlijn sectiekop 2px (Paul)
 - [x] Sectiekop 50px; kolomkop, rijen en plusregel van de tabellen 46px (was 49px), gemeten op alle beheerpagina's (Paul)
 - [x] Invoervelden, keuzelijsten en datumvelden 46px (was 38px); velden in de tabel met uitvoeringen blijven 32px (Paul)
+- [x] Sectiekop en kolomkoppen van het organogram uiteindelijk weer petrol met oranje lijn van 3px, binnen het lichtgroene blok (Paul, 9 december 2026; varianten wit en lichtgroen met petrol onderlijn bekeken); ook Leden in het organogram. Bestuur als wit blok met dunne rand, zoals de knop Rollen
 - [x] Knoppen 46px (Annuleren, Opslaan, Inloggen, Opnieuw laden, Tonen tot); pictogramknopjes in de rijen blijven 32px (Paul)
 - [x] Huisstijlregels voor de agents (`.claude/huisstijl.md`) bijgewerkt
 - [x] Gecontroleerd: Club, Domeinen, Domeinenoverzicht, Vermogensoverzicht, donker thema, telefoon (375px)
