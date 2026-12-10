@@ -1,0 +1,69 @@
+# clubKOMPAS: afspraken voor Claude
+
+clubKOMPAS is de webapp van SVN10 waarmee Hockey Club Alphen (HCA) haar organisatie beheert: domeinen, vermogens, commissies, rollen, activiteiten, projecten en samenwerkingen. Vite + vanilla JS (`src/main.js`), Firebase (Auth + Firestore), gehost op Vercel. Paul is de product owner.
+
+Let op: deze repo is openbaar. Zet hier geen wachtwoorden, sleutels of persoonsgegevens in.
+
+## Werkwijze
+
+- Communiceer in het Nederlands: eenvoudig, zonder vakjargon.
+- Werk op branch `test`. Committen, pushen, versie ophogen en live zetten alleen als Paul erom vraagt. Bij elke beslissing go/no-go vragen.
+- Live zetten: werkmap schoon → `npm version` op `test` (Paul hoogt soms zelf een patchversie op) → push `test` met tag → `git merge --ff-only test` naar `main` → push. CHANGELOG.md bijwerken vóór de versieophoging.
+- Na elke feature `.claude/backlog.md` bijwerken (nieuw CK-nummer, afvinken, besluiten van Paul met datum). Het backlog-artefact alleen bijwerken als daarom gevraagd wordt.
+- Huisstijlregels: `.claude/huisstijl.md`; ontwerpsysteem "Huisstijl HCA" op claude.ai (https://claude.ai/artifact/15d8bvTvm223z6titLPwm4). Bij een huisstijlwijziging beide bijwerken.
+- Inloggen, wachtwoorden en de Firebase-console doet Paul zelf. Datascripts draait Paul zelf, eerst met `--droog`.
+- Nieuwe stand of besluiten: in dit bestand bijwerken (onder "Stand"), niet alleen in het lokale geheugen.
+
+## Zuinig werken (Paul, 23-11-2026)
+
+Credits zijn beperkt. Daarom:
+
+1. Een nieuwe sessie per feature.
+2. Eerst de grootte bepalen en aan Paul voorleggen; route volgens `.claude/pipeline.md`:
+   - **Klein** (tekst, CSS, kleine fix): hoofdsessie bouwt zelf, `npm run build`, Paul test op tst.
+   - **Middel** (één scherm of functie): intake + ontwerp in één agent, bouwer, één controle-agent, één doc. Geen beoordelaar.
+   - **Groot** (nieuw datamodel of Firestore-regels): volledige straat zonder aparte ervaring-fase, met beoordelaar.
+3. Routinewerk (docs, huisstijl, tester, toegankelijkheid, compliance) op een goedkoper model; bouwer en beveiliging op het sterkste.
+4. Agents krijgen een korte opdracht met precies de bestanden die ze nodig hebben en geven een korte samenvatting.
+5. Weinig meekijken in de browser; Paul doet de testlijst. Een prototype alleen als het scherm echt verandert.
+6. Later: `src/main.js` opsplitsen in modules per pagina.
+
+## Omgevingen
+
+| Omgeving | Waar | Firebase-project |
+| --- | --- | --- |
+| Ontwikkel | lokaal, `npm run dev` | testproject |
+| Test | tst.clubkompas.svn10.nl (branch `test`, achter Vercel-login) | `svn10-clubkompas-test` |
+| Productie | clubkompas.svn10.nl (branch `main`) | `svn10-clubkompas` |
+
+- Configuratie in `.env.test.local` en `.env.productie.local` (niet in git; voorbeeld: `.env.test.local.voorbeeld`). Een lokale build tegen productie stopt, behalve met `--mode productie`.
+- Scripts kiezen met `--omgeving=test|productie` (standaard test; productie vraagt de projectnaam) en loggen in met e-mail + wachtwoord, dus de regels gelden. In productie met Pauls eigen account.
+- `npm run regels:test` / `regels:productie` publiceert de Firestore-regels. `npm run test:regels` draait de regeltests in de emulator (Java via Homebrew).
+- Uitrol met nieuwe regels: eerst regels in test en productie, dan pas de app. Regels nooit terugdraaien.
+- `dev.clubkompas.svn10.nl` opheffen op of na 20 december 2026 (eerst de CNAME bij Hostnet weghalen).
+
+## Begrippen en vaste besluiten
+
+- **Domein** (pijler, ondersteunend of overkoepelend) bevat **vermogens**; overkoepelende domeinen (Projecten, Samenwerkingen) tonen projecten en samenwerkingen. Eigenaar heet "Eerste aanspreekpunt".
+- **Commissies** hebben rollen uit één clublijst `commissierollen` (Beheer → Club → Keuzelijsten), gekoppeld via `rolkoppelingen`. Voorzitter van bestuur en commissie is één rol. Een rol met het vinkje bestuursfunctie is een bestuursfunctie. Geen personen, alleen clubadressen (maildomein in het clubprofiel).
+- **Activiteit**: heeft een datum (via **uitvoeringen**) en staat in de planner. Naam uniek in de club. **Werkproces**: begint bij een gebeurtenis, hoort bij een vermogen, geen datum. **Termijn**: vaste datum bij een werkproces (CK-173). Een lege einddatum betekent één dag; een seizoensactiviteit krijgt één uitvoering van begin tot eind van het seizoen.
+- Geen omschrijvingen bij domeinen, commissies, projecten en samenwerkingen (AVG en rust).
+- Beheerschermen: tabel + venster (`<dialog>`), toevoegen via de plusregel, alles 46px hoog. Menu Beheer: Club, Domeinen, Commissies, Activiteiten, Projecten, Samenwerkingen.
+- Bewuste WCAG-afwijking (CK-177): velden zonder rand in rust, geen focusring na sluiten van een venster.
+
+## Stand (10 december 2026)
+
+- **Live: v0.25.0** (main = test). CK-187 Organogram onder Overzicht (kerncijfers met links naar Beheer, tabbladen Domeinen/Commissies, strook Overkoepelend) en CK-188 (sectiekop petrol met oranje lijn in lichtgroen blok, tabellen zonder buitenrand, alles 46px; Vermogensoverzicht in dezelfde opbouw).
+- Eerder: v0.24.0 CK-186 keuzelijsten onder Club; v0.23.0 CK-185 vermogens in het domeinformulier; v0.22.0 CK-184 maildomein; v0.21 CK-183 één rollenlijst; v0.20 CK-182 commissierollen. Volledige geschiedenis: CHANGELOG.md en git.
+- Artefacten op claude.ai zijn op 10-12-2026 opgeruimd. Opnieuw opgebouwd: Huisstijl HCA. Nog op te bouwen: het backlog-artefact (bron `.claude/backlog.md`).
+
+## Volgende stappen
+
+- Word-richtlijn huisstijl voor Communicatie bijwerken naar het nieuwe ontwerpsysteem.
+- CK-178: tabelrijen op de telefoon te breed.
+- CK-181 open: plek en kleur van de titel, voetregel, menupictogrammen.
+- CK-019: clubprofiel veilig opslaan, vóór een tweede bestuurder.
+- P4: de plaat openbaar op www.hcalphen.nl (bewust publiceren + iframe).
+- CK-049: AVG-basis (Paul), poort vóór ledendata; daarna eerste onderwerp sponsoren met contactgegevens, via de pipeline.
+- Kandidaten: CK-173 (soort Termijn), CK-171 (activiteiten per vermogen), CK-160/161 (seizoensplanner en seizoenen), organogram-vervolg (commissie onder domein, status per rol, "Rollen open").
+- Opruimen: oude collectie `bestuursfuncties`; omschrijvingen-opruimscript in test/productie (Paul); `omschrijving` uit hasOnly.
