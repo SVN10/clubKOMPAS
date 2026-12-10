@@ -55,11 +55,10 @@ Credits zijn beperkt. Daarom:
 
 - **Live: v0.25.0** (main = test). CK-187 Organogram onder Overzicht (kerncijfers met links naar Beheer, tabbladen Domeinen/Commissies, strook Overkoepelend) en CK-188 (sectiekop petrol met oranje lijn in lichtgroen blok, tabellen zonder buitenrand, alles 46px; Vermogensoverzicht in dezelfde opbouw).
 - Eerder: v0.24.0 CK-186 keuzelijsten onder Club; v0.23.0 CK-185 vermogens in het domeinformulier; v0.22.0 CK-184 maildomein; v0.21 CK-183 één rollenlijst; v0.20 CK-182 commissierollen. Volledige geschiedenis: CHANGELOG.md en git.
-- Op 10-12-2026 opgeruimd: artefacten op claude.ai, dode links, eenmalige README-stappen en scripts (nu in `.claude/archief/` en `scripts/archief/`). Opnieuw opgebouwd: Huisstijl HCA. Nog op te bouwen: het backlog-artefact (bron `.claude/backlog.md`).
+- Op 10-12-2026 opgeruimd: artefacten op claude.ai, dode links, eenmalige README-stappen en scripts (nu in `.claude/archief/` en `scripts/archief/`). Opnieuw opgebouwd: Huisstijl HCA. Huisstijlronde v0.13 klaar: Richtlijn (Word), Huisstijlboek (HTML en PDF) in OneDrive Domein Communicatie en het projectdocument in Claude. Nog op te bouwen: het backlog-artefact (bron `.claude/backlog.md`).
 
 ## Volgende stappen
 
-- Richtlijn Huisstijl v0.13 (concept) staat sinds 10-12-2026 in OneDrive Domein Communicatie (General/Huisstijl, v0.12 in Archief). Het HCA Huisstijlboek (HTML en PDF) volgt v0.13 sinds 10-12-2026. Nog mee te laten gaan: het projectdocument Richtlijn Huisstijl in Claude.
 - CK-178: tabelrijen op de telefoon te breed.
 - CK-181 open: plek en kleur van de titel, voetregel, menupictogrammen.
 - CK-019: clubprofiel veilig opslaan, vóór een tweede bestuurder.
