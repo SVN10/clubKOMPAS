@@ -66,4 +66,4 @@ Credits zijn beperkt. Daarom:
 - P4: de plaat openbaar op www.hcalphen.nl (bewust publiceren + iframe).
 - CK-049: AVG-basis (Paul), poort vóór ledendata; daarna eerste onderwerp sponsoren met contactgegevens, via de pipeline.
 - Kandidaten: CK-173 (soort Termijn), CK-171 (activiteiten per vermogen), CK-160/161 (seizoensplanner en seizoenen), organogram-vervolg (commissie onder domein, status per rol, "Rollen open").
-- Opruimen: oude collectie `bestuursfuncties`; omschrijvingen-opruimscript in test/productie (Paul); `omschrijving` uit hasOnly.
+- Opruimen: oude collectie `bestuursfuncties` (eerst regels, tests en scripts aanpassen, dan pas de data); `omschrijving` uit hasOnly (omschrijvingen zijn op 10-12-2026 uit test en productie verdwenen).
