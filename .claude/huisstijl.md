@@ -44,11 +44,15 @@ nieuwe kleuren zonder besluit.
 
 ## Opbouw van een scherm
 
+- Kerncijfers zijn vakken zonder link (Paul, 11-12-2026). Korte teksten zonder leesbreedte-grens; invoervelden en logo wel smal.
+- Vermogens: "Eerste aanspreekpunt:" met de functie op de volgende regel, cursief en grijs, onderaan het domeinvak.
+- Ritme (Paul, 11-12-2026): twee maten. **20px** tussen grote delen: paginatitel, tabbladen, kerncijfers, sectieblokken en de delen binnen een blok (ook de rand van het blok). **8px** tussen tegels, kaarten en kolommen (kerncijfers, domeinkaarten, organogramkolommen).
+
 - Bovenaan een petrol balk (80px) met oranje lijn van 3px, titel club**KOMPAS** in wit, clublogo rechtsboven.
 - Zijmenu links in petrol-licht met pictogram per item en groepkopjes (OVERZICHT, BEHEER). Gekozen
   item: wit vlak, oranje lijn van 4px links, vet. Inklapbaar; op de telefoon een paneel via de menuknop.
 - Menupictogrammen (CK-196): Home huis, Onze identiteit schild, KOERS2030 doelbord zonder pijl (altijd "KOERS2030"), Verenigingsmodel blokken. Het hart is gereserveerd voor Vrijwilligers en het kompas voor Bestuur; die niet in het menu gebruiken.
-- Seizoensplanner (CK-197): seizoen 1 juli – 30 juni. Domeinkop en maandkop petrol vlak met witte hoofdletters; balken en blokjes (één dag, 16×16) petrol en recht; een balk die doorloopt in een ander seizoen is licht met een petrol rand van 2px (geen streepjes of verloop); vandaag een oranje lijn van 2px. Planner in een lichtgroen sectieblok met titelbalk; daaronder links het domeinfilter en keuzerondjes Jaar/Lijst, rechts de seizoenskeuze op een wit vlak (16px, gewone tekstkleur). Organogram: Leden wit met petrol rand van 2px, Bestuur wit met lichte rand van 1px; keuzerondjes Domeinen/Commissies (CK-198).
+- Seizoensplan (CK-197, heette eerst Seizoensplanner): seizoen 1 juli – 30 juni. Domeinkop en maandkop petrol vlak met witte hoofdletters; balken en blokjes (één dag, 16×16) petrol en recht; een balk die doorloopt in een ander seizoen is licht met een petrol rand van 2px (geen streepjes of verloop); vandaag een oranje lijn van 2px. Alle regels 46px. Details in een klein venster (infoVenster); legenda met voorbeelden. Planner in een lichtgroen sectieblok met titelbalk; daaronder links het domeinfilter en keuzerondjes Jaar/Lijst, rechts de seizoenskeuze op een wit vlak (16px, gewone tekstkleur). Organogram: Leden wit met petrol rand van 2px, Bestuur wit met lichte rand van 1px; keuzerondjes Domeinen/Commissies (CK-198).
 - Kruimelpad onder de balk; huidige pagina vet in petrol.
 - Elk onderdeel in een blok (`.sectie`): het hele blok is lichtgroen (`--surface`). De kop (`.sectie-kop`) is een
   petrol balk met witte tekst en een oranje lijn van 3px, met lichtgroen erboven en ernaast; alleen de naam links,

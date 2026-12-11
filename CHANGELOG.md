@@ -1,5 +1,16 @@
 # Changelog
 
+## Nog niet uitgebracht
+
+### Gewijzigd (CK-199: Verenigingsmodel en app gelijkgetrokken)
+- Eén ritme in de hele app: 20px tussen grote delen (titel, tabbladen, kerncijfers, blokken en de delen in een blok), 8px tussen tegels, kaarten en kolommen.
+- Kerncijfers: op elk tabblad van het Verenigingsmodel vier, zonder link naar Beheer.
+- Organogram: in een lichtgroen blok met titelbalk; kolommen als witte vlakken; Overkoepelend als eigen blok; lege kolom toont een streepje; geen rollen meer.
+- Seizoensplanner heet nu Seizoensplan. Details van een balk in een klein venster; legenda met voorbeelden; alle regels 46px; domeinbalken donkergrijs met wit pictogram; geen rand om de planner.
+- Vermogens: eerste aanspreekpunt als voetregel onderaan elk domeinvak; laadtekst "De vermogens worden geladen...".
+- Mijn account: een tabel zoals Club (Naam, E-mailadres, Wachtwoord); wijzigen in een venster.
+- Tekst in de vakken "In ontwikkeling" en "Nog geen …" en de welkomsttekst gebruiken de volle breedte.
+
 ## [0.34.0] – 2026-12-11
 
 ### Gewijzigd (CK-198: organogram en seizoensplanner rustiger)

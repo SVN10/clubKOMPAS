@@ -1,6 +1,6 @@
 import './style.css'
 import { startEigenVelden, werkDatumLabelBij } from './keuzelijst.js'
-import { beheerVenster, stilFocus, bevestig } from './venster.js'
+import { beheerVenster, stilFocus, bevestig, infoVenster } from './venster.js'
 import { auth, db, projectId, configFout, SOORT, OMGEVING_LABEL, VERCEL_ENV } from './firebase.js'
 import { version } from '../package.json'
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile, verifyBeforeUpdateEmail, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from 'firebase/auth'
@@ -732,6 +732,7 @@ async function renderStructuurGrid() {
   zet('cijfer-pijlers', items.filter(i => i.type === 'pijler').length)
   zet('cijfer-domeinen', items.filter(i => i.type === 'domein').length)
   zet('cijfer-overkoepelend', items.filter(i => i.type === 'overkoepelend').length)
+  zet('cijfer-functies', functieUitkomst.status === 'fulfilled' ? functieUitkomst.value.filter(f => f.bestuursfunctie === true).length : '–')
   if (!functieNaam) {
     console.error('Bestuursfuncties laden mislukt:', functieUitkomst.reason?.code)
     zet('domeinen-hint', 'De eindverantwoordelijken konden niet worden geladen. Herlaad de pagina om het opnieuw te proberen.')
@@ -1093,9 +1094,9 @@ function renderHome(gebruiker) {
 }
 
 // Kerncijfer als link naar een pagina; mag je daar niet heen (Beheer zonder rol beheerder), dan een vak zonder link
-function cijferHTML(getal, label, nav, filter = '') {
-  if (!magNaar(nav)) return `<div class="cijfer">${getal}<span class="l">${label}</span></div>`
-  return `<a href="#" class="cijfer cijfer-link" data-nav="${nav}"${filter ? ` data-filter="${filter}"` : ''}>${getal}<span class="l">${label}<span aria-hidden="true"> →</span></span></a>`
+// Kerncijfer: getal met label, zonder link naar Beheer (Paul, 11-12-2026)
+function cijferHTML(getal, label) {
+  return `<div class="cijfer">${getal}<span class="l">${label}</span></div>`
 }
 
 // CK-196: pagina's Onze identiteit en KOERS2030 uit het clubKOMPAS; nog in ontwikkeling, alleen titel en uitleg
@@ -1114,7 +1115,7 @@ function renderInOntwikkeling(gebruiker, id, wat) {
 
 // CK-195: Domeinen, Vermogens en Organogram zijn tabbladen van één pagina Verenigingsmodel (het clubKOMPAS, Paul 11-12-2026).
 // Elk tabblad houdt zijn eigen adres (domeinenoverzicht, vermogens, organogram), zodat bestaande links blijven werken.
-const VM_TABBLADEN = [['domeinenoverzicht', 'Domeinen'], ['vermogens', 'Vermogens'], ['organogram', 'Organogram'], ['seizoensplanner', 'Seizoensplanner']]
+const VM_TABBLADEN = [['domeinenoverzicht', 'Domeinen'], ['vermogens', 'Vermogens'], ['organogram', 'Organogram'], ['seizoensplanner', 'Seizoensplan']]
 const vmShell = (tab, inhoud) => appShellHTML({
   actief: 'verenigingsmodel',
   kruimels: [['Home', 'home'], ['Verenigingsmodel', 'verenigingsmodel'], [navNaam(tab)]],
@@ -1130,10 +1131,11 @@ ${inhoud}`,
 function renderDomeinenoverzicht(gebruiker) {
   document.querySelector('#app').innerHTML = vmShell('domeinenoverzicht', `
 
-        <div class="cijfers cijfers-3" aria-label="Kerncijfers">
-          ${cijferHTML('<span class="n" id="cijfer-pijlers">–</span>', 'Pijlers', 'domeinen', 'pijler')}
-          ${cijferHTML('<span class="n" id="cijfer-domeinen">–</span>', 'Ondersteunende domeinen', 'domeinen', 'domein')}
-          ${cijferHTML('<span class="n" id="cijfer-overkoepelend">–</span>', 'Overkoepelende domeinen', 'domeinen', 'overkoepelend')}
+        <div class="cijfers" aria-label="Kerncijfers">
+          ${cijferHTML('<span class="n" id="cijfer-pijlers">–</span>', 'Pijlers')}
+          ${cijferHTML('<span class="n" id="cijfer-domeinen">–</span>', 'Ondersteunende domeinen')}
+          ${cijferHTML('<span class="n" id="cijfer-overkoepelend">–</span>', 'Overkoepelende domeinen')}
+          ${cijferHTML('<span class="n" id="cijfer-functies">–</span>', 'Bestuursfuncties')}
         </div>
 
         <div class="sectie" role="region" aria-labelledby="sectie-kop-1">
@@ -1166,7 +1168,7 @@ function renderDomeinenoverzicht(gebruiker) {
       return false
     }
   }
-  bindHerlaad(grid, 'grid-herlaad', laadGrid, () => document.querySelector('.cijfer-link') || document.getElementById('inhoud'))
+  bindHerlaad(grid, 'grid-herlaad', laadGrid, () => document.getElementById('inhoud'))
   laadGrid()
 }
 
@@ -1200,9 +1202,9 @@ function plaatOnderdelenHTML(d, { soort, items }) {
 function plaatKaartHTML(d, lijst, functieNaam, onderdelen = null) {
   const soort = d.type === 'pijler' ? 'pijler' : d.type === 'domein' ? 'steun' : 'over'
   const sub = d.type !== 'overkoepelend' && d.hashtag ? `<p class="plaat-sub">${esc(d.hashtag)}</p>` : ''
-  // Eindverantwoordelijke rechts in de titelregel, zoals in het organogram (Paul, 9-12-2026)
+  // Eerste aanspreekpunt als voetregel onderaan het vak (Paul, 11-12-2026; stond schuin onder de naam)
   const verantw = functieNaam
-    ? `<span class="plaat-verantw"><span class="sr-only">, eindverantwoordelijke: </span>${esc(functieNaam.get(d.bestuursfunctieId) || 'nog niet gekozen')}</span>`
+    ? `<p class="plaat-voet">Eerste aanspreekpunt:<br>${esc(functieNaam.get(d.bestuursfunctieId) || 'nog niet gekozen')}</p>`
     : ''
   let rest
   if (d.type === 'overkoepelend' && onderdelen) {
@@ -1216,8 +1218,8 @@ function plaatKaartHTML(d, lijst, functieNaam, onderdelen = null) {
   }
   return `
                 <li class="plaat-domein ${soort}">
-                  <h3 class="plaat-kop"><span class="plaat-kop-naam">${pictogramHTML(d, 'picto-klein')}<span>${esc(d.naam)}</span></span>${verantw}</h3>
-                  ${sub}${rest}
+                  <h3 class="plaat-kop"><span class="plaat-kop-naam">${pictogramHTML(d, 'picto-klein')}<span>${esc(d.naam)}</span></span></h3>
+                  ${sub}${rest}${verantw}
                 </li>`
 }
 
@@ -1225,7 +1227,7 @@ async function renderPlaat(gebruiker) {
   const clubId = huidigClubId
   document.querySelector('#app').innerHTML = vmShell('vermogens', `
         <p class="vermogens-hint" id="plaat-hint" role="status"></p>
-        <div id="plaat"><p class="lijst-laden">De plaat wordt geladen...</p></div>
+        <div id="plaat"><p class="lijst-laden">De vermogens worden geladen...</p></div>
 `)
   bindAppShell(gebruiker)
   const plaatEl = document.getElementById('plaat')
@@ -1290,14 +1292,13 @@ async function renderPlaat(gebruiker) {
       return (soort === 'projecten' ? lijst.filter(x => OP_PLAAT.has(x.status)) : lijst).length
     }
     // Elk kerncijfer is een link naar de beheerpagina (zoals Vermogens op het Domeinenoverzicht); zonder Beheer een vak
-    const cijfer = (n, label, nav, filter = '') => cijferHTML(`<span class="n">${n}</span>`, label, nav, filter)
+    const cijfer = (n, label) => cijferHTML(`<span class="n">${n}</span>`, label)
     const cijfers = `
-        <div class="cijfers cijfers-5" aria-label="Kerncijfers">
-          ${cijfer(pijlers.length, 'Pijlers', 'domeinen', 'pijler')}
-          ${cijfer(steun.length, 'Ondersteunende domeinen', 'domeinen', 'domein')}
-          ${cijfer(vermogens.length - aantalWees, 'Vermogens', 'domeinen')}
-          ${cijfer(aantalOnderdelen('projecten'), 'Projecten', 'projecten')}
-          ${cijfer(aantalOnderdelen('samenwerkingen'), 'Samenwerkingen', 'samenwerkingen')}
+        <div class="cijfers" aria-label="Kerncijfers">
+          ${cijfer(pijlers.length + steun.length, 'Domeinen')}
+          ${cijfer(vermogens.length - aantalWees, 'Vermogens')}
+          ${cijfer(aantalOnderdelen('projecten'), 'Projecten')}
+          ${cijfer(aantalOnderdelen('samenwerkingen'), 'Samenwerkingen')}
         </div>`
     plaatEl.innerHTML = cijfers + leeg
       + plaatSectieHTML('Pijlers', 'plaat-pijlers', kaarten(pijlers))
@@ -1347,7 +1348,7 @@ async function renderPlaat(gebruiker) {
 
 // ── Organogram (CK-187) ───────────────────────────────────────────────────────
 // Alleen lezen. Per bestuursfunctie een kolom met de domeinen en commissies die eronder vallen, per commissie haar rollen.
-// Bron: bestuursfunctieId op domeinen en commissies, rolkoppelingen voor de rollen. Naar de mockup "Het organogram HCA"
+// Bron: bestuursfunctieId op domeinen en commissies. Naar de mockup "Het organogram HCA"
 // (schets 4); lijn, teamsoort, status per rol en ALV-commissies komen later, als die gegevens bestaan.
 
 // Groepeert domeinen en commissies per bestuursfunctie; wat geen (bestaande) bestuursfunctie heeft, komt in een eigen kolom
@@ -1368,7 +1369,7 @@ async function renderSeizoensplanner(gebruiker) {
   const clubId = huidigClubId
   document.querySelector('#app').innerHTML = vmShell('seizoensplanner', `
         <p class="sr-only" id="pl-meld" role="status"></p>
-        <div id="planner"><p class="lijst-laden">De seizoensplanner wordt geladen...</p></div>
+        <div id="planner"><p class="lijst-laden">Het seizoensplan wordt geladen...</p></div>
 `)
   bindAppShell(gebruiker)
   const el = document.getElementById('planner')
@@ -1383,13 +1384,17 @@ async function renderSeizoensplanner(gebruiker) {
 
   const naamVan = lijst => new Map((lijst || []).map(x => [x.id, x.naam]))
 
-  function detailTekst(u) {
+  // Details van een uitvoering in een klein venster (Paul, 11-12-2026; was een regel onder de planner)
+  function toonDetails(u) {
     const a = gegevens.activiteitVan.get(u.activiteitId)
     const vermogens = (a.vermogenIds || []).map(id => gegevens.vermogenNaam.get(id)).filter(Boolean)
     const commissie = a.commissieId ? gegevens.commissieNaam?.get(a.commissieId) : ''
-    return [a.naam, datumTekst(u.begindatum, u.einddatum), activiteitSoortLabel(a),
-      vermogens.length ? `${vermogens.length === 1 ? 'vermogen' : 'vermogens'} ${vermogens.join(', ')}` : '',
-      commissie ? `commissie ${commissie}` : ''].filter(Boolean).join(' · ')
+    infoVenster(a.naam, [
+      ['Datum', datumTekst(u.begindatum, u.einddatum)],
+      ['Soort', activiteitSoortLabel(a)],
+      vermogens.length ? [vermogens.length === 1 ? 'Vermogen' : 'Vermogens', vermogens.join(', ')] : null,
+      commissie ? ['Commissie', commissie] : null,
+    ].filter(x => x && x[1]))
   }
 
   function teken() {
@@ -1407,7 +1412,7 @@ async function renderSeizoensplanner(gebruiker) {
     const regels = new Set(), uvs = new Set()
     groepen.forEach(g => g.regels.forEach(r => { regels.add(r.activiteit.id); r.uitvoeringen.forEach(u => uvs.add(u)) }))
     const nogTeGaan = [...uvs].filter(u => (u.einddatum && u.einddatum > u.begindatum ? u.einddatum : u.begindatum) >= vandaag).length
-    const cijfer = (n, label) => `<div class="cijfer"><span class="n">${n}</span><span class="l">${label}</span></div>`
+    const cijfer = (n, label) => cijferHTML(`<span class="n">${n}</span>`, label)
     const cijfers = `
         <div class="cijfers" aria-label="Kerncijfers">
           ${cijfer(regels.size, 'Activiteiten')}${cijfer(uvs.size, uvs.size === 1 ? 'Keer' : 'Keren')}${cijfer(nogTeGaan, 'Nog te gaan')}${cijfer(groepen.length, groepen.length === 1 ? 'Domein' : 'Domeinen')}
@@ -1429,7 +1434,7 @@ async function renderSeizoensplanner(gebruiker) {
     // De planner zelf staat in een lichtgroen sectieblok met petrol kop en oranje lijn (Paul, 11-12-2026)
     const blok = binnen => `
         <div class="sectie pl-sectie" role="region" aria-labelledby="pl-sectie-kop">
-          <div class="sectie-kop"><h2 id="pl-sectie-kop">Seizoensplanner</h2></div>
+          <div class="sectie-kop"><h2 id="pl-sectie-kop">Seizoensplan</h2></div>
           <div class="sectie-lijf">${bediening}${binnen}
           </div>
         </div>`
@@ -1451,7 +1456,7 @@ async function renderSeizoensplanner(gebruiker) {
                 const k = `u${n++}`
                 uitvoeringOp.set(k, u)
                 const p = plek(u, s)
-                return `<button type="button" class="${p.eenDag ? 'pl-dag' : 'pl-balk'}${p.afgekapt ? ' afgekapt' : ''}" data-u="${k}" aria-pressed="false" aria-label="${esc(`${r.activiteit.naam}, ${datumTekst(u.begindatum, u.einddatum)}`)}"></button>`
+                return `<button type="button" class="${p.eenDag ? 'pl-dag' : 'pl-balk'}${p.afgekapt ? ' afgekapt' : ''}" data-u="${k}" aria-haspopup="dialog" aria-label="${esc(`${r.activiteit.naam}, ${datumTekst(u.begindatum, u.einddatum)}`)}"></button>`
               }).join('')}</span>
             </li>`
       inhoud = `
@@ -1462,14 +1467,18 @@ async function renderSeizoensplanner(gebruiker) {
           </div>
           ${groepen.map(g => `
           <section class="pl-domein" aria-label="${esc(g.domein?.naam || 'Zonder domein')}">
-            <h3 class="pl-domeinkop">${esc(g.domein?.naam || 'Zonder domein')}</h3>
+            <h3 class="pl-domeinkop">${g.domein ? pictogramHTML(g.domein, 'picto-klein') : ''}<span>${esc(g.domein?.naam || 'Zonder domein')}</span></h3>
             <ul class="pl-regels" role="list">${g.regels.map(regelHTML).join('')}
             </ul>
           </section>`).join('')}
           <span class="pl-vandaag" aria-hidden="true" hidden></span>
         </div></div>
-        <p class="pl-detail" id="pl-detail" role="status">Kies een balk voor de details.</p>
-        <p class="lijst-voetnoot">Balk = meer dagen, blokje = één dag, oranje lijn = vandaag. Een lichte balk met rand loopt door in een ander seizoen.</p>`
+        <ul class="pl-legenda" role="list" aria-label="Legenda">
+          <li><span class="pl-voorbeeld pl-vb-balk" aria-hidden="true"></span>Meer dagen</li>
+          <li><span class="pl-voorbeeld pl-vb-dag" aria-hidden="true"></span>Eén dag</li>
+          <li><span class="pl-voorbeeld pl-vb-door" aria-hidden="true"></span>Loopt door in een ander seizoen</li>
+          <li><span class="pl-voorbeeld pl-vb-vandaag" aria-hidden="true"></span>Vandaag</li>
+        </ul>`
     } else {
       const perMaand = new Map(maanden.map(m => [m.sleutel, []]))
       const gezien = new Set()
@@ -1520,13 +1529,10 @@ async function renderSeizoensplanner(gebruiker) {
     }
     const b = e.target.closest('[data-u]')
     if (b) {
-      el.querySelectorAll('[data-u].gekozen').forEach(x => { x.classList.remove('gekozen'); x.setAttribute('aria-pressed', 'false') })
-      b.classList.add('gekozen')
-      b.setAttribute('aria-pressed', 'true')
-      document.getElementById('pl-detail').textContent = detailTekst(uitvoeringOp.get(b.dataset.u))
+      toonDetails(uitvoeringOp.get(b.dataset.u))
       return
     }
-    if (e.target.closest('#pl-herlaad')) { el.innerHTML = '<p class="lijst-laden">De seizoensplanner wordt geladen...</p>'; laad() }
+    if (e.target.closest('#pl-herlaad')) { el.innerHTML = '<p class="lijst-laden">Het seizoensplan wordt geladen...</p>'; laad() }
   })
   el.addEventListener('change', e => {
     if (e.target.name === 'pl-weergave') {
@@ -1556,7 +1562,7 @@ async function renderSeizoensplanner(gebruiker) {
       teken()
     } catch (e) {
       console.error('Seizoensplanner laden mislukt:', e?.code)
-      if (el.isConnected) el.innerHTML = laadfoutHTML('De seizoensplanner kon niet worden geladen.', 'pl-herlaad', e, 'seizoensplanner')
+      if (el.isConnected) el.innerHTML = laadfoutHTML('Het seizoensplan kon niet worden geladen.', 'pl-herlaad', e, 'seizoensplanner')
     }
   }
   await laad()
@@ -1572,20 +1578,14 @@ async function renderOrganogram(gebruiker) {
   let metCommissies = false   // schakelaar Tonen tot: Domeinen of Commissies, nooit samen (Paul, 9-12-2026)
   let laatste = null          // gegevens van de laatste keer tekenen, om bij de schakelaar opnieuw te tekenen
 
-  function commissieHTML(c, rollen) {
-    const sub = rollen.length ? rollenTekst(rollen.length) : 'Nog geen rollen'
-    if (!rollen.length) {
-      return `<li class="org-commissie"><div class="org-commissie-kop"><span>${esc(c.naam)}<span class="org-sub">${sub}</span></span></div></li>`
-    }
-    return `<li class="org-commissie"><details><summary class="org-commissie-kop"><span>${esc(c.naam)}<span class="org-sub">${sub}</span></span>${menuIcoon('chevron')}</summary>
-              <ul class="org-rollen" role="list" aria-label="Rollen van ${esc(c.naam)}">${rollen.map(r => `<li class="org-rol">${esc(r)}</li>`).join('')}</ul></details></li>`
+  // Alleen de naam van de commissie; de rollen staan niet in het organogram (Paul, 11-12-2026)
+  function commissieHTML(c) {
+    return `<li class="org-commissie"><div class="org-commissie-kop"><span>${esc(c.naam)}</span></div></li>`
   }
 
-  function teken(functies, domeinen, commissies, koppelingen, onderdelen = {}) {
-    laatste = [functies, domeinen, commissies, koppelingen, onderdelen]
+  function teken(functies, domeinen, commissies, onderdelen = {}) {
+    laatste = [functies, domeinen, commissies, onderdelen]
     const rolNaam = new Map(functies.map(f => [f.id, f.naam]))
-    const perCommissie = koppelingenPerCommissie(koppelingen)
-    const rollenVan = c => (perCommissie.get(c.id) || []).map(k => rolNaam.get(k.commissierolId)).filter(Boolean)
     // Overkoepelende domeinen (Projecten, Samenwerkingen) lopen dwars door de club: niet in een kolom, maar in een eigen
     // strook onder de boom, zoals op het Vermogensoverzicht (Paul, 9-12-2026)
     const overkoepelend = domeinen.filter(d => d.type === 'overkoepelend')
@@ -1612,11 +1612,12 @@ async function renderOrganogram(gebruiker) {
                 <h3 class="org-over-kop"><span class="org-over-naam">${pictogramHTML(d, 'picto-klein')}<span>${esc(d.naam)}</span></span></h3>${rijen}
               </div>`
     }
+    // Overkoepelend als eigen lichtgroen sectieblok, zoals op het Vermogensoverzicht (Paul, 11-12-2026)
     const overStrookHTML = () => `
-          <section class="org-kolom org-over" aria-labelledby="org-over-kop">
-            <h2 class="org-kolom-kop" id="org-over-kop">Overkoepelend</h2>
-            <div class="org-kolom-lijf org-over-groepen">${overkoepelend.map(overGroepHTML).join('')}</div>
-          </section>`
+        <div class="sectie" role="region" aria-labelledby="org-over-kop">
+          <div class="sectie-kop"><h2 id="org-over-kop">Overkoepelend</h2></div>
+          <div class="sectie-lijf"><div class="org-over-groepen">${overkoepelend.map(overGroepHTML).join('')}</div></div>
+        </div>`
     if (!kolommen.length) {
       orgEl.innerHTML = `
           <div class="leeg-blok">
@@ -1630,10 +1631,11 @@ async function renderOrganogram(gebruiker) {
         ? `<ul class="org-domeinen" role="list" aria-label="Domeinen van ${esc(k.naam)}">${k.domeinen.map(d => `<li class="org-domein">${pictogramHTML(d, 'picto-klein')}<span>${esc(d.naam)}</span></li>`).join('')}</ul>`
         : ''
       const com = k.commissies.length
-        ? `<ul class="org-commissies" role="list" aria-label="Commissies van ${esc(k.naam)}">${k.commissies.map(c => commissieHTML(c, rollenVan(c))).join('')}</ul>`
+        ? `<ul class="org-commissies" role="list" aria-label="Commissies van ${esc(k.naam)}">${k.commissies.map(c => commissieHTML(c)).join('')}</ul>`
         : ''
       const inhoud = metCommissies ? com : dom
-      const leeg = `<p class="plaat-leeg">Geen ${metCommissies ? 'commissies' : 'domeinen'}</p>`
+      // Lege kolom: een streepje (Paul, 11-12-2026)
+      const leeg = `<p class="org-leeg"><span aria-hidden="true">–</span><span class="sr-only">Geen ${metCommissies ? 'commissies' : 'domeinen'}</span></p>`
       // "Bestuurslid" weglaten, zodat de koppen op één regel passen en even hoog blijven (Paul, 9-12-2026)
       const kopNaam = k.naam.replace(/^Bestuurslid\s+/i, '')
       return `
@@ -1651,28 +1653,30 @@ async function renderOrganogram(gebruiker) {
       if (!lijst) return '<span aria-hidden="true">–</span><span class="sr-only">niet geladen</span>'
       return (soort === 'projecten' ? lijst.filter(x => OP_PLAAT.has(x.status)) : lijst).length
     }
-    const aantalRollen = commissies.reduce((n, c) => n + (perCommissie.get(c.id) || []).length, 0)
-    const cijfer = (n, label, nav) => cijferHTML(`<span class="n">${n}</span>`, label, nav)
+    const cijfer = (n, label) => cijferHTML(`<span class="n">${n}</span>`, label)
     orgEl.innerHTML = `
-        <div class="cijfers cijfers-5" aria-label="Kerncijfers">
-          ${cijfer(kolommen.filter(k => k.id).length, 'Bestuursfuncties', 'instellingen')}
-          ${cijfer(commissies.length, 'Commissies', 'commissies')}
-          ${cijfer(aantalRollen, 'Rollen in commissies', 'commissies')}
-          ${cijfer(telOnderdelen('projecten'), 'Projecten', 'projecten')}
-          ${cijfer(telOnderdelen('samenwerkingen'), 'Samenwerkingen', 'samenwerkingen')}
+        <div class="cijfers" aria-label="Kerncijfers">
+          ${cijfer(kolommen.filter(k => k.id).length, 'Bestuursfuncties')}
+          ${cijfer(commissies.length, 'Commissies')}
+          ${cijfer(telOnderdelen('projecten'), 'Projecten')}
+          ${cijfer(telOnderdelen('samenwerkingen'), 'Samenwerkingen')}
         </div>
-        <fieldset class="org-tonen">
-          <legend class="sr-only">Tonen</legend>
-          ${knop(false, 'Domeinen')}${knop(true, 'Commissies')}
-        </fieldset>
-        <div class="org-boom">
-          <div class="org-top">Leden</div>
-          <div class="org-lijn" aria-hidden="true"></div>
-          <div class="org-bestuur">Bestuur</div>
-          <div class="org-lijn" aria-hidden="true"></div>
-          <div class="org-kolommen">${kolommen.map(kolomHTML).join('')}</div>${!metCommissies && overkoepelend.length ? overStrookHTML() : ''}
-        </div>
-        <p class="lijst-voetnoot" id="org-voetnoot"${metCommissies ? '' : ' hidden'}>Klik op een commissie om haar rollen te zien.</p>`
+        <div class="sectie" role="region" aria-labelledby="org-kop">
+          <div class="sectie-kop"><h2 id="org-kop">Organogram</h2></div>
+          <div class="sectie-lijf">
+            <fieldset class="org-tonen">
+              <legend class="sr-only">Tonen</legend>
+              ${knop(false, 'Domeinen')}${knop(true, 'Commissies')}
+            </fieldset>
+            <div class="org-boom">
+              <div class="org-top">Leden</div>
+              <div class="org-lijn" aria-hidden="true"></div>
+              <div class="org-bestuur">Bestuur</div>
+              <div class="org-lijn" aria-hidden="true"></div>
+              <div class="org-kolommen">${kolommen.map(kolomHTML).join('')}</div>
+            </div>
+          </div>
+        </div>${!metCommissies && overkoepelend.length ? overStrookHTML() : ''}`
     // Via CSSOM, niet als style-attribuut: de CSP staat geen inline stijlen toe
     orgEl.querySelector('.org-kolommen')?.style.setProperty('--kolommen', kolommen.length)
   }
@@ -1681,8 +1685,8 @@ async function renderOrganogram(gebruiker) {
     // Projecten en samenwerkingen zijn bijzaak: mislukt dat laden, dan toont de strook een melding (null)
     const onderdelenBelofte = Promise.allSettled(PLAAT_SOORTEN.map(soort => laadOnderdelen(db, clubId, soort)))
     try {
-      const [functies, domeinen, commissies, koppelingen] = await Promise.all([
-        laadBestuursfuncties(), laadStructuurelementen(), laadOnderdelen(db, clubId, 'commissies'), laadRolkoppelingen(db, clubId),
+      const [functies, domeinen, commissies] = await Promise.all([
+        laadBestuursfuncties(), laadStructuurelementen(), laadOnderdelen(db, clubId, 'commissies'),
       ])
       const onderdelen = {}
       ;(await onderdelenBelofte).forEach((u, k) => {
@@ -1690,7 +1694,7 @@ async function renderOrganogram(gebruiker) {
         onderdelen[PLAAT_SOORTEN[k]] = u.status === 'fulfilled' ? u.value : null
       })
       if (!orgEl.isConnected) return false
-      teken(functies, domeinen, commissies, koppelingen, onderdelen)
+      teken(functies, domeinen, commissies, onderdelen)
       return true
     } catch (e) {
       console.error('Organogram laden mislukt:', e?.code)
@@ -1772,7 +1776,7 @@ const zichtbaar = x => x.zichtbaar ? x.zichtbaar() : true
 // Instellingen (CK-193) staat onderaan het menu, bij Mijn account; 'rollen' is de oude naam en leidt daarheen
 const BEHEER_PAGINAS = new Set(['beheer', 'rollen', 'instellingen', ...ZIJMENU.find(g => g.id === 'beheer').items.map(i => i.id)])
 const magNaar = id => !BEHEER_PAGINAS.has(id) || isBeheerder()
-const PAGINA_NAAM = { domeinenoverzicht: 'Domeinen', vermogens: 'Vermogens', organogram: 'Organogram', seizoensplanner: 'Seizoensplanner', beheer: 'Domeinen', account: 'Mijn account', instellingen: 'Instellingen', rollen: 'Instellingen' }
+const PAGINA_NAAM = { domeinenoverzicht: 'Domeinen', vermogens: 'Vermogens', organogram: 'Organogram', seizoensplanner: 'Seizoensplan', beheer: 'Domeinen', account: 'Mijn account', instellingen: 'Instellingen', rollen: 'Instellingen' }
 
 const navNaam = id => ZIJMENU.flatMap(g => g.items).find(i => i.id === id)?.naam || PAGINA_NAAM[id] || id
 
@@ -5050,150 +5054,137 @@ function renderClubBeheer(gebruiker, { succes = '' } = {}) {
   }
 }
 
-// Mijn account — bereikbaar via de accountregel in het zijmenu
-function renderMijnAccount(gebruiker) {
+// Mijn account — bereikbaar via de accountregel in het zijmenu.
+// Zoals Club (Paul, 11-12-2026): een tabel met Naam, E-mailadres en Wachtwoord; wijzigen gaat in een venster.
+function renderMijnAccount(gebruiker, { succes = '', focus = '' } = {}) {
+  const leeg = tekst => `<span class="leeg-streep">${tekst}</span>`
+  const naamNu = huidigGebruiker?.displayName || ''
+  const regel = (id, label, waarde, knopNaam) => `
+              <div class="structuur-rij beheer-rij account-rij" role="row">
+                <span class="cel-naam" role="cell">${label}</span>
+                <span role="cell">${waarde}</span>
+                <div class="kaart-acties cel-acties" role="cell">
+                  ${actieKnopHTML('bewerk', id, 'bewerk', knopNaam, ` id="acc-${id}"`)}
+                </div>
+              </div>`
   document.querySelector('#app').innerHTML = appShellHTML({ actief: 'account', kruimels: [['Home', 'home'], [navNaam('account')]], inhoud: `
-        <div class="sectie" role="region" aria-labelledby="sectie-kop-8">
+        <div class="sectie" data-meldblok role="region" aria-labelledby="sectie-kop-8">
           <div class="sectie-kop">
             <h1 id="sectie-kop-8">Mijn account</h1>
           </div>
           <div class="sectie-lijf">
-            <div class="profiel-form-wrap">
-
-              <div class="meld-blok" data-meldblok>
-                <div class="form-groep">
-                  <label class="form-label" for="geb-naam">Naam</label>
-                  <input class="form-input" id="geb-naam" type="text" placeholder="Bijv. Sanne de Vries" autocomplete="name" value="${esc(huidigGebruiker?.displayName || '')}">
-                  <span class="form-fout" id="geb-naam-fout"></span>
-                </div>
-                <div class="form-rij">
-                  <button class="btn opslaan" id="geb-naam-opslaan">Naam opslaan</button>
-                </div>
-                ${meldingenHTML('geb-naam-ok', 'geb-naam-statusfout')}
-              </div>
-
-              <hr class="sectie-hr">
-
-              <div class="meld-blok" data-meldblok>
-                <p class="geb-info">Huidig e-mailadres: ${esc(huidigGebruiker?.email || '')}</p>
-                <div class="form-groep">
-                  <label class="form-label" for="geb-email">Nieuw e-mailadres</label>
-                  <input class="form-input" id="geb-email" type="email" placeholder="Bijv. naam@voorbeeld.nl" autocomplete="off" aria-describedby="geb-email-fout">
-                  <span class="form-fout" id="geb-email-fout"></span>
-                </div>
-                <div class="form-groep">
-                  <label class="form-label" for="geb-email-ww">Wachtwoord ter bevestiging</label>
-                  <input class="form-input" id="geb-email-ww" type="password" autocomplete="current-password" aria-describedby="geb-email-ww-fout">
-                  <span class="form-fout" id="geb-email-ww-fout"></span>
-                </div>
-                <div class="form-rij">
-                  <button class="btn opslaan" id="geb-email-opslaan">E-mailadres wijzigen</button>
-                </div>
-                ${meldingenHTML('geb-email-ok', 'geb-email-statusfout')}
-              </div>
-
-              <hr class="sectie-hr">
-
-              <div class="meld-blok" data-meldblok>
-                <div class="form-groep">
-                  <label class="form-label" for="geb-huidig-ww">Huidig wachtwoord</label>
-                  <input class="form-input" id="geb-huidig-ww" type="password" autocomplete="current-password" aria-describedby="geb-huidig-ww-fout">
-                  <span class="form-fout" id="geb-huidig-ww-fout"></span>
-                </div>
-                <div class="form-groep">
-                  <label class="form-label" for="geb-nieuw-ww">Nieuw wachtwoord (minimaal 8 tekens)</label>
-                  <input class="form-input" id="geb-nieuw-ww" type="password" autocomplete="new-password" aria-describedby="geb-nieuw-ww-fout">
-                  <span class="form-fout" id="geb-nieuw-ww-fout"></span>
-                </div>
-                <div class="form-rij">
-                  <button class="btn opslaan" id="geb-ww-opslaan">Wachtwoord wijzigen</button>
-                </div>
-                ${meldingenHTML('geb-ww-ok', 'geb-ww-statusfout')}
-              </div>
-
+            ${meldingenHTML('acc-ok', 'acc-fout')}
+            <div id="account-lijst" role="table" aria-label="Mijn account">
+              <div class="beheer-rij beheer-kop account-rij" role="row">
+                <span role="columnheader">Gegeven</span>
+                <span role="columnheader">Huidig</span>
+                <span role="columnheader"><span class="sr-only">Acties</span></span>
+              </div>${regel('naam', 'Naam', naamNu ? esc(naamNu) : leeg('Nog niet ingevuld'), 'Naam')}${regel('email', 'E-mailadres', esc(huidigGebruiker?.email || ''), 'E-mailadres')}${regel('wachtwoord', 'Wachtwoord', '<span aria-label="verborgen">••••••••</span>', 'Wachtwoord')}
             </div>
           </div>
         </div>
-
 ` })
 
   bindAppShell(gebruiker)
   bindMeldblokken()
+  const lijstEl = document.getElementById('account-lijst')
+  const venster = maakVenster(lijstEl.parentElement)
+  const el = id => document.getElementById(id)
+  const veld = (id, label, type, extra = '') => `
+              <div class="form-groep">
+                <label class="form-label" for="${id}">${label}</label>
+                <input class="form-input" id="${id}" type="${type}" aria-describedby="${id}-fout"${extra}>
+                <span class="form-fout" id="${id}-fout"></span>
+              </div>`
+  const klaar = (tekst, focus) => {
+    venster.sluit()
+    renderMijnAccount(gebruiker, { succes: tekst, focus })
+  }
 
-  const naamKnop = document.getElementById('geb-naam-opslaan')
-  naamKnop.addEventListener('click', async () => {
-    if (naamKnop.getAttribute('aria-disabled') === 'true') return
-    const naam = document.getElementById('geb-naam').value.trim()
-    if (!valideerVelden([['geb-naam', 'geb-naam-fout', minFout(naam, 2)]])) return
-    const uitkomst = await metOpslaan(naamKnop, () => updateProfile(huidigGebruiker, { displayName: naam }), {
-      soort: 'formulier', fout: document.getElementById('geb-naam-statusfout'),
-    })
-    if (uitkomst !== 'ok' || !naamKnop.isConnected) return
-    toonOk(document.getElementById('geb-naam-ok'), 'Naam opgeslagen.')
-    const sessie = document.querySelector('.zijmenu-account .naam-sessie')
-    if (sessie) sessie.textContent = sessieLabel()
-  })
+  el('acc-naam').addEventListener('click', () => venster.open({
+    titel: 'Naam wijzigen', terug: () => el('acc-naam'),
+    inhoud: veld('geb-naam', 'Naam', 'text', ` placeholder="Bijv. Sanne de Vries" autocomplete="name" value="${esc(naamNu)}"`) + meldingenHTML(null, 'geb-statusfout'),
+    opslaan: async knop => {
+      const naam = el('geb-naam').value.trim()
+      if (!valideerVelden([['geb-naam', 'geb-naam-fout', minFout(naam, 2)]])) return
+      const uitkomst = await metOpslaan(knop, () => updateProfile(huidigGebruiker, { displayName: naam }), {
+        soort: 'formulier', fout: el('geb-statusfout'),
+      })
+      if (uitkomst !== 'ok' || !lijstEl.isConnected) return
+      klaar('Naam opgeslagen.', 'acc-naam')
+    },
+  }))
 
-  const emailKnop = document.getElementById('geb-email-opslaan')
-  emailKnop.addEventListener('click', async () => {
-    if (emailKnop.getAttribute('aria-disabled') === 'true') return
-    const email = document.getElementById('geb-email').value.trim()
-    const ww = document.getElementById('geb-email-ww').value
-    if (!valideerVelden([
-      ['geb-email', 'geb-email-fout', email ? '' : 'Vul het nieuwe e-mailadres in.'],
-      ['geb-email-ww', 'geb-email-ww-fout', ww ? '' : 'Vul je wachtwoord in.'],
-    ])) return
-    const emailVeld = ['geb-email-fout', 'geb-email']
-    const wwVeld = ['geb-email-ww-fout', 'geb-email-ww']
-    const uitkomst = await metOpslaan(emailKnop, async () => {
-      const credential = EmailAuthProvider.credential(huidigGebruiker.email, ww)
-      await reauthenticateWithCredential(huidigGebruiker, credential)
-      await verifyBeforeUpdateEmail(huidigGebruiker, email)
-    }, {
-      soort: 'account-email',
-      fout: document.getElementById('geb-email-statusfout'),
-      veldFouten: {
-        'auth/email-already-in-use': emailVeld,
-        'auth/invalid-email': emailVeld,
-        'auth/operation-not-allowed': emailVeld,
-        'auth/wrong-password': wwVeld,
-        'auth/invalid-credential': wwVeld,
-      },
-    })
-    if (uitkomst !== 'ok' || !emailKnop.isConnected) return
-    toonOk(document.getElementById('geb-email-ok'), `We hebben een bevestigingsmail gestuurd naar ${email}. Klik op de link in die mail om de wijziging af te ronden.`)
-    document.getElementById('geb-email').value = ''
-    document.getElementById('geb-email-ww').value = ''
-  })
+  el('acc-email').addEventListener('click', () => venster.open({
+    titel: 'E-mailadres wijzigen', terug: () => el('acc-email'),
+    inhoud: `<p class="geb-info">Huidig e-mailadres: ${esc(huidigGebruiker?.email || '')}</p>`
+      + veld('geb-email', 'Nieuw e-mailadres', 'email', ' placeholder="Bijv. naam@voorbeeld.nl" autocomplete="off"')
+      + veld('geb-email-ww', 'Wachtwoord ter bevestiging', 'password', ' autocomplete="current-password"')
+      + meldingenHTML(null, 'geb-statusfout'),
+    opslaan: async knop => {
+      const email = el('geb-email').value.trim()
+      const ww = el('geb-email-ww').value
+      if (!valideerVelden([
+        ['geb-email', 'geb-email-fout', email ? '' : 'Vul het nieuwe e-mailadres in.'],
+        ['geb-email-ww', 'geb-email-ww-fout', ww ? '' : 'Vul je wachtwoord in.'],
+      ])) return
+      const emailVeld = ['geb-email-fout', 'geb-email']
+      const wwVeld = ['geb-email-ww-fout', 'geb-email-ww']
+      const uitkomst = await metOpslaan(knop, async () => {
+        const credential = EmailAuthProvider.credential(huidigGebruiker.email, ww)
+        await reauthenticateWithCredential(huidigGebruiker, credential)
+        await verifyBeforeUpdateEmail(huidigGebruiker, email)
+      }, {
+        soort: 'account-email',
+        fout: el('geb-statusfout'),
+        veldFouten: {
+          'auth/email-already-in-use': emailVeld,
+          'auth/invalid-email': emailVeld,
+          'auth/operation-not-allowed': emailVeld,
+          'auth/wrong-password': wwVeld,
+          'auth/invalid-credential': wwVeld,
+        },
+      })
+      if (uitkomst !== 'ok' || !lijstEl.isConnected) return
+      klaar(`We hebben een bevestigingsmail gestuurd naar ${email}. Klik op de link in die mail om de wijziging af te ronden.`, 'acc-email')
+    },
+  }))
 
-  const wwKnop = document.getElementById('geb-ww-opslaan')
-  wwKnop.addEventListener('click', async () => {
-    if (wwKnop.getAttribute('aria-disabled') === 'true') return
-    const huidigWw = document.getElementById('geb-huidig-ww').value
-    const nieuwWw = document.getElementById('geb-nieuw-ww').value
-    if (!valideerVelden([
-      ['geb-huidig-ww', 'geb-huidig-ww-fout', huidigWw ? '' : 'Vul je huidige wachtwoord in.'],
-      ['geb-nieuw-ww', 'geb-nieuw-ww-fout', minFout(nieuwWw, 8)],
-    ])) return
-    const huidigVeld = ['geb-huidig-ww-fout', 'geb-huidig-ww']
-    const uitkomst = await metOpslaan(wwKnop, async () => {
-      const credential = EmailAuthProvider.credential(huidigGebruiker.email, huidigWw)
-      await reauthenticateWithCredential(huidigGebruiker, credential)
-      await updatePassword(huidigGebruiker, nieuwWw)
-    }, {
-      soort: 'account-wachtwoord',
-      fout: document.getElementById('geb-ww-statusfout'),
-      veldFouten: {
-        'auth/wrong-password': huidigVeld,
-        'auth/invalid-credential': huidigVeld,
-        'auth/weak-password': ['geb-nieuw-ww-fout', 'geb-nieuw-ww'],
-      },
-    })
-    if (uitkomst !== 'ok' || !wwKnop.isConnected) return
-    toonOk(document.getElementById('geb-ww-ok'), 'Je wachtwoord is gewijzigd.')
-    document.getElementById('geb-huidig-ww').value = ''
-    document.getElementById('geb-nieuw-ww').value = ''
-  })
+  el('acc-wachtwoord').addEventListener('click', () => venster.open({
+    titel: 'Wachtwoord wijzigen', terug: () => el('acc-wachtwoord'),
+    inhoud: veld('geb-huidig-ww', 'Huidig wachtwoord', 'password', ' autocomplete="current-password"')
+      + veld('geb-nieuw-ww', 'Nieuw wachtwoord (minimaal 8 tekens)', 'password', ' autocomplete="new-password"')
+      + meldingenHTML(null, 'geb-statusfout'),
+    opslaan: async knop => {
+      const huidigWw = el('geb-huidig-ww').value
+      const nieuwWw = el('geb-nieuw-ww').value
+      if (!valideerVelden([
+        ['geb-huidig-ww', 'geb-huidig-ww-fout', huidigWw ? '' : 'Vul je huidige wachtwoord in.'],
+        ['geb-nieuw-ww', 'geb-nieuw-ww-fout', minFout(nieuwWw, 8)],
+      ])) return
+      const huidigVeld = ['geb-huidig-ww-fout', 'geb-huidig-ww']
+      const uitkomst = await metOpslaan(knop, async () => {
+        const credential = EmailAuthProvider.credential(huidigGebruiker.email, huidigWw)
+        await reauthenticateWithCredential(huidigGebruiker, credential)
+        await updatePassword(huidigGebruiker, nieuwWw)
+      }, {
+        soort: 'account-wachtwoord',
+        fout: el('geb-statusfout'),
+        veldFouten: {
+          'auth/wrong-password': huidigVeld,
+          'auth/invalid-credential': huidigVeld,
+          'auth/weak-password': ['geb-nieuw-ww-fout', 'geb-nieuw-ww'],
+        },
+      })
+      if (uitkomst !== 'ok' || !lijstEl.isConnected) return
+      klaar('Je wachtwoord is gewijzigd.', 'acc-wachtwoord')
+    },
+  }))
+
+  if (succes) {
+    if (focus) stilFocus(el(focus))
+    setTimeout(() => { const ok = el('acc-ok'); if (ok?.isConnected) toonOk(ok, succes) }, 100)
+  }
 }
 
 if (configFout) {

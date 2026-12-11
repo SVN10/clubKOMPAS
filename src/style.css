@@ -113,8 +113,8 @@ body {
 .cijfers {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 24px;
+  gap: 8px;              /* ritme van de app: 8px tussen tegels, 20px tussen grote delen (Paul, 11-12-2026) */
+  margin-bottom: 20px;
 }
 .cijfers.cijfers-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .cijfer {
@@ -177,7 +177,8 @@ body {
   padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  --sectie-gap: 20px;
+  gap: var(--sectie-gap);   /* ritme: 20px tussen de delen in een blok (Paul, 11-12-2026) */
 }
 
 /* ── Hero ── */
@@ -214,7 +215,7 @@ body {
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 .card {
   background: var(--card);
@@ -405,25 +406,12 @@ footer {
 .pijler-bewerk-form { gap: 10px; }
 
 
-/* ── Instellingen / profielform ── */
-.profiel-form-wrap {
-  max-width: 480px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
 /* ── Clublogo uploaden ── */
 .logo-upload-wrap { display: flex; flex-direction: column; gap: 8px; }
 .logo-preview { height: 80px; width: auto; object-fit: contain; border: 1px solid var(--border); padding: 8px; background: var(--card); }
 .logo-leeg { font-size: var(--fs-toelichting); color: var(--muted); font-style: italic; }
 
 /* ── Gebruikersbeheer helpers ── */
-.sectie-hr {
-  border: none;
-  border-top: 1px solid var(--border);
-  margin: 4px 0;
-}
 .geb-info {
   font-size: var(--fs-label);
   color: var(--muted);
@@ -597,7 +585,7 @@ input:is([type="checkbox"], [type="radio"]):disabled { opacity: 0.5; cursor: def
 /* Hashtag op de domeinkaart (CK-032): rechts naast het soortlabel, vet in petrol */
 
 /* Dashboard: paginatitel met kerncijfers (CK-034) */
-.pagina-kop { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 16px; }
+.pagina-kop { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 20px; }
 .pagina-titel { font-size: var(--fs-titel); line-height: 1.1; font-weight: 400; color: var(--petrol); }
 @media (max-width: 700px) {
   .pagina-titel { font-size: var(--fs-hoofdstuk); }
@@ -793,7 +781,7 @@ body:has(> #app > .app-shell) { height: 100dvh; min-height: 0; overflow: hidden;
 }
 
 /* Home: welkomspagina */
-.welkom-tekst { font-size: var(--fs-paragraaf); line-height: 26px; color: var(--text); max-width: 65ch; }
+.welkom-tekst { font-size: var(--fs-paragraaf); line-height: 26px; color: var(--text); }   /* volle breedte (Paul, 11-12-2026) */
 
 /* Mobiel: uitschuifpaneel */
 @media (max-width: 700px) {
@@ -904,7 +892,7 @@ body.met-omgeving-balk .inlog-wrap {
 /* Geen gap: lege live regions mogen geen ruimte innemen; tussenruimte alleen tussen twee gevulde meldingen */
 .melding:not(:empty) + .melding:not(:empty) { margin-top: 8px; }
 /* Leeg: heft de flex-gap van de ouder op (zelfde truc als .tussen-hint:empty) */
-.meldingen:not(:has(.melding:not(:empty))) { margin-top: calc(-1 * var(--meld-gap, 16px)); }
+.meldingen:not(:has(.melding:not(:empty))) { margin-top: calc(-1 * var(--meld-gap, var(--sectie-gap, 16px))); }
 .pijler-form        { --meld-gap: 12px; }
 .pijler-bewerk-form { --meld-gap: 10px; }
 .logo-upload-wrap   { --meld-gap: 8px; }
@@ -942,7 +930,7 @@ body.met-omgeving-balk .inlog-wrap {
 
 .logo-upload-wrap .form-rij { margin-top: 12px; }
 
-.meld-blok { display: flex; flex-direction: column; gap: 16px; }
+.meld-blok { --meld-gap: 16px; display: flex; flex-direction: column; gap: 16px; }
 
 /* ── Beheer en vermogens (CK-020) ── */
 
@@ -974,7 +962,7 @@ a.btn { text-decoration: none; }
 /* Toevoegregel onder een beheertabel (26-11-2026): een plusknop rechts, op de plek van de prullenbak.
    Sluit aan op de tabel erboven; zonder tabel (lege lijst) krijgt de regel een eigen bovenrand. */
 .toevoeg-regel { display: flex; justify-content: flex-end; align-items: center; box-sizing: border-box; min-height: 46px; padding: 6px 12px; background: var(--card); border-top: 1px solid var(--border); }   /* CK-188: geen buitenrand */
-.sectie-lijf > :is([role="table"], :has(> [role="table"])) + .toevoeg-regel { margin-top: -16px; }   /* tegen de tabel aan: de sectie zet 16px tussen blokken */
+.sectie-lijf > :is([role="table"], :has(> [role="table"])) + .toevoeg-regel { margin-top: calc(-1 * var(--sectie-gap)); }   /* tegen de tabel aan: de sectie zet 16px tussen blokken */
 .beheer-balk[hidden] ~ .toevoeg-regel { display: none; }   /* laden of laadfout: geen toevoegen */
 .beheer-balk:not(:has(*)) { display: none; }               /* Rollen: de balk is leeg sinds de plusregel */
 .btn-plus:disabled { opacity: .35; cursor: not-allowed; }
@@ -1086,7 +1074,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
   background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--petrol);  padding: 16px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start;
 }
 .leeg-blok h3 { font-size: var(--fs-paragraaf); line-height: 22px; font-weight: 400; color: var(--petrol); }
-.leeg-blok p { font-size: var(--fs-lopend); line-height: 21px; max-width: 60ch; }
+.leeg-blok p { font-size: var(--fs-lopend); line-height: 21px; }   /* volle breedte, geen grens van 60 tekens (Paul, 11-12-2026) */
 @container (max-width: 400px) {
   .beheer-rij.beheer-kop.vermogen-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } /* alleen voor de schermlezer (CK-050) */
   .vermogen-rij { grid-template-columns: 24px minmax(0, 1fr); row-gap: 4px; }
@@ -1226,6 +1214,20 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
   #club-lijst .club-rij > :last-child { grid-column: -2 / -1; }
 }
 
+/* Mijn account: tabel zoals Club, drie regels met een potlood (Paul, 11-12-2026) */
+#account-lijst { container-type: inline-size; }
+#account-lijst[role="table"] { display: grid; column-gap: 30px; row-gap: 0; grid-template-columns: minmax(8em, max-content) minmax(0, 1fr) 152px; }
+#account-lijst[role="table"] > * { grid-column: 1 / -1; }
+#account-lijst .beheer-rij { column-gap: 30px; grid-template-columns: subgrid; }
+#account-lijst .account-rij > :last-child { grid-column: -2 / -1; }
+.beheer-kop.account-rij > span:first-child { text-align: left; }
+@container (max-width: 560px) {
+  #account-lijst[role="table"] { grid-template-columns: minmax(0, 1fr) auto; }
+  #account-lijst .account-rij > :nth-child(2) { grid-column: 1; grid-row: 2; overflow-wrap: anywhere; }
+  #account-lijst .account-rij > :last-child { grid-column: 2; grid-row: 1 / span 2; }
+  .beheer-rij.beheer-kop.account-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
+}
+
 /* Domeinen: aantal vermogens onder de naam (besluit 16) */
 .cel-sub { width: fit-content; font-weight: 400; }
 
@@ -1274,7 +1276,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 }
 .plaat-kop-naam { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
 .plaat-kop span { min-width: 0; }
-.plaat-verantw { font-size: var(--fs-toelichting); font-style: italic; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.plaat-voet { margin: auto 0 0; padding: 12px 12px 10px; font-size: var(--fs-toelichting); line-height: 19px; font-style: italic; color: var(--muted); }   /* onderaan het vak, in een rij op dezelfde hoogte (Paul, 11-12-2026) */
 .plaat-sub { padding: 6px 12px 0; font-size: var(--fs-toelichting); font-style: italic; color: var(--muted); }
 .plaat-vermogens, .plaat-onderdelen { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .plaat-vermogen, .plaat-onderdeel {
@@ -1292,10 +1294,6 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 @container (max-width: 520px) {
   .plaat-rij { grid-template-columns: 1fr; }
 }
-.cijfer-link { text-decoration: none; color: inherit; }
-.cijfer-link:hover { border-color: var(--petrol); }
-.cijfer-link:hover .l { text-decoration: underline; }
-.cijfer-link:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 
 /* ── Eigen keuzelijst en datumkiezer (in plaats van die van de browser) ── */
 .eigen-verborgen { display: none !important; }
@@ -1559,7 +1557,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 @media (max-width: 700px) { .vink-veld .soort-optie { min-height: 44px; } }
 
 /* Tabbladen (CK-186, nu op Verenigingsmodel, CK-195). Gekozen tabblad petrol met lijn eronder; nooit oranje (huisstijl) */
-.tabbladen { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 0 0 16px; border-bottom: 1px solid var(--border); }
+.tabbladen { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 0 0 20px; border-bottom: 1px solid var(--border); }
 .tabblad {
   display: inline-flex; align-items: center; min-height: 44px; margin-bottom: -1px;
   font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; text-decoration: none;
@@ -1571,7 +1569,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 
 /* ── Organogram (CK-187): alleen lezen, naar de mockup "Het organogram HCA" ── */
 .org-filters { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 0 0 20px; border-bottom: 1px solid var(--border); }
-.org-tonen { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0 0 20px; padding: 0; border: 0; min-height: 44px; align-items: center; }   /* keuzerondjes Domeinen / Commissies */   /* rustig, als de tabbladen op Beheer → Club (Paul, 9-12-2026) */
+.org-tonen { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; padding: 0; border: 0; min-height: 44px; align-items: center; }   /* keuzerondjes Domeinen / Commissies */   /* rustig, als de tabbladen op Beheer → Club (Paul, 9-12-2026) */
 .org-knop {
   display: inline-flex; align-items: center; min-height: 44px; margin-bottom: -1px; padding: 0; cursor: pointer;
   background: none; border: 0; border-bottom: 3px solid transparent; font: inherit;
@@ -1599,21 +1597,24 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
   display: grid; grid-template-columns: repeat(var(--kolommen, 6), minmax(0, 1fr)); gap: 8px;   /* alle bestuursfuncties naast elkaar (Paul) */
   border-top: 2px solid var(--petrol); padding-top: 12px; align-items: start;
 }
-.org-kolom { background: var(--surface); padding-top: 8px; }
+/* Kolommen als witte vlakken in het lichtgroene blok, met een kop zoals de domeinblokken op het Vermogensoverzicht:
+   petrol hoofdletters en een dunne lichte lijn (Paul, 11-12-2026; waren petrol balkjes met oranje lijn) */
+.org-kolom { background: var(--card); min-width: 0; }
 .org-kolom-kop {
-  background: var(--petrol-vlak); color: var(--on-petrol); border-bottom: 3px solid var(--orange); margin: 0 8px; padding: 8px 10px;
-  font-size: var(--fs-bloknaam); line-height: 20px; font-weight: 400; display: flex; flex-direction: column; gap: 2px;
+  box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 46px; margin: 0;
+  padding: 6px 12px; border-bottom: 1px solid var(--border);
+  font-size: var(--fs-lopend); line-height: 19px; font-weight: 400; letter-spacing: .06em; text-transform: uppercase; color: var(--petrol);
 }
-.org-kolom.zonder .org-kolom-kop { background: var(--muted); }
-.org-kolom-lijf { padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.org-kolom.zonder .org-kolom-kop { color: var(--muted); }
+.org-kolom-lijf { display: flex; flex-direction: column; }
 .org-vlak { background: var(--card); display: flex; flex-direction: column; }
+.org-leeg { box-sizing: border-box; min-height: 46px; display: flex; align-items: center; padding: 0 12px; color: var(--muted); }
 .org-domeinen, .org-commissies, .org-rollen { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 /* Lijntje boven elke regel, behalve de allereerste in het vlak */
 .org-domein, .org-commissie { border-top: 1px solid var(--border); }
 .org-vlak > :first-child > li:first-child { border-top: 0; }
 /* Strook Overkoepelend onder de kolommen: per overkoepelend domein een wit vlak met de lopende projecten of de
    samenwerkingen en wie verantwoordelijk is (Paul, 9-12-2026) */
-.org-over { margin-top: 12px; }
 .org-over-groepen { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 8px; align-items: start; }
 .org-over-kop {
   box-sizing: border-box; display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 6px 12px; margin: 0;
@@ -1664,19 +1665,20 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .pl-filter .form-input { min-width: 14em; }
 .pl-seizoen { margin-left: auto; }   /* seizoenskeuze rechts (Paul, 11-12-2026) */
 
-.pl-scroll { overflow-x: auto; background: var(--card); border: 1px solid var(--border); }
+.pl-scroll { overflow-x: auto; background: var(--card); }   /* geen rand, zoals de tabellen (Paul, 11-12-2026) */
 .pl-jaar { --naam: 200px; position: relative; min-width: calc(var(--naam) + 640px); }
 .pl-raster, .pl-regel { display: grid; grid-template-columns: var(--naam) minmax(640px, 1fr); }
 .pl-raster { border-bottom: 1px solid var(--border); }
-.pl-naamkop, .pl-maand { font-size: var(--fs-label); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; line-height: 36px; }
+.pl-naamkop, .pl-maand { font-size: var(--fs-label); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; line-height: 46px; }   /* alle regels 46px, zoals in de tabellen (Paul, 11-12-2026) */
 .pl-naamkop { padding: 0 12px; }
-.pl-maanden { position: relative; height: 36px; }
+.pl-maanden { position: relative; height: 46px; }
 .pl-maand { position: absolute; top: 0; left: calc(var(--l) * 100%); width: calc(var(--b) * 100%); text-align: center; border-left: 1px solid var(--border); box-sizing: border-box; letter-spacing: 0; overflow: hidden; }
 .pl-domein { margin: 0; }
-.pl-domeinkop { margin: 0; padding: 6px 12px; background: var(--petrol-vlak); color: var(--on-petrol); font-size: var(--fs-label); font-weight: 400; letter-spacing: .08em; text-transform: uppercase; }
+.pl-domeinkop { margin: 0; padding: 0 12px; min-height: 46px; display: flex; align-items: center; box-sizing: border-box; background: var(--muted); color: var(--on-petrol); gap: 8px; font-size: var(--fs-label); font-weight: 400; letter-spacing: .08em; text-transform: uppercase; }   /* donkergrijze balk (--muted) met wit pictogram en witte tekst (Paul, 11-12-2026) */
 .pl-regels { list-style: none; margin: 0; padding: 0; }
-.pl-regel { min-height: 46px; border-top: 1px solid var(--border); align-items: center; }
+.pl-regel { min-height: 46px; box-sizing: border-box; border-top: 1px solid var(--border); align-items: center; }
 .pl-domeinkop + .pl-regels .pl-regel:first-child { border-top: 0; }
+.pl-domeinkop .picto-klein { filter: brightness(0) invert(1); }   /* pictogram wit op de donkergrijze balk */
 .pl-naam { padding: 0 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--petrol); }
 .pl-baan { position: relative; height: 46px; }
 .pl-balk, .pl-dag {
@@ -1687,17 +1689,28 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .pl-balk::after, .pl-dag::after { content: ""; position: absolute; inset: -8px -4px; }   /* groter aanraakvlak (WCAG 2.5.8) */
 .pl-dag { width: 16px; margin-left: calc(var(--b) * 50% - 8px); }
 .pl-balk.afgekapt { background: var(--surface); border: 2px solid var(--petrol); box-sizing: border-box; }   /* loopt door in een ander seizoen; geen verloop (huisstijl) */
-.pl-balk:hover, .pl-dag:hover, .pl-balk.gekozen, .pl-dag.gekozen { background: var(--petrol-vlak); outline: 2px solid var(--petrol); outline-offset: 1px; }
+.pl-balk:hover, .pl-dag:hover { background: var(--petrol-vlak); outline: 2px solid var(--petrol); outline-offset: 1px; }
 .pl-balk:focus-visible, .pl-dag:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 .pl-vandaag {
   position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid var(--orange); pointer-events: none;
   left: calc(var(--naam) + (100% - var(--naam)) * var(--l));
 }
-.pl-detail { margin: 0; min-height: 24px; color: var(--petrol); }
 .pl-sectie .lijst-voetnoot { margin: 0; }
+/* Legenda met voorbeelden in plaats van uitleg in tekst (Paul, 11-12-2026) */
+.pl-legenda { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 24px; color: var(--muted); }
+.pl-legenda li { display: flex; align-items: center; gap: 8px; }
+.pl-voorbeeld { display: inline-block; flex: none; box-sizing: border-box; }
+.pl-vb-balk { width: 32px; height: 12px; background: var(--petrol); }
+.pl-vb-dag { width: 12px; height: 12px; background: var(--petrol); }
+.pl-vb-door { width: 32px; height: 12px; background: var(--surface); border: 2px solid var(--petrol); }
+.pl-vb-vandaag { width: 2px; height: 20px; background: var(--orange); }
+/* Detailvenster: gegevens onder elkaar, label grijs */
+.info-lijst { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; }
+.info-lijst dt { color: var(--muted); }
+.info-lijst dd { margin: 0; overflow-wrap: anywhere; }
 
-.pl-maandblok { margin: 0; background: var(--card); border: 1px solid var(--border); }
-.pl-maandkop { margin: 0; padding: 6px 12px; background: var(--petrol-vlak); color: var(--on-petrol); font-size: var(--fs-label); font-weight: 400; letter-spacing: .08em; text-transform: uppercase; }
+.pl-maandblok { margin: 0; background: var(--card); }
+.pl-maandkop { margin: 0; padding: 0 12px; min-height: 46px; display: flex; align-items: center; box-sizing: border-box; background: var(--muted); color: var(--on-petrol); gap: 8px; font-size: var(--fs-label); font-weight: 400; letter-spacing: .08em; text-transform: uppercase; }   /* donkergrijze balk (--muted) met wit pictogram en witte tekst (Paul, 11-12-2026) */
 .pl-lijst { list-style: none; margin: 0; padding: 0; }
 .pl-lijstregel { display: grid; grid-template-columns: 14em 1fr minmax(8em, 14em); gap: 4px 16px; align-items: center; min-height: 46px; padding: 6px 12px; border-top: 1px solid var(--border); box-sizing: border-box; }
 .pl-lijstregel:first-child { border-top: 0; }

@@ -200,3 +200,39 @@ export function bevestig(tekst, { titel = 'Weet je het zeker?', ja = 'Verwijdere
     stilFocus(d.querySelector('.venster-knoppen [data-antwoord="nee"]'))
   })
 }
+
+// Klein venster met alleen informatie (Seizoensplanner, Paul 11-12-2026): titel, een lijst met gegevens en Sluiten.
+// Esc, ✕ en Sluiten sluiten het; de focus gaat daarna zonder ring terug naar de balk die het opende (CK-177).
+let info = null
+export function infoVenster(titel, regels) {
+  if (!info) {
+    const d = document.createElement('dialog')
+    d.className = 'beheer-venster bevestig-venster info-venster'
+    d.setAttribute('aria-labelledby', 'info-titel')
+    d.innerHTML = `
+    <div class="venster-kaart">
+      <div class="venster-kop">
+        <h2 class="venster-titel form-label" id="info-titel"></h2>
+        <button class="venster-sluit" type="button" aria-label="Sluiten" data-sluit><span aria-hidden="true">✕</span></button>
+      </div>
+      <div class="venster-lijf"><dl class="info-lijst"></dl></div>
+      <div class="form-rij venster-knoppen"><button class="btn" type="button" data-sluit>Sluiten</button></div>
+    </div>`
+    document.body.append(d)
+    info = { d, terug: null }
+    d.addEventListener('click', e => { if (e.target.closest('[data-sluit]')) d.close() })
+    d.addEventListener('close', () => { const t = info.terug; info.terug = null; if (t?.isConnected) stilFocus(t) })
+  }
+  const { d } = info
+  d.querySelector('#info-titel').textContent = titel
+  const dl = d.querySelector('.info-lijst')
+  dl.replaceChildren()
+  for (const [k, w] of regels) {
+    const dt = document.createElement('dt'); dt.textContent = k
+    const dd = document.createElement('dd'); dd.textContent = w
+    dl.append(dt, dd)
+  }
+  info.terug = document.activeElement
+  if (!d.open) d.showModal()
+  stilFocus(d.querySelector('.venster-knoppen [data-sluit]'))
+}

@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-199; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-200; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1057,3 +1057,21 @@ Besluiten van Paul (11 december 2026), eerst in de ontwikkelomgeving bekeken:
 - [x] CHANGELOG, huisstijl
 - [x] Paul test op tst (11 december 2026), live in v0.34.0
 - [x] Ontwerpsysteem bijgewerkt: Seizoensplanner in sectieblok met bediening onder de titelbalk (11 december 2026); het organogram staat niet in het ontwerpsysteem
+
+### CK-199 — Verenigingsmodel en app gelijkgetrokken (layout)
+**Status:** gebouwd en met Paul bekeken in de ontwikkelomgeving (11 december 2026), wacht op test door Paul op tst · route klein (opmaak; Mijn account zonder nieuwe regels)
+
+Besluiten van Paul (11 december 2026):
+- Ritme in de hele app: 20px tussen grote delen, 8px tussen tegels, kaarten en kolommen.
+- Kerncijfers: overal vier op het Verenigingsmodel, zonder links naar Beheer.
+- Organogram: lichtgroen blok met titelbalk, witte kolommen, Overkoepelend als eigen blok, streepje in lege kolommen, rollen weg.
+- Seizoensplan (was Seizoensplanner): details in een venster, legenda met voorbeelden, regels 46px, donkergrijze domeinbalken (#6F6E6E, niet lichter) met wit pictogram, geen rand.
+- Vermogens: "Eerste aanspreekpunt:" met daaronder de functie, cursief en grijs, onderaan het vak.
+- Mijn account: tabel zoals Club, wijzigen in een venster.
+- Geen leesbreedte-grens (60 tekens) meer bij korte teksten; wel bij invoervelden en logo.
+- Domeinen-tabblad blijft één blok (punt 1 uit de review: niets doen); kopbalken blijven; telefoon apart (CK-178).
+
+- [x] Gebouwd en met Paul bekeken in de ontwikkelomgeving
+- [x] CHANGELOG, huisstijl
+- [ ] Paul test op tst (ook opslaan in Mijn account)
+- [ ] Ontwerpsysteem bijwerken (ritme, Seizoensplan, organogram, Mijn account)
