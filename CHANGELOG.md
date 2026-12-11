@@ -6,8 +6,8 @@
 - Eén ritme in de hele app: 20px tussen grote delen (titel, tabbladen, kerncijfers, blokken en de delen in een blok), 8px tussen tegels, kaarten en kolommen.
 - Kerncijfers: op elk tabblad van het Verenigingsmodel vier, zonder link naar Beheer.
 - Organogram: in een lichtgroen blok met titelbalk; kolommen als witte vlakken; Overkoepelend als eigen blok; lege kolom toont een streepje; geen rollen meer.
-- Seizoensplanner heet nu Seizoensplan. Details van een balk in een klein venster; legenda met voorbeelden; alle regels 46px; domeinbalken donkergrijs met wit pictogram; geen rand om de planner.
-- Vermogens: eerste aanspreekpunt als voetregel onderaan elk domeinvak; laadtekst "De vermogens worden geladen...".
+- Seizoensplanner heet nu Seizoensplan. Details van een balk in een klein venster; legenda met voorbeelden; alle regels 46px; domeinen als smalle kolom met pictogram (naam bij muisover), donkergroene lijnen tussen de domeinen en onder de kopregel; maandkoppen in Lijst lichtgrijs; tekst in de regels zwart; "Alle domeinen" in het filter zwart zoals op Beheer; geen rand om de planner.
+- Vermogens: eerste aanspreekpunt als voetregel onderaan elk domeinvak; 20px tussen de rijen kaarten; kortere vakken lopen met lege regellijnen door tot onderen; bij Projecten en Samenwerkingen alleen de namen; donkergroene lijn onder de vaktitels en gestippeld boven "Eerste aanspreekpunt" (ook in het organogram onder de kolomtitels); lege regels met een streepje; laadtekst "De vermogens worden geladen...".
 - Mijn account: een tabel zoals Club (Naam, E-mailadres, Wachtwoord); wijzigen in een venster.
 - Tekst in de vakken "In ontwikkeling" en "Nog geen …" en de welkomsttekst gebruiken de volle breedte.
 

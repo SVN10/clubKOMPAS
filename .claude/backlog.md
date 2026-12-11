@@ -1065,8 +1065,8 @@ Besluiten van Paul (11 december 2026):
 - Ritme in de hele app: 20px tussen grote delen, 8px tussen tegels, kaarten en kolommen.
 - Kerncijfers: overal vier op het Verenigingsmodel, zonder links naar Beheer.
 - Organogram: lichtgroen blok met titelbalk, witte kolommen, Overkoepelend als eigen blok, streepje in lege kolommen, rollen weg.
-- Seizoensplan (was Seizoensplanner): details in een venster, legenda met voorbeelden, regels 46px, donkergrijze domeinbalken (#6F6E6E, niet lichter) met wit pictogram, geen rand.
-- Vermogens: "Eerste aanspreekpunt:" met daaronder de functie, cursief en grijs, onderaan het vak.
+- Seizoensplan (was Seizoensplanner): details in een venster, legenda met voorbeelden, regels 46px, domeinen als smalle kolom met pictogram en muisover (optie A, 12-12-2026; na donkergrijs, wit en lichtgrijs geprobeerd), donkergroene lijnen tussen domeinen en onder de kopregel, maandkoppen in Lijst lichtgrijs, geen rand.
+- Vermogens: "Eerste aanspreekpunt:" met daaronder de functie, cursief en grijs, onderaan het vak. 20px tussen de rijen kaarten; kortere vakken krijgen lege regellijnen tot onderen. Projecten en Samenwerkingen: alleen de namen (geen periode, status of aanspreekpunt).
 - Mijn account: tabel zoals Club, wijzigen in een venster.
 - Geen leesbreedte-grens (60 tekens) meer bij korte teksten; wel bij invoervelden en logo.
 - Domeinen-tabblad blijft één blok (punt 1 uit de review: niets doen); kopbalken blijven; telefoon apart (CK-178).

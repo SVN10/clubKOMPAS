@@ -1190,12 +1190,8 @@ function plaatSectieHTML(kop, klasse, kaarten) {
 // Kaartjes van projecten of samenwerkingen in het overkoepelende blok met bevat (CK-046, besluiten 11, 12 en 18)
 function plaatOnderdelenHTML(d, { soort, items }) {
   if (!items.length) return `<p class="plaat-leeg">Er zijn geen ${SOORT_ONDERDEEL[soort].meer}.</p>`
-  const kaartje = x => {
-    // "In voorbereiding" toont de plaat alleen met de stippellijn (Paul); voor schermlezers blijft het als verborgen tekst
-    const sub = soort === 'projecten' ? periodeTekst(x.begindatum, x.einddatum) : ''
-    const voorbereiding = soort === 'projecten' && x.status === 'in-voorbereiding'
-    return `<li class="plaat-onderdeel${voorbereiding ? ' voorbereiding' : ''}">${esc(x.naam)}${voorbereiding ? `<span class="plaat-status"><span class="sr-only">, </span>${STATUS_LABEL['in-voorbereiding'].toLowerCase()}</span>` : ''}${sub ? `<span class="plaat-onderdeel-sub"><span class="sr-only">, </span>${esc(sub)}</span>` : ''}</li>`
-  }
+  // Alleen de namen; periode, status en aanspreekpunt staan niet op Vermogens (Paul, 11-12-2026)
+  const kaartje = x => `<li class="plaat-onderdeel">${esc(x.naam)}</li>`
   return `<ul class="plaat-onderdelen" role="list" aria-label="${esc(d.naam)}">${items.map(kaartje).join('')}</ul>`
 }
 
@@ -1203,7 +1199,7 @@ function plaatKaartHTML(d, lijst, functieNaam, onderdelen = null) {
   const soort = d.type === 'pijler' ? 'pijler' : d.type === 'domein' ? 'steun' : 'over'
   const sub = d.type !== 'overkoepelend' && d.hashtag ? `<p class="plaat-sub">${esc(d.hashtag)}</p>` : ''
   // Eerste aanspreekpunt als voetregel onderaan het vak (Paul, 11-12-2026; stond schuin onder de naam)
-  const verantw = functieNaam
+  const verantw = functieNaam && d.type !== 'overkoepelend'
     ? `<p class="plaat-voet">Eerste aanspreekpunt:<br>${esc(functieNaam.get(d.bestuursfunctieId) || 'nog niet gekozen')}</p>`
     : ''
   let rest
@@ -1305,7 +1301,36 @@ async function renderPlaat(gebruiker) {
       + plaatSectieHTML('Ondersteunende domeinen', 'plaat-steun', kaarten(steun))
       + plaatSectieHTML('Overkoepelende domeinen', 'plaat-over', kaarten(over))
       + voetnoot
+    vulLijnen()
   }
+
+  // Lege lijnen in kortere vakken, zodat elk vak in een rij tot onderen de regellijnen heeft (Paul, 11-12-2026).
+  // Opnieuw bij een andere breedte, want dan verandert de indeling in rijen.
+  function vulLijnen() {
+    plaatEl.querySelectorAll('.plaat-vul').forEach(x => x.remove())
+    plaatEl.querySelectorAll('.plaat-domein').forEach(kaart => {
+      const ul = kaart.querySelector('.plaat-vermogens, .plaat-onderdelen')
+      if (!ul) return
+      const bezet = [...kaart.children].reduce((h, c) => h + c.offsetHeight, 0)
+      const n = Math.floor((kaart.clientHeight - bezet) / 46)
+      for (let i = 0; i < n; i++) {
+        const li = document.createElement('li')
+        li.className = 'plaat-vermogen plaat-vul'
+        li.setAttribute('aria-hidden', 'true')
+        li.textContent = '–'   // streepje in een lege regel, zoals in het organogram (Paul, 11-12-2026)
+        ul.append(li)
+      }
+    })
+  }
+  let breedte = 0
+  const kijker = new ResizeObserver(([e]) => {
+    if (!plaatEl.isConnected) { kijker.disconnect(); return }
+    const b = Math.round(e.contentRect.width)
+    if (b === breedte) return
+    breedte = b
+    vulLijnen()
+  })
+  kijker.observe(plaatEl)
 
   async function laadEnTeken() {
     const functiesBelofte = Promise.allSettled([laadBestuursfuncties()])
@@ -1422,7 +1447,7 @@ async function renderSeizoensplanner(gebruiker) {
         <div class="pl-bediening">
           <div class="pl-filter">
             <label class="sr-only" for="pl-domein">Domein</label>
-            <select class="form-input" id="pl-domein"><option value="">Alle domeinen</option>${domeinOpties}</select>
+            <select class="form-input" id="pl-domein"><option value="alles"${staat.domein ? '' : ' selected'}>Alle domeinen</option>${domeinOpties}</select>
           </div>
           <fieldset class="pl-weergave"><legend class="sr-only">Weergave</legend>${wk('jaar', 'Jaar')}${wk('lijst', 'Lijst')}</fieldset>
           <div class="pl-seizoen">
@@ -1467,7 +1492,7 @@ async function renderSeizoensplanner(gebruiker) {
           </div>
           ${groepen.map(g => `
           <section class="pl-domein" aria-label="${esc(g.domein?.naam || 'Zonder domein')}">
-            <h3 class="pl-domeinkop">${g.domein ? pictogramHTML(g.domein, 'picto-klein') : ''}<span>${esc(g.domein?.naam || 'Zonder domein')}</span></h3>
+            <h3 class="pl-domeinkop">${g.domein ? pictogramHTML(g.domein, 'picto-klein') : '<span aria-hidden="true">–</span>'}<span class="sr-only">${esc(g.domein?.naam || 'Zonder domein')}</span><span class="tip" aria-hidden="true">${esc(g.domein?.naam || 'Zonder domein')}</span></h3>
             <ul class="pl-regels" role="list">${g.regels.map(regelHTML).join('')}
             </ul>
           </section>`).join('')}
@@ -1542,7 +1567,7 @@ async function renderSeizoensplanner(gebruiker) {
       return
     }
     if (e.target.id !== 'pl-domein') return
-    staat.domein = e.target.value
+    staat.domein = e.target.value === 'alles' ? '' : e.target.value   // 'alles' zoals op Beheer: zwart, niet grijs als lege keuze
     teken()
     document.getElementById('pl-domein')?.focus()
   })
