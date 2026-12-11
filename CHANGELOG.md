@@ -1,5 +1,11 @@
 # Changelog
 
+## Nog niet uitgebracht
+
+### Gewijzigd (CK-198: organogram en seizoensplanner rustiger)
+- Organogram: Leden is een wit blok zoals Bestuur, met een petrol rand van 2px, zonder "algemene ledenvergadering". Domeinen of Commissies kies je met keuzerondjes.
+- Seizoensplanner: vier kerncijfers (activiteiten, keren, nog te gaan, domeinen); de planner staat in een lichtgroen blok met titelbalk Seizoensplanner; daaronder links het filter en de keuzerondjes Jaar en Lijst, rechts de seizoenskeuze op een wit vlak. De link naar Activiteiten beheren is weg.
+
 ## [0.33.0] – 2026-12-11
 
 ### Toegevoegd (CK-197: Seizoensplanner)

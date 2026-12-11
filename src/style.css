@@ -1570,7 +1570,8 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .tabblad:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 
 /* ── Organogram (CK-187): alleen lezen, naar de mockup "Het organogram HCA" ── */
-.org-filters { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 0 0 20px; border-bottom: 1px solid var(--border); }   /* rustig, als de tabbladen op Beheer → Club (Paul, 9-12-2026) */
+.org-filters { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 0 0 20px; border-bottom: 1px solid var(--border); }
+.org-tonen { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0 0 20px; padding: 0; border: 0; min-height: 44px; align-items: center; }   /* keuzerondjes Domeinen / Commissies */   /* rustig, als de tabbladen op Beheer → Club (Paul, 9-12-2026) */
 .org-knop {
   display: inline-flex; align-items: center; min-height: 44px; margin-bottom: -1px; padding: 0; cursor: pointer;
   background: none; border: 0; border-bottom: 3px solid transparent; font: inherit;
@@ -1582,11 +1583,12 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .org-boom { container-type: inline-size; }
 /* Opbouw als een sectie op Beheer → Domeinen (CK-188): petrol kopje met oranje lijn, wat groen ertussen en de inhoud
    op wit zonder buitenrand, met dunne lijntjes tussen de regels (Paul, 5-12-2026) */
+/* Leden zoals Bestuur (wit blok, petrol hoofdletters), met een iets dikkere rand (Paul, 11-12-2026) */
 .org-top {
-  max-width: 380px; margin: 0 auto; background: var(--petrol-vlak); color: var(--on-petrol); border: 0; border-bottom: 3px solid var(--orange);
-  padding: 8px 14px; font-size: var(--fs-bloknaam); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  max-width: 380px; margin: 0 auto; background: var(--card); color: var(--petrol); border: 2px solid var(--petrol);
+  padding: 8px 12px; font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase;
+  box-sizing: border-box; min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 4px 8px; flex-wrap: wrap;
 }
-.org-top span { font-style: italic; }
 .org-lijn { width: 2px; height: 20px; background: var(--petrol); margin: 0 auto; }
 .org-bestuur {
   max-width: 380px; margin: 0 auto; text-align: center; color: var(--petrol); border: 1px solid var(--border);   /* zoals de knop Rollen (Paul, 9-12-2026) */
@@ -1650,15 +1652,17 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 /* ── Seizoensplanner (CK-197): tabblad van Verenigingsmodel, alleen lezen ──
    Jaar: per domein een petrol kopbalk, per activiteit een regel met balken op twaalf maanden (juli–juni).
    Plekken komen via --l (begin) en --b (breedte) als deel van 1, gezet met CSSOM (CSP). */
-.pl-bediening { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin: 0 0 16px; }
-.pl-seizoen { display: flex; align-items: center; gap: 8px; }
-.pl-seizoen-naam { margin: 0; min-width: 11em; text-align: center; font-size: var(--fs-paragraaf, 18px); font-weight: 400; color: var(--petrol); }
+.pl-bediening { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin: 0; }
+.pl-seizoen { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 7px; background: var(--card); box-sizing: border-box; }   /* wit vlak zoals de keuzelijst (Paul, 11-12-2026) */
+.pl-seizoen .btn-kaart-actie { border-color: transparent; }
+.pl-seizoen .btn-kaart-actie:hover { border-color: var(--border); }
+.pl-seizoen-naam { margin: 0; min-width: 11em; text-align: center; font-size: var(--fs-lopend); line-height: 24px; font-weight: 400; color: var(--text); }   /* zoals de tekst in de keuzelijst (Paul, 11-12-2026) */
 .pl-seizoen .btn-kaart-actie { width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .pl-seizoen .btn-kaart-actie svg { width: 18px; height: 18px; }
 .pl-seizoen [data-seizoen="-1"] svg { transform: rotate(180deg); }
-.pl-weergave { margin: 0; border-bottom: 0; }
+.pl-weergave { display: flex; gap: 8px 24px; margin: 0; padding: 0; border: 0; }
 .pl-filter .form-input { min-width: 14em; }
-.pl-beheer { margin-left: auto; }
+.pl-seizoen { margin-left: auto; }   /* seizoenskeuze rechts (Paul, 11-12-2026) */
 
 .pl-scroll { overflow-x: auto; background: var(--card); border: 1px solid var(--border); }
 .pl-jaar { --naam: 200px; position: relative; min-width: calc(var(--naam) + 640px); }
@@ -1689,9 +1693,10 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
   position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid var(--orange); pointer-events: none;
   left: calc(var(--naam) + (100% - var(--naam)) * var(--l));
 }
-.pl-detail { margin: 12px 0 4px; min-height: 24px; color: var(--petrol); }
+.pl-detail { margin: 0; min-height: 24px; color: var(--petrol); }
+.pl-sectie .lijst-voetnoot { margin: 0; }
 
-.pl-maandblok { margin: 0 0 16px; background: var(--card); border: 1px solid var(--border); }
+.pl-maandblok { margin: 0; background: var(--card); border: 1px solid var(--border); }
 .pl-maandkop { margin: 0; padding: 6px 12px; background: var(--petrol-vlak); color: var(--on-petrol); font-size: var(--fs-label); font-weight: 400; letter-spacing: .08em; text-transform: uppercase; }
 .pl-lijst { list-style: none; margin: 0; padding: 0; }
 .pl-lijstregel { display: grid; grid-template-columns: 14em 1fr minmax(8em, 14em); gap: 4px 16px; align-items: center; min-height: 46px; padding: 6px 12px; border-top: 1px solid var(--border); box-sizing: border-box; }
@@ -1702,6 +1707,6 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 @media (max-width: 700px) {
   .pl-jaar { --naam: 130px; }
   .pl-seizoen-naam { min-width: 0; }
-  .pl-beheer { margin-left: 0; }
+  .pl-seizoen { margin-left: 0; }
   .pl-lijstregel { grid-template-columns: 1fr; gap: 0; }
 }

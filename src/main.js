@@ -1401,28 +1401,44 @@ async function renderSeizoensplanner(gebruiker) {
     // Opties uit alle domeinen (niet alleen die van dit seizoen), zodat een gekozen filter bij bladeren blijft staan
     const domeinOpties = [...gegevens.domeinen.map(d => [d.id, d.naam]), ['zonder', 'Zonder domein']].map(([id, naam]) =>
       `<option value="${esc(id)}"${id === staat.domein ? ' selected' : ''}>${esc(naam)}</option>`).join('')
-    const wk = (w, tekst) => `<button type="button" class="org-knop" data-weergave="${w}" aria-pressed="${staat.weergave === w}">${tekst}</button>`
-    const beheer = isBeheerder() ? `<a href="#" class="tussen-link pl-beheer" data-nav="activiteiten">Activiteiten beheren</a>` : ''
-    const kop = `
+    // Keuzerondjes Jaar/Lijst, filter links, seizoen rechts; geen link naar Beheer (Paul, 11-12-2026)
+    const wk = (w, tekst) => `<label class="soort-optie"><input type="radio" name="pl-weergave" value="${w}"${staat.weergave === w ? ' checked' : ''}> ${tekst}</label>`
+    // Kerncijfers van het getoonde seizoen (en filter): activiteiten, keren, nog te gaan, domeinen
+    const regels = new Set(), uvs = new Set()
+    groepen.forEach(g => g.regels.forEach(r => { regels.add(r.activiteit.id); r.uitvoeringen.forEach(u => uvs.add(u)) }))
+    const nogTeGaan = [...uvs].filter(u => (u.einddatum && u.einddatum > u.begindatum ? u.einddatum : u.begindatum) >= vandaag).length
+    const cijfer = (n, label) => `<div class="cijfer"><span class="n">${n}</span><span class="l">${label}</span></div>`
+    const cijfers = `
+        <div class="cijfers" aria-label="Kerncijfers">
+          ${cijfer(regels.size, 'Activiteiten')}${cijfer(uvs.size, uvs.size === 1 ? 'Keer' : 'Keren')}${cijfer(nogTeGaan, 'Nog te gaan')}${cijfer(groepen.length, groepen.length === 1 ? 'Domein' : 'Domeinen')}
+        </div>`
+    // Bediening onder de titelbalk, in het lichtgroene blok (Paul, 11-12-2026)
+    const bediening = `
         <div class="pl-bediening">
+          <div class="pl-filter">
+            <label class="sr-only" for="pl-domein">Domein</label>
+            <select class="form-input" id="pl-domein"><option value="">Alle domeinen</option>${domeinOpties}</select>
+          </div>
+          <fieldset class="pl-weergave"><legend class="sr-only">Weergave</legend>${wk('jaar', 'Jaar')}${wk('lijst', 'Lijst')}</fieldset>
           <div class="pl-seizoen">
             <button type="button" class="btn-kaart-actie" data-seizoen="-1" aria-label="Vorig seizoen">${menuIcoon('chevron')}</button>
             <h2 class="pl-seizoen-naam">Seizoen ${esc(s.naam)}</h2>
             <button type="button" class="btn-kaart-actie pl-volgend" data-seizoen="1" aria-label="Volgend seizoen">${menuIcoon('chevron')}</button>
           </div>
-          <div class="org-filters pl-weergave" role="group" aria-label="Weergave">${wk('jaar', 'Jaar')}${wk('lijst', 'Lijst')}</div>
-          <div class="pl-filter">
-            <label class="sr-only" for="pl-domein">Domein</label>
-            <select class="form-input" id="pl-domein"><option value="">Alle domeinen</option>${domeinOpties}</select>
+        </div>`
+    // De planner zelf staat in een lichtgroen sectieblok met petrol kop en oranje lijn (Paul, 11-12-2026)
+    const blok = binnen => `
+        <div class="sectie pl-sectie" role="region" aria-labelledby="pl-sectie-kop">
+          <div class="sectie-kop"><h2 id="pl-sectie-kop">Seizoensplanner</h2></div>
+          <div class="sectie-lijf">${bediening}${binnen}
           </div>
-          ${beheer}
         </div>`
     if (!groepen.length) {
-      el.innerHTML = kop + `
+      el.innerHTML = cijfers + blok(`
         <div class="leeg-blok">
-          <h2>Geen activiteiten in dit seizoen</h2>
+          <h3>Geen activiteiten in dit seizoen</h3>
           <p>Er staan geen activiteiten met een datum tussen 1 juli ${s.jaar} en 30 juni ${s.jaar + 1}${staat.domein ? ' in dit domein' : ''}. ${isBeheerder() ? 'Activiteiten en hun datums voeg je toe via Beheer → Activiteiten.' : 'Een beheerder voegt ze toe.'}</p>
-        </div>`
+        </div>`)
       return
     }
     let inhoud
@@ -1476,7 +1492,7 @@ async function renderSeizoensplanner(gebruiker) {
         </section>`
       }).join('')
     }
-    el.innerHTML = kop + inhoud
+    el.innerHTML = cijfers + blok(inhoud)
     if (staat.weergave === 'jaar') {
       // Plekken zetten via CSSOM
       el.querySelectorAll('.pl-maand').forEach(m => {
@@ -1502,8 +1518,6 @@ async function renderSeizoensplanner(gebruiker) {
       meld(`Seizoen ${seizoen(staat.jaar).naam}`)
       return
     }
-    const w = e.target.closest('[data-weergave]')
-    if (w) { staat.weergave = w.dataset.weergave; teken(); el.querySelector(`[data-weergave="${w.dataset.weergave}"]`)?.focus(); meld(`Weergave ${w.textContent}`); return }
     const b = e.target.closest('[data-u]')
     if (b) {
       el.querySelectorAll('[data-u].gekozen').forEach(x => { x.classList.remove('gekozen'); x.setAttribute('aria-pressed', 'false') })
@@ -1515,6 +1529,12 @@ async function renderSeizoensplanner(gebruiker) {
     if (e.target.closest('#pl-herlaad')) { el.innerHTML = '<p class="lijst-laden">De seizoensplanner wordt geladen...</p>'; laad() }
   })
   el.addEventListener('change', e => {
+    if (e.target.name === 'pl-weergave') {
+      staat.weergave = e.target.value
+      teken()
+      el.querySelector(`input[name="pl-weergave"][value="${staat.weergave}"]`)?.focus()
+      return
+    }
     if (e.target.id !== 'pl-domein') return
     staat.domein = e.target.value
     teken()
@@ -1622,7 +1642,8 @@ async function renderOrganogram(gebruiker) {
             <div class="org-kolom-lijf">${inhoud ? `<div class="org-vlak">${inhoud}</div>` : leeg}</div>
           </section>`
     }
-    const knop = (aan, tekst) => `<button type="button" class="org-knop" data-commissies="${aan ? '1' : '0'}" aria-pressed="${metCommissies === aan}">${tekst}</button>`
+    // Keuzerondjes Domeinen of Commissies (Paul, 11-12-2026; waren schakelknoppen in tabbladstijl)
+    const knop = (aan, tekst) => `<label class="soort-optie"><input type="radio" name="org-tonen" value="${aan ? '1' : '0'}"${metCommissies === aan ? ' checked' : ''}> ${tekst}</label>`
     // Kerncijfers, zoals op het Vermogensoverzicht: wie doet wat. "Rollen bezet/open" kan pas als rollen aan personen
     // gekoppeld zijn; nu het aantal rollen in commissies (Paul, 9-12-2026)
     const telOnderdelen = soort => {
@@ -1640,11 +1661,12 @@ async function renderOrganogram(gebruiker) {
           ${cijfer(telOnderdelen('projecten'), 'Projecten', 'projecten')}
           ${cijfer(telOnderdelen('samenwerkingen'), 'Samenwerkingen', 'samenwerkingen')}
         </div>
-        <div class="org-filters" role="group" aria-label="Tonen">
+        <fieldset class="org-tonen">
+          <legend class="sr-only">Tonen</legend>
           ${knop(false, 'Domeinen')}${knop(true, 'Commissies')}
-        </div>
+        </fieldset>
         <div class="org-boom">
-          <div class="org-top">Leden <span>algemene ledenvergadering</span></div>
+          <div class="org-top">Leden</div>
           <div class="org-lijn" aria-hidden="true"></div>
           <div class="org-bestuur">Bestuur</div>
           <div class="org-lijn" aria-hidden="true"></div>
@@ -1677,14 +1699,13 @@ async function renderOrganogram(gebruiker) {
     }
   }
 
-  orgEl.addEventListener('click', e => {
-    const knop = e.target.closest('.org-knop')
-    if (!knop) return
-    metCommissies = knop.dataset.commissies === '1'
+  orgEl.addEventListener('change', e => {
+    if (e.target.name !== 'org-tonen') return
+    metCommissies = e.target.value === '1'
     if (laatste) teken(...laatste)
-    orgEl.querySelector(`.org-knop[data-commissies="${metCommissies ? '1' : '0'}"]`)?.focus()
+    orgEl.querySelector(`input[name="org-tonen"][value="${metCommissies ? '1' : '0'}"]`)?.focus()
   })
-  bindHerlaad(orgEl, 'org-herlaad', laadEnTeken, () => document.querySelector('.org-knop') || document.getElementById('inhoud'))
+  bindHerlaad(orgEl, 'org-herlaad', laadEnTeken, () => document.querySelector('input[name="org-tonen"]:checked') || document.getElementById('inhoud'))
 
   await laadEnTeken()
 }
