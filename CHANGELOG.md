@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet uitgebracht
+## [0.34.0] – 2026-12-11
 
 ### Gewijzigd (CK-198: organogram en seizoensplanner rustiger)
 - Organogram: Leden is een wit blok zoals Bestuur, met een petrol rand van 2px, zonder "algemene ledenvergadering". Domeinen of Commissies kies je met keuzerondjes.

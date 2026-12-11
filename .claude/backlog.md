@@ -1047,7 +1047,7 @@ Besluiten van Paul (11 december 2026): vierde tabblad **Seizoensplanner** op Ver
 - Later: ruit voor termijnen (CK-173), seizoensdatums instelbaar (CK-161), groeperen per commissie
 
 ### CK-198 — Organogram en seizoensplanner rustiger (layout)
-**Status:** gebouwd en bekeken in de ontwikkelomgeving (11 december 2026), wacht op test door Paul op tst · route klein (alleen opmaak)
+**Status:** live in v0.34.0 (11 december 2026) · route klein (alleen opmaak)
 
 Besluiten van Paul (11 december 2026), eerst in de ontwikkelomgeving bekeken:
 - Organogram: balk Leden zoals Bestuur (wit, petrol hoofdletters) met een petrol rand van 2px; "algemene ledenvergadering" weg; keuzerondjes Domeinen / Commissies in plaats van schakelknoppen.
@@ -1055,5 +1055,5 @@ Besluiten van Paul (11 december 2026), eerst in de ontwikkelomgeving bekeken:
 
 - [x] Gebouwd en met Paul bekeken in de ontwikkelomgeving
 - [x] CHANGELOG, huisstijl
-- [ ] Paul test op tst
+- [x] Paul test op tst (11 december 2026), live in v0.34.0
 - [ ] Ontwerpsysteem bijwerken (Seizoensplanner, organogram)
