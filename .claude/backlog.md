@@ -1059,7 +1059,7 @@ Besluiten van Paul (11 december 2026), eerst in de ontwikkelomgeving bekeken:
 - [x] Ontwerpsysteem bijgewerkt: Seizoensplanner in sectieblok met bediening onder de titelbalk (11 december 2026); het organogram staat niet in het ontwerpsysteem
 
 ### CK-199 — Verenigingsmodel en app gelijkgetrokken (layout)
-**Status:** gebouwd en met Paul bekeken in de ontwikkelomgeving (11 december 2026), wacht op test door Paul op tst · route klein (opmaak; Mijn account zonder nieuwe regels)
+**Status:** live in v0.35.0 (12 december 2026) · route klein (opmaak; Mijn account zonder nieuwe regels)
 
 Besluiten van Paul (11 december 2026):
 - Ritme in de hele app: 20px tussen grote delen, 8px tussen tegels, kaarten en kolommen.
@@ -1073,5 +1073,5 @@ Besluiten van Paul (11 december 2026):
 
 - [x] Gebouwd en met Paul bekeken in de ontwikkelomgeving
 - [x] CHANGELOG, huisstijl
-- [ ] Paul test op tst (ook opslaan in Mijn account)
+- [x] Paul test op tst (12 december 2026), live in v0.35.0
 - [ ] Ontwerpsysteem bijwerken (ritme, Seizoensplan, organogram, Mijn account)

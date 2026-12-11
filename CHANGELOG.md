@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet uitgebracht
+## [0.35.0] – 2026-12-12
 
 ### Gewijzigd (CK-199: Verenigingsmodel en app gelijkgetrokken)
 - Eén ritme in de hele app: 20px tussen grote delen (titel, tabbladen, kerncijfers, blokken en de delen in een blok), 8px tussen tegels, kaarten en kolommen.
