@@ -912,7 +912,7 @@ Besluiten van Paul (11 december 2026): thema's bestaan alleen binnen één samen
 - [x] Paul test op tst (11 december 2026), live in v0.26.0
 
 ### CK-191 — Mijlpalen bij projecten (Platform-laag P0, masterdata)
-**Status:** gebouwd op `test`, regels in test en productie gepubliceerd (11 december 2026), wacht op test door Paul op tst · route groot
+**Status:** live in v0.27.0 (11 december 2026) · route groot
 
 *Als beheerder wil ik bij een project mijlpalen vastleggen, elk als tussenresultaat of eindresultaat met een datum en een korte beschrijving, zodat ik zie wat er wanneer af moet zijn.*
 
@@ -936,4 +936,4 @@ Ook besloten door Paul (11 december 2026):
 - [x] Firestore-regels (alleen beheerder schrijft, elk lid leest, vaste velden, soort tussenresultaat of eindresultaat, geldige datum, beschrijving begrensd) en regeltests in de emulator; Samenwerkingen en Commissies veranderen niet (260 regeltests groen)
 - [x] Regels eerst in test en productie (gepubliceerd 11 december 2026), dan de app
 - [x] Doc `.claude/docs/CK-191.md`, CHANGELOG
-- [ ] Paul test op tst
+- [x] Paul test op tst (11 december 2026), live in v0.27.0

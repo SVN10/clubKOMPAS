@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet uitgebracht
+## [0.27.0] – 2026-12-11
 
 ### Nieuw (CK-191: mijlpalen bij projecten)
 - Beheer → Projecten: het venster van een project heeft een blok Mijlpalen. Per mijlpaal een datum (verplicht), een soort (Tussenresultaat of Eindresultaat) en een korte beschrijving van wat er af moet zijn (één regel, maximaal 120 tekens, zonder namen). Toevoegen via de plusregel en weghalen; geen ↑/↓, want de mijlpalen staan op datum. Opslaan bewaart het project en al zijn mijlpalen in één keer.

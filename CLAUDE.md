@@ -53,8 +53,8 @@ Credits zijn beperkt. Daarom:
 
 ## Stand (11 december 2026)
 
-- **Live: v0.26.0** (main = test). CK-190 thema's bij samenwerkingen: per samenwerking thema's met een naam en een eerste aanspreekpunt (rol, mag leeg), alleen in Beheer; nieuwe collectie `themas` met regels.
-- Eerder: v0.25.0 CK-187 organogram en CK-188 koppen en tabellen; v0.24.0 CK-186 keuzelijsten onder Club; v0.23.0 CK-185 vermogens in het domeinformulier; v0.22.0 CK-184 maildomein; v0.21 CK-183 één rollenlijst; v0.20 CK-182 commissierollen. Volledige geschiedenis: CHANGELOG.md en git.
+- **Live: v0.27.0** (main = test). CK-191 mijlpalen bij projecten: per project mijlpalen (Tussenresultaat of Eindresultaat, max. één Eindresultaat), datum en korte beschrijving (max. 120 tekens, zonder namen: bewuste uitzondering op "geen omschrijvingen"); kolom eerstvolgende mijlpaal; nieuwe collectie `mijlpalen` met regels.
+- Eerder: v0.26.0 CK-190 thema's bij samenwerkingen; v0.25.0 CK-187 organogram en CK-188 koppen en tabellen; v0.24.0 CK-186 keuzelijsten onder Club; v0.23.0 CK-185 vermogens in het domeinformulier; v0.22.0 CK-184 maildomein; v0.21 CK-183 één rollenlijst; v0.20 CK-182 commissierollen. Volledige geschiedenis: CHANGELOG.md en git.
 - Op 10-12-2026 opgeruimd: artefacten op claude.ai, dode links, eenmalige README-stappen en scripts (nu in `.claude/archief/` en `scripts/archief/`). Opnieuw opgebouwd: Huisstijl HCA. Huisstijlronde v0.13 klaar: Richtlijn (Word), Huisstijlboek (HTML en PDF) in OneDrive Domein Communicatie en het projectdocument in Claude. Nog op te bouwen: het backlog-artefact (bron `.claude/backlog.md`).
 
 ## Volgende stappen
