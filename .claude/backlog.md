@@ -1020,7 +1020,7 @@ Besluiten van Paul (11 december 2026): onder Overzicht één pagina Verenigingsm
 
 Besluit van Paul (11 december 2026): alvast twee pagina's met titel en de tekst dat ze in ontwikkeling zijn. Volgorde in het menu zoals het clubKOMPAS: Onze identiteit (missie, waarden, statuten), KOERS2030 (visie, strategie, tactiek), Verenigingsmodel.
 
-- [x] Menu Overzicht: Home, Onze identiteit, KOERS2030, Verenigingsmodel; eigen pictogrammen schild en bord (Paul: het hart is van Vrijwilligers; KOERS2030 in hoofdletters)
+- [x] Menu Overzicht: Home, Onze identiteit, KOERS2030, Verenigingsmodel; eigen pictogrammen schild en roos van een doelbord zonder pijl (Paul: het hart is van Vrijwilligers; KOERS2030 in hoofdletters)
 - [x] Pagina's met titel en blok "In ontwikkeling"
 - [x] CHANGELOG
 - [ ] Paul test op tst

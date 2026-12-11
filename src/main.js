@@ -1510,9 +1510,9 @@ async function renderOrganogram(gebruiker) {
 
 // Lijnpictogrammen voor het zijmenu (48×48, lijndikte 3), uit de clubKOMPAS-mockup
 const MENU_ICOON = {
-  // CK-196: Onze identiteit (schild) en KOERS2030 (bord zonder pijl). Niet het hart: dat is van Vrijwilligers (huisstijl)
+  // CK-196: Onze identiteit (schild) en KOERS2030 (roos van een doelbord, zonder pijl). Niet het hart: dat is van Vrijwilligers (huisstijl)
   schild: '<path d="M24 6 L40 12 V24 C40 33 33 39 24 42 C15 39 8 33 8 24 V12 Z"/>',
-  bord: '<rect x="7" y="8" width="34" height="17" rx="1.5"/><path d="M24 25 V42"/><path d="M17 42 H31"/>',
+  bord: '<circle cx="24" cy="24" r="18"/><circle cx="24" cy="24" r="11"/><circle cx="24" cy="24" r="4"/>',   // roos (bulls-eye), zonder pijl
   huis: '<path d="M7 22 L24 8 L41 22"/><path d="M11 19 V40 H37 V19"/><path d="M20 40 V29 H28 V40"/>',
   tegels: '<rect x="7" y="7" width="9" height="9" rx="1.5"/><rect x="19.5" y="7" width="9" height="9" rx="1.5"/><rect x="32" y="7" width="9" height="9" rx="1.5"/><rect x="7" y="19.5" width="9" height="9" rx="1.5"/><rect x="19.5" y="19.5" width="9" height="9" rx="1.5"/><rect x="32" y="19.5" width="9" height="9" rx="1.5"/><rect x="7" y="32" width="9" height="9" rx="1.5"/><rect x="19.5" y="32" width="9" height="9" rx="1.5"/><rect x="32" y="32" width="9" height="9" rx="1.5"/>',
   blokken: '<rect x="7" y="7" width="15" height="15" rx="2"/><rect x="26" y="7" width="15" height="15" rx="2"/><rect x="7" y="26" width="15" height="15" rx="2"/><rect x="26" y="26" width="15" height="15" rx="2"/>',
