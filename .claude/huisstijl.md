@@ -45,13 +45,13 @@ nieuwe kleuren zonder besluit.
 ## Opbouw van een scherm
 
 - Kerncijfers zijn vakken zonder link (Paul, 11-12-2026). Korte teksten zonder leesbreedte-grens; invoervelden en logo wel smal.
-- Vermogens: "Eerste aanspreekpunt:" met de functie op de volgende regel, cursief en grijs, onderaan het domeinvak.
+- Vermogens: "Eerste aanspreekpunt:" met de functie op de volgende regel, cursief en grijs, onderaan het domeinvak. De #hashtag van een domein staat rechts in de titelregel van het vak (niet in hoofdletters); past die niet, dan op de regel eronder.
 - Ritme (Paul, 11-12-2026): twee maten. **20px** tussen grote delen: paginatitel, tabbladen, kerncijfers, sectieblokken en de delen binnen een blok (ook de rand van het blok). **8px** tussen tegels, kaarten en kolommen (kerncijfers, domeinkaarten, organogramkolommen).
 
 - Bovenaan een petrol balk (80px) met oranje lijn van 3px, titel club**KOMPAS** in wit, clublogo rechtsboven.
 - Zijmenu links in petrol-licht met pictogram per item en groepkopjes (OVERZICHT, BEHEER). Gekozen
   item: wit vlak, oranje lijn van 4px links, vet. Inklapbaar; op de telefoon een paneel via de menuknop.
-- Menupictogrammen (CK-200): Home huis, Onze identiteit ID-kaart, KOERS2030 pijl naar rechtsboven (altijd "KOERS2030"), Verenigingsmodel negen vlakjes; Beheer: Club schild met hockeystick en bal, Domeinen gebouw met pijlers. Het hart is gereserveerd voor Vrijwilligers en het kompas voor Bestuur; die niet in het menu gebruiken.
+- Menupictogrammen (CK-200): Home huis, Onze identiteit ID-kaart, KOERS2030 pijl naar rechtsboven (altijd "KOERS2030"), Verenigingsmodel negen vlakjes; Beheer: Club schild met hockeystick en bal, Domeinen gebouw met pijlers, Projecten en Samenwerkingen dezelfde tekening als hun domeinpictogram. Onderaan: Instellingen, Mijn account, Uitloggen. Het hart is gereserveerd voor Vrijwilligers en het kompas voor Bestuur; die niet in het menu gebruiken.
 - Seizoensplan (CK-197, heette eerst Seizoensplanner): seizoen 1 juli – 30 juni. Jaar: domein als smalle kolom (46px) met pictogram naast zijn activiteiten, naam bij muisover in het petrol labeltje; donkergroene lijn tussen domeinen en onder de kopregel. Lijst: maandkop als lichtgrijs vlak met petrol hoofdletters (Paul, 12-12-2026); balken en blokjes (één dag, 16×16) petrol en recht; een balk die doorloopt in een ander seizoen is licht met een petrol rand van 2px (geen streepjes of verloop); vandaag een oranje lijn van 2px. Alle regels 46px. Details in een klein venster (infoVenster); legenda met voorbeelden. Planner in een lichtgroen sectieblok met titelbalk; daaronder links het domeinfilter en keuzerondjes Jaar/Lijst, rechts de seizoenskeuze op een wit vlak (16px, gewone tekstkleur). Organogram: Leden wit met petrol rand van 2px, Bestuur wit met lichte rand van 1px; keuzerondjes Domeinen/Commissies (CK-198).
 - Kruimelpad onder de balk; huidige pagina vet in petrol.
 - Elk onderdeel in een blok (`.sectie`): het hele blok is lichtgroen (`--surface`). De kop (`.sectie-kop`) is een

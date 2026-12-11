@@ -1197,7 +1197,8 @@ function plaatOnderdelenHTML(d, { soort, items }) {
 
 function plaatKaartHTML(d, lijst, functieNaam, onderdelen = null) {
   const soort = d.type === 'pijler' ? 'pijler' : d.type === 'domein' ? 'steun' : 'over'
-  const sub = d.type !== 'overkoepelend' && d.hashtag ? `<p class="plaat-sub">${esc(d.hashtag)}</p>` : ''
+  // #hashtag rechts in de titelregel (Paul, 12-12-2026; stond eronder)
+  const tag = d.type !== 'overkoepelend' && d.hashtag && d.hashtag !== d.naam ? `<span class="plaat-kop-tag">${esc(d.hashtag)}</span>` : ''
   // Eerste aanspreekpunt als voetregel onderaan het vak (Paul, 11-12-2026; stond schuin onder de naam)
   const verantw = functieNaam && d.type !== 'overkoepelend'
     ? `<p class="plaat-voet">Eerste aanspreekpunt:<br>${esc(functieNaam.get(d.bestuursfunctieId) || 'nog niet gekozen')}</p>`
@@ -1214,8 +1215,8 @@ function plaatKaartHTML(d, lijst, functieNaam, onderdelen = null) {
   }
   return `
                 <li class="plaat-domein ${soort}">
-                  <h3 class="plaat-kop"><span class="plaat-kop-naam">${pictogramHTML(d, 'picto-klein')}<span>${esc(d.naam)}</span></span></h3>
-                  ${sub}${rest}${verantw}
+                  <h3 class="plaat-kop"><span class="plaat-kop-naam">${pictogramHTML(d, 'picto-klein')}<span>${esc(d.naam)}</span></span>${tag}</h3>
+                  ${rest}${verantw}
                 </li>`
 }
 
@@ -1768,9 +1769,9 @@ const MENU_ICOON = {
   // Verplaatsen naar een ander domein (CK-185): pijl naar rechts, in dezelfde lijnstijl
   verplaatsen: '<path d="M8 24 H38"/><path d="M27 13 L38 24 L27 35"/>',
   potlood: '<path d="M31 9 L39 17 L18 38 L9 39 L10 30 Z"/><path d="M27 13 L35 21"/>',
-  klembord: '<rect x="10" y="10" width="28" height="32" rx="3"/><rect x="18" y="6" width="12" height="8" rx="2"/><path d="M17 22 H31"/><path d="M17 29 H31"/><path d="M17 36 H25"/>',
+  klembord: '<rect x="10" y="9" width="28" height="33" rx="2"/><path d="M18 6 H30 V12 H18 Z"/><path d="M17 23 L21 27 L29 19"/><path d="M17 34 H31"/>',   // gelijk aan domeinpictogram Projecten (Paul, 12-12-2026)
   kalender: '<rect x="7" y="10" width="34" height="30" rx="3"/><path d="M7 20 H41"/><path d="M16 6 V14"/><path d="M32 6 V14"/>',
-  schakels: '<g transform="rotate(-45 24 24)"><rect x="4" y="18" width="24" height="12" rx="6"/><rect x="20" y="18" width="24" height="12" rx="6"/></g>',
+  schakels: '<path d="M20 28 L28 20"/><path d="M22 14 L26 10 C29 7 34 7 37 10 C40 13 40 18 37 21 L33 25"/><path d="M26 34 L22 38 C19 41 14 41 11 38 C8 35 8 30 11 27 L15 23"/>',   // gelijk aan domeinpictogram Samenwerkingen (Paul, 12-12-2026)
   plus: '<path d="M24 11 V37"/><path d="M11 24 H37"/>',
   prullenbak: '<path d="M8 13 H40"/><path d="M19 13 V8 H29 V13"/><path d="M12 13 L14.5 40 H33.5 L36 13"/><path d="M20 20 V33"/><path d="M28 20 V33"/>',
 }
@@ -1873,11 +1874,11 @@ function zijmenuHTML(actief) {
         </div>
 ${groepen}
         <div class="zijmenu-onder">
+          ${isBeheerder() ? `<a href="#" class="zijmenu-item zijmenu-instellingen" data-nav="instellingen"${huidig('instellingen', actief)}>${menuIcoon('tandwiel')}<span class="naam">Instellingen</span></a>` : ''}
           <a href="#" class="zijmenu-item zijmenu-account" data-nav="account"${huidig('account', actief)}>
             ${menuIcoon('account')}
             <span class="naam"><span class="naam-voor">Mijn account<span class="sr-only">, </span></span><span class="naam-sessie">${esc(sessieLabel())}</span></span>
           </a>
-          ${isBeheerder() ? `<a href="#" class="zijmenu-item zijmenu-instellingen" data-nav="instellingen"${huidig('instellingen', actief)}>${menuIcoon('tandwiel')}<span class="naam">Instellingen</span></a>` : ''}
           <button class="zijmenu-item zijmenu-uitlog" type="button">${menuIcoon('uitloggen')}<span class="naam">Uitloggen</span></button>
           <button class="zijmenu-item zijmenu-knop" type="button">${menuIcoon('inklappen')}<span class="naam">${klein ? 'Menu uitklappen' : 'Menu inklappen'}</span></button>
         </div>

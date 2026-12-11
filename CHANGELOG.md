@@ -1,5 +1,12 @@
 # Changelog
 
+## Nog niet uitgebracht
+
+### Gewijzigd (CK-201)
+- Vermogens: de #hashtag van een domein staat rechts in de titelregel van het vak.
+- Zijmenu: Instellingen staat boven de gebruiker.
+- Menupictogrammen van Projecten en Samenwerkingen zijn gelijk aan hun domeinpictogram.
+
 ## [0.36.0] – 2026-12-12
 
 ### Gewijzigd (CK-200: nieuwe menupictogrammen)

@@ -48,7 +48,7 @@ Credits zijn beperkt. Daarom:
 - **Commissies** hebben rollen uit één clublijst `commissierollen` (Instellingen → Keuzelijsten, CK-193), gekoppeld via `rolkoppelingen`. Voorzitter van bestuur en commissie is één rol. Een rol met het vinkje bestuursfunctie is een bestuursfunctie. Geen personen, alleen clubadressen (maildomein in het clubprofiel).
 - **Activiteit**: heeft een datum (via **uitvoeringen**) en staat in de planner. Naam uniek in de club. **Werkproces**: begint bij een gebeurtenis, hoort bij een vermogen, geen datum. **Termijn**: vaste datum bij een werkproces (CK-173). Een lege einddatum betekent één dag; een seizoensactiviteit krijgt één uitvoering van begin tot eind van het seizoen.
 - Geen omschrijvingen bij domeinen, commissies, projecten en samenwerkingen (AVG en rust).
-- Beheerschermen: tabel + venster (`<dialog>`), toevoegen via de plusregel, alles 46px hoog. Menu Beheer: Club, Domeinen, Commissies, Activiteiten, Projecten, Samenwerkingen. Onderaan het menu: Mijn account, Instellingen (keuzelijsten, alleen beheerders) en Uitloggen.
+- Beheerschermen: tabel + venster (`<dialog>`), toevoegen via de plusregel, alles 46px hoog. Menu Beheer: Club, Domeinen, Commissies, Activiteiten, Projecten, Samenwerkingen. Onderaan het menu: Instellingen (keuzelijsten, alleen beheerders), Mijn account en Uitloggen.
 - Bewuste WCAG-afwijking (CK-177): velden zonder rand in rust, geen focusring na sluiten van een venster. Tweede afwijking (Paul, 11-12-2026): de focusrand is alleen oranje (2px), zonder zwarte binnenrand, ook al haalt oranje op wit het contrast van 3:1 niet.
 
 ## Stand (12 december 2026)

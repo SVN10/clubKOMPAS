@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-201; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-202; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1090,3 +1090,16 @@ Besluiten van Paul (12 december 2026):
 - [x] Gebouwd in de ontwikkelomgeving
 - [x] Huisstijl en ontwerpsysteem (Zijmenu) bijgewerkt
 - [x] Paul test op tst (12 december 2026), live in v0.36.0
+
+### CK-201 — Hashtag in de vaktitel, Instellingen hoger, menupictogrammen gelijk aan domein
+**Status:** gebouwd (12 december 2026) · route klein
+
+Besluiten van Paul (12 december 2026):
+- Vermogens: de #hashtag van een domein rechts in de titelregel van het vak (stond eronder); in een smal vak op de regel eronder.
+- Zijmenu: Instellingen boven de gebruiker (volgorde onderaan: Instellingen, Mijn account, Uitloggen).
+- Menupictogrammen Projecten en Samenwerkingen zijn dezelfde tekening als het domeinpictogram.
+
+- [x] Gebouwd en bekeken in de ontwikkelomgeving
+- [x] Huisstijl, CHANGELOG
+- [x] Ontwerpsysteem (Zijmenu)
+- [ ] Paul test op tst

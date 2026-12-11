@@ -678,9 +678,9 @@ input:is([type="checkbox"], [type="radio"]):disabled { opacity: 0.5; cursor: def
 .zijmenu-item:hover { background: var(--card); border-left-color: var(--border); }
 .zijmenu-item[aria-current="page"] { background: var(--card); border-left-color: var(--orange); font-weight: 700; }
 
-/* Onderblok: account + uitloggen, daaronder de inklapknop */
-.zijmenu-onder { margin-top: auto; padding-top: 8px; }
-.zijmenu-account { border-top: 1px solid var(--border); padding-block: 8px; }
+/* Onderblok: instellingen, account en uitloggen, daaronder de inklapknop; lijn boven het hele blok (Paul, 12-12-2026: Instellingen boven de gebruiker) */
+.zijmenu-onder { margin-top: auto; border-top: 1px solid var(--border); }
+.zijmenu-account { padding-block: 8px; }
 .naam-voor { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .naam-sessie {
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
@@ -1270,14 +1270,14 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
    eindverantwoordelijke eronder in grijs, daaronder de vermogens als regels met dunne lijntjes (Paul, 9-12-2026) */
 .plaat-domein { background: var(--card); display: flex; flex-direction: column; min-width: 0; }
 .plaat-kop {
-  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-height: 46px; margin: 0;   /* verantwoordelijke onder de titel (Paul, 9-12-2026) */
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px 12px; min-height: 46px; margin: 0;   /* naam links, #hashtag rechts (Paul, 12-12-2026) */
   padding: 6px 12px; border-bottom: 1px solid var(--petrol);   /* donkergroene lijn onder de titel (Paul, 12-12-2026; was licht) (eerder: 9-12-2026) */
   font-size: var(--fs-lopend); line-height: 19px; font-weight: 400; letter-spacing: .06em; text-transform: uppercase; color: var(--petrol);
 }
-.plaat-kop-naam { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.plaat-kop-naam { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: break-word; }   /* woorden heel; past de #hashtag niet, dan gaat die naar de regel eronder */
 .plaat-kop span { min-width: 0; }
 .plaat-voet { margin: auto 0 0; padding: 12px 12px 10px; font-size: var(--fs-toelichting); line-height: 19px; font-style: italic; color: var(--muted); }   /* onderaan het vak, in een rij op dezelfde hoogte (Paul, 11-12-2026) */
-.plaat-sub { padding: 6px 12px 0; font-size: var(--fs-toelichting); font-style: italic; color: var(--muted); }
+.plaat-kop-tag { flex: none; letter-spacing: 0; text-transform: none; }   /* #HCASpeelt leesbaar, niet in hoofdletters */
 .plaat-vermogens, .plaat-onderdelen { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .plaat-vermogen, .plaat-onderdeel {
   box-sizing: border-box; padding: 6px 12px; min-height: 46px; display: flex; align-items: center; flex-wrap: wrap; column-gap: 8px;   /* 46px en 12px, zoals de rijen op Beheer (Paul, 9-12-2026) */
