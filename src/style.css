@@ -1038,11 +1038,6 @@ a.btn { text-decoration: none; }
 .cel-label { display: none; color: var(--muted); }
 .leeg-streep { color: var(--muted); }
 .uv-stand { color: var(--muted); white-space: nowrap; }
-.periode-velden { border: 0; padding: 0; margin: 0; min-width: 0; max-width: 480px; }
-.periode-velden legend { padding: 0; margin-bottom: 4px; }
-.form-rij-datums { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.form-rij-datums .form-groep { gap: 2px; }
-.datum-label { font-size: var(--fs-toelichting); line-height: 20px; color: var(--text); }
 
 @container (max-width: 760px) {
   .beheer-rij.beheer-kop.project-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } /* alleen voor de schermlezer (CK-050) */
@@ -1061,7 +1056,6 @@ a.btn { text-decoration: none; }
   .samenwerking-rij .cel-label { display: inline; }
   .samenwerking-rij .cel-acties { grid-column: 1 / -1; justify-content: flex-start; flex-wrap: wrap; }
 }
-@media (max-width: 480px) { .form-rij-datums { grid-template-columns: 1fr; } }
 
 /* Activiteiten en uitvoeringen (CK-170, CK-172, CK-174) */
 #activiteit-lijst { container-type: inline-size; }
@@ -1355,8 +1349,6 @@ a.btn { text-decoration: none; }
 /* Velden in het venster: altijd twee vaste kolommen, zodat alles recht onder elkaar staat.
    De begin- en einddatum lopen gelijk met die kolommen. Een venster met één veld is smal en heeft één kolom. */
 .venster-lijf.pijler-form, .venster-lijf.pijler-bewerk-form { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
-.venster-lijf .periode-velden { max-width: none; }
-.venster-lijf .form-rij-datums { column-gap: 24px; }
 .venster-lijf .uv-blok { max-width: none; }
 @container uv-blok (min-width: 480px) {
   .venster-lijf .uv-kop, .venster-lijf .uv-regel { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr) 64px 32px; column-gap: 30px; } /* # en afstanden als in de beheertabellen */

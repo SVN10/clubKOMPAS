@@ -3210,21 +3210,16 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
                 <label class="form-label" for="${esc(ids.status)}">Status</label>
                 <select class="form-input" id="${esc(ids.status)}">${STATUSSEN.map(([k, label]) => `<option value="${k}"${k === w.status ? ' selected' : ''}>${label}</option>`).join('')}</select>
               </div>
-              <fieldset class="periode-velden">
-                <legend class="form-label">Periode (optioneel)</legend>
-                <div class="form-rij-datums">
-                  <div class="form-groep">
-                    <label class="datum-label" for="${esc(ids.begin)}">Begindatum</label>
-                    <input class="form-input" id="${esc(ids.begin)}" type="date" value="${esc(w.begindatum)}" aria-describedby="${esc(ids.begin)}-fout" data-eind="${esc(ids.eind)}">
-                    <span class="form-fout" id="${esc(ids.begin)}-fout"></span>
-                  </div>
-                  <div class="form-groep">
-                    <label class="datum-label" for="${esc(ids.eind)}">Einddatum</label>
-                    <input class="form-input" id="${esc(ids.eind)}" type="date" value="${esc(w.einddatum)}"${w.begindatum ? ` min="${esc(w.begindatum)}"` : ''} aria-describedby="${esc(ids.eind)}-fout">
-                    <span class="form-fout" id="${esc(ids.eind)}-fout"></span>
-                  </div>
-                </div>
-              </fieldset>` : ''
+              <div class="form-groep">
+                <label class="form-label" for="${esc(ids.begin)}">Startdatum (optioneel)</label>
+                <input class="form-input" id="${esc(ids.begin)}" type="date" value="${esc(w.begindatum)}" aria-describedby="${esc(ids.begin)}-fout" data-eind="${esc(ids.eind)}">
+                <span class="form-fout" id="${esc(ids.begin)}-fout"></span>
+              </div>
+              <div class="form-groep">
+                <label class="form-label" for="${esc(ids.eind)}">Einddatum (optioneel)</label>
+                <input class="form-input" id="${esc(ids.eind)}" type="date" value="${esc(w.einddatum)}"${w.begindatum ? ` min="${esc(w.begindatum)}"` : ''} aria-describedby="${esc(ids.eind)}-fout">
+                <span class="form-fout" id="${esc(ids.eind)}-fout"></span>
+              </div>` : ''
     const eigenaar = functies?.some(f => f.id === w.bestuursfunctieId) ? w.bestuursfunctieId : ''
     return `
               <div class="form-groep">

@@ -7,6 +7,9 @@
 - Uitleg in: Clubprofiel (maildomein), Rol in de keuzelijst (bestuursfunctie), Domein bewerken (vermogen verplaatsen), Commissie (clubadres en rollen) en Project (mijlpalen, ook "zonder namen"). Alle informatieve teksten staan in de uitleg, als gewone tekst. Vensters zonder vaste tips hebben geen knop.
 - Blijven bij het veld: foutmeldingen en meldingen als iets niet geladen kon worden.
 
+### Gewijzigd (venster Project)
+- Het kopje "Periode (optioneel)" is weg; de datums hebben nu gewone labels: Startdatum (optioneel) en Einddatum (optioneel). De melding zegt "De einddatum ligt vóór de startdatum."
+
 ## [0.27.0] – 2026-12-11
 
 ### Nieuw (CK-191: mijlpalen bij projecten)

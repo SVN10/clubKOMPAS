@@ -83,7 +83,7 @@ export function datumFout(begin, eind) {
   const half = 'Vul een hele datum in, of maak het veld leeg.'
   if (!geldigeDatum(begin)) fout.begin = half
   if (!geldigeDatum(eind)) fout.eind = half
-  if (!fout.begin && !fout.eind && begin && eind && eind < begin) fout.eind = 'De einddatum ligt vóór de begindatum.'
+  if (!fout.begin && !fout.eind && begin && eind && eind < begin) fout.eind = 'De einddatum ligt vóór de startdatum.'
   return fout
 }
 
