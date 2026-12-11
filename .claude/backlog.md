@@ -1014,7 +1014,7 @@ Besluiten van Paul (11 december 2026): onder Overzicht één pagina Verenigingsm
 - [x] Paul test op tst (11 december 2026), live in v0.31.0
 
 ### CK-196 — Pagina's Onze identiteit en KOERS2030 (in ontwikkeling)
-**Status:** gebouwd op `test` (11 december 2026), wacht op test door Paul op tst · route klein
+**Status:** live in v0.32.0 (11 december 2026) · route klein
 
 *Als lid van het bestuur wil ik alle drie de lagen van het clubKOMPAS in het menu zien, ook als ze nog niet zijn uitgewerkt.*
 
@@ -1023,5 +1023,5 @@ Besluit van Paul (11 december 2026): alvast twee pagina's met titel en de tekst 
 - [x] Menu Overzicht: Home, Onze identiteit, KOERS2030, Verenigingsmodel; eigen pictogrammen schild en roos van een doelbord zonder pijl (Paul: het hart is van Vrijwilligers; KOERS2030 in hoofdletters)
 - [x] Pagina's met titel en blok "In ontwikkeling"
 - [x] CHANGELOG
-- [ ] Paul test op tst
+- [x] Paul test op tst (11 december 2026), live in v0.32.0
 - [ ] Later: inhoud uitwerken (eigen story per laag)
