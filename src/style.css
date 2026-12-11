@@ -467,8 +467,10 @@ footer {
 .domein-kaart { flex: 1; display: flex; flex-direction: column; }
 .domein-kaart .card-titel { gap: 10px; }
 .picto-kaart { width: 28px; height: 28px; flex: none; }
-.card .kaart-verantw { margin-top: 8px; }
-.card .kaart-verantw .leeg { font-style: italic; color: var(--muted); }
+.domein-kaart .card-titel { flex-wrap: wrap; row-gap: 2px; }
+.kaart-tag { margin-left: auto; letter-spacing: 0; text-transform: none; }   /* #hashtag rechts naast de titel (Paul, 12-12-2026) */
+.card .kaart-soort { margin: 0 0 8px; }   /* soort in gewone zwarte tekst (Paul, 12-12-2026; was cursief grijs) */
+.card .kaart-verantw { margin-top: auto; font-style: italic; color: var(--muted); }   /* alleen de functie (eerste aanspreekpunt), onderaan */
 
 /* Beheertabellen: vaste kolommen, alles netjes uitgelijnd */
 .structuur-rij.beheer-rij {

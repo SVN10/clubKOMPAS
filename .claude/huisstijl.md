@@ -46,6 +46,7 @@ nieuwe kleuren zonder besluit.
 
 - Kerncijfers zijn vakken zonder link (Paul, 11-12-2026). Korte teksten zonder leesbreedte-grens; invoervelden en logo wel smal.
 - Vermogens: "Eerste aanspreekpunt:" met de functie op de volgende regel, cursief en grijs, onderaan het domeinvak. De #hashtag van een domein staat rechts in de titelregel van het vak (niet in hoofdletters); past die niet, dan op de regel eronder.
+- Domeinkaart (tabblad Domeinen, CK-202): pictogram en naam met de #hashtag rechts; daaronder de soort in gewone zwarte tekst; onderaan alleen de functie van het eerste aanspreekpunt, cursief en grijs (zonder het woord "Eerste aanspreekpunt").
 - Ritme (Paul, 11-12-2026): twee maten. **20px** tussen grote delen: paginatitel, tabbladen, kerncijfers, sectieblokken en de delen binnen een blok (ook de rand van het blok). **8px** tussen tegels, kaarten en kolommen (kerncijfers, domeinkaarten, organogramkolommen).
 
 - Bovenaan een petrol balk (80px) met oranje lijn van 3px, titel club**KOMPAS** in wit, clublogo rechtsboven.

@@ -744,16 +744,18 @@ async function renderStructuurGrid() {
     grid.appendChild(leeg)
     return
   }
-  // Pictogram, naam, soort en eindverantwoordelijke (Paul, 26-11-2026)
+  // Pictogram, naam en #hashtag rechts; soort in gewone tekst; alleen de functie cursief en grijs onderaan
+  // (Paul, 12-12-2026; eerder 26-11-2026)
   items.forEach(item => {
     const div = document.createElement('div')
     div.className = 'structuur-dyn'
     const functie = functieNaam ? (functieNaam.get(item.bestuursfunctieId) || '') : ''
+    const tag = item.type !== 'overkoepelend' && item.hashtag && item.hashtag !== item.naam ? `<span class="kaart-tag">${esc(item.hashtag)}</span>` : ''
     div.innerHTML = `
       <div class="card domein-kaart">
-        <h3 class="card-titel">${pictogramHTML(item, 'picto-kaart')}<span>${esc(item.naam)}</span></h3>
-        <div class="sub">${SOORT_SUB[item.type] || ''}</div>
-        ${functieNaam ? `<p class="kaart-verantw"><span class="sr-only">Eindverantwoordelijke: </span>${functie ? esc(functie) : '<span class="leeg">Geen eindverantwoordelijke</span>'}</p>` : ''}
+        <h3 class="card-titel">${pictogramHTML(item, 'picto-kaart')}<span>${esc(item.naam)}</span>${tag}</h3>
+        <p class="kaart-soort">${SOORT_SUB[item.type] || ''}</p>
+        ${functieNaam ? `<p class="kaart-verantw"><span class="sr-only">Eerste aanspreekpunt: </span>${functie ? esc(functie) : 'nog niet gekozen'}</p>` : ''}
       </div>`
     grid.appendChild(div)
   })

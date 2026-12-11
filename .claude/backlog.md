@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-202; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-203; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1103,3 +1103,15 @@ Besluiten van Paul (12 december 2026):
 - [x] Huisstijl, CHANGELOG
 - [x] Ontwerpsysteem (Zijmenu)
 - [x] Paul test op tst (12 december 2026), live in v0.37.0
+
+### CK-202 — Domeinkaartjes gelijk aan Vermogens
+**Status:** gebouwd (12 december 2026) · route klein
+
+Besluiten van Paul (12 december 2026):
+- Tabblad Domeinen: de soort (Pijler, Ondersteunend domein, Overkoepelend domein) in gewone zwarte tekst.
+- #hashtag rechts naast de titel, zoals bij Vermogens.
+- Onderaan alleen de functie van het eerste aanspreekpunt (bijv. Bestuurslid Hockey), cursief en grijs; zonder de tekst "Eerste aanspreekpunt:".
+
+- [x] Gebouwd en bekeken in de ontwikkelomgeving
+- [x] Huisstijl, CHANGELOG, ontwerpsysteem (Overzichtvlak)
+- [ ] Paul test op tst
