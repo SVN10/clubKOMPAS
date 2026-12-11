@@ -997,5 +997,5 @@ Besluiten van Paul (11 december 2026): punt 1 tot en met 4 uit de inventarisatie
 - [x] Paul (11-12-2026): focusrand alleen oranje, zonder zwarte binnenrand (bewuste WCAG-afwijking, contrast < 3:1); focus bij openen van het bevestigvenster zonder rand
 - [x] Controle (test, huisstijl, toegankelijkheid): tweede vraag direct na een eerste hersteld, ✕ heet Sluiten, geen tooltip op de telefoon, schuifbalk gewone breedte
 - [x] Doc `.claude/docs/CK-194.md`, CHANGELOG, huisstijl
-- [ ] Ontwerpsysteem Huisstijl HCA bijwerken (bevestigvraag), na akkoord van Paul op tst
+- [x] Ontwerpsysteem Huisstijl HCA bijgewerkt: bevestigvraag bij Venster, focus alleen oranje bij Knop en in bundle.css (11 december 2026)
 - [x] Paul test op tst (11 december 2026), live in v0.30.0
