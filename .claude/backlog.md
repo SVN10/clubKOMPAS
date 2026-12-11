@@ -1056,4 +1056,4 @@ Besluiten van Paul (11 december 2026), eerst in de ontwikkelomgeving bekeken:
 - [x] Gebouwd en met Paul bekeken in de ontwikkelomgeving
 - [x] CHANGELOG, huisstijl
 - [x] Paul test op tst (11 december 2026), live in v0.34.0
-- [ ] Ontwerpsysteem bijwerken (Seizoensplanner, organogram)
+- [x] Ontwerpsysteem bijgewerkt: Seizoensplanner in sectieblok met bediening onder de titelbalk (11 december 2026); het organogram staat niet in het ontwerpsysteem
