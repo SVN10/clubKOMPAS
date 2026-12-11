@@ -7,6 +7,7 @@
 - Schuifbalken zijn petrol op petrol-licht.
 - Velden die de browser zelf invult (e-mail, wachtwoord) houden het grijze invoervlak in plaats van blauw of geel.
 - De extra uitleg bij de versie in de voetregel is een eigen tooltip in petrol.
+- De focusrand is overal alleen oranje, zonder zwarte rand erbinnen. In het bevestigvenster staat de focus bij openen op Annuleren, zonder zichtbare rand (CK-177).
 
 ## [0.29.0] – 2026-12-11
 

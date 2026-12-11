@@ -703,9 +703,9 @@ input:is([type="checkbox"], [type="radio"]):disabled { opacity: 0.5; cursor: def
 
 /* Focusringen in de shell: oranje 2px + 1px donkere binnenlijn (contrast ≥3:1 op wit/surface) */
 .zijmenu-item:focus-visible,
-.zijmenu-sluit:focus-visible { outline: 2px solid var(--orange); outline-offset: -2px; box-shadow: inset 0 0 0 3px var(--text); }
-.menu-knop:focus-visible     { outline: 2px solid var(--orange); outline-offset: -2px; box-shadow: inset 0 0 0 3px var(--on-petrol); }
-.kruimel:focus-visible       { outline: 2px solid var(--orange); outline-offset: 2px; box-shadow: 0 0 0 2px var(--text); }
+.zijmenu-sluit:focus-visible { outline: 2px solid var(--orange); outline-offset: -2px; }
+.menu-knop:focus-visible     { outline: 2px solid var(--orange); outline-offset: -2px; }
+.kruimel:focus-visible       { outline: 2px solid var(--orange); outline-offset: 2px; }
 
 /* Ingeklapt: alleen op desktop; op mobiel wordt .ingeklapt genegeerd */
 @media (min-width: 701px) {
@@ -935,7 +935,7 @@ body.met-omgeving-balk .inlog-wrap {
 
 /* Focusring op knoppen; een bezige knop met focus dimt niet mee, zodat de ring goed zichtbaar blijft */
 .btn:focus-visible,
-.btn-kaart-actie:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; box-shadow: 0 0 0 2px var(--text); }
+.btn-kaart-actie:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 .focus-stil:focus-visible { outline: none !important; box-shadow: none !important; }   /* zie stilFocus in venster.js */
 .btn[aria-disabled="true"]:focus-visible,
 .btn-kaart-actie[aria-disabled="true"]:focus-visible { opacity: 1; }
@@ -1295,7 +1295,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .cijfer-link { text-decoration: none; color: inherit; }
 .cijfer-link:hover { border-color: var(--petrol); }
 .cijfer-link:hover .l { text-decoration: underline; }
-.cijfer-link:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; box-shadow: 0 0 0 2px var(--text); }
+.cijfer-link:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 
 /* ── Eigen keuzelijst en datumkiezer (in plaats van die van de browser) ── */
 .eigen-verborgen { display: none !important; }
@@ -1310,7 +1310,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .eigen-chevron { flex: none; width: 12px; height: 8px; fill: none; stroke: var(--petrol); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
 .eigen-keuze.open .eigen-chevron { transform: rotate(180deg); }
 .eigen-kal-nav:focus-visible, .eigen-dag:focus-visible, .eigen-kal-actie:focus-visible {
-  outline: 2px solid var(--orange); outline-offset: 2px; box-shadow: 0 0 0 2px var(--text);
+  outline: 2px solid var(--orange); outline-offset: 2px;
 }
 .eigen-lijst, .eigen-kalender {
   position: absolute; z-index: 50; top: calc(100% + 4px); left: 0;
@@ -1407,7 +1407,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
   background: transparent; border: 1px solid var(--border); cursor: pointer;
 }
 .venster-sluit:hover { border-color: var(--petrol); }
-.venster-sluit:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; box-shadow: 0 0 0 2px var(--text); }
+.venster-sluit:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 .venster-sluit[aria-disabled="true"] { opacity: .6; cursor: progress; }
 .venster-sluit[aria-disabled="true"]:hover { border-color: var(--border); }
 .venster-lijf { padding: 16px; }

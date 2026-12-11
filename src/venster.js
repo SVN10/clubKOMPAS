@@ -150,8 +150,8 @@ export function beheerVenster(houder) {
 
 // Eigen bevestigvraag (CK-194) in plaats van confirm() van de browser: een klein venster in de huisstijl met
 // Annuleren en een knop voor de actie (standaard Verwijderen). Geeft een belofte: true = doorgaan, false = niet.
-// Esc en ✕ zijn Annuleren; een klik op de achtergrond sluit niet. De focus staat eerst op Annuleren (veilig bij Enter)
-// en gaat daarna zonder zichtbare focusring terug naar waar hij was (CK-177).
+// Esc en ✕ zijn Annuleren; een klik op de achtergrond sluit niet. De focus staat eerst op Annuleren (veilig bij Enter),
+// zonder zichtbare focusring tot je een toets gebruikt, en gaat daarna zonder ring terug naar waar hij was (CK-177).
 let vraag = null
 export function bevestig(tekst, { titel = 'Weet je het zeker?', ja = 'Verwijderen' } = {}) {
   if (!vraag) {
@@ -196,6 +196,7 @@ export function bevestig(tekst, { titel = 'Weet je het zeker?', ja = 'Verwijdere
       resolve(antwoord)
     }
     d.showModal()
-    d.querySelector('.venster-knoppen [data-antwoord="nee"]').focus()
+    // Focus op Annuleren zonder zichtbare rand (CK-177); bij een toets (Tab, Enter) komt de rand terug
+    stilFocus(d.querySelector('.venster-knoppen [data-antwoord="nee"]'))
   })
 }

@@ -73,7 +73,7 @@ nieuwe kleuren zonder besluit.
 
 Knoppen zijn 46px hoog, even hoog als velden en tabelrijen (CK-188); de pictogramknopjes in een tabelrij 32×32.
 
-Focus met het toetsenbord: oranje rand van 2px.
+Focus met het toetsenbord: alleen een oranje rand van 2px, zonder zwarte of witte rand erbinnen (bewuste WCAG-afwijking, Paul 11-12-2026).
 
 ## Formulieren, vensters en meldingen
 
