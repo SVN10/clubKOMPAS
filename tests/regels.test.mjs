@@ -28,6 +28,10 @@ import {
 } from '../src/commissierollen.js'
 import { HCA_ONDERDELEN, maakOnderdelenPlan } from '../scripts/lib/onderdelen-hca.mjs'
 import {
+  geldigThema, themasTekst, themaRegelFouten, themaWijzigingen, themaWijzigingTekst, laadThemasVanSamenwerking,
+  telThemasVanSamenwerking, bewaarSamenwerking, verwijderSamenwerking,
+} from '../src/themas.js'
+import {
   ACTIVITEIT_SOORTEN, ACTIVITEIT_SOORT_LABEL, activiteitSoortLabel, activiteitVelden, geldigeActiviteit, activiteitDatumFout,
   datumTekst, sorteerActiviteiten, activiteitBezet, laadActiviteiten, laadActiviteitenVanVermogen, telActiviteitenVanCommissie,
   voegActiviteitToe, bewerkActiviteit, verwijderActiviteit,
@@ -2717,7 +2721,7 @@ describe('CK-183 rollen met het vinkje bestuursfunctie', () => {
       commissies: [{ id: 'c1', bestuursfunctieId: 'a' }], projecten: [{ id: 'p', bestuursfunctieId: 'b' }], samenwerkingen: [{ id: 's', bestuursfunctieId: '' }],
       koppelingen: [{ commissieId: 'c1', commissierolId: 'a' }, { commissieId: 'weg', commissierolId: 'b' }],
     })
-    assert.deepEqual(g.get('a'), { domeinen: 2, commissies: 1, projecten: 0, samenwerkingen: 0, rolBij: 1 })
+    assert.deepEqual(g.get('a'), { domeinen: 2, commissies: 1, projecten: 0, samenwerkingen: 0, rolBij: 1, themas: 0 })
     assert.equal(alsBestuursfunctie(g.get('a')), 3)
     assert.deepEqual([g.get('b').projecten, g.get('b').rolBij], [1, 0])
     assert.equal(alsBestuursfunctie(gebruikVan(g, 'onbekend')), 0)
@@ -2866,5 +2870,145 @@ describe('CK-184 maildomein van de club', () => {
       { commissierolId: 'r3', email: 'kas@hcalphen.nl' },
     ], R, 'hcalphen.nl')
     assert.deepEqual([fouten[0].mail, !!fouten[1].mail, fouten[2].mail], [undefined, true, undefined])
+  })
+})
+
+describe('CK-190 thema\'s bij samenwerkingen', () => {
+  let kees
+  const THEMA = { samenwerkingId: 's1', naam: 'Jeugdopleiding', rolId: 'r1', volgorde: 1 }
+  const VELDEN = { naam: 'KNHB', bestuursfunctieId: '' }
+  const ref = (fs, ...delen) => doc(fs, ...pad(...delen))
+  const themasVan = async (id = 's1') => (await laadThemasVanSamenwerking(db, CLUB, id)).map(t => [t.naam, t.rolId, t.volgorde])
+  const regel = (t, extra = {}) => ({ sleutel: t.id, id: t.id, naam: t.naam, rolId: t.rolId, ...extra })
+  const nieuw = (sleutel, naam, rolId = '') => ({ sleutel, id: '', naam, rolId })
+  beforeEach(async () => {
+    kees = await gemeenschappelijk()
+    await admin(async x => {
+      for (const [i, { id, naam }] of ROLLEN.entries()) await setDoc(ref(x, 'commissierollen', id), { naam, volgorde: i + 1 })
+      await setDoc(ref(x, 'samenwerkingen', 's1'), { ...SAMENWERKING, bestuursfunctieId: '' })
+      await setDoc(ref(x, 'themas', 't1'), THEMA)
+      await setDoc(ref(x, 'themas', 't2'), { ...THEMA, naam: 'Scheidsrechters', rolId: '', volgorde: 2 })
+    })
+  })
+
+  test('pure functies: geldig, tekst, fouten per regel en wijzigingen', () => {
+    assert.ok(geldigThema(THEMA))
+    assert.ok(geldigThema({ ...THEMA, rolId: '' }))
+    for (const extra of [{ naam: '' }, { naam: 'x' }, { naam: 'x'.repeat(101) }, { rolId: 'x'.repeat(101) }, { volgorde: 0 }, { samenwerkingId: '' }, { omschrijving: 'x' }]) {
+      assert.ok(!geldigThema({ ...THEMA, ...extra }), JSON.stringify(extra))
+    }
+    assert.deepEqual([themasTekst(1), themasTekst(3)], ['1 thema', "3 thema's"])
+    const f = themaRegelFouten([{ naam: 'Jeugd', rolId: '' }, { naam: 'jeugd', rolId: 'r1' }, { naam: '', rolId: 'weg' }], ROLLEN)
+    assert.equal(f[0].naam, undefined)
+    assert.equal(f[1].naam, 'Dit thema staat al op regel 1.')
+    assert.ok(f[2].naam && f[2].rol)
+    const oud = [{ id: 'a', naam: 'A', rolId: '' }, { id: 'b', naam: 'B', rolId: 'r1' }]
+    const w = themaWijzigingen(oud, [{ sleutel: 'b', id: 'b', naam: 'B', rolId: 'r2' }, { sleutel: 'n', id: '', naam: 'C', rolId: '' }])
+    assert.deepEqual([w.nieuw.length, w.gewijzigd.length, w.weg, w.volgordeAnders], [1, 1, ['a'], false])
+    assert.equal(themaWijzigingTekst({ toegevoegd: 2, verwijderd: 1 }), "2 thema's toegevoegd, 1 verwijderd")
+    assert.equal(themaWijzigingTekst({ volgordeAnders: true }), "volgorde van de thema's gewijzigd")
+  })
+
+  test('rechten: lid leest, alleen beheerder schrijft en verwijdert', async () => {
+    const anoniem = env.unauthenticatedContext().firestore()
+    await assertSucceeds(getDocs(collection(kees, ...pad('themas'))))
+    await assertSucceeds(getDoc(ref(kees, 'themas', 't1')))
+    for (const fs of [buiten, anoniem]) await assertFails(getDoc(ref(fs, 'themas', 't1')))
+    for (const fs of [kees, buiten, anoniem]) {
+      await assertFails(setDoc(ref(fs, 'themas', 'x'), THEMA))
+      await assertFails(updateDoc(ref(fs, 'themas', 't1'), { volgorde: 3 }))
+      await assertFails(deleteDoc(ref(fs, 'themas', 't1')))
+    }
+    await assertSucceeds(setDoc(ref(db, 'themas', 'x'), THEMA))
+    await assertSucceeds(updateDoc(ref(db, 'themas', 't1'), { volgorde: 3 }))
+    await assertSucceeds(deleteDoc(ref(db, 'themas', 't1')))
+  })
+
+  test('regels: onbekend veld, ontbrekend veld, naam, volgorde en rolId', async () => {
+    const x = ref(db, 'themas', 'x')
+    await assertSucceeds(setDoc(x, { ...THEMA, rolId: '' }))
+    for (const veld of Object.keys(THEMA)) {
+      const { [veld]: _, ...zonder } = THEMA
+      await assertFails(setDoc(x, zonder), veld)
+    }
+    for (const extra of [
+      { omschrijving: 'x' }, { email: '' }, { naam: '' }, { naam: 'x' }, { naam: 'x'.repeat(101) }, { naam: ' Jeugd' }, { naam: 'a_b' }, { naam: 7 },
+      { volgorde: 0 }, { volgorde: 1.5 }, { volgorde: '1' }, { volgorde: 100001 }, { rolId: 'x'.repeat(101) }, { rolId: 7 }, { rolId: null },
+      { samenwerkingId: '' }, { samenwerkingId: 7 },
+    ]) await assertFails(setDoc(x, { ...THEMA, ...extra }), JSON.stringify(extra))
+  })
+
+  test('regels: de samenwerking moet bestaan, samenwerkingId wijzigt nooit', async () => {
+    for (const samenwerkingId of ['bestaat-niet', '../../club2/samenwerkingen/s1', 's1/x/y']) {
+      await assertFails(setDoc(ref(db, 'themas', 'x'), { ...THEMA, samenwerkingId }), samenwerkingId)
+    }
+    await assertSucceeds(setDoc(ref(db, 'samenwerkingen', 's2'), SAMENWERKING))
+    await assertFails(updateDoc(ref(db, 'themas', 't1'), { samenwerkingId: 's2' }))
+    await assertSucceeds(updateDoc(ref(db, 'themas', 't1'), { naam: 'Jeugd', rolId: 'r2' }))
+  })
+
+  test('batch: nieuwe samenwerking met thema\'s in één keer; verwijderen samen in één batch', async () => {
+    const batch = writeBatch(db)
+    const s = doc(collection(db, ...pad('samenwerkingen')))
+    batch.set(s, { ...SAMENWERKING, naam: 'Gemeente' })
+    batch.set(ref(db, 'themas', 'n1'), { ...THEMA, samenwerkingId: s.id })
+    await assertSucceeds(batch.commit())
+    const weg = writeBatch(db)
+    weg.delete(ref(db, 'themas', 't1'))
+    weg.delete(ref(db, 'themas', 't2'))
+    weg.delete(ref(db, 'samenwerkingen', 's1'))
+    await assertSucceeds(weg.commit())
+    assert.equal(await lees('samenwerkingen', 's1'), null)
+  })
+
+  test('nieuwe samenwerking met 40 thema\'s in één batch', async () => {
+    const regels = Array.from({ length: 40 }, (_, i) => nieuw(`n${i}`, `Thema ${i}`, i % 2 ? 'r1' : ''))
+    const uit = await assertSucceeds(bewaarSamenwerking(db, CLUB, { velden: { ...VELDEN, naam: 'Gemeente' }, regels }))
+    assert.equal(uit.toegevoegd, 40)
+    assert.equal((await themasVan(uit.id)).length, 40)
+  })
+
+  test('bewaarSamenwerking: nieuw met thema\'s, gemengd wijzigen en conflicten', async () => {
+    const uit = await assertSucceeds(bewaarSamenwerking(db, CLUB, { velden: { ...VELDEN, naam: 'Gemeente' }, regels: [nieuw('a', 'Sport', 'r1'), nieuw('b', 'Accommodatie')] }))
+    assert.equal(uit.toegevoegd, 2)
+    assert.deepEqual(await themasVan(uit.id), [['Sport', 'r1', 1], ['Accommodatie', '', 2]])
+
+    const oud = await laadThemasVanSamenwerking(db, CLUB, 's1')
+    const was = { ...SAMENWERKING, bestuursfunctieId: '' }
+    const w = await assertSucceeds(bewaarSamenwerking(db, CLUB, { id: 's1', was, velden: VELDEN, oud, regels: [nieuw('n', 'Hockeyclinics'), regel(oud[1], { rolId: 'r3' })] }))
+    assert.deepEqual([w.toegevoegd, w.gewijzigd, w.verwijderd], [1, 1, 1])
+    assert.deepEqual(await themasVan(), [['Hockeyclinics', '', 1], ['Scheidsrechters', 'r3', 2]])
+
+    const nu = await laadThemasVanSamenwerking(db, CLUB, 's1')
+    await admin(x => setDoc(ref(x, 'themas', 'ander'), { ...THEMA, naam: 'Arbitrage', volgorde: 9 }))
+    assert.equal((await fout(bewaarSamenwerking(db, CLUB, { id: 's1', was, velden: VELDEN, oud: nu, regels: [...nu.map(t => regel(t)), nieuw('x', 'arbitrage')] }))).code, 'dubbel-thema-vers')
+    assert.equal((await fout(bewaarSamenwerking(db, CLUB, { id: 's1', was, velden: VELDEN, oud: nu, regels: [...nu.map(t => regel(t)), nieuw('x', 'Nieuw', 'weg')] }))).code, 'thema-rol-intussen-weg')
+    await admin(x => deleteDoc(ref(x, 'themas', nu[0].id)))
+    assert.equal((await fout(bewaarSamenwerking(db, CLUB, { id: 's1', was, velden: VELDEN, oud: nu, regels: [regel(nu[0], { naam: 'Clinics' }), regel(nu[1])] }))).code, 'thema-intussen-weg')
+    await admin(x => deleteDoc(ref(x, 'samenwerkingen', 's1')))
+    assert.equal((await fout(bewaarSamenwerking(db, CLUB, { id: 's1', was, velden: VELDEN, oud: [], regels: [] }))).code, 'samenwerking-weg')
+  })
+
+  test('verwijderSamenwerking: samen met haar thema\'s; andere samenwerkingen blijven', async () => {
+    await admin(async x => {
+      await setDoc(ref(x, 'samenwerkingen', 's2'), SAMENWERKING)
+      await setDoc(ref(x, 'themas', 'ander'), { ...THEMA, samenwerkingId: 's2' })
+    })
+    assert.equal(await telThemasVanSamenwerking(db, CLUB, 's1'), 2)
+    const uit = await assertSucceeds(verwijderSamenwerking(db, CLUB, 's1'))
+    assert.equal(uit.aantal, 2)
+    assert.equal(await uit.nacontrole, true)
+    assert.equal(await lees('samenwerkingen', 's1'), null)
+    assert.deepEqual(await themasVan('s2'), [['Jeugdopleiding', 'r1', 1]])
+    assert.equal((await fout(verwijderSamenwerking(db, CLUB, 's1'))).code, 'samenwerking-weg')
+  })
+
+  test('een rol die aanspreekpunt van een thema is, is in gebruik en kan niet weg', async () => {
+    const g = (await telRolGebruik(db, CLUB)).get('r1')
+    assert.equal(g.themas, 1)
+    const e = await fout(verwijderCommissierol(db, CLUB, 'r1'))
+    assert.deepEqual([e.code, e.gebruik.themas], ['commissierol-in-gebruik', 1])
+    await admin(x => deleteDoc(ref(x, 'samenwerkingen', 's1')))   // een thema zonder samenwerking telt niet
+    await assertSucceeds(verwijderCommissierol(db, CLUB, 'r1'))
   })
 })

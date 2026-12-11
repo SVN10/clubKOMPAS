@@ -223,6 +223,22 @@ service cloud.firestore {
         && existsAfter(commissiePad(clubId, d.commissieId));
     }
 
+    // ── Thema's bij samenwerkingen (CK-190) ──
+    // existsAfter: een nieuwe samenwerking en haar thema's gaan samen in één batch. rolId (eerste aanspreekpunt)
+    // is een id uit commissierollen of leeg; alleen de vorm, de app controleert het bestaan.
+    function samenwerkingPad(clubId, id) {
+      return /databases/$(database)/documents/clubs/$(clubId)/samenwerkingen/$(id);
+    }
+    function geldigThema(clubId, d) {
+      return d.keys().hasOnly(['samenwerkingId', 'naam', 'rolId', 'volgorde'])
+        && d.keys().hasAll(['samenwerkingId', 'naam', 'rolId', 'volgorde'])
+        && d.samenwerkingId is string && d.samenwerkingId.size() > 0 && d.samenwerkingId.size() <= 100
+        && geldigeOnderdeelnaam(d.naam)
+        && tekstTot(d.rolId, 100)
+        && d.volgorde is int && d.volgorde >= 1 && d.volgorde <= 100000
+        && existsAfter(samenwerkingPad(clubId, d.samenwerkingId));
+    }
+
     // ── Veldcontrole masterdata (P0d) ──
     // Velden die ontbreken mogen (oudere documenten, schrijven met merge); wat er staat, moet kloppen.
     function nietLeeg(v, max) {
@@ -392,6 +408,15 @@ service cloud.firestore {
         allow create: if isBeheerder(clubId) && geldigeRolkoppeling(clubId, request.resource.data);
         allow update: if isBeheerder(clubId) && geldigeRolkoppeling(clubId, request.resource.data)
           && request.resource.data.commissieId == resource.data.commissieId;
+      }
+
+      // Thema's (CK-190): de thema's van een samenwerking; een thema verhuist nooit naar een andere samenwerking
+      match /themas/{id} {
+        allow read: if isLid(clubId);
+        allow delete: if isBeheerder(clubId);
+        allow create: if isBeheerder(clubId) && geldigThema(clubId, request.resource.data);
+        allow update: if isBeheerder(clubId) && geldigThema(clubId, request.resource.data)
+          && request.resource.data.samenwerkingId == resource.data.samenwerkingId;
       }
 
       // Activiteiten (CK-170): naam, soort, één vermogen en eventueel een commissie

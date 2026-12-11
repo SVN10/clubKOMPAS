@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-189).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-191; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -893,3 +893,20 @@ Besluit Paul na voorbeelden (wit, lichtgrijs, grijs met witte letters, alleen or
 - [ ] Ontwerpsysteem Huisstijl HCA en de Word-richtlijn bijwerken (sectiekop, tabel zonder buitenrand, oranje lijn 3px)
 - Niet opgelost: op de telefoon lopen de rijen nog buiten het vlak; dat is CK-178 en bestond al
 
+### CK-190 — Thema's bij samenwerkingen (Platform-laag P0, masterdata)
+**Status:** keuzes gemaakt door Paul (11 december 2026), wacht op go voor de bouw · route groot (nieuwe collectie en Firestore-regels)
+
+*Als beheerder wil ik bij een samenwerking haar thema's (onderdelen) vastleggen, elk met een eerste aanspreekpunt, omdat elke samenwerking andere onderdelen kent.*
+
+Besluiten van Paul (11 december 2026): thema's bestaan alleen binnen één samenwerking, zoals uitvoeringen bij een activiteit (geen clublijst onder Keuzelijsten); een thema heeft een naam en een eerste aanspreekpunt (een rol uit de clublijst Rollen); geen omschrijving; thema's zijn alleen zichtbaar in Beheer, niet op het organogram of het Vermogensoverzicht.
+
+- [x] Paul: patroon, gegevens en zichtbaarheid gekozen (11 december 2026)
+- [ ] Paul: go voor de bouw
+- [ ] Onderliggende collectie per samenwerking (`naam`, eerste aanspreekpunt als verwijzing naar een rol, `volgorde`), zoals `uitvoeringen` bij activiteiten
+- [ ] Blok Thema's in het venster van een samenwerking: tabel met plusregel, toevoegen, wijzigen, ordenen met ↑/↓ en weghalen, samen met de samenwerking in één batch opslaan (alles 46px)
+- [ ] Tabel Samenwerkingen: kolom met het aantal thema's
+- [ ] Een samenwerking verwijderen haalt haar thema's mee weg; een rol die als aanspreekpunt van een thema in gebruik is, kan niet weg
+- [ ] Firestore-regels (alleen beheerder schrijft, elk lid leest) en regeltests in de emulator; Projecten en Commissies veranderen niet
+- [ ] Regels eerst in test en productie, dan de app
+- [ ] Doc `.claude/docs/CK-190.md`, CHANGELOG
+- [ ] Paul test op tst

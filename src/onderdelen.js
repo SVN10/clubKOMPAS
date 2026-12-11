@@ -19,6 +19,7 @@ export const SOORT_ONDERDEEL = {
   },
   samenwerkingen: {
     enkel: 'samenwerking', meer: 'samenwerkingen', Enkel: 'Samenwerking', Meer: 'Samenwerkingen', status: false, opPlaat: true,
+    themas: true,   // blok Thema's (CK-190), alleen bij samenwerkingen
     dubbelCode: 'dubbele-samenwerking', wegCode: 'samenwerking-weg', voorbeeld: 'Bijv. KNHB',
     uitleg: 'Een samenwerking is een vaste partner buiten de club, zoals de bond, de gemeente of scholen.',
   },

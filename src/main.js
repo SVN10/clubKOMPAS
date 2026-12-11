@@ -28,6 +28,10 @@ import {
   laadUitvoeringen, telUitvoeringenVanActiviteit,
   uitvoeringRegelFouten, uitvoeringWijzigingen, uitvoeringWijzigingTekst,
 } from './activiteiten.js'
+import {
+  MAX_THEMAS_MEE, themasTekst, themasPerSamenwerking, THEMA_DUBBEL, THEMA_ROL_WEG, themaRegelFouten, themaWijzigingen,
+  heeftThemaWijzigingen, themaWijzigingTekst, laadThemas, telThemasVanSamenwerking, bewaarSamenwerking, verwijderSamenwerking,
+} from './themas.js'
 
 let huidigClubId = null
 let huidigProfiel = null
@@ -369,6 +373,10 @@ const FOUTTEKSTEN = {
   'commissierol-intussen-weg': `Er is niets opgeslagen. Een rol is intussen door iemand anders uit de lijst verwijderd. Kijk bij de regel met de melding.${STAART_INVOER}`,
   'rolkoppeling-intussen-weg': `Er is niets opgeslagen. Een rol is intussen door iemand anders weggehaald. Kijk bij de regel met de melding.${STAART_INVOER}`,
   'dubbele-rol-vers': `Er is niets opgeslagen. Iemand anders heeft intussen dezelfde rol toegevoegd. Kijk bij de regel met de melding.${STAART_INVOER}`,
+  'thema-rol-intussen-weg': `Er is niets opgeslagen. Een rol is intussen door iemand anders uit de lijst verwijderd. Kijk bij de regel met de melding.${STAART_INVOER}`,
+  'thema-intussen-weg': `Er is niets opgeslagen. Een thema is intussen door iemand anders weggehaald. Kijk bij de regel met de melding.${STAART_INVOER}`,
+  'dubbel-thema-vers': `Er is niets opgeslagen. Iemand anders heeft intussen een thema met dezelfde naam toegevoegd. Kijk bij de regel met de melding.${STAART_INVOER}`,
+  'te-veel-themas': `Er is niets opgeslagen. Dit zijn te veel wijzigingen aan de thema's om in één keer op te slaan (meer dan ${MAX_THEMAS_MEE}). Sla ze in delen op.${STAART_INVOER}`,
   'dubbele-activiteit': 'Er is al een activiteit met deze naam.',
   'activiteit-weg': 'Deze activiteit bestaat niet meer.',
   'uitvoering-intussen-weg': `Er is niets opgeslagen. Een uitvoering is intussen door iemand anders verwijderd. Kijk bij de regel met de melding.${STAART_INVOER}`,
@@ -3101,7 +3109,8 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
             </div>
             ${meldingenHTML('onderdeel-ok', 'onderdeel-fout')}
             <p class="vermogens-hint" id="onderdeel-functies-hint" role="status"></p>${cfg.rollen ? `
-            <p class="vermogens-hint" id="onderdeel-rollen-hint" role="status"></p>` : ''}
+            <p class="vermogens-hint" id="onderdeel-rollen-hint" role="status"></p>` : ''}${cfg.themas ? `
+            <p class="vermogens-hint" id="onderdeel-themas-hint" role="status"></p>` : ''}
             <p class="tussen-hint" id="onderdeel-plaat-hint"></p>
             <div class="sr-only" id="onderdeel-volgorde" role="status"></div>
             <div class="sr-only" id="onderdeel-filter-status" role="status"></div>
@@ -3124,6 +3133,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
   const sectieFout = el('onderdeel-fout')
   const functiesHint = el('onderdeel-functies-hint')
   const rollenHint = el('onderdeel-rollen-hint')
+  const themasHint = el('onderdeel-themas-hint')
   const plaatHint = el('onderdeel-plaat-hint')
   const volgordeStatus = el('onderdeel-volgorde')
   const filterStatus = el('onderdeel-filter-status')
@@ -3138,6 +3148,10 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
   let commissierollen = null
   let rolOud = null        // de koppelingen bij het openen van het venster; null = niet geladen
   let rolTeller = 0
+  // Alleen bij samenwerkingen (CK-190); null = niet geladen
+  let perSamenwerking = null
+  let themaOud = null      // de thema's bij het openen van het venster; null = niet geladen
+  let themaTeller = 0
 
   const rijKlasse = cfg.status ? 'project-rij' : cfg.rollen ? 'commissie-rij' : 'samenwerking-rij'
   const aantalTekst = n => `${n} ${n === 1 ? cfg.enkel : cfg.meer}`
@@ -3146,8 +3160,9 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
   const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"][data-id="${CSS.escape(id)}"]`)
   const functieNaam = id => functies?.find(f => f.id === id)?.naam || ''
   const leeg = label => `<span class="leeg-streep"><span aria-hidden="true">—</span><span class="sr-only">${label}</span></span>`
-  const idsVoor = id => ({ naam: `on-${id}`, status: `os-${id}`, begin: `ob-${id}`, eind: `oe-${id}`, eigenaar: `ow-${id}`, email: `om-email-${id}`, rollen: `rol-${id}` })
-  const NIEUW = { naam: 'onderdeel-naam', status: 'onderdeel-status', begin: 'onderdeel-begin', eind: 'onderdeel-eind', eigenaar: 'onderdeel-eigenaar', email: 'onderdeel-email', rollen: 'rol-nieuw' }
+  const idsVoor = id => ({ naam: `on-${id}`, status: `os-${id}`, begin: `ob-${id}`, eind: `oe-${id}`, eigenaar: `ow-${id}`, email: `om-email-${id}`, rollen: `rol-${id}`, themas: `th-${id}` })
+  const NIEUW = { naam: 'onderdeel-naam', status: 'onderdeel-status', begin: 'onderdeel-begin', eind: 'onderdeel-eind', eigenaar: 'onderdeel-eigenaar', email: 'onderdeel-email', rollen: 'rol-nieuw', themas: 'th-nieuw' }
+  const blokHTML = ids => (cfg.rollen ? rolBlokHTML(ids.rollen) : cfg.themas ? themaBlokHTML(ids.themas) : '')
 
   function veldenHTML(ids, w, rolBlok = '') {
     const email = cfg.email ? `
@@ -3388,9 +3403,189 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
     geraakt.forEach((r, i) => zetVeldFout(r.rolId, `${r.rolId}-fout`, tekst, i === 0))
   }
 
-  // Invoer lezen en controleren, bij een commissie met de regels van het blok Rollen erachter;
-  // geeft de velden of null (fouten staan dan bij de velden, focus op de eerste)
-  function leesVelden(ids, bestaand = null, rolRegels = []) {
+  // ── Blok Thema's in het formulier van een samenwerking (CK-190), in de vorm van het blok Rollen ──
+  const themaRolNaam = id => functies?.find(x => x.id === id)?.naam || ''
+  const themaKnopLabel = (actie, nr, naam) => `${ROL_ACTIES[actie]}: thema ${nr}${naam ? ` (${naam})` : ''}`
+
+  function themaRegelHTML(p, { sleutel, id = '', naam = '', rolId = '' }, nr, n) {
+    const r = esc(`${p}-${sleutel}`)
+    const opties = functies.map(x => `<option value="${esc(x.id)}"${x.id === rolId ? ' selected' : ''}>${esc(x.naam)}</option>`).join('')
+    const pijl = (actie, uit) => `<button class="btn-kaart-actie btn-volgorde" type="button" data-thema-actie="${actie}" aria-label="${esc(themaKnopLabel(actie, nr, naam))}"${uit ? ' disabled' : ''}>${menuIcoon(`pijl-${actie}`)}</button>`
+    return `
+                <li class="uv-regel" data-sleutel="${esc(sleutel)}" data-thema="${esc(id)}">
+                  <span class="uv-nr" aria-hidden="true">${nr}</span>
+                  <div class="uv-veld thema-naam">
+                    <label class="uv-label" for="${r}-naam">Thema<span class="sr-only"> ${nr}</span></label>
+                    <input class="form-input" id="${r}-naam" type="text" value="${esc(naam)}" placeholder="Bijv. Jeugdopleiding" ${NAAM_VELD_ATTR} aria-describedby="${r}-naam-fout">
+                    <span class="form-fout" id="${r}-naam-fout"></span>
+                  </div>
+                  <div class="uv-veld thema-rol">
+                    <label class="uv-label" for="${r}-rol">Eerste aanspreekpunt (optioneel)<span class="sr-only"> thema ${nr}</span></label>
+                    <select class="form-input" id="${r}-rol" aria-describedby="${r}-rol-fout"><option value=""${themaRolNaam(rolId) ? '' : ' selected'}>Geen eerste aanspreekpunt</option>${opties}</select>
+                    <span class="form-fout" id="${r}-rol-fout"></span>
+                  </div>
+                  <div class="rol-acties">
+                    ${pijl('omhoog', nr === 1)}${pijl('omlaag', nr === n)}
+                    <button class="btn-kaart-actie btn-icoon gevaar uv-weg" type="button" data-thema-actie="weg" aria-label="${esc(themaKnopLabel('weg', nr, naam))}">${menuIcoon('prullenbak')}<span class="tip" aria-hidden="true">Verwijderen</span></button>
+                  </div>
+                </li>`
+  }
+
+  // Tekent het blok bij themaOud; zonder thema's of zonder de lijst met rollen alleen een uitleg
+  function themaBlokHTML(p) {
+    const lijn = `
+              <hr class="blok-scheiding">`
+    if (!themaOud) {
+      return `${lijn}
+              <fieldset class="uv-blok rol-blok thema-blok" id="${esc(p)}">
+                <legend class="form-label">Thema's</legend>
+                <p class="vermogens-hint">De thema's konden niet worden geladen. Herlaad de pagina om ze te wijzigen.</p>
+              </fieldset>`
+    }
+    const n = themaOud.length
+    return `${lijn}
+              <fieldset class="uv-blok rol-blok thema-blok" id="${esc(p)}" data-thema-blok>
+                <legend class="form-label">Thema's <span class="uv-aantal">(${n})</span></legend>
+                <div class="uv-tabel">
+                  <div class="uv-kop" aria-hidden="true"${n ? '' : ' hidden'}><span>#</span><span>Thema</span><span>Eerste aanspreekpunt (optioneel)</span></div>
+                  <ol class="uv-regels" id="${esc(p)}-regels">${themaOud.map((t, i) => themaRegelHTML(p, { ...t, sleutel: t.id }, i + 1, n)).join('')}
+                  </ol>
+                  <p class="lijst-leeg uv-leeg" id="${esc(p)}-leeg"${n ? ' hidden' : ''}>Geen thema's.</p>
+                  <div class="uv-toevoeg-regel"><button class="btn-kaart-actie btn-icoon btn-plus" type="button" data-thema-actie="toevoegen" aria-label="Thema toevoegen">${menuIcoon('plus')}<span class="tip" aria-hidden="true">Toevoegen</span></button></div>
+                </div>
+                <p class="vermogens-hint uv-weg-hint" id="${esc(p)}-weg" hidden></p>
+                <div class="sr-only" id="${esc(p)}-status" role="status"></div>
+              </fieldset>`
+  }
+
+  function leesThemaRegels(p) {
+    return [...(el(`${p}-regels`)?.children || [])].map(li => {
+      const { sleutel } = li.dataset
+      const naamId = `${p}-${sleutel}-naam`
+      const rolId = `${p}-${sleutel}-rol`
+      return { li, sleutel, naamId, rolVeldId: rolId, id: li.dataset.thema, naam: normaliseerNaam(el(naamId)?.value), rolId: el(rolId)?.value || '' }
+    })
+  }
+
+  function werkThemaBlokBij(p) {
+    const blok = el(p)
+    const regels = leesThemaRegels(p)
+    const n = regels.length
+    regels.forEach((r, i) => {
+      const nr = i + 1
+      r.li.querySelector('.uv-nr').textContent = String(nr)
+      r.li.querySelector('.thema-naam .uv-label .sr-only').textContent = ` ${nr}`
+      r.li.querySelector('.thema-rol .uv-label .sr-only').textContent = ` thema ${nr}`
+      r.li.querySelectorAll('[data-thema-actie]').forEach(k => k.setAttribute('aria-label', themaKnopLabel(k.dataset.themaActie, nr, r.naam)))
+      r.li.querySelector('[data-thema-actie="omhoog"]').disabled = i === 0
+      r.li.querySelector('[data-thema-actie="omlaag"]').disabled = i === n - 1
+    })
+    blok.querySelector('.uv-aantal').textContent = `(${n})`
+    blok.querySelector('.uv-kop').hidden = !n
+    el(`${p}-leeg`).hidden = n > 0
+    const w = themaOud.filter(t => !regels.some(r => r.id === t.id)).length
+    const wegHint = el(`${p}-weg`)
+    wegHint.textContent = w ? `Bij Opslaan ${w === 1 ? 'wordt 1 thema' : `worden ${w} thema's`} verwijderd.` : ''
+    wegHint.hidden = !w
+    return regels
+  }
+
+  function wisDubbeleThemaFouten(regels) {
+    for (const r of regels) {
+      if (el(`${r.naamId}-fout`)?.textContent.startsWith(THEMA_DUBBEL)) wisVeldFout(r.naamId, `${r.naamId}-fout`)
+    }
+  }
+
+  // De knoppen in het blok (data-thema-actie): toevoegen, ordenen en weghalen. Er wordt nog niets opgeslagen.
+  function themaBlokKlik(e) {
+    const knop = e.target.closest?.('[data-thema-actie]')
+    const blok = knop?.closest('[data-thema-blok]')
+    if (!blok || knop.disabled) return
+    if (venster.opslaanKnop.getAttribute('aria-disabled') === 'true') return
+    const p = blok.id
+    const status = el(`${p}-status`)
+    const actie = knop.dataset.themaActie
+
+    if (actie === 'toevoegen') {
+      const ol = el(`${p}-regels`)
+      const sleutel = `n${++themaTeller}`
+      const nr = ol.children.length + 1
+      ol.insertAdjacentHTML('beforeend', themaRegelHTML(p, { sleutel }, nr, nr))
+      werkThemaBlokBij(p)
+      queueMicrotask(() => el(`${p}-${sleutel}-naam`)?.focus())
+      zetStatus(status, `Thema ${nr} toegevoegd.`)
+      return
+    }
+
+    const li = knop.closest('.uv-regel')
+    const voor = leesThemaRegels(p)
+    const i = voor.findIndex(r => r.li === li)
+    if (i < 0) return
+
+    if (actie === 'weg') {
+      const opgeslagen = themaOud.find(t => t.id === voor[i].id)
+      li.remove()
+      const rest = werkThemaBlokBij(p)
+      wisDubbeleThemaFouten(rest)
+      ;(rest[i] ? el(rest[i].naamId) : blok.querySelector('[data-thema-actie="toevoegen"]'))?.focus()
+      const naam = opgeslagen?.naam || voor[i].naam
+      const bijOpslaan = opgeslagen ? ' Dat wordt verwijderd bij Opslaan.' : ''
+      const nog = rest.length ? `Nog ${themasTekst(rest.length)}.` : "Geen thema's meer."
+      zetStatus(status, `Thema ${i + 1}${naam ? ` (${naam})` : ''} weggehaald.${bijOpslaan} ${nog}`)
+      return
+    }
+
+    const j = actie === 'omhoog' ? i - 1 : i + 1
+    if (!voor[j]) return
+    if (actie === 'omhoog') li.after(voor[j].li)
+    else li.before(voor[j].li)
+    wisDubbeleThemaFouten(werkThemaBlokBij(p))
+    ;(knop.disabled ? li.querySelector('.btn-volgorde:not(:disabled)') : knop)?.focus()
+    zetStatus(status, `${voor[i].naam || 'Het thema zonder naam'} staat nu op plaats ${j + 1} van ${voor.length}.`)
+  }
+
+  // Een andere naam getypt: de namen van de knoppen volgen
+  function themaWijzig(e) {
+    const p = e.target.closest?.('.thema-naam')?.closest('[data-thema-blok]')?.id
+    if (p) werkThemaBlokBij(p)
+  }
+
+  function bevestigThemasWeg(naam, lijst) {
+    if (!lijst.length) return true
+    const namen = lijst.map(t => t.naam || 'zonder naam')
+    return confirm(namen.length === 1
+      ? `Thema ${namen[0]} van samenwerking ${naam} verwijderen? Dit kan niet ongedaan worden gemaakt.`
+      : `${namen.length} thema's van samenwerking ${naam} verwijderen (${namen.join(', ')})? Dit kan niet ongedaan worden gemaakt.`)
+  }
+
+  const THEMA_FOUT_REGEL = {
+    'thema-rol-intussen-weg': THEMA_ROL_WEG,
+    'thema-intussen-weg': 'Dit thema is intussen door iemand anders weggehaald. Klik op Opslaan om het opnieuw toe te voegen, of haal deze regel weg.',
+    'dubbel-thema-vers': 'Deze samenwerking heeft intussen al een thema met deze naam. Kies een andere naam, of haal deze regel weg.',
+  }
+
+  function toonThemaConflict(p, { code, sleutels = [], rolIds = [] }) {
+    const tekst = THEMA_FOUT_REGEL[code]
+    if (!tekst) return
+    const regels = leesThemaRegels(p)
+    const geraakt = regels.filter(r => sleutels.includes(r.sleutel))
+    if (code === 'thema-rol-intussen-weg') {
+      functies = functies.filter(x => !rolIds.includes(x.id))
+      for (const r of geraakt) el(r.rolVeldId).value = ''
+      for (const r of regels) [...el(r.rolVeldId).options].filter(o => rolIds.includes(o.value)).forEach(o => o.remove())
+    }
+    if (code === 'thema-intussen-weg') {
+      for (const r of geraakt) r.li.dataset.thema = ''
+      themaOud = themaOud.filter(t => !geraakt.some(r => r.id === t.id))
+    }
+    werkThemaBlokBij(p)
+    const veld = r => (code === 'thema-rol-intussen-weg' ? r.rolVeldId : r.naamId)
+    geraakt.forEach((r, i) => zetVeldFout(veld(r), `${veld(r)}-fout`, tekst, i === 0))
+  }
+
+  // Invoer lezen en controleren, bij een commissie met de regels van het blok Rollen erachter, bij een samenwerking
+  // met de regels van het blok Thema's; geeft de velden of null (fouten staan dan bij de velden, focus op de eerste)
+  function leesVelden(ids, bestaand = null, rolRegels = [], themaRegels = []) {
     const naam = normaliseerNaam(el(ids.naam)?.value)
     const gekozen = el(ids.eigenaar)?.value || ''
     const behoud = bestaand && !gekozen && !functies?.some(f => f.id === bestaand.bestuursfunctieId)
@@ -3415,6 +3610,10 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
       const fouten = rolRegelFouten(rolRegels.map(r => ({ ...r, oudEmail: r.id ? oud.get(r.id) : undefined })), commissierollen, maildomein)
       rolRegels.forEach((r, i) => regels.push([r.rolId, `${r.rolId}-fout`, fouten[i].rol || ''], [r.mailId, `${r.mailId}-fout`, fouten[i].mail || '']))
     }
+    if (themaRegels.length) {
+      const fouten = themaRegelFouten(themaRegels, functies || [])
+      themaRegels.forEach((r, i) => regels.push([r.naamId, `${r.naamId}-fout`, fouten[i].naam || ''], [r.rolVeldId, `${r.rolVeldId}-fout`, fouten[i].rol || '']))
+    }
     return valideerVelden(regels) ? velden : null
   }
 
@@ -3424,11 +3623,18 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
     return n ? rollenTekst(n) : '<span class="geen">Geen rollen</span>'
   }
 
+  function themasCelHTML(x) {
+    if (!perSamenwerking) return `<span class="cel-label" aria-hidden="true">Thema's: </span>${leeg('niet geladen')}`
+    const n = perSamenwerking.get(x.id)?.length || 0
+    return n ? themasTekst(n) : '<span class="geen">Geen thema\'s</span>'
+  }
+
   function rijHTML(x, plaats, k, n) {
     const mailCel = cfg.email ? `
           <span class="cel-mail" role="cell"><span class="cel-label" aria-hidden="true">E-mailadres: </span>${x.email ? esc(x.email) : leeg('geen e-mailadres')}</span>` : ''
     const rollenCel = cfg.rollen ? `
-          <span class="cel-rollen" role="cell">${rollenCelHTML(x)}</span>` : ''
+          <span class="cel-rollen" role="cell">${rollenCelHTML(x)}</span>` : cfg.themas ? `
+          <span class="cel-themas" role="cell">${themasCelHTML(x)}</span>` : ''
     const periode = cfg.status ? periodeTekst(x.begindatum, x.einddatum) : ''
     const eigenaar = functieNaam(x.bestuursfunctieId)
     const statusCel = cfg.status ? `
@@ -3468,7 +3674,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
     }
     const kop = cfg.status
       ? '<span role="columnheader">#</span><span role="columnheader">Project</span><span role="columnheader">Status</span><span role="columnheader">Eerste aanspreekpunt</span>'
-      : `<span role="columnheader">#</span><span role="columnheader">${cfg.Enkel}</span>${cfg.email ? '<span role="columnheader">E-mailadres</span>' : ''}${cfg.rollen ? '<span role="columnheader">Rollen</span>' : ''}<span role="columnheader">Eerste aanspreekpunt</span>`
+      : `<span role="columnheader">#</span><span role="columnheader">${cfg.Enkel}</span>${cfg.email ? '<span role="columnheader">E-mailadres</span>' : ''}${cfg.rollen ? '<span role="columnheader">Rollen</span>' : ''}${cfg.themas ? '<span role="columnheader">Thema\'s</span>' : ''}<span role="columnheader">Eerste aanspreekpunt</span>`
     lijstEl.innerHTML = `
           <div role="table" aria-label="${cfg.Meer}">
             <div class="beheer-rij beheer-kop ${rijKlasse}" role="row">${kop}<span role="columnheader"><span class="sr-only">Acties</span></span></div>
@@ -3484,7 +3690,10 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
   }
 
   async function laadEnRender() {
-    const bijzaken = Promise.allSettled([laadBestuursfuncties(), laadStructuurelementen(), ...(cfg.rollen ? [laadRolkoppelingen(db, clubId)] : [])])
+    const bijzaken = Promise.allSettled([
+      laadBestuursfuncties(), laadStructuurelementen(),
+      ...(cfg.rollen ? [laadRolkoppelingen(db, clubId)] : cfg.themas ? [laadThemas(db, clubId)] : []),
+    ])
     const profielBelofte = cfg.email ? laadProfiel().catch(e => { console.error('Clubprofiel laden mislukt:', e?.code); return huidigProfiel }) : null
     try {
       onderdelen = await laadOnderdelen(db, clubId, soort)
@@ -3501,6 +3710,11 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
       perCommissie = rk.status === 'fulfilled' ? koppelingenPerCommissie(rk.value) : null
       commissierollen = f.status === 'fulfilled' ? f.value : null   // dezelfde lijst (CK-183)
       rollenHint.textContent = perCommissie ? '' : 'De rollen konden niet worden geladen. Herlaad de pagina.'
+    }
+    if (cfg.themas) {
+      if (rk.status === 'rejected') console.error("Thema's laden mislukt:", rk.reason?.code)
+      perSamenwerking = rk.status === 'fulfilled' ? themasPerSamenwerking(rk.value) : null
+      themasHint.textContent = perSamenwerking ? '' : "De thema's konden niet worden geladen. Herlaad de pagina."
     }
     if (f.status === 'rejected') console.error('Bestuursfuncties laden mislukt:', f.reason?.code)
     functies = f.status === 'fulfilled' ? f.value : null
@@ -3521,11 +3735,13 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
     if (!x) return null
     const ids = idsVoor(id)
     if (cfg.rollen) rolOud = perCommissie && commissierollen ? [...(perCommissie.get(id) || [])] : null
+    if (cfg.themas) themaOud = perSamenwerking && functies ? [...(perSamenwerking.get(id) || [])] : null
     const lijf = venster.open({
       titel: `${cfg.Enkel} bewerken: ${x.naam}`, klasse: 'pijler-bewerk-form',
-      inhoud: `${veldenHTML(ids, x, cfg.rollen ? rolBlokHTML(ids.rollen) : '')}
+      inhoud: `${veldenHTML(ids, x, blokHTML(ids))}
           ${meldingenHTML(null, `om-fout-${id}`)}`,
-      opslaan: k => (cfg.rollen ? bewaarCommissieFormulier(k, x) : bewaarBewerk(k, x)), terug: () => potlood(id) || terugval(),
+      opslaan: k => (cfg.rollen ? bewaarCommissieFormulier(k, x) : cfg.themas ? bewaarSamenwerkingFormulier(k, x) : bewaarBewerk(k, x)),
+      terug: () => potlood(id) || terugval(),
     })
     const rolWeg = cfg.rollen ? leesRolRegels(ids.rollen).filter(r => r.rolWeg) : []
     rolWeg.forEach(r => zetVeldFout(r.rolId, `${r.rolId}-fout`, ROL_WEG, false))
@@ -3556,17 +3772,75 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
   toevoegKnop.addEventListener('click', () => {
     const status = Object.hasOwn(STATUS_LABEL, actiefFilter) ? actiefFilter : 'in-voorbereiding'
     if (cfg.rollen) rolOud = perCommissie && commissierollen ? [] : null
+    if (cfg.themas) themaOud = perSamenwerking && functies ? [] : null
     venster.open({
       titel: `${cfg.Enkel} toevoegen`,
-      inhoud: `${veldenHTML(NIEUW, { naam: '', bestuursfunctieId: '', status, begindatum: '', einddatum: '' }, cfg.rollen ? rolBlokHTML(NIEUW.rollen) : '')}
+      inhoud: `${veldenHTML(NIEUW, { naam: '', bestuursfunctieId: '', status, begindatum: '', einddatum: '' }, blokHTML(NIEUW))}
               ${meldingenHTML(null, 'onderdeel-form-fout')}`,
-      opslaan: cfg.rollen ? k => bewaarCommissieFormulier(k, null) : bewaarNieuw, terug: () => toevoegKnop,
+      opslaan: cfg.rollen ? k => bewaarCommissieFormulier(k, null) : cfg.themas ? k => bewaarSamenwerkingFormulier(k, null) : bewaarNieuw,
+      terug: () => toevoegKnop,
     })
   })
   venster.el.addEventListener('change', bijBegin)
   if (cfg.rollen) {
     venster.el.addEventListener('click', rolBlokKlik)
     venster.el.addEventListener('change', rolWijzig)
+  }
+  if (cfg.themas) {
+    venster.el.addEventListener('click', themaBlokKlik)
+    venster.el.addEventListener('change', themaWijzig)
+  }
+
+  // Opslaan van een samenwerking met haar thema's (CK-190): x = de samenwerking bij bewerken, null bij een nieuwe
+  async function bewaarSamenwerkingFormulier(knop, x) {
+    const ids = x ? idsVoor(x.id) : NIEUW
+    const p = ids.themas
+    const themaRegels = themaOud ? leesThemaRegels(p) : []
+    const velden = leesVelden(ids, x, [], themaRegels)
+    if (!velden) return
+    const oud = themaOud
+    const regels = themaRegels.map(({ sleutel, id, naam, rolId }) => ({ sleutel, id, naam, rolId }))
+    const wijzigingen = themaWijzigingen(oud || [], regels)
+    if (x && !heeftThemaWijzigingen(wijzigingen) && Object.keys(velden).every(k => velden[k] === (x[k] ?? ''))) {
+      venster.sluit()
+      stilFocus(potlood(x.id))
+      return
+    }
+    if (!bevestigThemasWeg(velden.naam, (oud || []).filter(t => wijzigingen.weg.includes(t.id)))) {
+      knop.focus()
+      return
+    }
+
+    const formFout = el(x ? `om-fout-${x.id}` : 'onderdeel-form-fout')
+    const k = onderdelen.indexOf(x)
+    const wegMelding = document.createElement('div')
+    let uit = null
+    let conflict = {}
+    const uitkomst = await metOpslaan(knop, async () => {
+      try {
+        if (velden.naam !== x?.naam) await controleerDubbel(velden.naam, x?.id)
+        uit = await bewaarSamenwerking(db, clubId, { id: x?.id, was: x, velden, oud, regels })
+      } catch (e) { conflict = e || {}; throw e }
+    }, { soort: 'formulier-lijst', fout: formFout, weg: x ? wegMelding : formFout, veldFouten: dubbelFout(ids) })
+    if (!lijstEl.isConnected) return
+    if (uitkomst === 'fout') { toonThemaConflict(p, conflict); return }
+    if (uitkomst === 'weg' && !x) return
+    venster.sluit()
+    await laadEnRender()
+    if (uitkomst === 'weg') {
+      stilFocus(terugval())
+      zetNaVenster(sectieFout, wegMelding)
+      return
+    }
+    if (!x) {
+      stilFocus(toevoegKnop)
+      toonOk(sectieOk, `Samenwerking ${velden.naam} toegevoegd${uit.toegevoegd ? ` (${themasTekst(uit.toegevoegd)})` : ''}.`)
+      return
+    }
+    stilFocus(potlood(x.id) || potlood((onderdelen[k] || onderdelen[onderdelen.length - 1])?.id || '') || terugval())
+    const wijziging = themaWijzigingTekst(uit)
+    toonOk(sectieOk, `Samenwerking ${uit.naam} opgeslagen${wijziging ? ` (${wijziging})` : ''}.`)
+    meldingInBeeld(sectieOk)
   }
 
   // Opslaan van een commissie met haar rollen (CK-182): x = de commissie bij bewerken, null bij een nieuwe commissie
@@ -3762,18 +4036,42 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
         }
         if (!lijstEl.isConnected) return
       }
-      if (!bevestigVerwijderen(cfg.Enkel, rollen ? `${x.naam} met ${rollenTekst(rollen)}` : x.naam)) return
+      // Haar thema's gaan mee weg (CK-190): vers tellen, voor de vraag hieronder
+      let themas = 0
+      if (cfg.themas) {
+        try {
+          themas = await metTijdslimiet(telThemasVanSamenwerking(db, clubId, id))
+        } catch (e) {
+          console.error("Thema's tellen mislukt:", e?.code)
+          if (!lijstEl.isConnected) return
+          sectieOk.textContent = ''
+          sectieFout.textContent = `Samenwerking ${x.naam} kan nu niet worden verwijderd: de thema's konden niet worden geteld. Herlaad de pagina en probeer het opnieuw.`
+          meldingInBeeld(sectieFout)
+          return
+        }
+        if (!lijstEl.isConnected) return
+        if (themas > MAX_THEMAS_MEE) {
+          sectieOk.textContent = ''
+          sectieFout.textContent = `Samenwerking ${x.naam} heeft te veel thema's om in één keer te verwijderen.`
+          meldingInBeeld(sectieFout)
+          return
+        }
+      }
+      const extra = rollen ? rollenTekst(rollen) : themas ? themasTekst(themas) : ''
+      if (!bevestigVerwijderen(cfg.Enkel, extra ? `${x.naam} met ${extra}` : x.naam)) return
       const lijst = getoond()
       const k = lijst.indexOf(x)
       const uitkomst = await metOpslaan(knop, async () => {
         if (cfg.rollen) rollen = (await verwijderCommissie(db, clubId, id)).aantal
+        else if (cfg.themas) themas = (await verwijderSamenwerking(db, clubId, id)).aantal
         else await verwijderOnderdeel(db, clubId, soort, id)
       }, { soort: 'lijstactie', lijst: lijstEl, fout: sectieFout, bezig: null })
       await laadEnRender()
       if (uitkomst === 'ok') {
         const buur = potlood(lijst[k + 1]?.id || '') || potlood(lijst[k - 1]?.id || '')
         stilFocus(buur || terugval())
-        toonOk(sectieOk, `${cfg.Enkel} ${x.naam}${rollen ? ` en ${rollenTekst(rollen)}` : ''} verwijderd.`)
+        const mee = rollen ? rollenTekst(rollen) : themas ? themasTekst(themas) : ''
+        toonOk(sectieOk, `${cfg.Enkel} ${x.naam}${mee ? ` en ${mee}` : ''} verwijderd.`)
         meldingInBeeld(sectieOk)
       } else if (uitkomst === 'weg') {
         stilFocus(terugval())
@@ -3847,8 +4145,9 @@ async function renderRollenBeheer(gebruiker) {
   }
   function rolBijHTML(x) {
     if (!gebruik) return streep('niet geteld')
-    const n = gebruikVan(gebruik, x.id).rolBij
-    return n ? commissiesTekst(n) : '<span class="geen">Geen commissies</span>'
+    const g = gebruikVan(gebruik, x.id)
+    const delen = [g.rolBij ? commissiesTekst(g.rolBij) : '', g.themas ? themasTekst(g.themas) : ''].filter(Boolean)
+    return delen.length ? delen.join(', ') : '<span class="geen">Nergens</span>'
   }
 
   function rijHTML(x, i, n) {
@@ -3985,10 +4284,11 @@ async function renderRollenBeheer(gebruiker) {
       return
     }
     if (!lijstEl.isConnected) return
-    const inGebruik = () => !!(alsBestuursfunctie(g) || g.rolBij)
+    const inGebruik = () => !!(alsBestuursfunctie(g) || g.rolBij || g.themas)
     const meldInGebruik = () => blokkeer([
       alsBestuursfunctie(g) ? `Rol ${x.naam} is nog ${functieGebruikTekst(g)}. Kies daar eerst een andere bestuursfunctie.` : '',
       g.rolBij ? `Rol ${x.naam} hoort nog bij ${commissiesTekst(g.rolBij)}. Haal de rol daar eerst weg, in Beheer → Commissies.` : '',
+      g.themas ? `Rol ${x.naam} is nog eerste aanspreekpunt van ${themasTekst(g.themas)}. Kies daar eerst een ander aanspreekpunt, in Beheer → Samenwerkingen.` : '',
     ].filter(Boolean).join(' '))
     if (inGebruik()) { meldInGebruik(); return }
     if (!bevestigVerwijderen('Rol', x.naam)) return

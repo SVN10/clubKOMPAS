@@ -59,13 +59,14 @@ export function telCommissiesPerRol(koppelingen, commissies) {
 }
 
 // Waar elke rol gebruikt wordt: Map van rol-id naar { domeinen, commissies, projecten, samenwerkingen, rolBij }.
-// De eerste vier tellen bestuursfunctieId; rolBij telt de commissies die de rol in hun blok Rollen hebben.
+// De eerste vier tellen bestuursfunctieId; rolBij telt de commissies die de rol in hun blok Rollen hebben;
+// themas telt de thema's van bestaande samenwerkingen met de rol als eerste aanspreekpunt (CK-190).
 export const FUNCTIE_BRONNEN = ['domeinen', ...Object.keys(SOORT_ONDERDEEL)]
-const ONGEBRUIKT = Object.freeze({ ...Object.fromEntries(FUNCTIE_BRONNEN.map(k => [k, 0])), rolBij: 0 })
+const ONGEBRUIKT = Object.freeze({ ...Object.fromEntries(FUNCTIE_BRONNEN.map(k => [k, 0])), rolBij: 0, themas: 0 })
 export const gebruikVan = (gebruik, id) => gebruik.get(id) || ONGEBRUIKT
 export const alsBestuursfunctie = g => FUNCTIE_BRONNEN.reduce((n, k) => n + g[k], 0)
 
-export function bepaalRolGebruik({ koppelingen, ...bronnen }) {
+export function bepaalRolGebruik({ koppelingen, themas = [], ...bronnen }) {
   const per = new Map()
   const van = id => {
     if (!per.has(id)) per.set(id, { ...ONGEBRUIKT })
@@ -73,6 +74,8 @@ export function bepaalRolGebruik({ koppelingen, ...bronnen }) {
   }
   for (const bron of FUNCTIE_BRONNEN) for (const x of bronnen[bron]) if (x.bestuursfunctieId) van(x.bestuursfunctieId)[bron]++
   for (const [id, n] of telCommissiesPerRol(koppelingen, bronnen.commissies)) van(id).rolBij = n
+  const samenwerkingen = new Set(bronnen.samenwerkingen.map(x => x.id))
+  for (const t of themas) if (t.rolId && samenwerkingen.has(t.samenwerkingId)) van(t.rolId).themas++
   return per
 }
 
@@ -209,10 +212,10 @@ export async function bewerkCommissierol(db, clubId, id, { was, naam, bestuursfu
 // Vers van de server; mislukt één lijst, dan mislukt de telling
 export async function telRolGebruik(db, clubId) {
   const lees = naam => metId(collection(db, 'clubs', clubId, naam))
-  const [koppelingen, ...lijsten] = await Promise.all([
-    laadRolkoppelingen(db, clubId), ...FUNCTIE_BRONNEN.map(bron => lees(bron === 'domeinen' ? 'structuurelementen' : bron)),
+  const [koppelingen, themas, ...lijsten] = await Promise.all([
+    laadRolkoppelingen(db, clubId), lees('themas'), ...FUNCTIE_BRONNEN.map(bron => lees(bron === 'domeinen' ? 'structuurelementen' : bron)),
   ])
-  return bepaalRolGebruik({ koppelingen, ...Object.fromEntries(FUNCTIE_BRONNEN.map((bron, i) => [bron, lijsten[i]])) })
+  return bepaalRolGebruik({ koppelingen, themas, ...Object.fromEntries(FUNCTIE_BRONNEN.map((bron, i) => [bron, lijsten[i]])) })
 }
 
 // Telt vlak voor het verwijderen: een ander kan de rol kiezen zolang de bevestigingsvraag openstaat
@@ -220,7 +223,7 @@ export async function verwijderCommissierol(db, clubId, id) {
   const ref = rolRef(db, clubId, id)
   await controleerRolBestaat(ref)
   const gebruik = gebruikVan(await telRolGebruik(db, clubId), id)
-  if (alsBestuursfunctie(gebruik) || gebruik.rolBij) throw { code: 'commissierol-in-gebruik', gebruik }
+  if (alsBestuursfunctie(gebruik) || gebruik.rolBij || gebruik.themas) throw { code: 'commissierol-in-gebruik', gebruik }
   await deleteDoc(ref)
 }
 

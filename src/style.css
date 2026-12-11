@@ -1033,8 +1033,8 @@ a.btn { text-decoration: none; }
 .project-rij      { grid-template-columns: 28px minmax(140px, 1.4fr) 128px minmax(110px, 1fr) 152px; }
 /* Periode staat achter de projectnaam, op dezelfde regel (Paul, 23-11-2026) */
 .cel-project .cel-periode, .cel-activiteit .cel-periode { margin-left: 10px; color: var(--muted); white-space: nowrap; }
-.samenwerking-rij { grid-template-columns: 28px minmax(140px, 1.2fr) minmax(140px, 1fr) 152px; }
-@media (max-width: 700px) { .samenwerking-rij { grid-template-columns: 28px minmax(100px, 1.2fr) minmax(100px, 1fr) 200px; } }
+.samenwerking-rij { grid-template-columns: 28px minmax(140px, 1.2fr) auto minmax(140px, 1fr) 152px; }
+@media (max-width: 700px) { .samenwerking-rij { grid-template-columns: 28px minmax(100px, 1.2fr) auto minmax(100px, 1fr) 200px; } }
 .cel-label { display: none; color: var(--muted); }
 .leeg-streep { color: var(--muted); }
 .uv-stand { color: var(--muted); white-space: nowrap; }
@@ -1056,7 +1056,7 @@ a.btn { text-decoration: none; }
 @container (max-width: 500px) {
   .beheer-rij.beheer-kop.samenwerking-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } /* alleen voor de schermlezer (CK-050) */
   .samenwerking-rij { grid-template-columns: 24px 1fr; row-gap: 4px; }
-  .samenwerking-rij .cel-eigenaar { grid-column: 2; font-size: var(--fs-toelichting); }
+  .samenwerking-rij :is(.cel-themas, .cel-eigenaar) { grid-column: 2; font-size: var(--fs-toelichting); }
   .samenwerking-rij .cel-label { display: inline; }
   .samenwerking-rij .cel-acties { grid-column: 1 / -1; justify-content: flex-start; flex-wrap: wrap; }
 }
@@ -1129,10 +1129,10 @@ a.btn { text-decoration: none; }
 }
 #structuur-lijst[role="table"]                             { grid-template-columns: 28px auto auto auto auto auto minmax(0, 1fr) 152px; }
 #onderdeel-lijst > [role="table"]:has(> .project-rij)      { grid-template-columns: 28px auto auto auto minmax(0, 1fr) 152px; }
-#onderdeel-lijst > [role="table"]:has(> .samenwerking-rij) { grid-template-columns: 28px auto auto minmax(0, 1fr) 152px; }
+#onderdeel-lijst > [role="table"]:has(> .samenwerking-rij) { grid-template-columns: 28px auto auto auto minmax(0, 1fr) 152px; }
 #activiteit-lijst > [role="table"]                         { grid-template-columns: 28px auto auto auto auto auto minmax(0, 1fr) 152px; }
 @media (max-width: 700px) {
-  #onderdeel-lijst > [role="table"]:has(> .samenwerking-rij) { grid-template-columns: 28px auto auto minmax(0, 1fr) 200px; }
+  #onderdeel-lijst > [role="table"]:has(> .samenwerking-rij) { grid-template-columns: 28px auto auto auto minmax(0, 1fr) 200px; }
 }
 #structuur-lijst[role="table"] > *, #onderdeel-lijst > [role="table"] > *, #activiteit-lijst > [role="table"] > * { grid-column: 1 / -1; }
 #structuur-lijst .beheer-rij, #onderdeel-lijst .beheer-rij, #activiteit-lijst .beheer-rij { column-gap: 30px; }
@@ -1410,6 +1410,8 @@ a.btn { text-decoration: none; }
   .rol-blok .uv-nr { grid-area: nr; }
   .rol-blok .rol-keuze { grid-area: rol; }
   .rol-blok .rol-mail { grid-area: mail; }
+  .thema-blok .thema-naam { grid-area: rol; }                                  /* CK-190: thema's gebruiken het raster van het blok Rollen */
+  .thema-blok .thema-rol { grid-area: mail; }
   .rol-blok .rol-acties { grid-area: acties; justify-content: flex-start; }
   .rol-blok .rol-acties .uv-weg { margin-left: auto; }
   .rol-blok .uv-label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; }

@@ -1,5 +1,14 @@
 # Changelog
 
+## Nog niet uitgebracht
+
+### Nieuw (CK-190: thema's bij samenwerkingen)
+- Beheer → Samenwerkingen: het venster van een samenwerking heeft een blok Thema's. Per thema een naam en een eerste aanspreekpunt (een rol uit de lijst Rollen, mag leeg blijven). Toevoegen via de plusregel, ordenen met ↑/↓ en weghalen. Opslaan bewaart de samenwerking en al haar thema's in één keer. Een naam mag binnen een samenwerking maar één keer voorkomen.
+- De tabel Samenwerkingen heeft een kolom Thema's met het aantal. Een samenwerking verwijderen haalt haar thema's mee weg, na één bevestiging met het aantal.
+- Beheer → Club, Keuzelijsten: een rol die eerste aanspreekpunt is van een thema, is in gebruik en kan niet weg.
+- Thema's zijn alleen zichtbaar in Beheer. Organogram, Vermogensoverzicht, Projecten en Commissies veranderen niet.
+- Firestore-regels: nieuwe collectie `themas` (samenwerkingId, naam, rolId, volgorde). Eerst de regels publiceren, dan de app. 252 regeltests.
+
 ## [0.25.0] – 2026-12-10
 
 ### Nieuw (CK-187: organogram)
