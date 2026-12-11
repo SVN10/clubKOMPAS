@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet uitgebracht
+## [0.36.0] – 2026-12-12
 
 ### Gewijzigd (CK-200: nieuwe menupictogrammen)
 - Onze identiteit: ID-kaart. KOERS2030: pijl naar rechtsboven. Verenigingsmodel: negen vlakjes. Club: schild met hockeystick en bal. Domeinen: gebouw met pijlers.
