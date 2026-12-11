@@ -1027,7 +1027,7 @@ Besluit van Paul (11 december 2026): alvast twee pagina's met titel en de tekst 
 - [ ] Later: inhoud uitwerken (eigen story per laag)
 
 ### CK-197 — Seizoensplanner in het verenigingsmodel (eerste stap van CK-160)
-**Status:** gebouwd op `test` (11 december 2026), wacht op test door Paul op tst · route middel (nieuw scherm, geen nieuw datamodel, geen nieuwe regels: leden mogen activiteiten en uitvoeringen al lezen)
+**Status:** live in v0.33.0 (11 december 2026) · route middel (nieuw scherm, geen nieuw datamodel, geen nieuwe regels: leden mogen activiteiten en uitvoeringen al lezen)
 
 *Als lid van de club wil ik in één beeld zien welke activiteiten er dit seizoen zijn en wanneer, per domein.*
 
@@ -1043,5 +1043,5 @@ Besluiten van Paul (11 december 2026): vierde tabblad **Seizoensplanner** op Ver
 - [x] Toegankelijk: de lijst is de tekstversie van het jaaroverzicht; balken met naam en datums voor de schermlezer
 - [x] Controle (één agent): filter blijft staan bij bladeren, maandnamen passen, groter aanraakvlak, seizoen voorgelezen, gekozen balk met aria-pressed, laadtekst bij opnieuw laden
 - [x] Doc `.claude/docs/CK-197.md`, CHANGELOG
-- [ ] Paul test op tst
+- [x] Paul test op tst (11 december 2026), live in v0.33.0
 - Later: ruit voor termijnen (CK-173), seizoensdatums instelbaar (CK-161), groeperen per commissie
