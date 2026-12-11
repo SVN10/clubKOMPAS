@@ -6,6 +6,7 @@
 - Nieuw menu-item Instellingen onderaan het zijmenu, tussen Mijn account en Uitloggen (alleen voor beheerders). Het tabblad Keuzelijsten onder Club is weg; Club toont alleen nog de clubgegevens.
 - Instellingen → Keuzelijsten is een tabel met één regel per lijst (nu: Rollen, met het aantal). Welke lijsten er zijn, ligt vast in de app.
 - Bewerken opent een venster met alle rollen: naam, vinkje Bestuursfunctie, ↑/↓, weghalen en de plusregel. Opslaan bewaart alles in één keer (alles of niets). Een rol in gebruik kan niet weg, en het vinkje kan niet uit zolang de rol ergens als bestuursfunctie gekozen is.
+- Vinkjes en keuzerondjes hebben overal een eigen ontwerp in de huisstijl: rechte hoeken, petrol rand, aan = petrol met een wit vinkje (keuzerondje: petrol blokje). In het venster Rollen staat het vinkje recht onder de kolomtitel Bestuursfunctie.
 - Geen nieuwe gegevens en geen nieuwe Firestore-regels. 264 regeltests (4 nieuw voor het opslaan van de lijst).
 
 ## [0.28.0] – 2026-12-11

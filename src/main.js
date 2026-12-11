@@ -4457,7 +4457,7 @@ async function renderInstellingen(gebruiker) {
                     <span class="form-fout" id="${r}-naam-fout"></span>
                   </div>
                   <div class="uv-veld keuze-functie">
-                    <label class="soort-optie"><input type="checkbox" id="${r}-functie"${bestuursfunctie ? ' checked' : ''} aria-describedby="${r}-functie-fout"> Bestuursfunctie<span class="sr-only"> rol ${nr}</span></label>
+                    <label class="soort-optie"><input type="checkbox" id="${r}-functie"${bestuursfunctie ? ' checked' : ''} aria-describedby="${r}-functie-fout"><span class="uv-label">Bestuursfunctie<span class="sr-only"> rol ${nr}</span></span></label>
                     <span class="form-fout" id="${r}-functie-fout"></span>
                   </div>
                   <div class="rol-acties">

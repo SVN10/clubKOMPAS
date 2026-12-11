@@ -80,6 +80,7 @@ Focus met het toetsenbord: oranje rand van 2px.
 - Label boven elk veld (`.form-label`: 14px, hoofdletters, petrol). Tekst in het veld is alleen een voorbeeld.
 - Invoervelden, keuzelijsten en datumvelden zijn 46px hoog, even hoog als een tabelrij (CK-188); velden in een tabelrij 32px.
 - Invoerveld (`.form-input`): invoervlak zonder rand; rand petrol-rand bij aanwijzen en focus, donkerrood bij fout.
+- Vinkje en keuzerondje (11-12-2026): eigen ontwerp, 22px, rechte hoeken, wit met een petrol rand van 2px; aangewezen het invoervlak. Vinkje aan: petrol vlak met een wit vinkje. Keuzerondje aan: een petrol blokje van 10px in het midden (ook vierkant). Focus oranje, fout donkerrood. In een tabelkolom staat het vinkje recht onder de kolomtitel, zonder herhaalde tekst ernaast.
 - Venster (`.venster-kaart`): wit, rand petrol-rand, links een petrol lijn van 4px; witte kop met dunne
   lijn eronder; knoppenbalk vast onderin.
 - Melding (`.melding`): wit vlak, links een lijn van 4px en tekst in dezelfde kleur: petrol bij

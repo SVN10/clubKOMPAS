@@ -553,7 +553,46 @@ select.form-input {
 .soort-keuze { gap: 20px; flex-wrap: wrap; align-items: center; min-height: 38px; }
 .soort-keuze label { margin: 0; }
 @media (max-width: 700px) { .soort-keuze { align-items: flex-start; gap: 8px; } } /* onder elkaar: links uitlijnen, niet centreren */
-.soort-optie { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: var(--fs-lopend); }
+.soort-optie { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: var(--fs-lopend); }
+
+/* Eigen vinkje en keuzerondje (11-12-2026, Paul): rechte hoeken zoals de rest van de huisstijl.
+   In rust wit met een petrol rand van 2px (contrast minstens 3:1); aangewezen het invoervlak.
+   Vinkje aan: petrol vlak met een wit vinkje. Keuzerondje aan: een petrol blokje in het midden, zodat het
+   te onderscheiden blijft van een vinkje. Focus: oranje rand. In Windows-contrastmodus de gewone van het systeem. */
+input:is([type="checkbox"], [type="radio"]) {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: none;
+  display: inline-grid;
+  place-content: center;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  background: var(--card);
+  border: 2px solid var(--petrol);
+  border-radius: 0;
+  cursor: pointer;
+  vertical-align: middle;
+}
+input:is([type="checkbox"], [type="radio"])::before { content: ""; visibility: hidden; }
+input[type="checkbox"]::before {
+  width: 11px;
+  height: 6px;
+  border: solid var(--on-petrol);
+  border-width: 0 0 3px 3px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+input[type="radio"]::before { width: 10px; height: 10px; background: var(--petrol); }
+input:is([type="checkbox"], [type="radio"]):checked::before { visibility: visible; }
+input[type="checkbox"]:checked { background: var(--petrol-vlak); }
+input:is([type="checkbox"], [type="radio"]):not(:checked):hover { background: var(--vlak-invoer); }
+input:is([type="checkbox"], [type="radio"]):focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+input:is([type="checkbox"], [type="radio"])[aria-invalid="true"] { border-color: var(--fout); }
+input:is([type="checkbox"], [type="radio"]):disabled { opacity: 0.5; cursor: default; }
+@media (forced-colors: active) {
+  input:is([type="checkbox"], [type="radio"]) { -webkit-appearance: auto; appearance: auto; border: 0; }
+  input:is([type="checkbox"], [type="radio"])::before { display: none; }
+}
 
 /* Hashtag op de domeinkaart (CK-032): rechts naast het soortlabel, vet in petrol */
 
@@ -1441,6 +1480,8 @@ a.btn { text-decoration: none; }
 }
 .keuze-functie { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; row-gap: 2px; min-width: 0; }
 .keuze-functie .form-fout { flex-basis: 100%; }
+.keuze-functie .soort-optie { min-height: 32px; }                            /* vinkje recht onder de kolomtitel, midden in de regel */
+@media (max-width: 700px) { .keuze-functie .soort-optie { min-height: 44px; } }
 
 /* CK-191: blok Mijlpalen in het formulier van een project, bovenop het blok Rollen (rol-blok). Datum, soort, beschrijving, verwijderen */
 .venster-lijf .rol-blok.mijlpaal-blok :is(.uv-kop, .uv-regel) { grid-template-columns: 24px 10.5rem 9.5rem minmax(0, 1fr) 32px; column-gap: 20px; }
@@ -1473,8 +1514,6 @@ a.btn { text-decoration: none; }
 /* CK-183: vinkje in het venster van een rol; geen form-groep, zodat het venster smal blijft */
 .vink-veld { display: grid; gap: 4px; justify-items: start; }
 .vink-veld .soort-optie { min-height: 32px; gap: 10px; }
-.vink-veld input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--petrol); cursor: pointer; }
-.vink-veld input:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 @media (max-width: 700px) { .vink-veld .soort-optie { min-height: 44px; } }
 
 /* CK-186: tabbladen op Beheer → Club (Clubgegevens, Keuzelijsten). Gekozen tabblad petrol met lijn eronder; nooit oranje (huisstijl) */
