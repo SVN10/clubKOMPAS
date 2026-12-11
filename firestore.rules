@@ -239,6 +239,25 @@ service cloud.firestore {
         && existsAfter(samenwerkingPad(clubId, d.samenwerkingId));
     }
 
+    // ── Mijlpalen bij projecten (CK-191) ──
+    // existsAfter: een nieuw project en zijn mijlpalen gaan samen in één batch. Datum verplicht. De beschrijving is
+    // één korte regel (1-120 tekens, zonder stuurtekens zoals een regeleinde), zonder spaties aan begin of eind; zonder namen
+    // (besluit Paul 11-12-2026, alleen in de app te zeggen). Maximaal één eindresultaat per project: alleen de app.
+    function projectPad(clubId, id) {
+      return /databases/$(database)/documents/clubs/$(clubId)/projecten/$(id);
+    }
+    function geldigeMijlpaal(clubId, d) {
+      return d.keys().hasOnly(['projectId', 'soort', 'datum', 'beschrijving'])
+        && d.keys().hasAll(['projectId', 'soort', 'datum', 'beschrijving'])
+        && d.projectId is string && d.projectId.size() > 0 && d.projectId.size() <= 100
+        && d.soort in ['tussenresultaat', 'eindresultaat']
+        && geldigeDatum(d.datum) && d.datum != ''
+        && d.beschrijving is string && d.beschrijving.size() >= 1 && d.beschrijving.size() <= 120
+        && d.beschrijving == d.beschrijving.trim()
+        && geenStuurtekens(d.beschrijving)
+        && existsAfter(projectPad(clubId, d.projectId));
+    }
+
     // ── Veldcontrole masterdata (P0d) ──
     // Velden die ontbreken mogen (oudere documenten, schrijven met merge); wat er staat, moet kloppen.
     function nietLeeg(v, max) {
@@ -417,6 +436,15 @@ service cloud.firestore {
         allow create: if isBeheerder(clubId) && geldigThema(clubId, request.resource.data);
         allow update: if isBeheerder(clubId) && geldigThema(clubId, request.resource.data)
           && request.resource.data.samenwerkingId == resource.data.samenwerkingId;
+      }
+
+      // Mijlpalen (CK-191): de mijlpalen van een project; een mijlpaal verhuist nooit naar een ander project
+      match /mijlpalen/{id} {
+        allow read: if isLid(clubId);
+        allow delete: if isBeheerder(clubId);
+        allow create: if isBeheerder(clubId) && geldigeMijlpaal(clubId, request.resource.data);
+        allow update: if isBeheerder(clubId) && geldigeMijlpaal(clubId, request.resource.data)
+          && request.resource.data.projectId == resource.data.projectId;
       }
 
       // Activiteiten (CK-170): naam, soort, één vermogen en eventueel een commissie

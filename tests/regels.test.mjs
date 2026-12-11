@@ -32,6 +32,10 @@ import {
   telThemasVanSamenwerking, bewaarSamenwerking, verwijderSamenwerking,
 } from '../src/themas.js'
 import {
+  geldigeMijlpaal, mijlpalenTekst, normaliseerBeschrijving, mijlpaalRegelFouten, mijlpaalWijzigingen, mijlpaalWijzigingTekst,
+  eerstvolgendeMijlpaal, mijlpaalTekst, laadMijlpalenVanProject, telMijlpalenVanProject, bewaarProject, verwijderProject,
+} from '../src/mijlpalen.js'
+import {
   ACTIVITEIT_SOORTEN, ACTIVITEIT_SOORT_LABEL, activiteitSoortLabel, activiteitVelden, geldigeActiviteit, activiteitDatumFout,
   datumTekst, sorteerActiviteiten, activiteitBezet, laadActiviteiten, laadActiviteitenVanVermogen, telActiviteitenVanCommissie,
   voegActiviteitToe, bewerkActiviteit, verwijderActiviteit,
@@ -3010,5 +3014,156 @@ describe('CK-190 thema\'s bij samenwerkingen', () => {
     assert.deepEqual([e.code, e.gebruik.themas], ['commissierol-in-gebruik', 1])
     await admin(x => deleteDoc(ref(x, 'samenwerkingen', 's1')))   // een thema zonder samenwerking telt niet
     await assertSucceeds(verwijderCommissierol(db, CLUB, 'r1'))
+  })
+})
+
+describe('CK-191 mijlpalen bij projecten', () => {
+  let kees
+  const MIJLPAAL = { projectId: 'p1', soort: 'tussenresultaat', datum: '2027-03-01', beschrijving: 'Offertes binnen' }
+  const VELDEN = { naam: 'LED-scorebord', bestuursfunctieId: '', status: 'lopend', begindatum: '', einddatum: '' }
+  const WAS = { ...PROJECT, bestuursfunctieId: '' }
+  const ref = (fs, ...delen) => doc(fs, ...pad(...delen))
+  const mijlpalenVan = async (id = 'p1') => (await laadMijlpalenVanProject(db, CLUB, id)).map(m => [m.datum, m.soort, m.beschrijving])
+  const regel = (m, extra = {}) => ({ sleutel: m.id, id: m.id, soort: m.soort, datum: m.datum, beschrijving: m.beschrijving, ...extra })
+  const nieuw = (sleutel, datum, soort = 'tussenresultaat', beschrijving = 'Klaar') => ({ sleutel, id: '', soort, datum, beschrijving })
+  beforeEach(async () => {
+    kees = await gemeenschappelijk()
+    await admin(async x => {
+      await setDoc(ref(x, 'projecten', 'p1'), WAS)
+      await setDoc(ref(x, 'mijlpalen', 'm1'), MIJLPAAL)
+      await setDoc(ref(x, 'mijlpalen', 'm2'), { ...MIJLPAAL, soort: 'eindresultaat', datum: '2027-06-01', beschrijving: 'Scorebord hangt' })
+    })
+  })
+
+  test('pure functies: geldig, normaliseren, fouten per regel, eerstvolgende en wijzigingen', () => {
+    assert.ok(geldigeMijlpaal(MIJLPAAL))
+    assert.ok(geldigeMijlpaal({ ...MIJLPAAL, beschrijving: 'x'.repeat(120) }))
+    for (const extra of [{ beschrijving: '' }, { beschrijving: 'x'.repeat(121) }, { beschrijving: ' x' }, { beschrijving: 'a\nb' }, { datum: '' },
+      { datum: '2027-13-01' }, { soort: 'deadline' }, { projectId: '' }, { omschrijving: 'x' }]) {
+      assert.ok(!geldigeMijlpaal({ ...MIJLPAAL, ...extra }), JSON.stringify(extra))
+    }
+    assert.equal(normaliseerBeschrijving('  a\n\tb\u200b  c '), 'a b c')
+    assert.deepEqual([mijlpalenTekst(1), mijlpalenTekst(3)], ['1 mijlpaal', '3 mijlpalen'])
+    const f = mijlpaalRegelFouten([
+      { soort: 'eindresultaat', datum: '2027-01-01', beschrijving: 'A' },
+      { soort: 'eindresultaat', datum: '', beschrijving: '' },
+      { soort: 'tussenresultaat', datum: '', datumHalf: true, beschrijving: 'x'.repeat(121) },
+    ])
+    assert.deepEqual(f[0], {})
+    assert.deepEqual(f[1], { datum: 'Kies een datum.', soort: 'Een project heeft maar één Eindresultaat. Dat staat al op regel 1.', beschrijving: 'Vul een korte beschrijving in.' })
+    assert.deepEqual(f[2], { datum: 'Vul een hele datum in.', beschrijving: 'Gebruik maximaal 120 tekens (nu 121).' })
+    const lijst = [{ id: 'a', ...MIJLPAAL, datum: '2026-01-01' }, { id: 'b', ...MIJLPAAL, soort: 'eindresultaat', datum: '2027-06-01' }, { id: 'c', ...MIJLPAAL, datum: '2027-06-01' }]
+    assert.equal(eerstvolgendeMijlpaal(lijst, '2026-12-11').id, 'c')
+    assert.equal(eerstvolgendeMijlpaal(lijst, '2027-07-01'), null)
+    assert.equal(mijlpaalTekst(lijst[1]), '1 jun 2027 · Eindresultaat')
+    const oud = [{ id: 'a', ...MIJLPAAL }, { id: 'b', ...MIJLPAAL, datum: '2027-04-01' }]
+    const w = mijlpaalWijzigingen(oud, [regel(oud[1], { beschrijving: 'Anders' }), nieuw('n', '2027-05-01')])
+    assert.deepEqual([w.nieuw.length, w.gewijzigd.length, w.weg], [1, 1, ['a']])
+    assert.equal(mijlpaalWijzigingTekst({ toegevoegd: 2, verwijderd: 1 }), '2 mijlpalen toegevoegd, 1 verwijderd')
+  })
+
+  test('rechten: lid leest, alleen beheerder schrijft en verwijdert', async () => {
+    const anoniem = env.unauthenticatedContext().firestore()
+    await assertSucceeds(getDocs(collection(kees, ...pad('mijlpalen'))))
+    await assertSucceeds(getDoc(ref(kees, 'mijlpalen', 'm1')))
+    for (const fs of [buiten, anoniem]) await assertFails(getDoc(ref(fs, 'mijlpalen', 'm1')))
+    for (const fs of [kees, buiten, anoniem]) {
+      await assertFails(setDoc(ref(fs, 'mijlpalen', 'x'), MIJLPAAL))
+      await assertFails(updateDoc(ref(fs, 'mijlpalen', 'm1'), { beschrijving: 'Anders' }))
+      await assertFails(deleteDoc(ref(fs, 'mijlpalen', 'm1')))
+    }
+    await assertSucceeds(setDoc(ref(db, 'mijlpalen', 'x'), MIJLPAAL))
+    await assertSucceeds(updateDoc(ref(db, 'mijlpalen', 'm1'), { beschrijving: 'Anders' }))
+    await assertSucceeds(deleteDoc(ref(db, 'mijlpalen', 'm1')))
+  })
+
+  test('regels: vaste velden, soort, datum en beschrijving', async () => {
+    const x = ref(db, 'mijlpalen', 'x')
+    await assertSucceeds(setDoc(x, { ...MIJLPAAL, soort: 'eindresultaat', beschrijving: 'x'.repeat(120) }))
+    await assertSucceeds(setDoc(x, { ...MIJLPAAL, beschrijving: 'Ontwerp & offerte (fase 1/2) – 100% klaar!' }))
+    for (const veld of Object.keys(MIJLPAAL)) {
+      const { [veld]: _, ...zonder } = MIJLPAAL
+      await assertFails(setDoc(x, zonder), veld)
+    }
+    for (const extra of [
+      { omschrijving: 'x' }, { volgorde: 1 }, { rolId: '' }, { soort: 'deadline' }, { soort: '' }, { soort: 7 },
+      { datum: '' }, { datum: '2027-13-01' }, { datum: '1-3-2027' }, { datum: 20270301 },
+      { beschrijving: '' }, { beschrijving: ' ' }, { beschrijving: ' Offertes' }, { beschrijving: 'Offertes ' }, { beschrijving: 'x'.repeat(121) },
+      { beschrijving: 'regel 1\nregel 2' }, { beschrijving: 'a\tb' }, { beschrijving: 'a\u200bb' }, { beschrijving: 7 }, { beschrijving: null },
+      { projectId: '' }, { projectId: 7 }, { projectId: 'x'.repeat(101) },
+    ]) await assertFails(setDoc(x, { ...MIJLPAAL, ...extra }), JSON.stringify(extra))
+  })
+
+  test('regels: het project moet bestaan, projectId wijzigt nooit', async () => {
+    for (const projectId of ['bestaat-niet', '../../club2/projecten/p1', 'p1/x/y']) {
+      await assertFails(setDoc(ref(db, 'mijlpalen', 'x'), { ...MIJLPAAL, projectId }), projectId)
+    }
+    await assertSucceeds(setDoc(ref(db, 'projecten', 'p2'), { ...PROJECT, naam: 'Clubhuis' }))
+    await assertFails(updateDoc(ref(db, 'mijlpalen', 'm1'), { projectId: 'p2' }))
+    await assertSucceeds(updateDoc(ref(db, 'mijlpalen', 'm1'), { datum: '2027-02-01', soort: 'eindresultaat' }))
+  })
+
+  test('batch: nieuw project met mijlpalen in één keer; verwijderen samen in één batch', async () => {
+    const batch = writeBatch(db)
+    const p = doc(collection(db, ...pad('projecten')))
+    batch.set(p, { ...PROJECT, naam: 'Clubhuis' })
+    batch.set(ref(db, 'mijlpalen', 'n1'), { ...MIJLPAAL, projectId: p.id })
+    await assertSucceeds(batch.commit())
+    const weg = writeBatch(db)
+    weg.delete(ref(db, 'mijlpalen', 'm1'))
+    weg.delete(ref(db, 'mijlpalen', 'm2'))
+    weg.delete(ref(db, 'projecten', 'p1'))
+    await assertSucceeds(weg.commit())
+    assert.equal(await lees('projecten', 'p1'), null)
+  })
+
+  test('bewaarProject: nieuw met mijlpalen, gemengd wijzigen en conflicten', async () => {
+    const uit = await assertSucceeds(bewaarProject(db, CLUB, { velden: { ...VELDEN, naam: 'Clubhuis' }, regels: [nieuw('a', '2027-09-01', 'eindresultaat', 'Open'), nieuw('b', '2027-02-01')] }))
+    assert.equal(uit.toegevoegd, 2)
+    assert.deepEqual(await mijlpalenVan(uit.id), [['2027-02-01', 'tussenresultaat', 'Klaar'], ['2027-09-01', 'eindresultaat', 'Open']])
+    assert.equal((await lees('projecten', uit.id)).volgorde, 2)
+
+    const oud = await laadMijlpalenVanProject(db, CLUB, 'p1')
+    const w = await assertSucceeds(bewaarProject(db, CLUB, { id: 'p1', was: WAS, velden: VELDEN, oud, regels: [regel(oud[1], { datum: '2027-07-01' }), nieuw('n', '2027-04-01')] }))
+    assert.deepEqual([w.toegevoegd, w.gewijzigd, w.verwijderd], [1, 1, 1])
+    assert.deepEqual(await mijlpalenVan(), [['2027-04-01', 'tussenresultaat', 'Klaar'], ['2027-07-01', 'eindresultaat', 'Scorebord hangt']])
+    assert.equal((await lees('projecten', 'p1')).status, 'lopend')
+
+    // Een ander voegde intussen een eindresultaat toe
+    const nu = await laadMijlpalenVanProject(db, CLUB, 'p1')
+    const eind = nu.find(m => m.soort === 'eindresultaat')
+    await admin(x => deleteDoc(ref(x, 'mijlpalen', eind.id)))
+    await admin(x => setDoc(ref(x, 'mijlpalen', 'ander'), { ...MIJLPAAL, soort: 'eindresultaat' }))
+    const zonderEind = nu.filter(m => m !== eind)
+    const e = await fout(bewaarProject(db, CLUB, { id: 'p1', was: WAS, velden: VELDEN, oud: zonderEind, regels: [...zonderEind.map(m => regel(m)), nieuw('x', '2027-08-01', 'eindresultaat')] }))
+    assert.deepEqual([e.code, e.sleutels], ['eindresultaat-vers', ['x']])
+    // Een tussenresultaat toevoegen mag dan wel
+    await assertSucceeds(bewaarProject(db, CLUB, { id: 'p1', was: WAS, velden: VELDEN, oud: zonderEind, regels: [...zonderEind.map(m => regel(m)), nieuw('y', '2027-08-01')] }))
+
+    const vers = await laadMijlpalenVanProject(db, CLUB, 'p1')
+    await admin(x => deleteDoc(ref(x, 'mijlpalen', vers[0].id)))
+    assert.equal((await fout(bewaarProject(db, CLUB, { id: 'p1', was: WAS, velden: VELDEN, oud: vers, regels: vers.map((m, i) => regel(m, i ? {} : { beschrijving: 'Anders' })) }))).code, 'mijlpaal-intussen-weg')
+    await admin(x => deleteDoc(ref(x, 'projecten', 'p1')))
+    assert.equal((await fout(bewaarProject(db, CLUB, { id: 'p1', was: WAS, velden: VELDEN, oud: [], regels: [] }))).code, 'project-weg')
+  })
+
+  test('bewaarProject: meer dan 499 wijzigingen schrijft niets', async () => {
+    const regels = Array.from({ length: 500 }, (_, i) => nieuw(`n${i}`, '2027-01-01'))
+    assert.equal((await fout(bewaarProject(db, CLUB, { velden: { ...VELDEN, naam: 'Groot' }, regels }))).code, 'te-veel-mijlpalen')
+    assert.equal(await aantal('projecten'), 1)
+  })
+
+  test('verwijderProject: samen met zijn mijlpalen; andere projecten blijven', async () => {
+    await admin(async x => {
+      await setDoc(ref(x, 'projecten', 'p2'), { ...PROJECT, naam: 'Clubhuis' })
+      await setDoc(ref(x, 'mijlpalen', 'ander'), { ...MIJLPAAL, projectId: 'p2' })
+    })
+    assert.equal(await telMijlpalenVanProject(db, CLUB, 'p1'), 2)
+    const uit = await assertSucceeds(verwijderProject(db, CLUB, 'p1'))
+    assert.equal(uit.aantal, 2)
+    assert.equal(await uit.nacontrole, true)
+    assert.equal(await lees('projecten', 'p1'), null)
+    assert.deepEqual(await mijlpalenVan('p2'), [['2027-03-01', 'tussenresultaat', 'Offertes binnen']])
+    assert.equal((await fout(verwijderProject(db, CLUB, 'p1'))).code, 'project-weg')
   })
 })

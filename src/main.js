@@ -11,8 +11,8 @@ import {
 } from './vermogens.js'
 import {
   SOORT_ONDERDEEL, PLAAT_SOORTEN, STATUSSEN, STATUS_LABEL, OP_PLAAT, normaliseerNaam, onderdeelnaamFout,
-  periodeTekst, datumFout, geldigeDatum, naamBezet, laadOnderdelen, voegOnderdeelToe,
-  bewerkOnderdeel, verwijderOnderdeel, normaliseerEmail, emailFout, normaliseerMaildomein, maildomeinFout,
+  periodeTekst, datumFout, geldigeDatum, naamBezet, laadOnderdelen,
+  verwijderOnderdeel, normaliseerEmail, emailFout, normaliseerMaildomein, maildomeinFout,
 } from './onderdelen.js'
 import {
   ROL_WEG, ROL_DUBBEL, koppelingenPerCommissie, telRolGebruik, rolRegelFouten, koppelingWijzigingen, heeftKoppelingWijzigingen,
@@ -32,6 +32,11 @@ import {
   MAX_THEMAS_MEE, themasTekst, themasPerSamenwerking, THEMA_DUBBEL, THEMA_ROL_WEG, themaRegelFouten, themaWijzigingen,
   heeftThemaWijzigingen, themaWijzigingTekst, laadThemas, telThemasVanSamenwerking, bewaarSamenwerking, verwijderSamenwerking,
 } from './themas.js'
+import {
+  MAX_MIJLPALEN_MEE, MAX_BESCHRIJVING, MIJLPAAL_SOORTEN, mijlpalenTekst, mijlpaalSoortLabel, normaliseerBeschrijving, mijlpalenPerProject,
+  eerstvolgendeMijlpaal, mijlpaalTekst, EINDRESULTAAT_DUBBEL, mijlpaalRegelFouten, mijlpaalWijzigingen, heeftMijlpaalWijzigingen,
+  mijlpaalWijzigingTekst, laadMijlpalen, telMijlpalenVanProject, bewaarProject, verwijderProject,
+} from './mijlpalen.js'
 
 let huidigClubId = null
 let huidigProfiel = null
@@ -377,6 +382,9 @@ const FOUTTEKSTEN = {
   'thema-intussen-weg': `Er is niets opgeslagen. Een thema is intussen door iemand anders weggehaald. Kijk bij de regel met de melding.${STAART_INVOER}`,
   'dubbel-thema-vers': `Er is niets opgeslagen. Iemand anders heeft intussen een thema met dezelfde naam toegevoegd. Kijk bij de regel met de melding.${STAART_INVOER}`,
   'te-veel-themas': `Er is niets opgeslagen. Dit zijn te veel wijzigingen aan de thema's om in één keer op te slaan (meer dan ${MAX_THEMAS_MEE}). Sla ze in delen op.${STAART_INVOER}`,
+  'mijlpaal-intussen-weg': `Er is niets opgeslagen. Een mijlpaal is intussen door iemand anders weggehaald. Kijk bij de regel met de melding.${STAART_INVOER}`,
+  'eindresultaat-vers': `Er is niets opgeslagen. Iemand anders heeft intussen een Eindresultaat bij dit project gezet. Kijk bij de regel met de melding.${STAART_INVOER}`,
+  'te-veel-mijlpalen': `Er is niets opgeslagen. Dit zijn te veel wijzigingen aan de mijlpalen om in één keer op te slaan (meer dan ${MAX_MIJLPALEN_MEE}). Sla ze in delen op.${STAART_INVOER}`,
   'dubbele-activiteit': 'Er is al een activiteit met deze naam.',
   'activiteit-weg': 'Deze activiteit bestaat niet meer.',
   'uitvoering-intussen-weg': `Er is niets opgeslagen. Een uitvoering is intussen door iemand anders verwijderd. Kijk bij de regel met de melding.${STAART_INVOER}`,
@@ -3110,7 +3118,8 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
             ${meldingenHTML('onderdeel-ok', 'onderdeel-fout')}
             <p class="vermogens-hint" id="onderdeel-functies-hint" role="status"></p>${cfg.rollen ? `
             <p class="vermogens-hint" id="onderdeel-rollen-hint" role="status"></p>` : ''}${cfg.themas ? `
-            <p class="vermogens-hint" id="onderdeel-themas-hint" role="status"></p>` : ''}
+            <p class="vermogens-hint" id="onderdeel-themas-hint" role="status"></p>` : ''}${cfg.mijlpalen ? `
+            <p class="vermogens-hint" id="onderdeel-mijlpalen-hint" role="status"></p>` : ''}
             <p class="tussen-hint" id="onderdeel-plaat-hint"></p>
             <div class="sr-only" id="onderdeel-volgorde" role="status"></div>
             <div class="sr-only" id="onderdeel-filter-status" role="status"></div>
@@ -3134,6 +3143,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
   const functiesHint = el('onderdeel-functies-hint')
   const rollenHint = el('onderdeel-rollen-hint')
   const themasHint = el('onderdeel-themas-hint')
+  const mijlpalenHint = el('onderdeel-mijlpalen-hint')
   const plaatHint = el('onderdeel-plaat-hint')
   const volgordeStatus = el('onderdeel-volgorde')
   const filterStatus = el('onderdeel-filter-status')
@@ -3152,6 +3162,11 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
   let perSamenwerking = null
   let themaOud = null      // de thema's bij het openen van het venster; null = niet geladen
   let themaTeller = 0
+  // Alleen bij projecten (CK-191); null = niet geladen
+  let perProject = null
+  let mijlpaalOud = null   // de mijlpalen bij het openen van het venster; null = niet geladen
+  let mijlpaalTeller = 0
+  let vandaag = vandaagTekst()
 
   const rijKlasse = cfg.status ? 'project-rij' : cfg.rollen ? 'commissie-rij' : 'samenwerking-rij'
   const aantalTekst = n => `${n} ${n === 1 ? cfg.enkel : cfg.meer}`
@@ -3160,9 +3175,9 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
   const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"][data-id="${CSS.escape(id)}"]`)
   const functieNaam = id => functies?.find(f => f.id === id)?.naam || ''
   const leeg = label => `<span class="leeg-streep"><span aria-hidden="true">—</span><span class="sr-only">${label}</span></span>`
-  const idsVoor = id => ({ naam: `on-${id}`, status: `os-${id}`, begin: `ob-${id}`, eind: `oe-${id}`, eigenaar: `ow-${id}`, email: `om-email-${id}`, rollen: `rol-${id}`, themas: `th-${id}` })
-  const NIEUW = { naam: 'onderdeel-naam', status: 'onderdeel-status', begin: 'onderdeel-begin', eind: 'onderdeel-eind', eigenaar: 'onderdeel-eigenaar', email: 'onderdeel-email', rollen: 'rol-nieuw', themas: 'th-nieuw' }
-  const blokHTML = ids => (cfg.rollen ? rolBlokHTML(ids.rollen) : cfg.themas ? themaBlokHTML(ids.themas) : '')
+  const idsVoor = id => ({ naam: `on-${id}`, status: `os-${id}`, begin: `ob-${id}`, eind: `oe-${id}`, eigenaar: `ow-${id}`, email: `om-email-${id}`, rollen: `rol-${id}`, themas: `th-${id}`, mijlpalen: `mp-${id}` })
+  const NIEUW = { naam: 'onderdeel-naam', status: 'onderdeel-status', begin: 'onderdeel-begin', eind: 'onderdeel-eind', eigenaar: 'onderdeel-eigenaar', email: 'onderdeel-email', rollen: 'rol-nieuw', themas: 'th-nieuw', mijlpalen: 'mp-nieuw' }
+  const blokHTML = ids => (cfg.rollen ? rolBlokHTML(ids.rollen) : cfg.themas ? themaBlokHTML(ids.themas) : cfg.mijlpalen ? mijlpaalBlokHTML(ids.mijlpalen) : '')
 
   function veldenHTML(ids, w, rolBlok = '') {
     const email = cfg.email ? `
@@ -3583,9 +3598,182 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
     geraakt.forEach((r, i) => zetVeldFout(veld(r), `${veld(r)}-fout`, tekst, i === 0))
   }
 
+  // ── Blok Mijlpalen in het formulier van een project (CK-191), in de vorm van het blok Thema's ──
+  // Geen ↑/↓: de mijlpalen staan op datum. Een nieuwe of gewijzigde regel komt na Opslaan op zijn plek;
+  // tijdens het typen verschuiven de regels niet (dan zou de focus verspringen).
+  const mijlpaalWegLabel = (nr, datum) => `Verwijderen: mijlpaal ${nr}${datum ? ` (${datumTekst(datum)})` : ''}`
+
+  function mijlpaalRegelHTML(p, { sleutel, id = '', soort = 'tussenresultaat', datum = '', beschrijving = '' }, nr) {
+    const r = esc(`${p}-${sleutel}`)
+    const opties = MIJLPAAL_SOORTEN.map(([k, label]) => `<option value="${k}"${k === soort ? ' selected' : ''}>${label}</option>`).join('')
+    return `
+                <li class="uv-regel" data-sleutel="${esc(sleutel)}" data-mijlpaal="${esc(id)}">
+                  <span class="uv-nr" aria-hidden="true">${nr}</span>
+                  <div class="uv-veld mp-datum">
+                    <label class="uv-label" for="${r}-datum">Datum<span class="sr-only"> mijlpaal ${nr}</span></label>
+                    <input class="form-input" id="${r}-datum" type="date" value="${esc(datum)}" aria-describedby="${r}-datum-fout">
+                    <span class="form-fout" id="${r}-datum-fout"></span>
+                  </div>
+                  <div class="uv-veld mp-soort">
+                    <label class="uv-label" for="${r}-soort">Soort<span class="sr-only"> mijlpaal ${nr}</span></label>
+                    <select class="form-input" id="${r}-soort" aria-describedby="${r}-soort-fout">${opties}</select>
+                    <span class="form-fout" id="${r}-soort-fout"></span>
+                  </div>
+                  <div class="uv-veld mp-beschrijving">
+                    <label class="uv-label" for="${r}-beschr">Beschrijving<span class="sr-only"> mijlpaal ${nr}</span></label>
+                    <input class="form-input" id="${r}-beschr" type="text" value="${esc(beschrijving)}" maxlength="${MAX_BESCHRIJVING}" autocomplete="off" placeholder="Bijv. Offertes binnen" aria-describedby="${r}-beschr-fout ${esc(p)}-uitleg">
+                    <span class="form-fout" id="${r}-beschr-fout"></span>
+                  </div>
+                  <div class="rol-acties">
+                    <button class="btn-kaart-actie btn-icoon gevaar uv-weg" type="button" data-mijlpaal-actie="weg" aria-label="${esc(mijlpaalWegLabel(nr, datum))}">${menuIcoon('prullenbak')}<span class="tip" aria-hidden="true">Verwijderen</span></button>
+                  </div>
+                </li>`
+  }
+
+  // Tekent het blok bij mijlpaalOud (al op datum); niet geladen: alleen een uitleg
+  function mijlpaalBlokHTML(p) {
+    const lijn = `
+              <hr class="blok-scheiding">`
+    if (!mijlpaalOud) {
+      return `${lijn}
+              <fieldset class="uv-blok rol-blok mijlpaal-blok" id="${esc(p)}">
+                <legend class="form-label">Mijlpalen</legend>
+                <p class="vermogens-hint">De mijlpalen konden niet worden geladen. Herlaad de pagina om ze te wijzigen.</p>
+              </fieldset>`
+    }
+    const n = mijlpaalOud.length
+    return `${lijn}
+              <fieldset class="uv-blok rol-blok mijlpaal-blok" id="${esc(p)}" data-mijlpaal-blok>
+                <legend class="form-label">Mijlpalen <span class="uv-aantal">(${n})</span></legend>
+                <p class="vermogens-hint" id="${esc(p)}-uitleg">Per mijlpaal één korte regel over wat er af moet zijn, zonder namen (maximaal ${MAX_BESCHRIJVING} tekens). Een project heeft maximaal één Eindresultaat. Na Opslaan staan de mijlpalen op datum.</p>
+                <div class="uv-tabel">
+                  <div class="uv-kop" aria-hidden="true"${n ? '' : ' hidden'}><span>#</span><span>Datum</span><span>Soort</span><span>Beschrijving</span></div>
+                  <ol class="uv-regels" id="${esc(p)}-regels">${mijlpaalOud.map((m, i) => mijlpaalRegelHTML(p, { ...m, sleutel: m.id }, i + 1)).join('')}
+                  </ol>
+                  <p class="lijst-leeg uv-leeg" id="${esc(p)}-leeg"${n ? ' hidden' : ''}>Geen mijlpalen.</p>
+                  <div class="uv-toevoeg-regel"><button class="btn-kaart-actie btn-icoon btn-plus" type="button" data-mijlpaal-actie="toevoegen" aria-label="Mijlpaal toevoegen">${menuIcoon('plus')}<span class="tip" aria-hidden="true">Toevoegen</span></button></div>
+                </div>
+                <p class="vermogens-hint uv-weg-hint" id="${esc(p)}-weg" hidden></p>
+                <div class="sr-only" id="${esc(p)}-status" role="status"></div>
+              </fieldset>`
+  }
+
+  function leesMijlpaalRegels(p) {
+    return [...(el(`${p}-regels`)?.children || [])].map(li => {
+      const { sleutel } = li.dataset
+      const datumId = `${p}-${sleutel}-datum`
+      const soortId = `${p}-${sleutel}-soort`
+      const beschrId = `${p}-${sleutel}-beschr`
+      const datumEl = el(datumId)
+      return {
+        li, sleutel, datumId, soortId, beschrId, id: li.dataset.mijlpaal,
+        datum: datumEl?.value || '', datumHalf: !!datumEl?.validity?.badInput,
+        soort: el(soortId)?.value || '', beschrijving: normaliseerBeschrijving(el(beschrId)?.value),
+      }
+    })
+  }
+
+  function werkMijlpaalBlokBij(p) {
+    const blok = el(p)
+    const regels = leesMijlpaalRegels(p)
+    const n = regels.length
+    regels.forEach((r, i) => {
+      const nr = i + 1
+      r.li.querySelector('.uv-nr').textContent = String(nr)
+      r.li.querySelectorAll('.uv-label .sr-only').forEach(s => { s.textContent = ` mijlpaal ${nr}` })
+      werkDatumLabelBij(el(r.datumId))
+      r.li.querySelector('[data-mijlpaal-actie="weg"]').setAttribute('aria-label', mijlpaalWegLabel(nr, r.datumHalf ? '' : r.datum))
+    })
+    blok.querySelector('.uv-aantal').textContent = `(${n})`
+    blok.querySelector('.uv-kop').hidden = !n
+    el(`${p}-leeg`).hidden = n > 0
+    const w = mijlpaalOud.filter(m => !regels.some(r => r.id === m.id)).length
+    const wegHint = el(`${p}-weg`)
+    wegHint.textContent = w ? `Bij Opslaan ${w === 1 ? 'wordt 1 mijlpaal' : `worden ${w} mijlpalen`} verwijderd.` : ''
+    wegHint.hidden = !w
+    return regels
+  }
+
+  // De melding "maar één Eindresultaat" verdwijnt zodra het formulier opnieuw wordt gecontroleerd of een regel weggaat
+  function wisEindresultaatFouten(regels) {
+    for (const r of regels) {
+      if (el(`${r.soortId}-fout`)?.textContent.startsWith(EINDRESULTAAT_DUBBEL)) wisVeldFout(r.soortId, `${r.soortId}-fout`)
+    }
+  }
+
+  // De knoppen in het blok (data-mijlpaal-actie): toevoegen en weghalen. Er wordt nog niets opgeslagen.
+  function mijlpaalBlokKlik(e) {
+    const knop = e.target.closest?.('[data-mijlpaal-actie]')
+    const blok = knop?.closest('[data-mijlpaal-blok]')
+    if (!blok || knop.disabled) return
+    if (venster.opslaanKnop.getAttribute('aria-disabled') === 'true') return
+    const p = blok.id
+    const status = el(`${p}-status`)
+
+    if (knop.dataset.mijlpaalActie === 'toevoegen') {
+      const ol = el(`${p}-regels`)
+      const sleutel = `n${++mijlpaalTeller}`
+      const nr = ol.children.length + 1
+      ol.insertAdjacentHTML('beforeend', mijlpaalRegelHTML(p, { sleutel }, nr))
+      werkMijlpaalBlokBij(p)
+      queueMicrotask(() => el(`${p}-${sleutel}-datum`)?.focus())
+      zetStatus(status, `Mijlpaal ${nr} toegevoegd.`)
+      return
+    }
+
+    const li = knop.closest('.uv-regel')
+    const voor = leesMijlpaalRegels(p)
+    const i = voor.findIndex(r => r.li === li)
+    if (i < 0) return
+    const opgeslagen = mijlpaalOud.find(m => m.id === voor[i].id)
+    li.remove()
+    const rest = werkMijlpaalBlokBij(p)
+    wisEindresultaatFouten(rest)
+    ;(rest[i] ? el(rest[i].datumId) : blok.querySelector('[data-mijlpaal-actie="toevoegen"]'))?.focus()
+    const datum = opgeslagen?.datum || (voor[i].datumHalf ? '' : voor[i].datum)
+    const bijOpslaan = opgeslagen ? ' Die wordt verwijderd bij Opslaan.' : ''
+    const nog = rest.length ? `Nog ${mijlpalenTekst(rest.length)}.` : 'Geen mijlpalen meer.'
+    zetStatus(status, `Mijlpaal ${i + 1}${datum ? ` (${datumTekst(datum)})` : ''} weggehaald.${bijOpslaan} ${nog}`)
+  }
+
+  // Een andere datum gekozen: de naam van de knop Verwijderen volgt. Een andere soort: de melding over het Eindresultaat vervalt.
+  function mijlpaalWijzig(e) {
+    const blok = e.target.closest?.('[data-mijlpaal-blok]')
+    if (!blok) return
+    if (e.target.closest('.mp-datum')) werkMijlpaalBlokBij(blok.id)
+    else if (e.target.closest('.mp-soort')) wisEindresultaatFouten(leesMijlpaalRegels(blok.id))
+  }
+
+  function bevestigMijlpalenWeg(naam, lijst) {
+    if (!lijst.length) return true
+    const delen = lijst.map(m => `${datumTekst(m.datum) || 'zonder datum'}, ${mijlpaalSoortLabel(m.soort) || 'onbekend'}`)
+    return confirm(delen.length === 1
+      ? `Mijlpaal ${delen[0]} van project ${naam} verwijderen? Dit kan niet ongedaan worden gemaakt.`
+      : `${delen.length} mijlpalen van project ${naam} verwijderen (${delen.join('; ')})? Dit kan niet ongedaan worden gemaakt.`)
+  }
+
+  const MIJLPAAL_FOUT_REGEL = {
+    'mijlpaal-intussen-weg': 'Deze mijlpaal is intussen door iemand anders weggehaald. Klik op Opslaan om hem opnieuw toe te voegen, of haal deze regel weg.',
+    'eindresultaat-vers': 'Dit project heeft intussen al een Eindresultaat. Kies Tussenresultaat, of haal deze regel weg. Herlaad de pagina om het andere Eindresultaat te zien.',
+  }
+
+  function toonMijlpaalConflict(p, { code, sleutels = [] }) {
+    const tekst = MIJLPAAL_FOUT_REGEL[code]
+    if (!tekst) return
+    const regels = leesMijlpaalRegels(p)
+    const geraakt = regels.filter(r => sleutels.includes(r.sleutel))
+    if (code === 'mijlpaal-intussen-weg') {
+      for (const r of geraakt) r.li.dataset.mijlpaal = ''
+      mijlpaalOud = mijlpaalOud.filter(m => !geraakt.some(r => r.id === m.id))
+    }
+    werkMijlpaalBlokBij(p)
+    const veld = r => (code === 'eindresultaat-vers' ? r.soortId : r.datumId)
+    geraakt.forEach((r, i) => zetVeldFout(veld(r), `${veld(r)}-fout`, tekst, i === 0))
+  }
+
   // Invoer lezen en controleren, bij een commissie met de regels van het blok Rollen erachter, bij een samenwerking
   // met de regels van het blok Thema's; geeft de velden of null (fouten staan dan bij de velden, focus op de eerste)
-  function leesVelden(ids, bestaand = null, rolRegels = [], themaRegels = []) {
+  function leesVelden(ids, bestaand = null, rolRegels = [], themaRegels = [], mijlpaalRegels = []) {
     const naam = normaliseerNaam(el(ids.naam)?.value)
     const gekozen = el(ids.eigenaar)?.value || ''
     const behoud = bestaand && !gekozen && !functies?.some(f => f.id === bestaand.bestuursfunctieId)
@@ -3614,6 +3802,13 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
       const fouten = themaRegelFouten(themaRegels, functies || [])
       themaRegels.forEach((r, i) => regels.push([r.naamId, `${r.naamId}-fout`, fouten[i].naam || ''], [r.rolVeldId, `${r.rolVeldId}-fout`, fouten[i].rol || '']))
     }
+    if (mijlpaalRegels.length) {
+      const fouten = mijlpaalRegelFouten(mijlpaalRegels)
+      mijlpaalRegels.forEach((r, i) => regels.push(
+        [r.datumId, `${r.datumId}-fout`, fouten[i].datum || ''], [r.soortId, `${r.soortId}-fout`, fouten[i].soort || ''],
+        [r.beschrId, `${r.beschrId}-fout`, fouten[i].beschrijving || ''],
+      ))
+    }
     return valideerVelden(regels) ? velden : null
   }
 
@@ -3629,6 +3824,16 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
     return n ? themasTekst(n) : '<span class="geen">Geen thema\'s</span>'
   }
 
+  // Eerstvolgende mijlpaal (CK-191): de eerste vandaag of later
+  function mijlpaalCelHTML(x) {
+    const label = '<span class="cel-label" aria-hidden="true">Eerstvolgende mijlpaal: </span>'
+    if (!perProject) return `${label}${leeg('niet geladen')}`
+    const lijst = perProject.get(x.id) || []
+    const m = eerstvolgendeMijlpaal(lijst, vandaag)
+    if (m) return `${label}${esc(mijlpaalTekst(m))}`
+    return `${label}<span class="geen">${lijst.length ? 'Geen komende' : 'Geen mijlpalen'}</span>`
+  }
+
   function rijHTML(x, plaats, k, n) {
     const mailCel = cfg.email ? `
           <span class="cel-mail" role="cell"><span class="cel-label" aria-hidden="true">E-mailadres: </span>${x.email ? esc(x.email) : leeg('geen e-mailadres')}</span>` : ''
@@ -3639,6 +3844,8 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
     const eigenaar = functieNaam(x.bestuursfunctieId)
     const statusCel = cfg.status ? `
           <span class="cel-status" role="cell">${Object.hasOwn(STATUS_LABEL, x.status) ? STATUS_LABEL[x.status] : leeg('geen status')}</span>` : ''
+    const mijlpaalCel = cfg.mijlpalen ? `
+          <span class="cel-mijlpaal" role="cell">${mijlpaalCelHTML(x)}</span>` : ''
     // Pijlknoppen alleen in het volledige overzicht (zonder filter); anders weg (Paul, 23-11-2026)
     const pijlen = actiefFilter === 'alle' ? `
             <button class="btn-kaart-actie btn-volgorde" type="button" data-actie="omhoog" data-id="${esc(x.id)}" aria-label="Omhoog: ${esc(x.naam)}"${k === 0 ? ' disabled' : ''}>${menuIcoon('pijl-omhoog')}</button>
@@ -3646,7 +3853,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
     return `
         <div class="structuur-rij beheer-rij ${rijKlasse}" role="row" data-id="${esc(x.id)}">
           <span class="cel-nr" role="cell">${plaats}</span>
-          <span class="cel-project" role="cell"><span class="cel-naam">${esc(x.naam)}</span>${periode ? `<span class="cel-periode"><span class="sr-only">, periode </span>${esc(periode)}</span>` : ''}</span>${statusCel}${mailCel}${rollenCel}
+          <span class="cel-project" role="cell"><span class="cel-naam">${esc(x.naam)}</span>${periode ? `<span class="cel-periode"><span class="sr-only">, periode </span>${esc(periode)}</span>` : ''}</span>${statusCel}${mijlpaalCel}${mailCel}${rollenCel}
           <span class="cel-eigenaar" role="cell"><span class="cel-label" aria-hidden="true">Eerste aanspreekpunt: </span>${eigenaar ? esc(eigenaar) : leeg('nog niet gekozen')}</span>
           <div class="kaart-acties cel-acties" role="cell">${pijlen}
             ${actieKnopHTML('bewerk', x.id, 'bewerk', x.naam)}${actieKnopHTML('verwijder', x.id, 'verwijder', x.naam)}
@@ -3673,7 +3880,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
       return
     }
     const kop = cfg.status
-      ? '<span role="columnheader">#</span><span role="columnheader">Project</span><span role="columnheader">Status</span><span role="columnheader">Eerste aanspreekpunt</span>'
+      ? '<span role="columnheader">#</span><span role="columnheader">Project</span><span role="columnheader">Status</span><span role="columnheader">Eerstvolgende mijlpaal</span><span role="columnheader">Eerste aanspreekpunt</span>'
       : `<span role="columnheader">#</span><span role="columnheader">${cfg.Enkel}</span>${cfg.email ? '<span role="columnheader">E-mailadres</span>' : ''}${cfg.rollen ? '<span role="columnheader">Rollen</span>' : ''}${cfg.themas ? '<span role="columnheader">Thema\'s</span>' : ''}<span role="columnheader">Eerste aanspreekpunt</span>`
     lijstEl.innerHTML = `
           <div role="table" aria-label="${cfg.Meer}">
@@ -3692,7 +3899,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
   async function laadEnRender() {
     const bijzaken = Promise.allSettled([
       laadBestuursfuncties(), laadStructuurelementen(),
-      ...(cfg.rollen ? [laadRolkoppelingen(db, clubId)] : cfg.themas ? [laadThemas(db, clubId)] : []),
+      ...(cfg.rollen ? [laadRolkoppelingen(db, clubId)] : cfg.themas ? [laadThemas(db, clubId)] : cfg.mijlpalen ? [laadMijlpalen(db, clubId)] : []),
     ])
     const profielBelofte = cfg.email ? laadProfiel().catch(e => { console.error('Clubprofiel laden mislukt:', e?.code); return huidigProfiel }) : null
     try {
@@ -3716,6 +3923,12 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
       perSamenwerking = rk.status === 'fulfilled' ? themasPerSamenwerking(rk.value) : null
       themasHint.textContent = perSamenwerking ? '' : "De thema's konden niet worden geladen. Herlaad de pagina."
     }
+    if (cfg.mijlpalen) {
+      if (rk.status === 'rejected') console.error('Mijlpalen laden mislukt:', rk.reason?.code)
+      perProject = rk.status === 'fulfilled' ? mijlpalenPerProject(rk.value) : null
+      vandaag = vandaagTekst()
+      mijlpalenHint.textContent = perProject ? '' : 'De mijlpalen konden niet worden geladen. Herlaad de pagina.'
+    }
     if (f.status === 'rejected') console.error('Bestuursfuncties laden mislukt:', f.reason?.code)
     functies = f.status === 'fulfilled' ? f.value : null
     functiesHint.textContent = functies ? '' : 'De bestuursfuncties konden niet worden geladen. Herlaad de pagina om een eerste aanspreekpunt te kiezen.'
@@ -3736,11 +3949,12 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
     const ids = idsVoor(id)
     if (cfg.rollen) rolOud = perCommissie && commissierollen ? [...(perCommissie.get(id) || [])] : null
     if (cfg.themas) themaOud = perSamenwerking && functies ? [...(perSamenwerking.get(id) || [])] : null
+    if (cfg.mijlpalen) mijlpaalOud = perProject ? [...(perProject.get(id) || [])] : null
     const lijf = venster.open({
       titel: `${cfg.Enkel} bewerken: ${x.naam}`, klasse: 'pijler-bewerk-form',
       inhoud: `${veldenHTML(ids, x, blokHTML(ids))}
           ${meldingenHTML(null, `om-fout-${id}`)}`,
-      opslaan: k => (cfg.rollen ? bewaarCommissieFormulier(k, x) : cfg.themas ? bewaarSamenwerkingFormulier(k, x) : bewaarBewerk(k, x)),
+      opslaan: k => (cfg.rollen ? bewaarCommissieFormulier(k, x) : cfg.themas ? bewaarSamenwerkingFormulier(k, x) : bewaarProjectFormulier(k, x)),
       terug: () => potlood(id) || terugval(),
     })
     const rolWeg = cfg.rollen ? leesRolRegels(ids.rollen).filter(r => r.rolWeg) : []
@@ -3773,11 +3987,12 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
     const status = Object.hasOwn(STATUS_LABEL, actiefFilter) ? actiefFilter : 'in-voorbereiding'
     if (cfg.rollen) rolOud = perCommissie && commissierollen ? [] : null
     if (cfg.themas) themaOud = perSamenwerking && functies ? [] : null
+    if (cfg.mijlpalen) mijlpaalOud = perProject ? [] : null
     venster.open({
       titel: `${cfg.Enkel} toevoegen`,
       inhoud: `${veldenHTML(NIEUW, { naam: '', bestuursfunctieId: '', status, begindatum: '', einddatum: '' }, blokHTML(NIEUW))}
               ${meldingenHTML(null, 'onderdeel-form-fout')}`,
-      opslaan: cfg.rollen ? k => bewaarCommissieFormulier(k, null) : cfg.themas ? k => bewaarSamenwerkingFormulier(k, null) : bewaarNieuw,
+      opslaan: cfg.rollen ? k => bewaarCommissieFormulier(k, null) : cfg.themas ? k => bewaarSamenwerkingFormulier(k, null) : k => bewaarProjectFormulier(k, null),
       terug: () => toevoegKnop,
     })
   })
@@ -3789,6 +4004,10 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
   if (cfg.themas) {
     venster.el.addEventListener('click', themaBlokKlik)
     venster.el.addEventListener('change', themaWijzig)
+  }
+  if (cfg.mijlpalen) {
+    venster.el.addEventListener('click', mijlpaalBlokKlik)
+    venster.el.addEventListener('change', mijlpaalWijzig)
   }
 
   // Opslaan van een samenwerking met haar thema's (CK-190): x = de samenwerking bij bewerken, null bij een nieuwe
@@ -3895,45 +4114,53 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
     meldingInBeeld(sectieOk)
   }
 
-  async function bewaarNieuw(knop) {
-    const velden = leesVelden(NIEUW)
+  // Opslaan van een project met zijn mijlpalen (CK-191): x = het project bij bewerken, null bij een nieuw project
+  async function bewaarProjectFormulier(knop, x) {
+    const ids = x ? idsVoor(x.id) : NIEUW
+    const p = ids.mijlpalen
+    const mijlpaalRegels = mijlpaalOud ? leesMijlpaalRegels(p) : []
+    const velden = leesVelden(ids, x, [], [], mijlpaalRegels)
     if (!velden) return
-    const uitkomst = await metOpslaan(knop, async () => {
-      await controleerDubbel(velden.naam)
-      await voegOnderdeelToe(db, clubId, soort, velden)
-    }, { soort: 'formulier-lijst', fout: el('onderdeel-form-fout'), veldFouten: dubbelFout(NIEUW) })
-    if (uitkomst !== 'ok' || !lijstEl.isConnected) return
-    venster.sluit()
-    let staart = ''
-    if (actiefFilter !== 'alle' && actiefFilter !== velden.status) {
-      actiefFilter = 'alle'
-      staart = ' Het filter staat weer op Alle projecten.'
-    }
-    await laadEnRender()
-    stilFocus(toevoegKnop)
-    toonOk(sectieOk, `${cfg.Enkel} ${velden.naam} toegevoegd.${staart}`)
-  }
-
-  async function bewaarBewerk(knop, x) {
-    const id = x.id
-    const ids = idsVoor(id)
-    const velden = leesVelden(ids, x)
-    if (!velden) return
-    const ongewijzigd = Object.keys(velden).every(k => velden[k] === (x[k] ?? ''))
-    if (ongewijzigd) {
+    const oud = mijlpaalOud
+    const regels = mijlpaalRegels.map(({ sleutel, id, soort, datum, beschrijving }) => ({ sleutel, id, soort, datum, beschrijving }))
+    const wijzigingen = mijlpaalWijzigingen(oud || [], regels)
+    if (x && !heeftMijlpaalWijzigingen(wijzigingen) && Object.keys(velden).every(k => velden[k] === (x[k] ?? ''))) {
       venster.sluit()
-      stilFocus(potlood(id))
+      stilFocus(potlood(x.id))
       return
     }
+    if (!bevestigMijlpalenWeg(velden.naam, (oud || []).filter(m => wijzigingen.weg.includes(m.id)))) {
+      knop.focus()
+      return
+    }
+
+    const formFout = el(x ? `om-fout-${x.id}` : 'onderdeel-form-fout')
     const lijst = getoond()
     const k = lijst.indexOf(x)
     const wegMelding = document.createElement('div')
+    let uit = null
+    let conflict = {}
     const uitkomst = await metOpslaan(knop, async () => {
-      await controleerDubbel(velden.naam, id)
-      await bewerkOnderdeel(db, clubId, soort, id, velden)
-    }, { soort: 'formulier-lijst', fout: el(`om-fout-${id}`), weg: wegMelding, veldFouten: dubbelFout(ids) })
-    if (!lijstEl.isConnected || uitkomst === 'fout') return
+      try {
+        if (velden.naam !== x?.naam) await controleerDubbel(velden.naam, x?.id)
+        uit = await bewaarProject(db, clubId, { id: x?.id, was: x, velden, oud, regels })
+      } catch (e) { conflict = e || {}; throw e }
+    }, { soort: 'formulier-lijst', fout: formFout, weg: x ? wegMelding : formFout, veldFouten: dubbelFout(ids) })
+    if (!lijstEl.isConnected) return
+    if (uitkomst === 'fout') { toonMijlpaalConflict(p, conflict); return }
+    if (uitkomst === 'weg' && !x) return
     venster.sluit()
+    if (!x) {
+      let staart = ''
+      if (actiefFilter !== 'alle' && actiefFilter !== velden.status) {
+        actiefFilter = 'alle'
+        staart = ' Het filter staat weer op Alle projecten.'
+      }
+      await laadEnRender()
+      stilFocus(toevoegKnop)
+      toonOk(sectieOk, `Project ${velden.naam} toegevoegd${uit.toegevoegd ? ` (${mijlpalenTekst(uit.toegevoegd)})` : ''}.${staart}`)
+      return
+    }
     await laadEnRender()
     if (uitkomst === 'weg') {
       stilFocus(terugval())
@@ -3941,11 +4168,10 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
       return
     }
     const nu = getoond()
-    const doel = potlood(id) || potlood((nu[k] || nu[nu.length - 1])?.id || '')
-    stilFocus(doel || terugval())
-    const afgerond = cfg.status && velden.status === 'afgerond' && x.status !== 'afgerond'
-      ? ` ${velden.naam} is afgerond en staat niet meer op de plaat.` : ''
-    toonOk(sectieOk, `${cfg.Enkel} ${velden.naam} opgeslagen.${afgerond}`)
+    stilFocus(potlood(x.id) || potlood((nu[k] || nu[nu.length - 1])?.id || '') || terugval())
+    const wijziging = mijlpaalWijzigingTekst(uit)
+    const afgerond = velden.status === 'afgerond' && x.status !== 'afgerond' ? ` ${uit.naam} is afgerond en staat niet meer op de plaat.` : ''
+    toonOk(sectieOk, `Project ${uit.naam} opgeslagen${wijziging ? ` (${wijziging})` : ''}.${afgerond}`)
     meldingInBeeld(sectieOk)
   }
 
@@ -4057,20 +4283,42 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
           return
         }
       }
-      const extra = rollen ? rollenTekst(rollen) : themas ? themasTekst(themas) : ''
+      // Zijn mijlpalen gaan mee weg (CK-191): vers tellen, voor de vraag hieronder
+      let mijlpalen = 0
+      if (cfg.mijlpalen) {
+        try {
+          mijlpalen = await metTijdslimiet(telMijlpalenVanProject(db, clubId, id))
+        } catch (e) {
+          console.error('Mijlpalen tellen mislukt:', e?.code)
+          if (!lijstEl.isConnected) return
+          sectieOk.textContent = ''
+          sectieFout.textContent = `Project ${x.naam} kan nu niet worden verwijderd: de mijlpalen konden niet worden geteld. Herlaad de pagina en probeer het opnieuw.`
+          meldingInBeeld(sectieFout)
+          return
+        }
+        if (!lijstEl.isConnected) return
+        if (mijlpalen > MAX_MIJLPALEN_MEE) {
+          sectieOk.textContent = ''
+          sectieFout.textContent = `Project ${x.naam} heeft te veel mijlpalen om in één keer te verwijderen.`
+          meldingInBeeld(sectieFout)
+          return
+        }
+      }
+      const extra = rollen ? rollenTekst(rollen) : themas ? themasTekst(themas) : mijlpalen ? mijlpalenTekst(mijlpalen) : ''
       if (!bevestigVerwijderen(cfg.Enkel, extra ? `${x.naam} met ${extra}` : x.naam)) return
       const lijst = getoond()
       const k = lijst.indexOf(x)
       const uitkomst = await metOpslaan(knop, async () => {
         if (cfg.rollen) rollen = (await verwijderCommissie(db, clubId, id)).aantal
         else if (cfg.themas) themas = (await verwijderSamenwerking(db, clubId, id)).aantal
+        else if (cfg.mijlpalen) mijlpalen = (await verwijderProject(db, clubId, id)).aantal
         else await verwijderOnderdeel(db, clubId, soort, id)
       }, { soort: 'lijstactie', lijst: lijstEl, fout: sectieFout, bezig: null })
       await laadEnRender()
       if (uitkomst === 'ok') {
         const buur = potlood(lijst[k + 1]?.id || '') || potlood(lijst[k - 1]?.id || '')
         stilFocus(buur || terugval())
-        const mee = rollen ? rollenTekst(rollen) : themas ? themasTekst(themas) : ''
+        const mee = rollen ? rollenTekst(rollen) : themas ? themasTekst(themas) : mijlpalen ? mijlpalenTekst(mijlpalen) : ''
         toonOk(sectieOk, `${cfg.Enkel} ${x.naam}${mee ? ` en ${mee}` : ''} verwijderd.`)
         meldingInBeeld(sectieOk)
       } else if (uitkomst === 'weg') {

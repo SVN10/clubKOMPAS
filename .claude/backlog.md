@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-191; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-192; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -910,3 +910,30 @@ Besluiten van Paul (11 december 2026): thema's bestaan alleen binnen één samen
 - [x] Regels eerst in test en productie (gepubliceerd 11 december 2026), dan de app
 - [x] Doc `.claude/docs/CK-190.md`, CHANGELOG
 - [x] Paul test op tst (11 december 2026), live in v0.26.0
+
+### CK-191 — Mijlpalen bij projecten (Platform-laag P0, masterdata)
+**Status:** gebouwd op `test`, regels in test en productie gepubliceerd (11 december 2026), wacht op test door Paul op tst · route groot
+
+*Als beheerder wil ik bij een project mijlpalen vastleggen, elk als tussenresultaat of eindresultaat met een datum en een korte beschrijving, zodat ik zie wat er wanneer af moet zijn.*
+
+Besluiten van Paul (11 december 2026): de onderliggende onderdelen van een project heten **Mijlpalen** (niet Termijn, dat is al de vaste datum bij een werkproces, CK-173; niet Uitvoeringen, dat zijn de data van een activiteit). Een mijlpaal heeft een **soort** (**Tussenresultaat** of **Eindresultaat**; niet "deadline", omdat het gaat om wat af moet zijn), een **datum** en een **beschrijving**. Een project heeft **maximaal één Eindresultaat**. Mijlpalen bestaan alleen binnen één project, net als thema's bij een samenwerking (CK-190). De tabel Projecten krijgt een kolom met de **eerstvolgende mijlpaal** (datum en soort).
+
+Ook besloten door Paul (11 december 2026):
+- Beschrijving: één korte regel van maximaal 120 tekens, zonder namen of persoonsgegevens. Dit is een uitzondering op "geen omschrijvingen bij projecten"; vastleggen als besluit (AVG en rust).
+- Datum verplicht; volgorde in het venster op datum (geen ↑/↓).
+- Mijlpalen alleen zichtbaar in Beheer, net als thema's; niet op het organogram of het Vermogensoverzicht.
+- Geen eerste aanspreekpunt per mijlpaal.
+
+- [x] Paul: naam Mijlpalen gekozen (11 december 2026)
+- [x] Paul: soorten Tussenresultaat en Eindresultaat, maximaal één Eindresultaat, kolom eerstvolgende mijlpaal (11 december 2026)
+- [x] Paul: beschrijving max. 120 tekens, datum verplicht, volgorde op datum, alleen in Beheer, geen aanspreekpunt (11 december 2026)
+- [x] Paul: go voor de bouw (11 december 2026)
+- [x] Onderliggende collectie per project (`projectId`, `soort` tussenresultaat|eindresultaat, `datum`, `beschrijving`), zoals `themas` bij samenwerkingen
+- [x] Blok Mijlpalen in het venster van een project: tabel met plusregel, toevoegen, wijzigen en weghalen, samen met het project in één batch opslaan (alles 46px)
+- [x] Tabel Projecten: kolom met de eerstvolgende mijlpaal (datum en soort)
+- [x] Maximaal één Eindresultaat per project: controle in het venster (melding bij het veld); de regels kunnen dit niet afdwingen, de app wel
+- [x] Een project verwijderen haalt zijn mijlpalen mee weg (bevestiging noemt het aantal)
+- [x] Firestore-regels (alleen beheerder schrijft, elk lid leest, vaste velden, soort tussenresultaat of eindresultaat, geldige datum, beschrijving begrensd) en regeltests in de emulator; Samenwerkingen en Commissies veranderen niet (260 regeltests groen)
+- [x] Regels eerst in test en productie (gepubliceerd 11 december 2026), dan de app
+- [x] Doc `.claude/docs/CK-191.md`, CHANGELOG
+- [ ] Paul test op tst

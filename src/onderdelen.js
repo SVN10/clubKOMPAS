@@ -14,6 +14,7 @@ export const SOORT_ONDERDEEL = {
   },
   projecten: {
     enkel: 'project', meer: 'projecten', Enkel: 'Project', Meer: 'Projecten', status: true, opPlaat: true,
+    mijlpalen: true,   // blok Mijlpalen (CK-191), alleen bij projecten
     dubbelCode: 'dubbel-project', wegCode: 'project-weg', voorbeeld: 'Bijv. LED-scorebord',
     uitleg: 'Een project is een tijdelijk traject van de club, zoals een verbouwing, een nieuw scorebord of een sponsortraject.',
   },

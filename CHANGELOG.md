@@ -1,5 +1,14 @@
 # Changelog
 
+## Nog niet uitgebracht
+
+### Nieuw (CK-191: mijlpalen bij projecten)
+- Beheer → Projecten: het venster van een project heeft een blok Mijlpalen. Per mijlpaal een datum (verplicht), een soort (Tussenresultaat of Eindresultaat) en een korte beschrijving van wat er af moet zijn (één regel, maximaal 120 tekens, zonder namen). Toevoegen via de plusregel en weghalen; geen ↑/↓, want de mijlpalen staan op datum. Opslaan bewaart het project en al zijn mijlpalen in één keer.
+- Een project heeft maximaal één Eindresultaat; een tweede geeft een melding bij het veld.
+- De tabel Projecten heeft een kolom Eerstvolgende mijlpaal (datum en soort). Een project verwijderen haalt zijn mijlpalen mee weg, na één bevestiging met het aantal.
+- Mijlpalen zijn alleen zichtbaar in Beheer. Organogram, Vermogensoverzicht, Samenwerkingen en Commissies veranderen niet.
+- Firestore-regels: nieuwe collectie `mijlpalen` (projectId, soort, datum, beschrijving). Eerst de regels publiceren, dan de app. 260 regeltests.
+
 ## [0.26.0] – 2026-12-11
 
 ### Nieuw (CK-190: thema's bij samenwerkingen)

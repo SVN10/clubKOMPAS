@@ -1030,7 +1030,7 @@ a.btn { text-decoration: none; }
 /* Projecten en samenwerkingen (CK-046) */
 #onderdeel-lijst { container-type: inline-size; }
 .filter-keuze[hidden] { display: none; }
-.project-rij      { grid-template-columns: 28px minmax(140px, 1.4fr) 128px minmax(110px, 1fr) 152px; }
+.project-rij      { grid-template-columns: 28px minmax(140px, 1.4fr) 128px minmax(120px, 1fr) minmax(110px, 1fr) 152px; }
 /* Periode staat achter de projectnaam, op dezelfde regel (Paul, 23-11-2026) */
 .cel-project .cel-periode, .cel-activiteit .cel-periode { margin-left: 10px; color: var(--muted); white-space: nowrap; }
 .samenwerking-rij { grid-template-columns: 28px minmax(140px, 1.2fr) auto minmax(140px, 1fr) 152px; }
@@ -1050,6 +1050,7 @@ a.btn { text-decoration: none; }
   .project-rij .cel-project  { grid-column: 2 / -1; }
   .project-rij .cel-status   { grid-column: 2; grid-row: 2; }
   .project-rij .cel-eigenaar { grid-column: 3; grid-row: 2; font-size: var(--fs-toelichting); }
+  .project-rij .cel-mijlpaal { grid-column: 2 / -1; grid-row: 3; font-size: var(--fs-toelichting); white-space: normal; } /* CK-191: mag afbreken op de telefoon */
   .project-rij .cel-acties   { grid-column: 1 / -1; justify-content: flex-start; flex-wrap: wrap; }
   .project-rij .cel-label    { display: inline; }
 }
@@ -1128,7 +1129,7 @@ a.btn { text-decoration: none; }
   display: grid; column-gap: 30px; row-gap: 0;
 }
 #structuur-lijst[role="table"]                             { grid-template-columns: 28px auto auto auto auto auto minmax(0, 1fr) 152px; }
-#onderdeel-lijst > [role="table"]:has(> .project-rij)      { grid-template-columns: 28px auto auto auto minmax(0, 1fr) 152px; }
+#onderdeel-lijst > [role="table"]:has(> .project-rij)      { grid-template-columns: 28px auto auto auto auto minmax(0, 1fr) 152px; }
 #onderdeel-lijst > [role="table"]:has(> .samenwerking-rij) { grid-template-columns: 28px auto auto auto minmax(0, 1fr) 152px; }
 #activiteit-lijst > [role="table"]                         { grid-template-columns: 28px auto auto auto auto auto minmax(0, 1fr) 152px; }
 @media (max-width: 700px) {
@@ -1368,7 +1369,8 @@ a.btn { text-decoration: none; }
 .commissie-rij .cel-project { min-width: 0; }
 .cel-mail { min-width: 0; overflow-wrap: anywhere; }
 .cel-rollen { white-space: nowrap; }
-.cel-rollen .geen, .cel-gebruik .geen { color: var(--muted); font-style: italic; }
+.cel-rollen .geen, .cel-gebruik .geen, .cel-mijlpaal .geen { color: var(--muted); font-style: italic; }
+.cel-mijlpaal { white-space: nowrap; }
 
 /* Gestapeld krijgt ook de tabel zelf één kolom: de vaste kolommen en afstanden maken een rij anders breder dan het
    scherm (CK-178). Commissies stapelt eerder: met de kolom E-mailadres breken gewone adressen anders midden in het woord. */
@@ -1418,6 +1420,17 @@ a.btn { text-decoration: none; }
 }
 @media (max-width: 700px) {
   .rol-acties .btn-volgorde { width: 44px; height: 44px; }                    /* de prullenbak is al 44px via .uv-regel .btn-icoon */
+}
+
+/* CK-191: blok Mijlpalen in het formulier van een project, bovenop het blok Rollen (rol-blok). Datum, soort, beschrijving, verwijderen */
+.venster-lijf .rol-blok.mijlpaal-blok :is(.uv-kop, .uv-regel) { grid-template-columns: 24px 10.5rem 9.5rem minmax(0, 1fr) 32px; column-gap: 20px; }
+.mijlpaal-blok > .vermogens-hint:not(.uv-weg-hint) { margin: 0; }
+@container uv-blok (min-width: 680px) { .mijlpaal-blok .rol-acties .uv-weg { margin-left: 0; } }  /* alleen de prullenbak: past in de kolom van 32px */
+@container uv-blok (max-width: 679px) {
+  .venster-lijf .rol-blok.mijlpaal-blok .uv-regel { grid-template-columns: 24px minmax(0, 1fr); grid-template-areas: "nr datum" ". soort" ". beschrijving" ". acties"; column-gap: 8px; }
+  .mijlpaal-blok .mp-datum { grid-area: datum; }
+  .mijlpaal-blok .mp-soort { grid-area: soort; }
+  .mijlpaal-blok .mp-beschrijving { grid-area: beschrijving; }
 }
 
 /* CK-185: blok Vermogens in het formulier van een domein, bovenop het blok Rollen (rol-blok) */
