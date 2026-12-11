@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-200; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-201; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1075,3 +1075,18 @@ Besluiten van Paul (11 december 2026):
 - [x] CHANGELOG, huisstijl
 - [x] Paul test op tst (12 december 2026), live in v0.35.0
 - [x] Ontwerpsysteem bijgewerkt: Seizoensplan en Kerncijfers (12 december 2026); organogram en Mijn account staan niet als onderdeel in het ontwerpsysteem
+
+### CK-200 — Nieuwe menupictogrammen
+**Status:** gebouwd (12 december 2026) · route klein (alleen pictogrammen)
+
+Besluiten van Paul (12 december 2026):
+- Onze identiteit: ID-kaart (optie C).
+- KOERS2030: pijl naar rechtsboven (optie B).
+- Verenigingsmodel: negen vlakjes.
+- Club: het schild, met hockeystick en bal erin.
+- Domeinen: gebouw met pijlers (optie A).
+- Domeinpictogram #HCADoet: ster (optie C), omdat het groepje mensen gelijk was aan Commissies. Commissies houdt het groepje mensen.
+
+- [x] Gebouwd in de ontwikkelomgeving
+- [x] Huisstijl en ontwerpsysteem (Zijmenu) bijgewerkt
+- [ ] Paul test op tst

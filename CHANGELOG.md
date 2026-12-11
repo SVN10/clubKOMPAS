@@ -1,5 +1,11 @@
 # Changelog
 
+## Nog niet uitgebracht
+
+### Gewijzigd (CK-200: nieuwe menupictogrammen)
+- Onze identiteit: ID-kaart. KOERS2030: pijl naar rechtsboven. Verenigingsmodel: negen vlakjes. Club: schild met hockeystick en bal. Domeinen: gebouw met pijlers.
+- Domeinpictogram #HCADoet is nu een ster, zodat het niet meer lijkt op Commissies.
+
 ## [0.35.0] – 2026-12-12
 
 ### Gewijzigd (CK-199: Verenigingsmodel en app gelijkgetrokken)

@@ -159,7 +159,7 @@ function soortKeuzeHTML(naam, huidig) {
 const PICTOGRAMMEN = [
   ['hcaspeelt', 'Hockeystick met bal'],
   ['hcagroeit', 'Kiemplantje'],
-  ['hcadoet', 'Groepje mensen'],
+  ['hcadoet', 'Ster'],
   ['bestuur', 'Kompas'],
   ['leden', 'Persoon'],
   ['vrijwilligers', 'Hart'],
@@ -1743,16 +1743,16 @@ async function renderOrganogram(gebruiker) {
 
 // Lijnpictogrammen voor het zijmenu (48×48, lijndikte 3), uit de clubKOMPAS-mockup
 const MENU_ICOON = {
-  // CK-196: Onze identiteit (schild) en KOERS2030 (roos van een doelbord, zonder pijl). Niet het hart: dat is van Vrijwilligers (huisstijl)
-  schild: '<path d="M24 6 L40 12 V24 C40 33 33 39 24 42 C15 39 8 33 8 24 V12 Z"/>',
-  bord: '<circle cx="24" cy="24" r="18"/><circle cx="24" cy="24" r="11"/><circle cx="24" cy="24" r="4"/>',   // roos (bulls-eye), zonder pijl
+  // CK-200 (Paul, 12-12-2026): Onze identiteit = ID-kaart, KOERS2030 = pijl rechtsboven, Verenigingsmodel = negen vlakjes,
+  // Club = schild met hockeystick en bal, Domeinen = pijlers. Niet het hart: dat is van Vrijwilligers (huisstijl)
+  idkaart: '<rect x="6" y="11" width="36" height="26" rx="2"/><circle cx="17" cy="21" r="4"/><path d="M11 32 C11 28 14 26.5 17 26.5 C20 26.5 23 28 23 32"/><path d="M28 19 H37"/><path d="M28 26 H37"/>',
+  pijl: '<path d="M10 38 L38 10"/><path d="M24 10 H38 V24"/>',
+  clubschild: '<path d="M24 6 L40 12 V24 C40 33 33 39 24 42 C15 39 8 33 8 24 V12 Z"/><path d="M30 14 L21 29 C19.5 32 16.5 32.5 15.5 30.5"/><circle cx="28.5" cy="29.5" r="2.2"/>',
+  pijlers: '<path d="M6 16 L24 7 L42 16 Z"/><path d="M11 20 V36"/><path d="M20 20 V36"/><path d="M28 20 V36"/><path d="M37 20 V36"/><path d="M6 40 H42"/>',
   huis: '<path d="M7 22 L24 8 L41 22"/><path d="M11 19 V40 H37 V19"/><path d="M20 40 V29 H28 V40"/>',
   tegels: '<rect x="7" y="7" width="9" height="9" rx="1.5"/><rect x="19.5" y="7" width="9" height="9" rx="1.5"/><rect x="32" y="7" width="9" height="9" rx="1.5"/><rect x="7" y="19.5" width="9" height="9" rx="1.5"/><rect x="19.5" y="19.5" width="9" height="9" rx="1.5"/><rect x="32" y="19.5" width="9" height="9" rx="1.5"/><rect x="7" y="32" width="9" height="9" rx="1.5"/><rect x="19.5" y="32" width="9" height="9" rx="1.5"/><rect x="32" y="32" width="9" height="9" rx="1.5"/>',
-  blokken: '<rect x="7" y="7" width="15" height="15" rx="2"/><rect x="26" y="7" width="15" height="15" rx="2"/><rect x="7" y="26" width="15" height="15" rx="2"/><rect x="26" y="26" width="15" height="15" rx="2"/>',
-  plaat: '<rect x="6" y="8" width="10" height="32" rx="1.5"/><rect x="19" y="8" width="10" height="14" rx="1.5"/><rect x="19" y="26" width="10" height="14" rx="1.5"/><rect x="32" y="8" width="10" height="32" rx="1.5"/>',
   persoon: '<circle cx="24" cy="16" r="7"/><path d="M10 41 C10 31.5 16 27 24 27 C32 27 38 31.5 38 41"/>',
   groep: '<circle cx="24" cy="17" r="6"/><path d="M13 40 C13 31.5 18 27.5 24 27.5 C30 27.5 35 31.5 35 40"/><circle cx="11" cy="20" r="4.5"/><path d="M4 36 C4 30.5 7 27.5 11.5 27.5"/><circle cx="37" cy="20" r="4.5"/><path d="M44 36 C44 30.5 41 27.5 36.5 27.5"/>',
-  vlag: '<path d="M12 42 V6"/><path d="M12 8 H37 L31.5 15.5 L37 23 H12"/>',
   account: '<circle cx="24" cy="24" r="18"/><circle cx="24" cy="20" r="6"/><path d="M13 36.5 C15.5 31 19.5 29 24 29 C28.5 29 32.5 31 35 36.5"/>',
   tandwiel: '<circle cx="24" cy="24" r="6"/><circle cx="24" cy="24" r="13"/><path d="M24 5 V11 M24 37 V43 M5 24 H11 M37 24 H43 M10.6 10.6 L14.8 14.8 M33.2 33.2 L37.4 37.4 M10.6 37.4 L14.8 33.2 M33.2 14.8 L37.4 10.6"/>',
   uitloggen: '<path d="M20 8 H10 a2 2 0 0 0 -2 2 V38 a2 2 0 0 0 2 2 H20"/><path d="M19 24 H40"/><path d="M32 16 L40 24 L32 32"/>',
@@ -1782,13 +1782,13 @@ function menuIcoon(naam) {
 const ZIJMENU = [
   { id: 'overzicht', kop: 'Overzicht', items: [
     { id: 'home', naam: 'Home', ico: 'huis' },
-    { id: 'identiteit', naam: 'Onze identiteit', ico: 'schild' },        // CK-196: lagen van het clubKOMPAS, van basis naar uitvoering
-    { id: 'koers2030', naam: 'KOERS2030', ico: 'bord' },   // zo geschreven in het clubKOMPAS (Paul, 11-12-2026)
-    { id: 'verenigingsmodel', naam: 'Verenigingsmodel', ico: 'blokken' },   // CK-195: met tabbladen Domeinen, Vermogens, Organogram
+    { id: 'identiteit', naam: 'Onze identiteit', ico: 'idkaart' },        // CK-196: lagen van het clubKOMPAS, van basis naar uitvoering
+    { id: 'koers2030', naam: 'KOERS2030', ico: 'pijl' },   // zo geschreven in het clubKOMPAS (Paul, 11-12-2026)
+    { id: 'verenigingsmodel', naam: 'Verenigingsmodel', ico: 'tegels' },   // CK-195: met tabbladen Domeinen, Vermogens, Organogram
   ]},
   { id: 'beheer', kop: 'Beheer', zichtbaar: () => isBeheerder(), items: [
-    { id: 'club', naam: 'Club', ico: 'vlag' },
-    { id: 'domeinen', naam: 'Domeinen', ico: 'plaat' },
+    { id: 'club', naam: 'Club', ico: 'clubschild' },
+    { id: 'domeinen', naam: 'Domeinen', ico: 'pijlers' },
     { id: 'commissies', naam: 'Commissies', ico: 'groep' },
     { id: 'activiteiten', naam: 'Activiteiten', ico: 'kalender' },
     { id: 'projecten', naam: 'Projecten', ico: 'klembord' },
