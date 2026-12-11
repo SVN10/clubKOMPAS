@@ -2424,13 +2424,13 @@ const NAAM_VELD_ATTR = 'autocomplete="off" autocapitalize="sentences" autocorrec
 const EMAIL_VELD_ATTR = 'type="text" inputmode="email" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"'
 // Uitleg achter de knop "?" linksonder in een venster (CK-192). Vaste tekst, geen invoer van gebruikers.
 // Waarschuwingen (zonder namen, geen privéadres) en foutmeldingen blijven bij het veld staan.
-const uitlegLijst = (...regels) => `<ul>${regels.map(r => `<li>${r}</li>`).join('')}</ul>`
-const UITLEG_CLUBPROFIEL = uitlegLijst('<strong>Maildomein:</strong> e-mailadressen bij commissies en rollen moeten hierop eindigen. Laat leeg om niet te controleren.')
-const UITLEG_ROL = uitlegLijst('<strong>Bestuursfunctie:</strong> met het vinkje kun je de rol kiezen als eindverantwoordelijke of eerste aanspreekpunt.')
-const UITLEG_DOMEIN = uitlegLijst('<strong>Vermogens:</strong> met de pijl naar rechts verplaats je een vermogen naar een ander domein. Zijn activiteiten gaan mee.')
-const UITLEG_COMMISSIE = uitlegLijst('<strong>Rollen:</strong> laat het eigen e-mailadres leeg als mail voor deze rol naar het algemene adres van de commissie mag.')
-const UITLEG_MIJLPALEN = uitlegLijst(
-  '<strong>Mijlpalen:</strong> per mijlpaal één korte regel over wat er af moet zijn.',
+// Gewone tekst, geen vet of kleur (Paul, 11-12-2026). Elke string is een alinea.
+const uitlegTekst = (...alineas) => alineas.map(a => `<p>${a}</p>`).join('')
+const UITLEG_CLUBPROFIEL = uitlegTekst('Maildomein: e-mailadressen bij commissies en rollen moeten hierop eindigen. Laat leeg om niet te controleren.')
+const UITLEG_ROL = uitlegTekst('Met het vinkje bestuursfunctie kun je de rol kiezen als eindverantwoordelijke of eerste aanspreekpunt.')
+const UITLEG_DOMEIN = uitlegTekst('Met de pijl naar rechts verplaats je een vermogen naar een ander domein. Zijn activiteiten gaan mee.')
+const UITLEG_MIJLPALEN = uitlegTekst(
+  `Per mijlpaal één korte regel over wat er af moet zijn, zonder namen (maximaal ${MAX_BESCHRIJVING} tekens).`,
   'Een project heeft maximaal één Eindresultaat.',
   'Na Opslaan staan de mijlpalen op datum.')
 const clubadresHint = domein => `Gebruik een adres van de club${domein ? ` dat eindigt op @${domein}` : ''}, geen privéadres of adres met een persoonsnaam.`
@@ -3189,16 +3189,21 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
   const idsVoor = id => ({ naam: `on-${id}`, status: `os-${id}`, begin: `ob-${id}`, eind: `oe-${id}`, eigenaar: `ow-${id}`, email: `om-email-${id}`, rollen: `rol-${id}`, themas: `th-${id}`, mijlpalen: `mp-${id}` })
   const NIEUW = { naam: 'onderdeel-naam', status: 'onderdeel-status', begin: 'onderdeel-begin', eind: 'onderdeel-eind', eigenaar: 'onderdeel-eigenaar', email: 'onderdeel-email', rollen: 'rol-nieuw', themas: 'th-nieuw', mijlpalen: 'mp-nieuw' }
   // Uitleg achter de knop "?" (CK-192): alleen waar het blok er is (de lijst geladen)
-  const uitlegVoor = () => (cfg.rollen && rolOud && commissierollen.length ? UITLEG_COMMISSIE : cfg.mijlpalen && mijlpaalOud ? UITLEG_MIJLPALEN : '')
+  const uitlegVoor = () => {
+    if (cfg.mijlpalen) return mijlpaalOud ? UITLEG_MIJLPALEN : ''
+    if (!cfg.email) return ''
+    const adres = esc(clubadresHint(maildomein))
+    return uitlegTekst(`E-mailadressen: ${adres.charAt(0).toLowerCase()}${adres.slice(1)}`,
+      ...(cfg.rollen && rolOud && commissierollen.length ? ['Laat het eigen e-mailadres van een rol leeg als mail voor die rol naar het algemene adres van de commissie mag.'] : []))
+  }
   const blokHTML = ids => (cfg.rollen ? rolBlokHTML(ids.rollen) : cfg.themas ? themaBlokHTML(ids.themas) : cfg.mijlpalen ? mijlpaalBlokHTML(ids.mijlpalen) : '')
 
   function veldenHTML(ids, w, rolBlok = '') {
     const email = cfg.email ? `
               <div class="form-groep">
                 <label class="form-label" for="${esc(ids.email)}">Algemeen e-mailadres (optioneel)</label>
-                <input class="form-input" id="${esc(ids.email)}" ${EMAIL_VELD_ATTR} value="${esc(w.email ?? '')}" placeholder="Bijv. kascommissie@voorbeeld.nl" aria-describedby="${esc(ids.email)}-fout ${esc(ids.email)}-hint">
+                <input class="form-input" id="${esc(ids.email)}" ${EMAIL_VELD_ATTR} value="${esc(w.email ?? '')}" placeholder="Bijv. kascommissie@voorbeeld.nl" aria-describedby="${esc(ids.email)}-fout">
                 <span class="form-fout" id="${esc(ids.email)}-fout"></span>
-                <p class="vermogens-hint" id="${esc(ids.email)}-hint">${esc(clubadresHint(maildomein))}</p>
               </div>` : ''
     const status = cfg.status ? `
               <div class="form-groep">
@@ -3253,7 +3258,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
                   </div>
                   <div class="uv-veld rol-mail">
                     <label class="uv-label" for="${r}-mail">Eigen e-mailadres (optioneel)<span class="sr-only"> rol ${nr}</span></label>
-                    <input class="form-input" id="${r}-mail" ${EMAIL_VELD_ATTR} value="${esc(email)}" aria-describedby="${r}-mail-fout ${esc(p)}-clubadres">
+                    <input class="form-input" id="${r}-mail" ${EMAIL_VELD_ATTR} value="${esc(email)}" aria-describedby="${r}-mail-fout">
                     <span class="form-fout" id="${r}-mail-fout"></span>
                   </div>
                   <div class="rol-acties">
@@ -3265,7 +3270,6 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
 
   // Tekent het blok bij rolOud; zonder koppelingen of zonder de lijst met commissierollen alleen een uitleg
   function rolBlokHTML(p) {
-    const clubadres = `<p class="vermogens-hint" id="${esc(p)}-clubadres">${esc(clubadresHint(maildomein))}</p>`
     // Een lijn erboven scheidt de velden van de commissie van haar rollen (zoals bij de vermogens van een domein, CK-185)
     const lijn = `
               <hr class="blok-scheiding">`
@@ -3274,7 +3278,6 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
               <fieldset class="uv-blok rol-blok" id="${esc(p)}">
                 <legend class="form-label">Rollen</legend>
                 <p class="vermogens-hint">De rollen konden niet worden geladen. Herlaad de pagina om ze te wijzigen.</p>
-                ${clubadres}
               </fieldset>`
     }
     const n = rolOud.length
@@ -3291,7 +3294,6 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
     return `${lijn}
               <fieldset class="uv-blok rol-blok" id="${esc(p)}" data-rol-blok>
                 <legend class="form-label">Rollen <span class="uv-aantal">(${n})</span></legend>${tabel}${geenLijst}
-                ${clubadres}
                 <p class="vermogens-hint uv-weg-hint" id="${esc(p)}-weg" hidden></p>
                 <div class="sr-only" id="${esc(p)}-status" role="status"></div>
               </fieldset>`
@@ -3634,7 +3636,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
                   </div>
                   <div class="uv-veld mp-beschrijving">
                     <label class="uv-label" for="${r}-beschr">Beschrijving<span class="sr-only"> mijlpaal ${nr}</span></label>
-                    <input class="form-input" id="${r}-beschr" type="text" value="${esc(beschrijving)}" maxlength="${MAX_BESCHRIJVING}" autocomplete="off" placeholder="Bijv. Offertes binnen" aria-describedby="${r}-beschr-fout ${esc(p)}-uitleg">
+                    <input class="form-input" id="${r}-beschr" type="text" value="${esc(beschrijving)}" maxlength="${MAX_BESCHRIJVING}" autocomplete="off" placeholder="Bijv. Offertes binnen" aria-describedby="${r}-beschr-fout">
                     <span class="form-fout" id="${r}-beschr-fout"></span>
                   </div>
                   <div class="rol-acties">
@@ -3658,7 +3660,6 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
     return `${lijn}
               <fieldset class="uv-blok rol-blok mijlpaal-blok" id="${esc(p)}" data-mijlpaal-blok>
                 <legend class="form-label">Mijlpalen <span class="uv-aantal">(${n})</span></legend>
-                <p class="vermogens-hint" id="${esc(p)}-uitleg">Korte regel, zonder namen (maximaal ${MAX_BESCHRIJVING} tekens).</p>
                 <div class="uv-tabel">
                   <div class="uv-kop" aria-hidden="true"${n ? '' : ' hidden'}><span>#</span><span>Datum</span><span>Soort</span><span>Beschrijving</span></div>
                   <ol class="uv-regels" id="${esc(p)}-regels">${mijlpaalOud.map((m, i) => mijlpaalRegelHTML(p, { ...m, sleutel: m.id }, i + 1)).join('')}

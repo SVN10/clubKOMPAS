@@ -4,8 +4,8 @@
 
 ### Gewijzigd (CK-192: uitleg achter een knop)
 - Beheer: de vaste tips en gebruiksteksten in de vensters staan nu achter een knop "?" linksonder in de knoppenbalk, naast Annuleren en Opslaan. De uitleg klapt open boven de knoppen en staat bij elk nieuw venster dicht. Esc sluit eerst de uitleg.
-- Uitleg in: Clubprofiel (maildomein), Rol in de keuzelijst (bestuursfunctie), Domein bewerken (vermogen verplaatsen), Commissie (rollen) en Project (mijlpalen). Vensters zonder vaste tips hebben geen knop.
-- Blijven bij het veld: foutmeldingen, laadmeldingen en de waarschuwingen "zonder namen" en "adres van de club".
+- Uitleg in: Clubprofiel (maildomein), Rol in de keuzelijst (bestuursfunctie), Domein bewerken (vermogen verplaatsen), Commissie (clubadres en rollen) en Project (mijlpalen, ook "zonder namen"). Alle informatieve teksten staan in de uitleg, als gewone tekst. Vensters zonder vaste tips hebben geen knop.
+- Blijven bij het veld: foutmeldingen en meldingen als iets niet geladen kon worden.
 
 ## [0.27.0] – 2026-12-11
 
