@@ -1092,7 +1092,7 @@ Besluiten van Paul (12 december 2026):
 - [x] Paul test op tst (12 december 2026), live in v0.36.0
 
 ### CK-201 — Hashtag in de vaktitel, Instellingen hoger, menupictogrammen gelijk aan domein
-**Status:** gebouwd (12 december 2026) · route klein
+**Status:** live in v0.37.0 (12 december 2026) · route klein
 
 Besluiten van Paul (12 december 2026):
 - Vermogens: de #hashtag van een domein rechts in de titelregel van het vak (stond eronder); in een smal vak op de regel eronder.
@@ -1102,4 +1102,4 @@ Besluiten van Paul (12 december 2026):
 - [x] Gebouwd en bekeken in de ontwikkelomgeving
 - [x] Huisstijl, CHANGELOG
 - [x] Ontwerpsysteem (Zijmenu)
-- [ ] Paul test op tst
+- [x] Paul test op tst (12 december 2026), live in v0.37.0

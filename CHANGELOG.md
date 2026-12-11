@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet uitgebracht
+## [0.37.0] – 2026-12-12
 
 ### Gewijzigd (CK-201)
 - Vermogens: de #hashtag van een domein staat rechts in de titelregel van het vak.
