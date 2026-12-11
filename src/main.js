@@ -1097,11 +1097,23 @@ function cijferHTML(getal, label, nav, filter = '') {
   return `<a href="#" class="cijfer cijfer-link" data-nav="${nav}"${filter ? ` data-filter="${filter}"` : ''}>${getal}<span class="l">${label}<span aria-hidden="true"> →</span></span></a>`
 }
 
-function renderDomeinenoverzicht(gebruiker) {
-  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'domeinenoverzicht', kruimels: [['Home', 'home'], [navNaam('domeinenoverzicht')]], inhoud: `
+// CK-195: Domeinen, Vermogens en Organogram zijn tabbladen van één pagina Verenigingsmodel (het clubKOMPAS, Paul 11-12-2026).
+// Elk tabblad houdt zijn eigen adres (domeinenoverzicht, vermogens, organogram), zodat bestaande links blijven werken.
+const VM_TABBLADEN = [['domeinenoverzicht', 'Domeinen'], ['vermogens', 'Vermogens'], ['organogram', 'Organogram']]
+const vmShell = (tab, inhoud) => appShellHTML({
+  actief: 'verenigingsmodel',
+  kruimels: [['Home', 'home'], ['Verenigingsmodel', 'verenigingsmodel'], [navNaam(tab)]],
+  inhoud: `
         <div class="pagina-kop">
-          <h1 class="pagina-titel">Domeinenoverzicht</h1>
+          <h1 class="pagina-titel">Verenigingsmodel</h1>
         </div>
+        <nav class="tabbladen" aria-label="Verenigingsmodel">${VM_TABBLADEN.map(([id, naam]) =>
+          `<a href="#" class="tabblad" data-nav="${id}"${id === tab ? ' aria-current="page"' : ''}>${naam}</a>`).join('')}</nav>
+${inhoud}`,
+})
+
+function renderDomeinenoverzicht(gebruiker) {
+  document.querySelector('#app').innerHTML = vmShell('domeinenoverzicht', `
 
         <div class="cijfers cijfers-3" aria-label="Kerncijfers">
           ${cijferHTML('<span class="n" id="cijfer-pijlers">–</span>', 'Pijlers', 'domeinen', 'pijler')}
@@ -1119,7 +1131,7 @@ function renderDomeinenoverzicht(gebruiker) {
             </div>
           </div>
         </div>
-` })
+`)
 
   bindAppShell(gebruiker)
 
@@ -1196,13 +1208,10 @@ function plaatKaartHTML(d, lijst, functieNaam, onderdelen = null) {
 
 async function renderPlaat(gebruiker) {
   const clubId = huidigClubId
-  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'vermogens', kruimels: [['Home', 'home'], [navNaam('vermogens')]], inhoud: `
-        <div class="pagina-kop">
-          <h1 class="pagina-titel">Vermogensoverzicht</h1>
-        </div>
+  document.querySelector('#app').innerHTML = vmShell('vermogens', `
         <p class="vermogens-hint" id="plaat-hint" role="status"></p>
         <div id="plaat"><p class="lijst-laden">De plaat wordt geladen...</p></div>
-` })
+`)
   bindAppShell(gebruiker)
   const plaatEl = document.getElementById('plaat')
   const hintEl = document.getElementById('plaat-hint')
@@ -1338,12 +1347,9 @@ function organogramKolommen(functies, domeinen, commissies) {
 
 async function renderOrganogram(gebruiker) {
   const clubId = huidigClubId
-  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'organogram', kruimels: [['Home', 'home'], [navNaam('organogram')]], inhoud: `
-        <div class="pagina-kop">
-          <h1 class="pagina-titel">Organogram</h1>
-        </div>
+  document.querySelector('#app').innerHTML = vmShell('organogram', `
         <div id="organogram"><p class="lijst-laden">Het organogram wordt geladen...</p></div>
-` })
+`)
   bindAppShell(gebruiker)
   const orgEl = document.getElementById('organogram')
   let metCommissies = false   // schakelaar Tonen tot: Domeinen of Commissies, nooit samen (Paul, 9-12-2026)
@@ -1526,9 +1532,7 @@ function menuIcoon(naam) {
 const ZIJMENU = [
   { id: 'overzicht', kop: 'Overzicht', items: [
     { id: 'home', naam: 'Home', ico: 'huis' },
-    { id: 'domeinenoverzicht', naam: 'Domeinenoverzicht', ico: 'blokken' },
-    { id: 'vermogens', naam: 'Vermogensoverzicht', ico: 'tegels' },
-    { id: 'organogram', naam: 'Organogram', ico: 'organogram' },
+    { id: 'verenigingsmodel', naam: 'Verenigingsmodel', ico: 'blokken' },   // CK-195: met tabbladen Domeinen, Vermogens, Organogram
   ]},
   { id: 'beheer', kop: 'Beheer', zichtbaar: () => isBeheerder(), items: [
     { id: 'club', naam: 'Club', ico: 'vlag' },
@@ -1545,12 +1549,13 @@ const zichtbaar = x => x.zichtbaar ? x.zichtbaar() : true
 // Instellingen (CK-193) staat onderaan het menu, bij Mijn account; 'rollen' is de oude naam en leidt daarheen
 const BEHEER_PAGINAS = new Set(['beheer', 'rollen', 'instellingen', ...ZIJMENU.find(g => g.id === 'beheer').items.map(i => i.id)])
 const magNaar = id => !BEHEER_PAGINAS.has(id) || isBeheerder()
-const PAGINA_NAAM = { beheer: 'Domeinen', account: 'Mijn account', instellingen: 'Instellingen', rollen: 'Instellingen' }
+const PAGINA_NAAM = { domeinenoverzicht: 'Domeinen', vermogens: 'Vermogens', organogram: 'Organogram', beheer: 'Domeinen', account: 'Mijn account', instellingen: 'Instellingen', rollen: 'Instellingen' }
 
 const navNaam = id => ZIJMENU.flatMap(g => g.items).find(i => i.id === id)?.naam || PAGINA_NAAM[id] || id
 
 const NAV_DOEL = new Map([
   ['home', renderHome],
+  ['verenigingsmodel', renderDomeinenoverzicht],
   ['domeinenoverzicht', renderDomeinenoverzicht],
   ['vermogens', renderPlaat],
   ['organogram', renderOrganogram],

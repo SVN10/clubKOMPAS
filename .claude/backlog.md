@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-195; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-196; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -999,3 +999,16 @@ Besluiten van Paul (11 december 2026): punt 1 tot en met 4 uit de inventarisatie
 - [x] Doc `.claude/docs/CK-194.md`, CHANGELOG, huisstijl
 - [x] Ontwerpsysteem Huisstijl HCA bijgewerkt: bevestigvraag bij Venster, focus alleen oranje bij Knop en in bundle.css (11 december 2026)
 - [x] Paul test op tst (11 december 2026), live in v0.30.0
+
+### CK-195 — Pagina Verenigingsmodel met tabbladen (UX)
+**Status:** gebouwd op `test` (11 december 2026), wacht op test door Paul op tst · route klein (geen nieuwe data, geen nieuwe regels)
+
+*Als lid van het bestuur wil ik onder Overzicht het verenigingsmodel uit het clubKOMPAS terugzien, met domeinen, vermogens en organisatie bij elkaar.*
+
+Besluiten van Paul (11 december 2026): onder Overzicht één pagina Verenigingsmodel met de tabbladen Domeinen, Vermogens en Organogram; de losse menu-items vervallen. Identiteit en Koers2030 uit het clubKOMPAS komen (nog) niet in het menu.
+
+- [x] Menu Overzicht: Home en Verenigingsmodel
+- [x] Pagina met titel Verenigingsmodel en tabbladen; elk tabblad houdt zijn eigen adres, oude links openen het juiste tabblad
+- [x] Kruimelpad Home › Verenigingsmodel › tabblad
+- [x] Doc `.claude/docs/CK-195.md`, CHANGELOG
+- [ ] Paul test op tst

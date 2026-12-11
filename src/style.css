@@ -1558,7 +1558,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .vink-veld .soort-optie { min-height: 32px; gap: 10px; }
 @media (max-width: 700px) { .vink-veld .soort-optie { min-height: 44px; } }
 
-/* CK-186: tabbladen op Beheer → Club (Clubgegevens, Keuzelijsten). Gekozen tabblad petrol met lijn eronder; nooit oranje (huisstijl) */
+/* Tabbladen (CK-186, nu op Verenigingsmodel, CK-195). Gekozen tabblad petrol met lijn eronder; nooit oranje (huisstijl) */
 .tabbladen { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 0 0 16px; border-bottom: 1px solid var(--border); }
 .tabblad {
   display: inline-flex; align-items: center; min-height: 44px; margin-bottom: -1px;

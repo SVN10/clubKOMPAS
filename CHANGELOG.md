@@ -1,5 +1,10 @@
 # Changelog
 
+## Nog niet uitgebracht
+
+### Gewijzigd (CK-195: pagina Verenigingsmodel)
+- Onder Overzicht staat nu één pagina **Verenigingsmodel** (naar het clubKOMPAS) met drie tabbladen: Domeinen, Vermogens en Organogram. De losse menu-items Domeinenoverzicht, Vermogensoverzicht en Organogram zijn weg; links naar die pagina's openen het juiste tabblad.
+
 ## [0.30.0] – 2026-12-11
 
 ### Gewijzigd (CK-194: eigen onderdelen in plaats van die van de browser)
