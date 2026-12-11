@@ -47,6 +47,7 @@ nieuwe kleuren zonder besluit.
 - Bovenaan een petrol balk (80px) met oranje lijn van 3px, titel club**KOMPAS** in wit, clublogo rechtsboven.
 - Zijmenu links in petrol-licht met pictogram per item en groepkopjes (OVERZICHT, BEHEER). Gekozen
   item: wit vlak, oranje lijn van 4px links, vet. Inklapbaar; op de telefoon een paneel via de menuknop.
+- Menupictogrammen (CK-196): Home huis, Onze identiteit schild, KOERS2030 doelbord zonder pijl (altijd "KOERS2030"), Verenigingsmodel blokken. Het hart is gereserveerd voor Vrijwilligers en het kompas voor Bestuur; die niet in het menu gebruiken.
 - Kruimelpad onder de balk; huidige pagina vet in petrol.
 - Elk onderdeel in een blok (`.sectie`): het hele blok is lichtgroen (`--surface`). De kop (`.sectie-kop`) is een
   petrol balk met witte tekst en een oranje lijn van 3px, met lichtgroen erboven en ernaast; alleen de naam links,
