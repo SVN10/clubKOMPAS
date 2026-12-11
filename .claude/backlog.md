@@ -1105,7 +1105,7 @@ Besluiten van Paul (12 december 2026):
 - [x] Paul test op tst (12 december 2026), live in v0.37.0
 
 ### CK-202 — Domeinkaartjes gelijk aan Vermogens
-**Status:** gebouwd (12 december 2026) · route klein
+**Status:** live in v0.38.0 (12 december 2026) · route klein
 
 Besluiten van Paul (12 december 2026):
 - Tabblad Domeinen: de soort (Pijler, Ondersteunend domein, Overkoepelend domein) in gewone zwarte tekst.
@@ -1114,4 +1114,4 @@ Besluiten van Paul (12 december 2026):
 
 - [x] Gebouwd en bekeken in de ontwikkelomgeving
 - [x] Huisstijl, CHANGELOG, ontwerpsysteem (Overzichtvlak)
-- [ ] Paul test op tst
+- [x] Paul test op tst (12 december 2026), live in v0.38.0

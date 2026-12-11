@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet uitgebracht
+## [0.38.0] – 2026-12-12
 
 ### Gewijzigd (CK-202)
 - Domeinkaartjes op het tabblad Domeinen: soort in gewone zwarte tekst, #hashtag rechts naast de titel, onderaan alleen de functie van het eerste aanspreekpunt, cursief en grijs.
