@@ -983,7 +983,7 @@ Besluiten van Paul (11 december 2026):
 - [x] Paul test op tst (11 december 2026), live in v0.29.0
 
 ### CK-194 — Eigen onderdelen in plaats van die van de browser (UX, huisstijl)
-**Status:** gebouwd op `test` (11 december 2026), wacht op test door Paul op tst · route middel (geen nieuwe data, geen nieuwe regels)
+**Status:** live in v0.30.0 (11 december 2026) · route middel (geen nieuwe data, geen nieuwe regels)
 
 *Als gebruiker wil ik dat alle onderdelen van clubKOMPAS in de huisstijl van HCA staan, ook de vragen en balken die de browser nu zelf tekent.*
 
@@ -998,4 +998,4 @@ Besluiten van Paul (11 december 2026): punt 1 tot en met 4 uit de inventarisatie
 - [x] Controle (test, huisstijl, toegankelijkheid): tweede vraag direct na een eerste hersteld, ✕ heet Sluiten, geen tooltip op de telefoon, schuifbalk gewone breedte
 - [x] Doc `.claude/docs/CK-194.md`, CHANGELOG, huisstijl
 - [ ] Ontwerpsysteem Huisstijl HCA bijwerken (bevestigvraag), na akkoord van Paul op tst
-- [ ] Paul test op tst
+- [x] Paul test op tst (11 december 2026), live in v0.30.0
