@@ -1001,7 +1001,7 @@ Besluiten van Paul (11 december 2026): punt 1 tot en met 4 uit de inventarisatie
 - [x] Paul test op tst (11 december 2026), live in v0.30.0
 
 ### CK-195 — Pagina Verenigingsmodel met tabbladen (UX)
-**Status:** gebouwd op `test` (11 december 2026), wacht op test door Paul op tst · route klein (geen nieuwe data, geen nieuwe regels)
+**Status:** live in v0.31.0 (11 december 2026) · route klein (geen nieuwe data, geen nieuwe regels)
 
 *Als lid van het bestuur wil ik onder Overzicht het verenigingsmodel uit het clubKOMPAS terugzien, met domeinen, vermogens en organisatie bij elkaar.*
 
@@ -1011,4 +1011,4 @@ Besluiten van Paul (11 december 2026): onder Overzicht één pagina Verenigingsm
 - [x] Pagina met titel Verenigingsmodel en tabbladen; elk tabblad houdt zijn eigen adres, oude links openen het juiste tabblad
 - [x] Kruimelpad Home › Verenigingsmodel › tabblad
 - [x] Doc `.claude/docs/CK-195.md`, CHANGELOG
-- [ ] Paul test op tst
+- [x] Paul test op tst (11 december 2026), live in v0.31.0
