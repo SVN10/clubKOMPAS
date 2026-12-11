@@ -24,7 +24,7 @@ import {
   koppelingWijzigingen, heeftKoppelingWijzigingen, bepaalKoppelingEindstand, koppelingWijzigingTekst,
   laadCommissierollen, voegCommissierolToe, bewerkCommissierol, verwijderCommissierol, laadRolkoppelingen, laadRollenVanCommissie,
   telRollenVanCommissie, bewaarCommissie, verwijderCommissie, telRolGebruik, ruimRollenNa,
-  bepaalRolGebruik, gebruikVan, alsBestuursfunctie,
+  bepaalRolGebruik, gebruikVan, alsBestuursfunctie, bewaarRollen,
 } from '../src/commissierollen.js'
 import { HCA_ONDERDELEN, maakOnderdelenPlan } from '../scripts/lib/onderdelen-hca.mjs'
 import {
@@ -830,7 +830,7 @@ describe('CK-046 app-functies', () => {
     assert.equal(periodeTekst(undefined, undefined), '')
   })
   test('datumFout: einde vóór begin bij de einddatum, half ingevulde datum', () => {
-    assert.deepEqual(datumFout('2027-06-01', '2027-05-31'), { eind: 'De einddatum ligt vóór de begindatum.' })
+    assert.deepEqual(datumFout('2027-06-01', '2027-05-31'), { eind: 'De einddatum ligt vóór de startdatum.' })
     assert.deepEqual(datumFout('2027-06-01', '2027-06-01'), {})
     assert.deepEqual(datumFout('', '2027-01-01'), {})
     assert.deepEqual(datumFout('2027-6-1', ''), { begin: 'Vul een hele datum in, of maak het veld leeg.' })
@@ -2758,6 +2758,70 @@ describe('CK-183 rollen met het vinkje bestuursfunctie', () => {
     await zet('commissierollen', 'vz', { naam: 'Intussen hernoemd', bestuursfunctie: true, volgorde: 3 })
     await assertSucceeds(bewerkCommissierol(db, CLUB, 'vz', { was, naam: 'Voorzitter', bestuursfunctie: false }))
     assert.deepEqual(await lees('commissierollen', 'vz'), { naam: 'Intussen hernoemd', bestuursfunctie: false, volgorde: 3 })
+  })
+})
+
+describe('CK-193 keuzelijst Rollen in één keer opslaan', () => {
+  const ref = (fs, ...delen) => doc(fs, ...pad(...delen))
+  const zet = (col, id, data) => admin(x => setDoc(ref(x, col, id), data))
+  const alles = async () => (await laadCommissierollen(db, CLUB)).map(({ id, naam, volgorde, bestuursfunctie }) => ({ id, naam, volgorde, bestuursfunctie }))
+
+  test('toevoegen, hernoemen, vinkje, volgorde en verwijderen in één batch', async () => {
+    await zet('commissierollen', 'a', { naam: 'Voorzitter', volgorde: 1, bestuursfunctie: true })
+    await zet('commissierollen', 'b', { naam: 'Secretaris', volgorde: 2, bestuursfunctie: false })
+    await zet('commissierollen', 'c', { naam: 'Lid', volgorde: 3, bestuursfunctie: false })
+    const oud = await alles()
+    const uit = await bewaarRollen(db, CLUB, { oud, regels: [
+      { sleutel: 'b', id: 'b', naam: 'Secretaris bestuur', bestuursfunctie: true },
+      { sleutel: 'a', id: 'a', naam: 'Voorzitter', bestuursfunctie: true },
+      { sleutel: 'n1', id: '', naam: 'Penningmeester', bestuursfunctie: false },
+    ] })
+    assert.deepEqual(uit, { toegevoegd: 1, gewijzigd: 1, verwijderd: 1 })
+    const na = await alles()
+    assert.deepEqual(na.map(x => [x.naam, x.volgorde, x.bestuursfunctie]), [['Secretaris bestuur', 1, true], ['Voorzitter', 2, true], ['Penningmeester', 3, false]])
+  })
+
+  test('een rol in gebruik kan niet weg en het vinkje kan niet uit; er wordt niets opgeslagen', async () => {
+    await zet('commissierollen', 'vz', { naam: 'Voorzitter', volgorde: 1, bestuursfunctie: true })
+    await zet('commissierollen', 'lid', { naam: 'Lid', volgorde: 2, bestuursfunctie: false })
+    await zet('projecten', 'p', { ...PROJECT, bestuursfunctieId: 'vz' })
+    await zet('commissies', 'c1', { ...COMMISSIE, bestuursfunctieId: '' })
+    await zet('rolkoppelingen', 'k', { commissieId: 'c1', commissierolId: 'lid', email: '', volgorde: 1 })
+    const oud = await alles()
+    const vz = { sleutel: 'vz', id: 'vz', naam: 'Voorzitter', bestuursfunctie: true }
+    const lid = { sleutel: 'lid', id: 'lid', naam: 'Lid', bestuursfunctie: false }
+    const e1 = await fout(bewaarRollen(db, CLUB, { oud, regels: [vz, { sleutel: 'n', id: '', naam: 'Nieuw', bestuursfunctie: false }] }))
+    assert.equal(e1.code, 'rol-weg-in-gebruik')
+    assert.deepEqual(e1.ids, ['lid'])
+    const e2 = await fout(bewaarRollen(db, CLUB, { oud, regels: [{ ...vz, bestuursfunctie: false }, lid] }))
+    assert.equal(e2.code, 'rol-functie-in-gebruik')
+    assert.deepEqual(e2.sleutels, ['vz'])
+    assert.deepEqual(await alles(), oud)
+  })
+
+  test('intussen verwijderd of dezelfde naam toegevoegd: niets opgeslagen; een rol van een ander blijft achteraan', async () => {
+    await zet('commissierollen', 'a', { naam: 'Voorzitter', volgorde: 1, bestuursfunctie: false })
+    const oud = await alles()
+    await zet('commissierollen', 'x', { naam: 'Trainer', volgorde: 2, bestuursfunctie: false })
+    const e = await fout(bewaarRollen(db, CLUB, { oud, regels: [{ sleutel: 'a', id: 'a', naam: 'Voorzitter', bestuursfunctie: false }, { sleutel: 'n', id: '', naam: 'trainer', bestuursfunctie: false }] }))
+    assert.deepEqual([e.code, e.sleutels], ['rol-dubbel-vers', ['n']])
+    await assertSucceeds(bewaarRollen(db, CLUB, { oud, regels: [{ sleutel: 'n', id: '', naam: 'Coach', bestuursfunctie: false }, { sleutel: 'a', id: 'a', naam: 'Voorzitter', bestuursfunctie: false }] }))
+    assert.deepEqual((await alles()).map(x => [x.naam, x.volgorde]), [['Coach', 1], ['Voorzitter', 2], ['Trainer', 3]])
+    await admin(x => deleteDoc(ref(x, 'commissierollen', 'a')))
+    const oud2 = await alles()
+    const e2 = await fout(bewaarRollen(db, CLUB, { oud: [...oud2, { id: 'a', naam: 'Voorzitter', bestuursfunctie: false }], regels: [{ sleutel: 'a', id: 'a', naam: 'Voorzitter', bestuursfunctie: false }] }))
+    assert.deepEqual([e2.code, e2.sleutels], ['rol-intussen-weg', ['a']])
+  })
+
+  test('alleen een beheerder kan de lijst opslaan', async () => {
+    await zet('commissierollen', 'a', { naam: 'Voorzitter', volgorde: 1, bestuursfunctie: false })
+    const oud = await alles()
+    await admin(async a => {
+      await setDoc(doc(a, 'gebruikers', 'kees'), { clubId: CLUB })
+      await setDoc(doc(a, ...pad('leden', 'kees')), { rol: 'lid' })
+    })
+    const lidDb = env.authenticatedContext('kees').firestore()
+    await assertFails(bewaarRollen(lidDb, CLUB, { oud, regels: [{ sleutel: 'n', id: '', naam: 'Coach', bestuursfunctie: false }, { sleutel: 'a', id: 'a', naam: 'Voorzitter', bestuursfunctie: false }] }))
   })
 })
 

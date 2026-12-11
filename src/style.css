@@ -1419,6 +1419,8 @@ a.btn { text-decoration: none; }
   .rol-blok .rol-mail { grid-area: mail; }
   .thema-blok .thema-naam { grid-area: rol; }                                  /* CK-190: thema's gebruiken het raster van het blok Rollen */
   .thema-blok .thema-rol { grid-area: mail; }
+  .keuze-blok .keuze-naam { grid-area: rol; }                                  /* CK-193: opties van een keuzelijst, zelfde raster */
+  .keuze-blok .keuze-functie { grid-area: mail; }
   .rol-blok .rol-acties { grid-area: acties; justify-content: flex-start; }
   .rol-blok .rol-acties .uv-weg { margin-left: auto; }
   .rol-blok .uv-label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; }
@@ -1426,6 +1428,20 @@ a.btn { text-decoration: none; }
 @media (max-width: 700px) {
   .rol-acties .btn-volgorde { width: 44px; height: 44px; }                    /* de prullenbak is al 44px via .uv-regel .btn-icoon */
 }
+
+/* CK-193: Instellingen → Keuzelijsten: één regel per lijst, en in het venster per optie het vinkje en waar hij gebruikt wordt */
+#keuzelijst-lijst { container-type: inline-size; }
+#keuzelijst-lijst > [role="table"] { display: grid; column-gap: 30px; row-gap: 0; grid-template-columns: 28px auto minmax(0, 1fr) auto; }
+#keuzelijst-lijst > [role="table"] > * { grid-column: 1 / -1; }
+#keuzelijst-lijst .beheer-rij.keuzelijst-rij { grid-template-columns: subgrid; column-gap: 30px; }
+.cel-aantal .geen { color: var(--muted); font-style: italic; }
+@container (max-width: 520px) {
+  #keuzelijst-lijst > [role="table"], #keuzelijst-lijst .beheer-rij.keuzelijst-rij { column-gap: 12px; }
+  .keuzelijst-rij .cel-naam, .keuzelijst-rij .cel-aantal { min-width: 0; overflow-wrap: anywhere; }
+}
+.keuze-functie { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; row-gap: 2px; min-width: 0; }
+.keuze-gebruik { color: var(--muted); font-size: var(--fs-toelichting); overflow-wrap: anywhere; }
+.keuze-functie .form-fout { flex-basis: 100%; }
 
 /* CK-191: blok Mijlpalen in het formulier van een project, bovenop het blok Rollen (rol-blok). Datum, soort, beschrijving, verwijderen */
 .venster-lijf .rol-blok.mijlpaal-blok :is(.uv-kop, .uv-regel) { grid-template-columns: 24px 10.5rem 9.5rem minmax(0, 1fr) 32px; column-gap: 20px; }

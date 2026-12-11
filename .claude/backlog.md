@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-193; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-194; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -959,3 +959,23 @@ Besluiten van Paul (11 december 2026):
 - [x] Paul: labels Startdatum en Einddatum bij projecten (11 december 2026)
 - [x] Doc `.claude/docs/CK-192.md`, CHANGELOG
 - [x] Paul test op tst (11 december 2026), live in v0.28.0
+
+### CK-193 — Instellingen met keuzelijsten (UX)
+**Status:** gebouwd op `test` (11 december 2026), wacht op test door Paul op tst · route middel (geen nieuwe data, geen nieuwe regels)
+
+*Als beheerder wil ik de keuzelijsten van de club op één vaste plek beheren, in dezelfde opzet als de andere beheerschermen.*
+
+Besluiten van Paul (11 december 2026):
+- Nieuw menu-item **Instellingen** onderaan het zijmenu, bij Mijn account en Uitloggen; alleen voor beheerders. Het tabblad Keuzelijsten onder Club verdwijnt.
+- Instellingen → **Keuzelijsten** is een tabel met één regel per lijst (naam en aantal opties). Welke lijsten er zijn, ligt vast in de app.
+- De opties van een lijst beheer je in het **venster** van die lijst (plusregel, ↑/↓, weghalen); Opslaan bewaart alles in één keer.
+- Rollen: per rol de naam, het vinkje Bestuursfunctie en een korte tekst waar de rol gebruikt wordt. De lange kolommen "Eindverantwoordelijk voor" en "Rol bij" vervallen.
+
+- [x] Paul: voorstel en go (11 december 2026)
+- [x] Menu-item Instellingen (tandwiel) tussen Mijn account en Uitloggen; oude pagina `rollen` leidt naar Instellingen
+- [x] Tabel Keuzelijsten en venster Rollen; `bewaarRollen` in één batch met verse controle (in gebruik, vinkje, intussen weg, dubbele naam)
+- [x] Teksten "Beheer → Club → Keuzelijsten" aangepast (organogram, blok Rollen bij commissies), kerncijfer Bestuursfuncties linkt naar Instellingen
+- [x] Regeltests: 4 nieuw, 264 groen (en één verouderde tekst uit CK-192 rechtgezet)
+- [x] Doc `.claude/docs/CK-193.md`, CHANGELOG, CLAUDE.md
+- [x] Controle (test, huisstijl, toegankelijkheid): geen blokkers; gebruik wordt vers geteld bij openen, vinkje beschrijft het gebruik, smalle tabel, focus bij melding
+- [ ] Paul test op tst

@@ -6,7 +6,7 @@
 import {
   collection, doc, getDoc, getDocsFromServer, addDoc, updateDoc, deleteDoc, deleteField, query, where, getCountFromServer, writeBatch,
 } from 'firebase/firestore'
-import { SOORT_ONDERDEEL, geldigeOnderdeelnaam, geldigEmail, emailFout, laadOnderdelen, onderdeelVelden, hoogsteVolgorde, sorteerOnderdelen } from './onderdelen.js'
+import { SOORT_ONDERDEEL, geldigeOnderdeelnaam, geldigEmail, emailFout, laadOnderdelen, onderdeelVelden, hoogsteVolgorde, sorteerOnderdelen, naamBezet } from './onderdelen.js'
 
 const ROL_VELDEN = ['naam', 'volgorde']
 const KOPPELING_VELDEN = ['commissieId', 'commissierolId', 'email', 'volgorde']
@@ -225,6 +225,60 @@ export async function verwijderCommissierol(db, clubId, id) {
   const gebruik = gebruikVan(await telRolGebruik(db, clubId), id)
   if (alsBestuursfunctie(gebruik) || gebruik.rolBij || gebruik.themas) throw { code: 'commissierol-in-gebruik', gebruik }
   await deleteDoc(ref)
+}
+
+// ── Keuzelijst Rollen in één venster (CK-193): alle rollen in één batch, alles of niets ──
+// oud: de rollen bij het openen van het venster. regels: [{ sleutel, id ('' = nieuw), naam, bestuursfunctie }] in de
+// volgorde van het venster. Een rol die een ander intussen toevoegde, blijft staan en komt achteraan.
+// Vers geteld vlak voor het opslaan: een rol in gebruik kan niet weg, en het vinkje bestuursfunctie kan niet uit zolang
+// de rol ergens als bestuursfunctie gekozen is. Alleen wat afwijkt van oud wordt geschreven (naam, vinkje), plus de volgorde.
+// Fouten: { code, sleutels } voor regels, { code, ids } voor weggehaalde rollen. Geeft { toegevoegd, gewijzigd, verwijderd }.
+export const MAX_ROLLEN_MEE = 450
+export async function bewaarRollen(db, clubId, { oud, regels }) {
+  const [vers, gebruik] = await Promise.all([laadCommissierollen(db, clubId), telRolGebruik(db, clubId)])
+  const versVan = new Map(vers.map(x => [x.id, x]))
+  const was = new Map(oud.map(x => [x.id, x]))
+  const inGebruik = id => { const g = gebruikVan(gebruik, id); return !!(alsBestuursfunctie(g) || g.rolBij || g.themas) }
+
+  const intussenWeg = regels.filter(r => r.id && !versVan.has(r.id)).map(r => r.sleutel)
+  if (intussenWeg.length) throw { code: 'rol-intussen-weg', sleutels: intussenWeg }
+  const weg = oud.filter(x => !regels.some(r => r.id === x.id) && versVan.has(x.id)).map(x => x.id)
+  const wegInGebruik = weg.filter(inGebruik)
+  if (wegInGebruik.length) throw { code: 'rol-weg-in-gebruik', ids: wegInGebruik, gebruik }
+  const functieUit = regels.filter(r => r.id && !r.bestuursfunctie && was.get(r.id)?.bestuursfunctie === true
+    && alsBestuursfunctie(gebruikVan(gebruik, r.id))).map(r => r.sleutel)
+  if (functieUit.length) throw { code: 'rol-functie-in-gebruik', sleutels: functieUit, gebruik }
+  // Rollen die een ander intussen toevoegde: blijven staan, achteraan
+  const anderen = vers.filter(x => !was.has(x.id))
+  const dubbel = regels.filter((r, i) => naamBezet([...regels.slice(0, i).map((q, j) => ({ ...q, id: `r${j}` })), ...anderen], r.naam)).map(r => r.sleutel)
+  if (dubbel.length) throw { code: 'rol-dubbel-vers', sleutels: dubbel }
+
+  const batch = writeBatch(db)
+  let aantal = 0
+  let toegevoegd = 0
+  let gewijzigd = 0
+  const eind = [...regels, ...anderen.map(x => ({ id: x.id, naam: x.naam, bestuursfunctie: x.bestuursfunctie === true, eigen: false }))]
+  eind.forEach((r, i) => {
+    const volgorde = i + 1
+    if (!r.id) {
+      batch.set(doc(rolKolom(db, clubId)), { naam: r.naam, volgorde, bestuursfunctie: !!r.bestuursfunctie })
+      aantal++; toegevoegd++
+      return
+    }
+    const data = {}
+    const w = was.get(r.id)
+    if (r.eigen !== false && w) {
+      if (r.naam !== w.naam) data.naam = r.naam
+      if (!!r.bestuursfunctie !== (w.bestuursfunctie === true)) data.bestuursfunctie = !!r.bestuursfunctie
+      if (Object.keys(data).length) gewijzigd++
+    }
+    if (versVan.get(r.id).volgorde !== volgorde) data.volgorde = volgorde
+    if (Object.keys(data).length) { batch.update(rolRef(db, clubId, r.id), data); aantal++ }
+  })
+  for (const id of weg) { batch.delete(rolRef(db, clubId, id)); aantal++ }
+  if (aantal > MAX_ROLLEN_MEE) throw { code: 'te-veel-rollen' }
+  if (aantal) await batch.commit()
+  return { toegevoegd, gewijzigd, verwijderd: weg.length }
 }
 
 export async function laadRolkoppelingen(db, clubId) {
