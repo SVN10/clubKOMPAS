@@ -1097,7 +1097,7 @@ function cijferHTML(getal, label, nav, filter = '') {
   return `<a href="#" class="cijfer cijfer-link" data-nav="${nav}"${filter ? ` data-filter="${filter}"` : ''}>${getal}<span class="l">${label}<span aria-hidden="true"> →</span></span></a>`
 }
 
-// CK-196: pagina's Onze identiteit en Koers2030 uit het clubKOMPAS; nog in ontwikkeling, alleen titel en uitleg
+// CK-196: pagina's Onze identiteit en KOERS2030 uit het clubKOMPAS; nog in ontwikkeling, alleen titel en uitleg
 function renderInOntwikkeling(gebruiker, id, wat) {
   document.querySelector('#app').innerHTML = appShellHTML({ actief: id, kruimels: [['Home', 'home'], [navNaam(id)]], inhoud: `
         <div class="pagina-kop">
@@ -1510,9 +1510,9 @@ async function renderOrganogram(gebruiker) {
 
 // Lijnpictogrammen voor het zijmenu (48×48, lijndikte 3), uit de clubKOMPAS-mockup
 const MENU_ICOON = {
-  // CK-196: Onze identiteit (hart) en Koers2030 (pijl naar een doel)
-  hart: '<path d="M24 40 C10 30 6 23 6 17 a9 9 0 0 1 18 -3 a9 9 0 0 1 18 3 c0 6 -4 13 -18 23 Z"/>',
-  koers: '<circle cx="28" cy="20" r="13"/><circle cx="28" cy="20" r="5"/><path d="M6 42 L24 24"/><path d="M6 34 V42 H14"/>',
+  // CK-196: Onze identiteit (schild) en KOERS2030 (bord zonder pijl). Niet het hart: dat is van Vrijwilligers (huisstijl)
+  schild: '<path d="M24 6 L40 12 V24 C40 33 33 39 24 42 C15 39 8 33 8 24 V12 Z"/>',
+  bord: '<rect x="7" y="8" width="34" height="17" rx="1.5"/><path d="M24 25 V42"/><path d="M17 42 H31"/>',
   huis: '<path d="M7 22 L24 8 L41 22"/><path d="M11 19 V40 H37 V19"/><path d="M20 40 V29 H28 V40"/>',
   tegels: '<rect x="7" y="7" width="9" height="9" rx="1.5"/><rect x="19.5" y="7" width="9" height="9" rx="1.5"/><rect x="32" y="7" width="9" height="9" rx="1.5"/><rect x="7" y="19.5" width="9" height="9" rx="1.5"/><rect x="19.5" y="19.5" width="9" height="9" rx="1.5"/><rect x="32" y="19.5" width="9" height="9" rx="1.5"/><rect x="7" y="32" width="9" height="9" rx="1.5"/><rect x="19.5" y="32" width="9" height="9" rx="1.5"/><rect x="32" y="32" width="9" height="9" rx="1.5"/>',
   blokken: '<rect x="7" y="7" width="15" height="15" rx="2"/><rect x="26" y="7" width="15" height="15" rx="2"/><rect x="7" y="26" width="15" height="15" rx="2"/><rect x="26" y="26" width="15" height="15" rx="2"/>',
@@ -1549,8 +1549,8 @@ function menuIcoon(naam) {
 const ZIJMENU = [
   { id: 'overzicht', kop: 'Overzicht', items: [
     { id: 'home', naam: 'Home', ico: 'huis' },
-    { id: 'identiteit', naam: 'Onze identiteit', ico: 'hart' },        // CK-196: lagen van het clubKOMPAS, van basis naar uitvoering
-    { id: 'koers2030', naam: 'Koers2030', ico: 'koers' },
+    { id: 'identiteit', naam: 'Onze identiteit', ico: 'schild' },        // CK-196: lagen van het clubKOMPAS, van basis naar uitvoering
+    { id: 'koers2030', naam: 'KOERS2030', ico: 'bord' },   // zo geschreven in het clubKOMPAS (Paul, 11-12-2026)
     { id: 'verenigingsmodel', naam: 'Verenigingsmodel', ico: 'blokken' },   // CK-195: met tabbladen Domeinen, Vermogens, Organogram
   ]},
   { id: 'beheer', kop: 'Beheer', zichtbaar: () => isBeheerder(), items: [
