@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-192; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-193; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -939,20 +939,23 @@ Ook besloten door Paul (11 december 2026):
 - [x] Paul test op tst (11 december 2026), live in v0.27.0
 
 ### CK-192 — Uitleg achter een knop in de vensters van Beheer (UX)
-**Status:** gebouwd, nog niet uitgebracht (11 december 2026) · route middel
+**Status:** live in v0.28.0 (11 december 2026) · route middel
 
 *Als beheerder wil ik de tips en gebruiksteksten van een venster pas zien als ik erom vraag, zodat het venster rustig blijft.*
 
 Besluiten van Paul (11 december 2026):
 - De vaste tips en gebruiksteksten per venster gaan naar een uitleg achter een knop **"?"** (naam voor schermlezers: "Uitleg").
 - De knop staat **linksonder in de knoppenbalk**, aan de andere kant van Annuleren en Opslaan (niet naast het sluitkruis). De uitleg klapt open boven de knoppenbalk en staat bij elk nieuw venster dicht.
-- Blijven bij het veld staan: foutmeldingen, meldingen als iets niet geladen kon worden, meldingen voor één situatie, "Nog geen …"-regels en de waarschuwingen "zonder namen" (mijlpalen) en "adres van de club, geen privéadres" (commissies en rollen).
-- De mijlpaaltekst is geknipt: "Korte regel, zonder namen (maximaal 120 tekens)" blijft bij het veld, de rest gaat naar de uitleg.
+- Alle informatieve teksten gaan naar de uitleg, ook "zonder namen" (mijlpalen) en "gebruik een adres van de club" (commissies en rollen). Bij het veld blijven alleen foutmeldingen en meldingen als iets niet geladen kon worden.
+- De uitleg is gewone tekst: geen vet en geen gekleurde woorden.
+- Venster Project: geen kopje "Periode (optioneel)"; de datums hebben gewone labels Startdatum (optioneel) en Einddatum (optioneel). Begindatum heet daar Startdatum.
 - Vensters zonder vaste hulptekst (Activiteiten, Samenwerkingen, Domein toevoegen) krijgen geen knop.
 
 - [x] Paul: go voor de bouw, knop linksonder (11 december 2026)
 - [x] Gedeelde helper in `beheerVenster` (`uitleg` bij `open`), geen kopieën per scherm
 - [x] Teksten verplaatst: Clubprofiel (maildomein), Rol (bestuursfunctie), Domein bewerken (vermogen verplaatsen), Commissie (rollen), Project (mijlpalen)
 - [x] Esc sluit eerst de uitleg, focus terug op de knop zonder focusring (CK-177); telefoon: "?" naast Annuleren
+- [x] Paul: alle informatieve teksten naar de uitleg, als gewone tekst (11 december 2026)
+- [x] Paul: labels Startdatum en Einddatum bij projecten (11 december 2026)
 - [x] Doc `.claude/docs/CK-192.md`, CHANGELOG
-- [ ] Paul test op tst
+- [x] Paul test op tst (11 december 2026), live in v0.28.0
