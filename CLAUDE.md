@@ -51,10 +51,10 @@ Credits zijn beperkt. Daarom:
 - Beheerschermen: tabel + venster (`<dialog>`), toevoegen via de plusregel, alles 46px hoog. Menu Beheer: Club, Domeinen, Commissies, Activiteiten, Projecten, Samenwerkingen.
 - Bewuste WCAG-afwijking (CK-177): velden zonder rand in rust, geen focusring na sluiten van een venster.
 
-## Stand (10 december 2026)
+## Stand (11 december 2026)
 
-- **Live: v0.25.0** (main = test). CK-187 Organogram onder Overzicht (kerncijfers met links naar Beheer, tabbladen Domeinen/Commissies, strook Overkoepelend) en CK-188 (sectiekop petrol met oranje lijn in lichtgroen blok, tabellen zonder buitenrand, alles 46px; Vermogensoverzicht in dezelfde opbouw).
-- Eerder: v0.24.0 CK-186 keuzelijsten onder Club; v0.23.0 CK-185 vermogens in het domeinformulier; v0.22.0 CK-184 maildomein; v0.21 CK-183 één rollenlijst; v0.20 CK-182 commissierollen. Volledige geschiedenis: CHANGELOG.md en git.
+- **Live: v0.26.0** (main = test). CK-190 thema's bij samenwerkingen: per samenwerking thema's met een naam en een eerste aanspreekpunt (rol, mag leeg), alleen in Beheer; nieuwe collectie `themas` met regels.
+- Eerder: v0.25.0 CK-187 organogram en CK-188 koppen en tabellen; v0.24.0 CK-186 keuzelijsten onder Club; v0.23.0 CK-185 vermogens in het domeinformulier; v0.22.0 CK-184 maildomein; v0.21 CK-183 één rollenlijst; v0.20 CK-182 commissierollen. Volledige geschiedenis: CHANGELOG.md en git.
 - Op 10-12-2026 opgeruimd: artefacten op claude.ai, dode links, eenmalige README-stappen en scripts (nu in `.claude/archief/` en `scripts/archief/`). Opnieuw opgebouwd: Huisstijl HCA. Huisstijlronde v0.13 klaar: Richtlijn (Word), Huisstijlboek (HTML en PDF) in OneDrive Domein Communicatie en het projectdocument in Claude. Nog op te bouwen: het backlog-artefact (bron `.claude/backlog.md`).
 
 ## Volgende stappen

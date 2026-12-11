@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet uitgebracht
+## [0.26.0] – 2026-12-11
 
 ### Nieuw (CK-190: thema's bij samenwerkingen)
 - Beheer → Samenwerkingen: het venster van een samenwerking heeft een blok Thema's. Per thema een naam en een eerste aanspreekpunt (een rol uit de lijst Rollen, mag leeg blijven). Toevoegen via de plusregel, ordenen met ↑/↓ en weghalen. Opslaan bewaart de samenwerking en al haar thema's in één keer. Een naam mag binnen een samenwerking maar één keer voorkomen.

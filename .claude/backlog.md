@@ -894,7 +894,7 @@ Besluit Paul na voorbeelden (wit, lichtgrijs, grijs met witte letters, alleen or
 - Niet opgelost: op de telefoon lopen de rijen nog buiten het vlak; dat is CK-178 en bestond al
 
 ### CK-190 — Thema's bij samenwerkingen (Platform-laag P0, masterdata)
-**Status:** gebouwd op `test`, regels in test en productie gepubliceerd (11 december 2026), wacht op test door Paul op tst · route groot (nieuwe collectie en Firestore-regels)
+**Status:** live in v0.26.0 (11 december 2026) · route groot (nieuwe collectie en Firestore-regels)
 
 *Als beheerder wil ik bij een samenwerking haar thema's (onderdelen) vastleggen, elk met een eerste aanspreekpunt, omdat elke samenwerking andere onderdelen kent.*
 
@@ -909,4 +909,4 @@ Besluiten van Paul (11 december 2026): thema's bestaan alleen binnen één samen
 - [x] Firestore-regels (alleen beheerder schrijft, elk lid leest) en regeltests in de emulator (9 nieuw, 252 groen); Projecten en Commissies veranderen niet
 - [x] Regels eerst in test en productie (gepubliceerd 11 december 2026), dan de app
 - [x] Doc `.claude/docs/CK-190.md`, CHANGELOG
-- [ ] Paul test op tst
+- [x] Paul test op tst (11 december 2026), live in v0.26.0
