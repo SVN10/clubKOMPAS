@@ -1339,6 +1339,20 @@ a.btn { text-decoration: none; }
 .venster-knoppen { padding: 12px 16px; border-top: 1px solid var(--border); justify-content: flex-end; }
 /* Rechtsonder: Annuleren, dan Opslaan in de hoek (26-11-2026). Op de telefoon onder elkaar met Opslaan bovenaan. */
 @media (max-width: 700px) { .venster-knoppen { flex-direction: column-reverse; } }
+/* Uitleg (CK-192): knop "?" linksonder in de knoppenbalk; het blok klapt open boven de balk */
+.venster-uitleg-knop { width: 46px; min-width: 46px; padding: 0; margin-right: auto; font-size: var(--fs-paragraaf); letter-spacing: 0; }
+.venster-uitleg-knop[aria-expanded="true"] { border-color: var(--petrol); }
+.venster-uitleg-knop[hidden] { display: none; }
+.venster-uitleg { padding: 12px 16px; border-top: 1px solid var(--border); font-size: var(--fs-toelichting); line-height: 22px; }
+.venster-uitleg ul { margin: 0; padding-left: 20px; }
+.venster-uitleg li + li { margin-top: 6px; }
+.venster-uitleg strong { font-weight: 700; color: var(--petrol); }
+@media (max-width: 700px) {
+  /* Telefoon: Opslaan over de hele breedte bovenaan, daaronder "?" en Annuleren naast elkaar */
+  .venster-knoppen.met-uitleg { display: grid; grid-template-columns: 46px minmax(0, 1fr); }
+  .venster-knoppen.met-uitleg .opslaan { grid-column: 1 / -1; grid-row: 1; }
+  .venster-knoppen.met-uitleg .venster-uitleg-knop { grid-row: 2; margin-right: 0; }
+}
 /* Velden in het venster: altijd twee vaste kolommen, zodat alles recht onder elkaar staat.
    De begin- en einddatum lopen gelijk met die kolommen. Een venster met één veld is smal en heeft één kolom. */
 .venster-lijf.pijler-form, .venster-lijf.pijler-bewerk-form { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }

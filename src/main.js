@@ -1985,7 +1985,6 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
                   <p class="lijst-leeg uv-leeg" id="${esc(p)}-leeg"${n ? ' hidden' : ''}>Nog geen vermogens.</p>
                   <div class="uv-toevoeg-regel"><button class="btn-kaart-actie btn-icoon btn-plus" type="button" data-vm-actie="toevoegen" aria-label="Vermogen toevoegen">${menuIcoon('plus')}<span class="tip" aria-hidden="true">Toevoegen</span></button></div>
                 </div>
-                <p class="vermogens-hint">Met de pijl naar rechts verplaats je een vermogen naar een ander domein. Zijn activiteiten gaan mee.</p>
                 <p class="vermogens-hint uv-weg-hint" id="${esc(p)}-weg" hidden></p>
                 <div class="sr-only" id="${esc(p)}-status" role="status"></div>
               </fieldset>`
@@ -2407,6 +2406,7 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
       venster.open({
         titel: `Domein bewerken: ${item.naam}`, klasse: 'pijler-bewerk-form', inhoud: bewerkFormHTML(id, item),
         opslaan: k => bewaarFormulier(k, item), terug: () => potlood(id) || terugval(),
+        uitleg: KAN_VERMOGENS.has(item.type) && andereDomeinen().length ? UITLEG_DOMEIN : '',
       })
     }
   })
@@ -2422,6 +2422,17 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
 const NAAM_VELD_ATTR = 'autocomplete="off" autocapitalize="sentences" autocorrect="off" spellcheck="false"'
 // type="text": Enter = Opslaan blijft werken en de browser past de invoer niet aan (CK-182)
 const EMAIL_VELD_ATTR = 'type="text" inputmode="email" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"'
+// Uitleg achter de knop "?" linksonder in een venster (CK-192). Vaste tekst, geen invoer van gebruikers.
+// Waarschuwingen (zonder namen, geen privéadres) en foutmeldingen blijven bij het veld staan.
+const uitlegLijst = (...regels) => `<ul>${regels.map(r => `<li>${r}</li>`).join('')}</ul>`
+const UITLEG_CLUBPROFIEL = uitlegLijst('<strong>Maildomein:</strong> e-mailadressen bij commissies en rollen moeten hierop eindigen. Laat leeg om niet te controleren.')
+const UITLEG_ROL = uitlegLijst('<strong>Bestuursfunctie:</strong> met het vinkje kun je de rol kiezen als eindverantwoordelijke of eerste aanspreekpunt.')
+const UITLEG_DOMEIN = uitlegLijst('<strong>Vermogens:</strong> met de pijl naar rechts verplaats je een vermogen naar een ander domein. Zijn activiteiten gaan mee.')
+const UITLEG_COMMISSIE = uitlegLijst('<strong>Rollen:</strong> laat het eigen e-mailadres leeg als mail voor deze rol naar het algemene adres van de commissie mag.')
+const UITLEG_MIJLPALEN = uitlegLijst(
+  '<strong>Mijlpalen:</strong> per mijlpaal één korte regel over wat er af moet zijn.',
+  'Een project heeft maximaal één Eindresultaat.',
+  'Na Opslaan staan de mijlpalen op datum.')
 const clubadresHint = domein => `Gebruik een adres van de club${domein ? ` dat eindigt op @${domein}` : ''}, geen privéadres of adres met een persoonsnaam.`
 
 // ── Activiteiten (CK-170) en uitvoeringen (CK-172, CK-174) ────────────────────
@@ -3177,6 +3188,8 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
   const leeg = label => `<span class="leeg-streep"><span aria-hidden="true">—</span><span class="sr-only">${label}</span></span>`
   const idsVoor = id => ({ naam: `on-${id}`, status: `os-${id}`, begin: `ob-${id}`, eind: `oe-${id}`, eigenaar: `ow-${id}`, email: `om-email-${id}`, rollen: `rol-${id}`, themas: `th-${id}`, mijlpalen: `mp-${id}` })
   const NIEUW = { naam: 'onderdeel-naam', status: 'onderdeel-status', begin: 'onderdeel-begin', eind: 'onderdeel-eind', eigenaar: 'onderdeel-eigenaar', email: 'onderdeel-email', rollen: 'rol-nieuw', themas: 'th-nieuw', mijlpalen: 'mp-nieuw' }
+  // Uitleg achter de knop "?" (CK-192): alleen waar het blok er is (de lijst geladen)
+  const uitlegVoor = () => (cfg.rollen && rolOud && commissierollen.length ? UITLEG_COMMISSIE : cfg.mijlpalen && mijlpaalOud ? UITLEG_MIJLPALEN : '')
   const blokHTML = ids => (cfg.rollen ? rolBlokHTML(ids.rollen) : cfg.themas ? themaBlokHTML(ids.themas) : cfg.mijlpalen ? mijlpaalBlokHTML(ids.mijlpalen) : '')
 
   function veldenHTML(ids, w, rolBlok = '') {
@@ -3252,7 +3265,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
 
   // Tekent het blok bij rolOud; zonder koppelingen of zonder de lijst met commissierollen alleen een uitleg
   function rolBlokHTML(p) {
-    const clubadres = `<p class="vermogens-hint" id="${esc(p)}-clubadres">Laat leeg als mail voor deze rol naar het algemene adres van de commissie mag. ${esc(clubadresHint(maildomein))}</p>`
+    const clubadres = `<p class="vermogens-hint" id="${esc(p)}-clubadres">${esc(clubadresHint(maildomein))}</p>`
     // Een lijn erboven scheidt de velden van de commissie van haar rollen (zoals bij de vermogens van een domein, CK-185)
     const lijn = `
               <hr class="blok-scheiding">`
@@ -3645,7 +3658,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
     return `${lijn}
               <fieldset class="uv-blok rol-blok mijlpaal-blok" id="${esc(p)}" data-mijlpaal-blok>
                 <legend class="form-label">Mijlpalen <span class="uv-aantal">(${n})</span></legend>
-                <p class="vermogens-hint" id="${esc(p)}-uitleg">Per mijlpaal één korte regel over wat er af moet zijn, zonder namen (maximaal ${MAX_BESCHRIJVING} tekens). Een project heeft maximaal één Eindresultaat. Na Opslaan staan de mijlpalen op datum.</p>
+                <p class="vermogens-hint" id="${esc(p)}-uitleg">Korte regel, zonder namen (maximaal ${MAX_BESCHRIJVING} tekens).</p>
                 <div class="uv-tabel">
                   <div class="uv-kop" aria-hidden="true"${n ? '' : ' hidden'}><span>#</span><span>Datum</span><span>Soort</span><span>Beschrijving</span></div>
                   <ol class="uv-regels" id="${esc(p)}-regels">${mijlpaalOud.map((m, i) => mijlpaalRegelHTML(p, { ...m, sleutel: m.id }, i + 1)).join('')}
@@ -3955,7 +3968,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
       inhoud: `${veldenHTML(ids, x, blokHTML(ids))}
           ${meldingenHTML(null, `om-fout-${id}`)}`,
       opslaan: k => (cfg.rollen ? bewaarCommissieFormulier(k, x) : cfg.themas ? bewaarSamenwerkingFormulier(k, x) : bewaarProjectFormulier(k, x)),
-      terug: () => potlood(id) || terugval(),
+      terug: () => potlood(id) || terugval(), uitleg: uitlegVoor(),
     })
     const rolWeg = cfg.rollen ? leesRolRegels(ids.rollen).filter(r => r.rolWeg) : []
     rolWeg.forEach(r => zetVeldFout(r.rolId, `${r.rolId}-fout`, ROL_WEG, false))
@@ -3993,7 +4006,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
       inhoud: `${veldenHTML(NIEUW, { naam: '', bestuursfunctieId: '', status, begindatum: '', einddatum: '' }, blokHTML(NIEUW))}
               ${meldingenHTML(null, 'onderdeel-form-fout')}`,
       opslaan: cfg.rollen ? k => bewaarCommissieFormulier(k, null) : cfg.themas ? k => bewaarSamenwerkingFormulier(k, null) : k => bewaarProjectFormulier(k, null),
-      terug: () => toevoegKnop,
+      terug: () => toevoegKnop, uitleg: uitlegVoor(),
     })
   })
   venster.el.addEventListener('change', bijBegin)
@@ -4460,12 +4473,11 @@ async function renderRollenBeheer(gebruiker) {
                 <span class="form-fout" id="${esc(naamFoutId)}"></span>
               </div>
               <div class="vink-veld">
-                <label class="soort-optie"><input type="checkbox" id="${esc(vinkId)}"${x?.bestuursfunctie === true ? ' checked' : ''} aria-describedby="${esc(vinkFoutId)} ${esc(vinkId)}-hint"> Is ook een bestuursfunctie</label>
+                <label class="soort-optie"><input type="checkbox" id="${esc(vinkId)}"${x?.bestuursfunctie === true ? ' checked' : ''} aria-describedby="${esc(vinkFoutId)}"> Is ook een bestuursfunctie</label>
                 <span class="form-fout" id="${esc(vinkFoutId)}"></span>
-                <p class="vermogens-hint" id="${esc(vinkId)}-hint">Met het vinkje kun je de rol kiezen als eindverantwoordelijke of eerste aanspreekpunt.</p>
               </div>
               ${meldingenHTML(null, formFoutId)}`,
-      opslaan: knop => bewaar(knop, x, { naamId, naamFoutId, formFoutId, vinkId, vinkFoutId }),
+      opslaan: knop => bewaar(knop, x, { naamId, naamFoutId, formFoutId, vinkId, vinkFoutId }), uitleg: UITLEG_ROL,
       terug: () => (x && lijstEl.querySelector(`[data-actie="bewerk"][data-id="${CSS.escape(x.id)}"]`)) || toevoegKnop,
     })
   }
@@ -4657,9 +4669,8 @@ function renderClubBeheer(gebruiker, { succes = '' } = {}) {
               </div>
               <div class="form-groep">
                 <label class="form-label" for="profiel-maildomein">Maildomein (optioneel)</label>
-                <input class="form-input" id="profiel-maildomein" type="text" inputmode="url" placeholder="Bijv. hockeyclubzuidwijk.nl" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254" value="${esc(p.maildomein || '')}" aria-describedby="profiel-maildomein-fout profiel-maildomein-hint">
+                <input class="form-input" id="profiel-maildomein" type="text" inputmode="url" placeholder="Bijv. hockeyclubzuidwijk.nl" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254" value="${esc(p.maildomein || '')}" aria-describedby="profiel-maildomein-fout">
                 <span class="form-fout" id="profiel-maildomein-fout"></span>
-                <p class="vermogens-hint" id="profiel-maildomein-hint">E-mailadressen bij commissies en rollen moeten hierop eindigen. Laat leeg om niet te controleren.</p>
               </div>
               <div class="form-groep form-breed logo-upload-wrap">
                 <span class="form-label" id="club-logo-label">Clublogo (optioneel)</span>
@@ -4677,7 +4688,7 @@ function renderClubBeheer(gebruiker, { succes = '' } = {}) {
   bewerkKnop.addEventListener('click', () => {
     nieuwLogo = undefined
     const deze = ++opening
-    venster.open({ titel: 'Clubprofiel bewerken', inhoud: vensterHTML(), opslaan: bewaar, terug: () => el('club-bewerk') })
+    venster.open({ titel: 'Clubprofiel bewerken', inhoud: vensterHTML(), opslaan: bewaar, terug: () => el('club-bewerk'), uitleg: UITLEG_CLUBPROFIEL })
     toonLogo()
     const input = el('club-logo-input')
     el('club-logo-kiezen').addEventListener('click', () => input.click())

@@ -34,7 +34,9 @@ export function beheerVenster(houder) {
         <button class="venster-sluit" type="button" aria-label="Sluiten" data-venster="sluit"><span aria-hidden="true">✕</span></button>
       </div>
       <div class="venster-lijf"></div>
+      <div class="venster-uitleg" id="${id}-uitleg" hidden></div>
       <div class="form-rij venster-knoppen">
+        <button class="btn venster-uitleg-knop" type="button" aria-label="Uitleg" aria-expanded="false" aria-controls="${id}-uitleg" hidden><span aria-hidden="true">?</span></button>
         <button class="btn" type="button" data-venster="sluit">Annuleren</button>
         <button class="btn opslaan" type="button" data-venster="opslaan">Opslaan</button>
       </div>
@@ -44,6 +46,18 @@ export function beheerVenster(houder) {
   const lijf = dialoog.querySelector('.venster-lijf')
   const opslaanKnop = dialoog.querySelector('[data-venster="opslaan"]')
   const sluitKnoppen = dialoog.querySelectorAll('[data-venster="sluit"]')
+  const knoppenBalk = dialoog.querySelector('.venster-knoppen')
+  const uitlegBlok = dialoog.querySelector('.venster-uitleg')
+  const uitlegKnop = dialoog.querySelector('.venster-uitleg-knop')
+
+  // Uitleg (CK-192): de tips en gebruiksteksten van een venster staan achter de knop "?" linksonder,
+  // in een blok dat boven de knoppenbalk openklapt. Bij elk nieuw venster staat de uitleg dicht.
+  function zetUitleg(open) {
+    uitlegBlok.hidden = !open
+    uitlegKnop.setAttribute('aria-expanded', open ? 'true' : 'false')
+    if (open) uitlegBlok.scrollIntoView({ block: 'nearest' })
+  }
+  uitlegKnop.addEventListener('click', () => zetUitleg(uitlegBlok.hidden))
 
   let huidig = null       // { opslaan, terug, opSluiten }
   let bezig = false
@@ -54,8 +68,13 @@ export function beheerVenster(houder) {
   }
 
   // Inhoud tonen; staat het venster al open, dan alleen de inhoud vervangen
-  function open({ titel: tekst, inhoud, klasse = 'pijler-form', opslaan, terug, opSluiten = null, opslaanUit = false }) {
+  // uitleg: HTML met de tips voor dit venster (alleen vaste, eigen tekst; geen invoer van gebruikers). Leeg: geen knop "?".
+  function open({ titel: tekst, inhoud, klasse = 'pijler-form', opslaan, terug, opSluiten = null, opslaanUit = false, uitleg = '' }) {
     titel.textContent = tekst
+    uitlegBlok.innerHTML = uitleg
+    uitlegKnop.hidden = !uitleg
+    knoppenBalk.classList.toggle('met-uitleg', !!uitleg)
+    zetUitleg(false)
     lijf.className = `venster-lijf ${klasse}`
     lijf.innerHTML = inhoud
     opslaanKnop.disabled = opslaanUit
@@ -78,6 +97,8 @@ export function beheerVenster(houder) {
     zetBezig(false)
     if (dialoog.open) dialoog.close()
     lijf.innerHTML = ''
+    uitlegBlok.innerHTML = ''
+    zetUitleg(false)
     opSluiten?.()
     if (terug) stilFocus(terugNaar?.())
   }
@@ -100,8 +121,14 @@ export function beheerVenster(houder) {
   })
 
   // Esc: hetzelfde als Annuleren, maar niet tijdens het opslaan
+  // Staat de uitleg open, dan sluit Esc eerst de uitleg en staat de focus weer op de knop "?" (zonder focusring, CK-177)
   dialoog.addEventListener('cancel', e => {
     e.preventDefault()
+    if (!uitlegBlok.hidden) {
+      zetUitleg(false)
+      stilFocus(uitlegKnop)
+      return
+    }
     if (!bezig) sluit({ terug: true })
   })
   // Sommige browsers sluiten bij een tweede Esc toch; dan alsnog opruimen, of tijdens het opslaan weer openen
