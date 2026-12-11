@@ -786,7 +786,7 @@ Rapporten: `.claude/reports/APP-0.19.2-codereview.md` (vijf bevindingen in code 
 Per verschil gekozen welke versie leidend is (Paul, 29-11-2026).
 - [x] Huisstijl aangepast naar de app (concept v0.12 in het ontwerpsysteem Huisstijl HCA): zijmenu met oranje lijn bij het gekozen item, kruimelpad, KOMPAS vet in de titel, kopbalk zonder toelichting, tekst op schermen minimaal 16px, veldlabels 14px, kopbalknaam 18px in hoofdletters, niets vet, hoofdletters op knoppen en labels, opslaanknop petrol, verwijderknop rood bij aanwijzen, witte vensterkop, invoervlak en omgevingskleuren, bevestigingsmelding petrol
 - [x] App aangepast naar de huisstijl (v0.19.5): lettertypelijst met D-DIN, kerncijfers 28px niet vet, foutkleur donkerrood, geen schaduwen, rechte hoeken, eigen kleuren opgeruimd, meldingen als wit vlak met lijn van 4px
-- [ ] Nog open: titel (plek en kleur), voetregel (slogan, datum), menupictogrammen (eigen set of HCA-pictogrammen)
+- [x] ~~Nog open: titel (plek en kleur), voetregel (slogan, datum), menupictogrammen (eigen set of HCA-pictogrammen)~~ Vervallen: alle drie niet meer actueel (Paul, 11 december 2026). Titel, voetregel en de eigen set menupictogrammen blijven zoals ze nu zijn
 - [ ] Richtlijn Huisstijl in Word bijwerken naar v0.12 (domein Communicatie). Die is leidend; het ontwerpsysteem loopt nu voor
 - [x] HCA Huisstijlboek (artifact) van v0.6 naar v0.12; huisstijlregels voor de pipeline-agents in `.claude/huisstijl.md`, ontwerp- en huisstijl-medewerker verwijzen ernaar (29-11-2026)
 - [ ] Projectdocument Richtlijn Huisstijl in het Claude-project Hockey Club Alphen vervangen door de README van het ontwerpsysteem Huisstijl HCA (https://claude.ai/artifact/15d8bvTvm223z6titLPwm4); de oude tekst v0.12 staat in `.claude/archief/` (Paul)

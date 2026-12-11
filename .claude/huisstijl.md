@@ -105,8 +105,3 @@ Tijden met dubbele punt (15:30 uur), datum voluit (zaterdag 9 januari 2027), jeu
 ## Toegankelijkheid
 
 Contrast tekst minimaal 4,5:1, `lang="nl"`, alles met het toetsenbord bereikbaar.
-
-## Nog open (CK-181)
-
-Plek en kleur van de titel, de voetregel (slogan, datum) en de menupictogrammen (eigen set of de
-vaste HCA-pictogrammen). Tot er een besluit is: laten zoals het is.

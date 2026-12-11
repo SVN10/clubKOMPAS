@@ -60,7 +60,6 @@ Credits zijn beperkt. Daarom:
 ## Volgende stappen
 
 - CK-178: tabelrijen op de telefoon te breed.
-- CK-181 open: plek en kleur van de titel, voetregel, menupictogrammen.
 - CK-019: clubprofiel veilig opslaan, vóór een tweede bestuurder.
 - P4: de plaat openbaar op www.hcalphen.nl (bewust publiceren + iframe).
 - CK-049: AVG-basis (Paul), poort vóór ledendata; daarna eerste onderwerp sponsoren met contactgegevens, via de pipeline.
