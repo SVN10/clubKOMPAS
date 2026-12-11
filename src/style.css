@@ -996,6 +996,37 @@ a.btn { text-decoration: none; }
 .btn-icoon:hover .tip { display: block; }   /* alleen bij muisover (Paul, 26-11-2026); de knop heeft een aria-label */
 .tip-uit .btn-icoon .tip { display: none; }
 
+/* CK-194: tooltip bij de versie in de voetregel, in plaats van die van de browser (title). Leesbaar voor een
+   schermlezer (verborgen met clip, niet met display: none); zichtbaar bij aanwijzen. */
+.voet-versie { position: relative; }
+.voet-tip {
+  position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 40; padding: 4px 8px; white-space: nowrap;
+  background: var(--petrol-vlak); color: var(--on-petrol); border: 1px solid var(--on-petrol);
+  font-size: var(--fs-label); line-height: 20px; letter-spacing: 0; text-transform: none;
+  clip-path: inset(50%); pointer-events: none;
+}
+.voet-versie:hover .voet-tip { clip-path: none; }
+.voet-tip::before { content: " ("; } .voet-tip::after { content: ")"; }
+.voet-versie:hover .voet-tip::before, .voet-versie:hover .voet-tip::after { content: none; }
+@media (hover: none) { .voet-versie:hover .voet-tip { clip-path: inset(50%); } }   /* telefoon: geen tooltip die na een tik blijft staan */
+
+/* CK-194: schuifbalken in de huisstijl: petrol op petrol-licht, gewone breedte (Firefox, Chrome en nieuwe Safari via scrollbar-color; oudere Safari via ::-webkit) */
+html { scrollbar-color: var(--petrol) var(--surface); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--surface); }
+::-webkit-scrollbar-thumb { background: var(--petrol); border: 2px solid var(--surface); }
+::-webkit-scrollbar-thumb:hover { background: var(--petrol-vlak); }
+
+/* CK-194: door de browser ingevulde velden (e-mail, wachtwoord) houden het invoervlak in plaats van blauw of geel */
+input.form-input:is(:-webkit-autofill, :autofill),
+input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
+  -webkit-text-fill-color: var(--text);
+  caret-color: var(--text);
+  -webkit-box-shadow: 0 0 0 1000px var(--vlak-invoer) inset;
+  box-shadow: 0 0 0 1000px var(--vlak-invoer) inset;
+  transition: background-color 9999s;
+}
+
 /* Rasters met de smallere actiekolom (152px) */
 #structuur-lijst { container-type: inline-size; }
 .domein-rij  { grid-template-columns: 28px 24px minmax(120px, 1.2fr) 140px minmax(120px, 1fr) 152px; }
@@ -1351,6 +1382,17 @@ a.btn { text-decoration: none; }
 .beheer-venster[open] { display: flex; }
 .beheer-venster:focus { outline: none; }   /* de focus staat bij openen op het venster zelf, niet op een veld */
 .beheer-venster::backdrop { background: var(--dimlaag); }
+
+/* CK-194: eigen bevestigvraag (bevestig in venster.js) in plaats van confirm() van de browser. Smal, ook op de telefoon
+   niet schermvullend; Verwijderen wordt donkerrood bij aanwijzen (btn gevaar). */
+.bevestig-venster .venster-kaart { width: min(440px, 100%); min-height: 0; }
+.bevestig-venster .venster-lijf { display: block; }
+.bevestig-venster .venster-lijf p { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .bevestig-venster { padding: 16px; }
+  .bevestig-venster .venster-kaart { min-height: 0; align-self: center; border: 1px solid var(--border); border-left: 4px solid var(--petrol); }
+  .bevestig-venster .venster-lijf { flex: none; }
+}
 .venster-kaart {
   width: min(760px, 100%); margin: auto; box-sizing: border-box; display: flex; flex-direction: column;
   background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--petrol);}

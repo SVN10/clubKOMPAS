@@ -83,6 +83,8 @@ Focus met het toetsenbord: oranje rand van 2px.
 - Vinkje en keuzerondje (11-12-2026): eigen ontwerp, 22px, rechte hoeken, wit met een petrol rand van 2px; aangewezen het invoervlak. Vinkje aan: petrol vlak met een wit vinkje. Keuzerondje aan: een petrol blokje van 10px in het midden (ook vierkant). Focus oranje, fout donkerrood. In een tabelkolom staat het vinkje recht onder de kolomtitel, zonder herhaalde tekst ernaast.
 - Venster (`.venster-kaart`): wit, rand petrol-rand, links een petrol lijn van 4px; witte kop met dunne
   lijn eronder; knoppenbalk vast onderin.
+- Bevestigvraag (CK-194): nooit `confirm()` van de browser, maar `bevestig()` uit `src/venster.js`: een smal venster (440px) met titel, één zin, Annuleren en de actieknop (Verwijderen, donkerrood bij aanwijzen). Esc en ✕ = Annuleren, focus eerst op Annuleren.
+- Schuifbalken petrol op petrol-licht. Door de browser ingevulde velden houden het invoervlak. Geen `title`-tooltips: gebruik de eigen tooltip (`.tip`).
 - Melding (`.melding`): wit vlak, links een lijn van 4px en tekst in dezelfde kleur: petrol bij
   bevestiging (`.melding-ok`), donkerrood bij fout (`.melding-fout`).
 

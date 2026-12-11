@@ -1,6 +1,6 @@
 import './style.css'
 import { startEigenVelden, werkDatumLabelBij } from './keuzelijst.js'
-import { beheerVenster, stilFocus } from './venster.js'
+import { beheerVenster, stilFocus, bevestig } from './venster.js'
 import { auth, db, projectId, configFout, SOORT, OMGEVING_LABEL, VERCEL_ENV } from './firebase.js'
 import { version } from '../package.json'
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile, verifyBeforeUpdateEmail, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from 'firebase/auth'
@@ -542,8 +542,8 @@ function naamFout(naam, max = 100) {
 }
 const KIES_FUNCTIE = 'Kies een bestuursfunctie.'
 // Eén vaste tekst bij verwijderen (besluit 41)
-function bevestigVerwijderen(wat, naam) {
-  return confirm(`${wat}${naam ? ` ${naam}` : ''} verwijderen? Dit kan niet ongedaan worden gemaakt.`)
+async function bevestigVerwijderen(wat, naam) {
+  return await bevestig(`${wat}${naam ? ` ${naam}` : ''} verwijderen? Dit kan niet ongedaan worden gemaakt.`)
 }
 // Enter in een tekstveld van een formulier = op Opslaan klikken. Niet in een tekstvak, keuze of datumveld.
 function enterSlaatOp(container, opslaanKnop) {
@@ -711,7 +711,7 @@ function footerHTML() {
   return `
     <footer>
       <span>clubKOMPAS · een product van SVN10</span>
-      <span title="${toonProject ? `Project ${esc(projectId)} · ` : ''}Gebouwd op ${esc(gebouwd)}">${label} · Versie ${version}</span>
+      <span class="voet-versie">${label} · Versie ${version}<span class="tip voet-tip">${toonProject ? `Project ${esc(projectId)} · ` : ''}Gebouwd op ${esc(gebouwd)}</span></span>
     </footer>`
 }
 
@@ -2118,10 +2118,10 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
     }
   }
 
-  function bevestigVermogensWeg(naam, lijst) {
+  async function bevestigVermogensWeg(naam, lijst) {
     if (!lijst.length) return true
     const namen = lijst.map(v => v.naam || 'zonder naam')
-    return confirm(namen.length === 1
+    return await bevestig(namen.length === 1
       ? `Vermogen ${namen[0]} van domein ${naam} verwijderen? Dit kan niet ongedaan worden gemaakt.`
       : `${namen.length} vermogens van domein ${naam} verwijderen (${namen.join(', ')})? Dit kan niet ongedaan worden gemaakt.`)
   }
@@ -2290,7 +2290,7 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
     const velden = { type, naam, hashtag, bestuursfunctieId: verantw, icoon: el(veld.icoon)?.value || '' }
     const oud = vmOud
     const regels = vmRegels.map(({ sleutel, id: vid, naam: n, domeinId }) => ({ sleutel, id: vid, naam: n, domeinId }))
-    if (metVermogens && !bevestigVermogensWeg(naam, (oud || []).filter(v => !regels.some(r => r.id === v.id)))) {
+    if (metVermogens && !(await bevestigVermogensWeg(naam, (oud || []).filter(v => !regels.some(r => r.id === v.id))))) {
       knop.focus()
       return
     }
@@ -2380,7 +2380,7 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
         return
       }
       const n = vooraf.vermogens.length
-      if (!bevestigVerwijderen('Domein', n ? `${domein.naam} met ${vermogensTekst(n)}` : domein.naam)) return
+      if (!(await bevestigVerwijderen('Domein', n ? `${domein.naam} met ${vermogensTekst(n)}` : domein.naam))) return
       let weg = 0
       const uitkomst = await metOpslaan(knop, async () => {
         weg = (await verwijderDomein(db, clubId, id)).aantal
@@ -2894,12 +2894,12 @@ async function renderActiviteitenBeheer(gebruiker) {
     if (eind) eind.min = e.target.value || ''
   }
 
-  function bevestigUitvoeringenWeg(naam, lijst) {
+  async function bevestigUitvoeringenWeg(naam, lijst) {
     if (!lijst.length) return true
-    if (lijst.length === 1) return confirm(`Uitvoering ${uvDatum(lijst[0])} van ${naam} verwijderen? Dit kan niet ongedaan worden gemaakt.`)
+    if (lijst.length === 1) return await bevestig(`Uitvoering ${uvDatum(lijst[0])} van ${naam} verwijderen? Dit kan niet ongedaan worden gemaakt.`)
     const datums = lijst.slice(0, 5).map(uvDatum).join(', ')
     const meer = lijst.length > 5 ? ` en nog ${lijst.length - 5}` : ''
-    return confirm(`${lijst.length} uitvoeringen van ${naam} verwijderen (${datums}${meer})? Dit kan niet ongedaan worden gemaakt.`)
+    return await bevestig(`${lijst.length} uitvoeringen van ${naam} verwijderen (${datums}${meer})? Dit kan niet ongedaan worden gemaakt.`)
   }
 
   const UV_FOUT_REGEL = {
@@ -2934,7 +2934,7 @@ async function renderActiviteitenBeheer(gebruiker) {
       }
     }
 
-    if (!bevestigUitvoeringenWeg(velden.naam, oud ? oud.filter(u => wijzigingen.weg.includes(u.id)) : [])) {
+    if (!(await bevestigUitvoeringenWeg(velden.naam, oud ? oud.filter(u => wijzigingen.weg.includes(u.id)) : []))) {
       knop.focus()
       return
     }
@@ -3050,7 +3050,7 @@ async function renderActiviteitenBeheer(gebruiker) {
     const vraagTekst = n
       ? `Activiteit ${x.naam} en ${uitvoeringenTekst(n)} verwijderen? Dit kan niet ongedaan worden gemaakt.`
       : `Activiteit ${x.naam} verwijderen? Dit kan niet ongedaan worden gemaakt.`
-    if (!confirm(vraagTekst)) return
+    if (!await bevestig(vraagTekst)) return
     const lijst = getoond()
     const k = lijst.indexOf(x)
     let verwijderd = 0
@@ -3395,10 +3395,10 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
     if (p) werkRolBlokBij(p)
   }
 
-  function bevestigRollenWeg(naam, lijst) {
+  async function bevestigRollenWeg(naam, lijst) {
     if (!lijst.length) return true
     const namen = lijst.map(k => rolNaam(k.commissierolId) || 'zonder naam')
-    return confirm(namen.length === 1
+    return await bevestig(namen.length === 1
       ? `Rol ${namen[0]} van commissie ${naam} verwijderen? Dit kan niet ongedaan worden gemaakt.`
       : `${namen.length} rollen van commissie ${naam} verwijderen (${namen.join(', ')})? Dit kan niet ongedaan worden gemaakt.`)
   }
@@ -3575,10 +3575,10 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
     if (p) werkThemaBlokBij(p)
   }
 
-  function bevestigThemasWeg(naam, lijst) {
+  async function bevestigThemasWeg(naam, lijst) {
     if (!lijst.length) return true
     const namen = lijst.map(t => t.naam || 'zonder naam')
-    return confirm(namen.length === 1
+    return await bevestig(namen.length === 1
       ? `Thema ${namen[0]} van samenwerking ${naam} verwijderen? Dit kan niet ongedaan worden gemaakt.`
       : `${namen.length} thema's van samenwerking ${naam} verwijderen (${namen.join(', ')})? Dit kan niet ongedaan worden gemaakt.`)
   }
@@ -3753,10 +3753,10 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
     else if (e.target.closest('.mp-soort')) wisEindresultaatFouten(leesMijlpaalRegels(blok.id))
   }
 
-  function bevestigMijlpalenWeg(naam, lijst) {
+  async function bevestigMijlpalenWeg(naam, lijst) {
     if (!lijst.length) return true
     const delen = lijst.map(m => `${datumTekst(m.datum) || 'zonder datum'}, ${mijlpaalSoortLabel(m.soort) || 'onbekend'}`)
-    return confirm(delen.length === 1
+    return await bevestig(delen.length === 1
       ? `Mijlpaal ${delen[0]} van project ${naam} verwijderen? Dit kan niet ongedaan worden gemaakt.`
       : `${delen.length} mijlpalen van project ${naam} verwijderen (${delen.join('; ')})? Dit kan niet ongedaan worden gemaakt.`)
   }
@@ -4034,7 +4034,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
       stilFocus(potlood(x.id))
       return
     }
-    if (!bevestigThemasWeg(velden.naam, (oud || []).filter(t => wijzigingen.weg.includes(t.id)))) {
+    if (!(await bevestigThemasWeg(velden.naam, (oud || []).filter(t => wijzigingen.weg.includes(t.id))))) {
       knop.focus()
       return
     }
@@ -4086,7 +4086,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
       stilFocus(potlood(x.id))
       return
     }
-    if (!bevestigRollenWeg(velden.naam, (oud || []).filter(k => wijzigingen.weg.includes(k.id)))) {
+    if (!(await bevestigRollenWeg(velden.naam, (oud || []).filter(k => wijzigingen.weg.includes(k.id))))) {
       knop.focus()
       return
     }
@@ -4138,7 +4138,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
       stilFocus(potlood(x.id))
       return
     }
-    if (!bevestigMijlpalenWeg(velden.naam, (oud || []).filter(m => wijzigingen.weg.includes(m.id)))) {
+    if (!(await bevestigMijlpalenWeg(velden.naam, (oud || []).filter(m => wijzigingen.weg.includes(m.id))))) {
       knop.focus()
       return
     }
@@ -4314,7 +4314,7 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
         }
       }
       const extra = rollen ? rollenTekst(rollen) : themas ? themasTekst(themas) : mijlpalen ? mijlpalenTekst(mijlpalen) : ''
-      if (!bevestigVerwijderen(cfg.Enkel, extra ? `${x.naam} met ${extra}` : x.naam)) return
+      if (!(await bevestigVerwijderen(cfg.Enkel, extra ? `${x.naam} met ${extra}` : x.naam))) return
       const lijst = getoond()
       const k = lijst.indexOf(x)
       const uitkomst = await metOpslaan(knop, async () => {
@@ -4624,7 +4624,7 @@ async function renderInstellingen(gebruiker) {
     const weg = rolOud.filter(x => !regels.some(r => r.id === x.id))
     if (weg.length) {
       const namen = weg.map(x => x.naam)
-      const ok = confirm(namen.length === 1
+      const ok = await bevestig(namen.length === 1
         ? `Rol ${namen[0]} verwijderen? Dit kan niet ongedaan worden gemaakt.`
         : `${namen.length} rollen verwijderen (${namen.join(', ')})? Dit kan niet ongedaan worden gemaakt.`)
       if (!ok) return

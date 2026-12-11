@@ -1,5 +1,13 @@
 # Changelog
 
+## Nog niet uitgebracht
+
+### Gewijzigd (CK-194: eigen onderdelen in plaats van die van de browser)
+- Verwijderen vraagt nu om bevestiging in een eigen venster in de huisstijl (Annuleren en Verwijderen), in plaats van het grijze venster van de browser. Geldt voor domeinen, vermogens, commissies, projecten, samenwerkingen, activiteiten, uitvoeringen, rollen, thema's en mijlpalen. Esc of ✕ = Annuleren; de focus staat eerst op Annuleren.
+- Schuifbalken zijn petrol op petrol-licht.
+- Velden die de browser zelf invult (e-mail, wachtwoord) houden het grijze invoervlak in plaats van blauw of geel.
+- De extra uitleg bij de versie in de voetregel is een eigen tooltip in petrol.
+
 ## [0.29.0] – 2026-12-11
 
 ### Gewijzigd (CK-193: Instellingen met keuzelijsten)

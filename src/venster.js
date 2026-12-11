@@ -147,3 +147,55 @@ export function beheerVenster(houder) {
     get isOpen() { return !!huidig },
   }
 }
+
+// Eigen bevestigvraag (CK-194) in plaats van confirm() van de browser: een klein venster in de huisstijl met
+// Annuleren en een knop voor de actie (standaard Verwijderen). Geeft een belofte: true = doorgaan, false = niet.
+// Esc en ✕ zijn Annuleren; een klik op de achtergrond sluit niet. De focus staat eerst op Annuleren (veilig bij Enter)
+// en gaat daarna zonder zichtbare focusring terug naar waar hij was (CK-177).
+let vraag = null
+export function bevestig(tekst, { titel = 'Weet je het zeker?', ja = 'Verwijderen' } = {}) {
+  if (!vraag) {
+    const d = document.createElement('dialog')
+    d.className = 'beheer-venster bevestig-venster'
+    d.setAttribute('role', 'alertdialog')
+    d.setAttribute('aria-labelledby', 'bevestig-titel')
+    d.setAttribute('aria-describedby', 'bevestig-tekst')
+    d.innerHTML = `
+    <div class="venster-kaart">
+      <div class="venster-kop">
+        <h2 class="venster-titel form-label" id="bevestig-titel"></h2>
+        <button class="venster-sluit" type="button" aria-label="Sluiten" data-antwoord="nee"><span aria-hidden="true">✕</span></button>
+      </div>
+      <div class="venster-lijf"><p id="bevestig-tekst"></p></div>
+      <div class="form-rij venster-knoppen">
+        <button class="btn" type="button" data-antwoord="nee">Annuleren</button>
+        <button class="btn gevaar bevestig-ja" type="button" data-antwoord="ja"></button>
+      </div>
+    </div>`
+    document.body.append(d)
+    vraag = { d, klaar: null }
+    d.addEventListener('click', e => {
+      const knop = e.target.closest('[data-antwoord]')
+      if (knop) vraag.klaar?.(knop.dataset.antwoord === 'ja')
+    })
+    d.addEventListener('cancel', e => { e.preventDefault(); vraag.klaar?.(false) })
+    // Alleen als de browser het venster zelf sloot: het close-event komt later, en dan staat er misschien al een nieuwe vraag open
+    d.addEventListener('close', () => { if (!d.open) vraag.klaar?.(false) })
+  }
+  vraag.klaar?.(false)   // een vraag die nog openstond telt als nee
+  const { d } = vraag
+  d.querySelector('#bevestig-titel').textContent = titel
+  d.querySelector('#bevestig-tekst').textContent = tekst
+  d.querySelector('.bevestig-ja').textContent = ja
+  const terug = document.activeElement
+  return new Promise(resolve => {
+    vraag.klaar = antwoord => {
+      vraag.klaar = null
+      if (d.open) d.close()
+      if (terug?.isConnected && terug !== document.body) stilFocus(terug)
+      resolve(antwoord)
+    }
+    d.showModal()
+    d.querySelector('.venster-knoppen [data-antwoord="nee"]').focus()
+  })
+}

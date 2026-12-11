@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-194; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-195; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -981,3 +981,20 @@ Besluiten van Paul (11 december 2026):
 - [x] Ontwerpsysteem Huisstijl HCA bijgewerkt: component Vinkje en de klassen in bundle.css (11 december 2026)
 - [x] Controle (test, huisstijl, toegankelijkheid): geen blokkers; gebruik wordt vers geteld bij openen, smalle tabel, focus bij melding
 - [x] Paul test op tst (11 december 2026), live in v0.29.0
+
+### CK-194 — Eigen onderdelen in plaats van die van de browser (UX, huisstijl)
+**Status:** gebouwd op `test` (11 december 2026), wacht op test door Paul op tst · route middel (geen nieuwe data, geen nieuwe regels)
+
+*Als gebruiker wil ik dat alle onderdelen van clubKOMPAS in de huisstijl van HCA staan, ook de vragen en balken die de browser nu zelf tekent.*
+
+Besluiten van Paul (11 december 2026): punt 1 tot en met 4 uit de inventarisatie. Niet: tekstselectie, cursor en een eigen knop "wachtwoord tonen". Al eigen waren keuzelijst, datumkiezer, vinkje, keuzerondje, focusrand, logoknop en de uitklapblokjes van het organogram. Niet te vervangen: meldingen van de browser zelf ("Pagina verlaten?", wachtwoordmanager) en het datumwiel op de iPhone.
+
+- [x] Paul: inventarisatie en keuze punt 1–4 (11 december 2026)
+- [x] Eigen bevestigvraag (`bevestig` in `src/venster.js`) op alle 9 plekken met `confirm()`
+- [x] Schuifbalken in petrol op petrol-licht
+- [x] Ingevulde velden (autofill) houden het invoervlak
+- [x] Tooltip bij de versie in de voetregel in plaats van `title`
+- [x] Controle (test, huisstijl, toegankelijkheid): tweede vraag direct na een eerste hersteld, ✕ heet Sluiten, geen tooltip op de telefoon, schuifbalk gewone breedte
+- [x] Doc `.claude/docs/CK-194.md`, CHANGELOG, huisstijl
+- [ ] Ontwerpsysteem Huisstijl HCA bijwerken (bevestigvraag), na akkoord van Paul op tst
+- [ ] Paul test op tst
