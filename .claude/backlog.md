@@ -894,19 +894,19 @@ Besluit Paul na voorbeelden (wit, lichtgrijs, grijs met witte letters, alleen or
 - Niet opgelost: op de telefoon lopen de rijen nog buiten het vlak; dat is CK-178 en bestond al
 
 ### CK-190 — Thema's bij samenwerkingen (Platform-laag P0, masterdata)
-**Status:** keuzes gemaakt door Paul (11 december 2026), wacht op go voor de bouw · route groot (nieuwe collectie en Firestore-regels)
+**Status:** gebouwd op `test`, regels in test en productie gepubliceerd (11 december 2026), wacht op test door Paul op tst · route groot (nieuwe collectie en Firestore-regels)
 
 *Als beheerder wil ik bij een samenwerking haar thema's (onderdelen) vastleggen, elk met een eerste aanspreekpunt, omdat elke samenwerking andere onderdelen kent.*
 
-Besluiten van Paul (11 december 2026): thema's bestaan alleen binnen één samenwerking, zoals uitvoeringen bij een activiteit (geen clublijst onder Keuzelijsten); een thema heeft een naam en een eerste aanspreekpunt (een rol uit de clublijst Rollen); geen omschrijving; thema's zijn alleen zichtbaar in Beheer, niet op het organogram of het Vermogensoverzicht.
+Besluiten van Paul (11 december 2026): thema's bestaan alleen binnen één samenwerking, zoals uitvoeringen bij een activiteit (geen clublijst onder Keuzelijsten); een thema heeft een naam en een eerste aanspreekpunt (een rol uit de clublijst Rollen); geen omschrijving; thema's zijn alleen zichtbaar in Beheer, niet op het organogram of het Vermogensoverzicht. Het eerste aanspreekpunt van een thema mag leeg blijven, net als bij een samenwerking.
 
 - [x] Paul: patroon, gegevens en zichtbaarheid gekozen (11 december 2026)
-- [ ] Paul: go voor de bouw
-- [ ] Onderliggende collectie per samenwerking (`naam`, eerste aanspreekpunt als verwijzing naar een rol, `volgorde`), zoals `uitvoeringen` bij activiteiten
-- [ ] Blok Thema's in het venster van een samenwerking: tabel met plusregel, toevoegen, wijzigen, ordenen met ↑/↓ en weghalen, samen met de samenwerking in één batch opslaan (alles 46px)
-- [ ] Tabel Samenwerkingen: kolom met het aantal thema's
-- [ ] Een samenwerking verwijderen haalt haar thema's mee weg; een rol die als aanspreekpunt van een thema in gebruik is, kan niet weg
-- [ ] Firestore-regels (alleen beheerder schrijft, elk lid leest) en regeltests in de emulator; Projecten en Commissies veranderen niet
-- [ ] Regels eerst in test en productie, dan de app
-- [ ] Doc `.claude/docs/CK-190.md`, CHANGELOG
+- [x] Paul: go voor de bouw (11 december 2026)
+- [x] Onderliggende collectie per samenwerking (`naam`, eerste aanspreekpunt als verwijzing naar een rol, `volgorde`), zoals `uitvoeringen` bij activiteiten
+- [x] Blok Thema's in het venster van een samenwerking: tabel met plusregel, toevoegen, wijzigen, ordenen met ↑/↓ en weghalen, samen met de samenwerking in één batch opslaan (alles 46px)
+- [x] Tabel Samenwerkingen: kolom met het aantal thema's
+- [x] Een samenwerking verwijderen haalt haar thema's mee weg; een rol die als aanspreekpunt van een thema in gebruik is, kan niet weg
+- [x] Firestore-regels (alleen beheerder schrijft, elk lid leest) en regeltests in de emulator (9 nieuw, 252 groen); Projecten en Commissies veranderen niet
+- [x] Regels eerst in test en productie (gepubliceerd 11 december 2026), dan de app
+- [x] Doc `.claude/docs/CK-190.md`, CHANGELOG
 - [ ] Paul test op tst
