@@ -5,7 +5,7 @@
 ### Gewijzigd (CK-193: Instellingen met keuzelijsten)
 - Nieuw menu-item Instellingen onderaan het zijmenu, tussen Mijn account en Uitloggen (alleen voor beheerders). Het tabblad Keuzelijsten onder Club is weg; Club toont alleen nog de clubgegevens.
 - Instellingen → Keuzelijsten is een tabel met één regel per lijst (nu: Rollen, met het aantal). Welke lijsten er zijn, ligt vast in de app.
-- Bewerken opent een venster met alle rollen: naam, vinkje Bestuursfunctie, waar de rol gebruikt wordt, ↑/↓, weghalen en de plusregel. Opslaan bewaart alles in één keer (alles of niets). Een rol in gebruik kan niet weg, en het vinkje kan niet uit zolang de rol ergens als bestuursfunctie gekozen is.
+- Bewerken opent een venster met alle rollen: naam, vinkje Bestuursfunctie, ↑/↓, weghalen en de plusregel. Opslaan bewaart alles in één keer (alles of niets). Een rol in gebruik kan niet weg, en het vinkje kan niet uit zolang de rol ergens als bestuursfunctie gekozen is.
 - Geen nieuwe gegevens en geen nieuwe Firestore-regels. 264 regeltests (4 nieuw voor het opslaan van de lijst).
 
 ## [0.28.0] – 2026-12-11

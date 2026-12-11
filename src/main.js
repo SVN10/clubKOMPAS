@@ -4360,7 +4360,7 @@ function functieGebruikTekst(g) {
   const anders = alsBestuursfunctie(g) - g.domeinen
   return `${g.domeinen && anders ? 'eindverantwoordelijke of eerste aanspreekpunt' : g.domeinen ? 'eindverantwoordelijke' : 'eerste aanspreekpunt'} van ${enLijst(functieDelen(g))}`
 }
-// Korte tekst per rol in het venster: 'bestuursfunctie bij 2 domeinen; rol bij 3 commissies'. Leeg = niet in gebruik.
+// Korte tekst in de melding als een rol in gebruik is: 'bestuursfunctie bij 2 domeinen; rol bij 3 commissies'. Leeg = niet in gebruik.
 function rolGebruikKort(g) {
   return [
     alsBestuursfunctie(g) ? `bestuursfunctie bij ${enLijst(functieDelen(g))}` : '',
@@ -4373,7 +4373,7 @@ const rolInGebruik = g => !!(alsBestuursfunctie(g) || g.rolBij || g.themas)
 const UITLEG_KEUZELIJST_ROLLEN = uitlegTekst(
   'Een rol is een taak in het bestuur of in een commissie, zoals voorzitter of secretaris. Je kiest de rollen bij een commissie.',
   'Met het vinkje bestuursfunctie kun je de rol ook kiezen als eindverantwoordelijke van een domein of als eerste aanspreekpunt van een commissie, project of samenwerking.',
-  'Bij elke rol staat waar hij gebruikt wordt. Een rol in gebruik kan niet weg.',
+  'Een rol die in gebruik is, kan niet weg.',
   'Opslaan bewaart alle wijzigingen in één keer.')
 
 const ROL_FOUT_REGEL = {
@@ -4440,28 +4440,24 @@ async function renderInstellingen(gebruiker) {
     return true
   }
 
-  // ── Het venster van de keuzelijst Rollen: per rol een regel met naam, vinkje, gebruik, ↑/↓ en weghalen ──
+  // ── Het venster van de keuzelijst Rollen: per rol een regel met naam, vinkje, ↑/↓ en weghalen ──
   const gebruikVanRol = id => (gebruik && id ? gebruikVan(gebruik, id) : null)
   const ROL_ACTIES = { omhoog: 'Omhoog', omlaag: 'Omlaag', weg: 'Verwijderen' }
   const knopLabel = (actie, nr, naam) => `${ROL_ACTIES[actie]}: rol ${nr}${naam ? ` (${naam})` : ''}`
 
   function regelHTML(p, { sleutel, id = '', naam = '', bestuursfunctie = false }, nr, n) {
     const r = esc(`${p}-${sleutel}`)
-    const g = gebruikVanRol(id)
-    const inGebruik = g ? rolGebruikKort(g) : ''
-    const gebruikTekst = !id ? 'Nieuw' : !gebruik ? 'Gebruik niet geteld' : inGebruik ? `In gebruik: ${inGebruik}` : 'Niet in gebruik'
     const pijl = (actie, uit) => `<button class="btn-kaart-actie btn-volgorde" type="button" data-rol-actie="${actie}" aria-label="${esc(knopLabel(actie, nr, naam))}"${uit ? ' disabled' : ''}>${menuIcoon(`pijl-${actie}`)}</button>`
     return `
                 <li class="uv-regel" data-sleutel="${esc(sleutel)}" data-rol="${esc(id)}">
                   <span class="uv-nr" aria-hidden="true">${nr}</span>
                   <div class="uv-veld keuze-naam">
                     <label class="uv-label" for="${r}-naam">Rol<span class="sr-only"> ${nr}</span></label>
-                    <input class="form-input" id="${r}-naam" type="text" value="${esc(naam)}" placeholder="Bijv. Voorzitter" ${NAAM_VELD_ATTR} aria-describedby="${r}-naam-fout ${r}-gebruik">
+                    <input class="form-input" id="${r}-naam" type="text" value="${esc(naam)}" placeholder="Bijv. Voorzitter" ${NAAM_VELD_ATTR} aria-describedby="${r}-naam-fout">
                     <span class="form-fout" id="${r}-naam-fout"></span>
                   </div>
                   <div class="uv-veld keuze-functie">
-                    <label class="soort-optie"><input type="checkbox" id="${r}-functie"${bestuursfunctie ? ' checked' : ''} aria-describedby="${r}-functie-fout ${r}-gebruik"> Bestuursfunctie<span class="sr-only"> rol ${nr}</span></label>
-                    <span class="keuze-gebruik" id="${r}-gebruik">${esc(gebruikTekst)}</span>
+                    <label class="soort-optie"><input type="checkbox" id="${r}-functie"${bestuursfunctie ? ' checked' : ''} aria-describedby="${r}-functie-fout"> Bestuursfunctie<span class="sr-only"> rol ${nr}</span></label>
                     <span class="form-fout" id="${r}-functie-fout"></span>
                   </div>
                   <div class="rol-acties">
@@ -4653,7 +4649,7 @@ async function renderInstellingen(gebruiker) {
   venster.el.addEventListener('click', blokKlik)
   venster.el.addEventListener('input', blokInvoer)
   bindHerlaad(lijstEl, 'keuzelijst-herlaad', laadEnRender, () => bewerkKnop() || lijstEl)
-  // Vlak voor het openen vers laden en tellen, zodat "In gebruik" klopt (bewaarRollen controleert bij Opslaan nog een keer)
+  // Vlak voor het openen vers laden en tellen, zodat de controle bij weghalen klopt (bewaarRollen controleert bij Opslaan nog een keer)
   let opent = false
   lijstEl.addEventListener('click', async e => {
     const knop = e.target.closest('[data-actie="bewerk"]')

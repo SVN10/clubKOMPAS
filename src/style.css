@@ -1429,7 +1429,7 @@ a.btn { text-decoration: none; }
   .rol-acties .btn-volgorde { width: 44px; height: 44px; }                    /* de prullenbak is al 44px via .uv-regel .btn-icoon */
 }
 
-/* CK-193: Instellingen → Keuzelijsten: één regel per lijst, en in het venster per optie het vinkje en waar hij gebruikt wordt */
+/* CK-193: Instellingen → Keuzelijsten: één regel per lijst, en in het venster per optie het vinkje */
 #keuzelijst-lijst { container-type: inline-size; }
 #keuzelijst-lijst > [role="table"] { display: grid; column-gap: 30px; row-gap: 0; grid-template-columns: 28px auto minmax(0, 1fr) auto; }
 #keuzelijst-lijst > [role="table"] > * { grid-column: 1 / -1; }
@@ -1440,7 +1440,6 @@ a.btn { text-decoration: none; }
   .keuzelijst-rij .cel-naam, .keuzelijst-rij .cel-aantal { min-width: 0; overflow-wrap: anywhere; }
 }
 .keuze-functie { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; row-gap: 2px; min-width: 0; }
-.keuze-gebruik { color: var(--muted); font-size: var(--fs-toelichting); overflow-wrap: anywhere; }
 .keuze-functie .form-fout { flex-basis: 100%; }
 
 /* CK-191: blok Mijlpalen in het formulier van een project, bovenop het blok Rollen (rol-blok). Datum, soort, beschrijving, verwijderen */

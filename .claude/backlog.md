@@ -969,7 +969,7 @@ Besluiten van Paul (11 december 2026):
 - Nieuw menu-item **Instellingen** onderaan het zijmenu, bij Mijn account en Uitloggen; alleen voor beheerders. Het tabblad Keuzelijsten onder Club verdwijnt.
 - Instellingen → **Keuzelijsten** is een tabel met één regel per lijst (naam en aantal opties). Welke lijsten er zijn, ligt vast in de app.
 - De opties van een lijst beheer je in het **venster** van die lijst (plusregel, ↑/↓, weghalen); Opslaan bewaart alles in één keer.
-- Rollen: per rol de naam, het vinkje Bestuursfunctie en een korte tekst waar de rol gebruikt wordt. De lange kolommen "Eindverantwoordelijk voor" en "Rol bij" vervallen.
+- Rollen: per rol de naam en het vinkje Bestuursfunctie. De kolommen "Eindverantwoordelijk voor" en "Rol bij" vervallen; ook de korte opsomming van het gebruik mag weg (Paul, 11-12-2026). Waar een rol gebruikt wordt, staat alleen nog in de melding als je hem wilt weghalen.
 
 - [x] Paul: voorstel en go (11 december 2026)
 - [x] Menu-item Instellingen (tandwiel) tussen Mijn account en Uitloggen; oude pagina `rollen` leidt naar Instellingen
@@ -977,5 +977,5 @@ Besluiten van Paul (11 december 2026):
 - [x] Teksten "Beheer → Club → Keuzelijsten" aangepast (organogram, blok Rollen bij commissies), kerncijfer Bestuursfuncties linkt naar Instellingen
 - [x] Regeltests: 4 nieuw, 264 groen (en één verouderde tekst uit CK-192 rechtgezet)
 - [x] Doc `.claude/docs/CK-193.md`, CHANGELOG, CLAUDE.md
-- [x] Controle (test, huisstijl, toegankelijkheid): geen blokkers; gebruik wordt vers geteld bij openen, vinkje beschrijft het gebruik, smalle tabel, focus bij melding
+- [x] Controle (test, huisstijl, toegankelijkheid): geen blokkers; gebruik wordt vers geteld bij openen, smalle tabel, focus bij melding
 - [ ] Paul test op tst
