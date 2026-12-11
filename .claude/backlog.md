@@ -978,6 +978,6 @@ Besluiten van Paul (11 december 2026):
 - [x] Regeltests: 4 nieuw, 264 groen (en één verouderde tekst uit CK-192 rechtgezet)
 - [x] Doc `.claude/docs/CK-193.md`, CHANGELOG, CLAUDE.md
 - [x] Paul (11-12-2026): vinkje onder de kolomtitel; eigen vinkje en keuzerondje in de huisstijl, overal (`.claude/huisstijl.md`)
-- [ ] Ontwerpsysteem Huisstijl HCA bijwerken met vinkje en keuzerondje (na akkoord van Paul op tst)
+- [x] Ontwerpsysteem Huisstijl HCA bijgewerkt: component Vinkje en de klassen in bundle.css (11 december 2026)
 - [x] Controle (test, huisstijl, toegankelijkheid): geen blokkers; gebruik wordt vers geteld bij openen, smalle tabel, focus bij melding
 - [x] Paul test op tst (11 december 2026), live in v0.29.0
