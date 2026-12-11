@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-196; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-197; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1012,3 +1012,16 @@ Besluiten van Paul (11 december 2026): onder Overzicht één pagina Verenigingsm
 - [x] Kruimelpad Home › Verenigingsmodel › tabblad
 - [x] Doc `.claude/docs/CK-195.md`, CHANGELOG
 - [x] Paul test op tst (11 december 2026), live in v0.31.0
+
+### CK-196 — Pagina's Onze identiteit en Koers2030 (in ontwikkeling)
+**Status:** gebouwd op `test` (11 december 2026), wacht op test door Paul op tst · route klein
+
+*Als lid van het bestuur wil ik alle drie de lagen van het clubKOMPAS in het menu zien, ook als ze nog niet zijn uitgewerkt.*
+
+Besluit van Paul (11 december 2026): alvast twee pagina's met titel en de tekst dat ze in ontwikkeling zijn. Volgorde in het menu zoals het clubKOMPAS: Onze identiteit (missie, waarden, statuten), Koers2030 (visie, strategie, tactiek), Verenigingsmodel.
+
+- [x] Menu Overzicht: Home, Onze identiteit, Koers2030, Verenigingsmodel; eigen pictogrammen (hart, pijl naar doel)
+- [x] Pagina's met titel en blok "In ontwikkeling"
+- [x] CHANGELOG
+- [ ] Paul test op tst
+- [ ] Later: inhoud uitwerken (eigen story per laag)

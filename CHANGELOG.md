@@ -1,5 +1,10 @@
 # Changelog
 
+## Nog niet uitgebracht
+
+### Toegevoegd (CK-196: Onze identiteit en Koers2030)
+- Onder Overzicht staan nu de lagen van het clubKOMPAS: Home, **Onze identiteit**, **Koers2030** en Verenigingsmodel. Onze identiteit en Koers2030 zijn nog in ontwikkeling en tonen alleen een titel en een korte uitleg.
+
 ## [0.31.0] – 2026-12-11
 
 ### Gewijzigd (CK-195: pagina Verenigingsmodel)
