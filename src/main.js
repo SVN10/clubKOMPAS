@@ -28,6 +28,7 @@ import {
   laadUitvoeringen, telUitvoeringenVanActiviteit,
   uitvoeringRegelFouten, uitvoeringWijzigingen, uitvoeringWijzigingTekst,
 } from './activiteiten.js'
+import { seizoenVan, seizoen, seizoenMaanden, plek, plekVandaag, lijstMaand, plannerGroepen } from './planner.js'
 import {
   MAX_THEMAS_MEE, themasTekst, themasPerSamenwerking, THEMA_DUBBEL, THEMA_ROL_WEG, themaRegelFouten, themaWijzigingen,
   heeftThemaWijzigingen, themaWijzigingTekst, laadThemas, telThemasVanSamenwerking, bewaarSamenwerking, verwijderSamenwerking,
@@ -1113,7 +1114,7 @@ function renderInOntwikkeling(gebruiker, id, wat) {
 
 // CK-195: Domeinen, Vermogens en Organogram zijn tabbladen van één pagina Verenigingsmodel (het clubKOMPAS, Paul 11-12-2026).
 // Elk tabblad houdt zijn eigen adres (domeinenoverzicht, vermogens, organogram), zodat bestaande links blijven werken.
-const VM_TABBLADEN = [['domeinenoverzicht', 'Domeinen'], ['vermogens', 'Vermogens'], ['organogram', 'Organogram']]
+const VM_TABBLADEN = [['domeinenoverzicht', 'Domeinen'], ['vermogens', 'Vermogens'], ['organogram', 'Organogram'], ['seizoensplanner', 'Seizoensplanner']]
 const vmShell = (tab, inhoud) => appShellHTML({
   actief: 'verenigingsmodel',
   kruimels: [['Home', 'home'], ['Verenigingsmodel', 'verenigingsmodel'], [navNaam(tab)]],
@@ -1359,6 +1360,188 @@ function organogramKolommen(functies, domeinen, commissies) {
   return zonder.domeinen.length || zonder.commissies.length ? [...kolommen, zonder] : kolommen
 }
 
+// ── Seizoensplanner (CK-197) ──────────────────────────────────────────────
+// Tabblad van Verenigingsmodel: "Wat wij doen en wanneer". Alleen lezen; seizoen 1 juli – 30 juni, per domein.
+// Weergave Jaar (balken op twaalf maanden) of Lijst (per maand); op de telefoon standaard de lijst.
+// Plekken van balken gaan via CSSOM (style.setProperty), want de CSP staat geen inline stijlen toe.
+async function renderSeizoensplanner(gebruiker) {
+  const clubId = huidigClubId
+  document.querySelector('#app').innerHTML = vmShell('seizoensplanner', `
+        <p class="sr-only" id="pl-meld" role="status"></p>
+        <div id="planner"><p class="lijst-laden">De seizoensplanner wordt geladen...</p></div>
+`)
+  bindAppShell(gebruiker)
+  const el = document.getElementById('planner')
+  const vandaag = vandaagTekst()
+  const staat = {
+    jaar: seizoenVan(vandaag),
+    weergave: window.matchMedia('(max-width: 700px)').matches ? 'lijst' : 'jaar',
+    domein: '',
+  }
+  let gegevens = null
+  let uitvoeringOp = new Map()
+
+  const naamVan = lijst => new Map((lijst || []).map(x => [x.id, x.naam]))
+
+  function detailTekst(u) {
+    const a = gegevens.activiteitVan.get(u.activiteitId)
+    const vermogens = (a.vermogenIds || []).map(id => gegevens.vermogenNaam.get(id)).filter(Boolean)
+    const commissie = a.commissieId ? gegevens.commissieNaam?.get(a.commissieId) : ''
+    return [a.naam, datumTekst(u.begindatum, u.einddatum), activiteitSoortLabel(a),
+      vermogens.length ? `${vermogens.length === 1 ? 'vermogen' : 'vermogens'} ${vermogens.join(', ')}` : '',
+      commissie ? `commissie ${commissie}` : ''].filter(Boolean).join(' · ')
+  }
+
+  function teken() {
+    const s = seizoen(staat.jaar)
+    const alle = plannerGroepen(gegevens, s)
+    const groepen = staat.domein ? alle.filter(g => (g.domein?.id || 'zonder') === staat.domein) : alle
+    const maanden = seizoenMaanden(s)
+    uitvoeringOp = new Map()
+    // Opties uit alle domeinen (niet alleen die van dit seizoen), zodat een gekozen filter bij bladeren blijft staan
+    const domeinOpties = [...gegevens.domeinen.map(d => [d.id, d.naam]), ['zonder', 'Zonder domein']].map(([id, naam]) =>
+      `<option value="${esc(id)}"${id === staat.domein ? ' selected' : ''}>${esc(naam)}</option>`).join('')
+    const wk = (w, tekst) => `<button type="button" class="org-knop" data-weergave="${w}" aria-pressed="${staat.weergave === w}">${tekst}</button>`
+    const beheer = isBeheerder() ? `<a href="#" class="tussen-link pl-beheer" data-nav="activiteiten">Activiteiten beheren</a>` : ''
+    const kop = `
+        <div class="pl-bediening">
+          <div class="pl-seizoen">
+            <button type="button" class="btn-kaart-actie" data-seizoen="-1" aria-label="Vorig seizoen">${menuIcoon('chevron')}</button>
+            <h2 class="pl-seizoen-naam">Seizoen ${esc(s.naam)}</h2>
+            <button type="button" class="btn-kaart-actie pl-volgend" data-seizoen="1" aria-label="Volgend seizoen">${menuIcoon('chevron')}</button>
+          </div>
+          <div class="org-filters pl-weergave" role="group" aria-label="Weergave">${wk('jaar', 'Jaar')}${wk('lijst', 'Lijst')}</div>
+          <div class="pl-filter">
+            <label class="sr-only" for="pl-domein">Domein</label>
+            <select class="form-input" id="pl-domein"><option value="">Alle domeinen</option>${domeinOpties}</select>
+          </div>
+          ${beheer}
+        </div>`
+    if (!groepen.length) {
+      el.innerHTML = kop + `
+        <div class="leeg-blok">
+          <h2>Geen activiteiten in dit seizoen</h2>
+          <p>Er staan geen activiteiten met een datum tussen 1 juli ${s.jaar} en 30 juni ${s.jaar + 1}${staat.domein ? ' in dit domein' : ''}. ${isBeheerder() ? 'Activiteiten en hun datums voeg je toe via Beheer → Activiteiten.' : 'Een beheerder voegt ze toe.'}</p>
+        </div>`
+      return
+    }
+    let inhoud
+    if (staat.weergave === 'jaar') {
+      let n = 0
+      const regelHTML = r => `
+            <li class="pl-regel">
+              <span class="pl-naam">${esc(r.activiteit.naam)}</span>
+              <span class="pl-baan">${r.uitvoeringen.map(u => {
+                const k = `u${n++}`
+                uitvoeringOp.set(k, u)
+                const p = plek(u, s)
+                return `<button type="button" class="${p.eenDag ? 'pl-dag' : 'pl-balk'}${p.afgekapt ? ' afgekapt' : ''}" data-u="${k}" aria-pressed="false" aria-label="${esc(`${r.activiteit.naam}, ${datumTekst(u.begindatum, u.einddatum)}`)}"></button>`
+              }).join('')}</span>
+            </li>`
+      inhoud = `
+        <div class="pl-scroll"><div class="pl-jaar">
+          <div class="pl-raster" aria-hidden="true">
+            <span class="pl-naamkop">Activiteit</span>
+            <span class="pl-maanden">${maanden.map((m, i) => `<span class="pl-maand" data-m="${i}">${m.kort}</span>`).join('')}</span>
+          </div>
+          ${groepen.map(g => `
+          <section class="pl-domein" aria-label="${esc(g.domein?.naam || 'Zonder domein')}">
+            <h3 class="pl-domeinkop">${esc(g.domein?.naam || 'Zonder domein')}</h3>
+            <ul class="pl-regels" role="list">${g.regels.map(regelHTML).join('')}
+            </ul>
+          </section>`).join('')}
+          <span class="pl-vandaag" aria-hidden="true" hidden></span>
+        </div></div>
+        <p class="pl-detail" id="pl-detail" role="status">Kies een balk voor de details.</p>
+        <p class="lijst-voetnoot">Balk = meer dagen, blokje = één dag, oranje lijn = vandaag. Een lichte balk met rand loopt door in een ander seizoen.</p>`
+    } else {
+      const perMaand = new Map(maanden.map(m => [m.sleutel, []]))
+      const gezien = new Set()
+      for (const g of groepen) for (const r of g.regels) for (const u of r.uitvoeringen) {
+        if (gezien.has(u.id)) continue   // een activiteit met vermogens in twee domeinen maar één keer in de lijst
+        gezien.add(u.id)
+        perMaand.get(lijstMaand(u, s))?.push({ u, r })
+      }
+      inhoud = maanden.filter(m => perMaand.get(m.sleutel).length).map(m => {
+        const rijen = perMaand.get(m.sleutel).sort((x, y) => x.u.begindatum.localeCompare(y.u.begindatum) || x.r.activiteit.naam.localeCompare(y.r.activiteit.naam, 'nl'))
+        return `
+        <section class="pl-maandblok" aria-labelledby="pl-m-${m.sleutel}">
+          <h3 class="pl-maandkop" id="pl-m-${m.sleutel}">${m.lang}</h3>
+          <ul class="pl-lijst" role="list">${rijen.map(({ u, r }) => {
+            const doms = groepen.filter(g => g.regels.includes(r)).map(g => g.domein?.naam || 'Zonder domein')
+            return `
+            <li class="pl-lijstregel"><span class="pl-datum">${esc(datumTekst(u.begindatum, u.einddatum))}</span><span class="pl-lnaam">${esc(r.activiteit.naam)}</span><span class="pl-ldom">${esc(doms.join(', '))}</span></li>`
+          }).join('')}
+          </ul>
+        </section>`
+      }).join('')
+    }
+    el.innerHTML = kop + inhoud
+    if (staat.weergave === 'jaar') {
+      // Plekken zetten via CSSOM
+      el.querySelectorAll('.pl-maand').forEach(m => {
+        const d = maanden[+m.dataset.m]
+        m.style.setProperty('--l', d.links); m.style.setProperty('--b', d.breedte)
+      })
+      el.querySelectorAll('[data-u]').forEach(b => {
+        const p = plek(uitvoeringOp.get(b.dataset.u), s)
+        b.style.setProperty('--l', p.links); b.style.setProperty('--b', p.breedte)
+      })
+      const v = plekVandaag(vandaag, s)
+      const lijn = el.querySelector('.pl-vandaag')
+      if (v !== null && lijn) { lijn.style.setProperty('--l', v); lijn.hidden = false }
+    }
+  }
+
+  el.addEventListener('click', e => {
+    const s = e.target.closest('[data-seizoen]')
+    const meld = tekst => { const m = document.getElementById('pl-meld'); if (m) m.textContent = tekst }
+    if (s) {
+      staat.jaar += +s.dataset.seizoen; teken()
+      el.querySelector(`[data-seizoen="${s.dataset.seizoen}"]`)?.focus()
+      meld(`Seizoen ${seizoen(staat.jaar).naam}`)
+      return
+    }
+    const w = e.target.closest('[data-weergave]')
+    if (w) { staat.weergave = w.dataset.weergave; teken(); el.querySelector(`[data-weergave="${w.dataset.weergave}"]`)?.focus(); meld(`Weergave ${w.textContent}`); return }
+    const b = e.target.closest('[data-u]')
+    if (b) {
+      el.querySelectorAll('[data-u].gekozen').forEach(x => { x.classList.remove('gekozen'); x.setAttribute('aria-pressed', 'false') })
+      b.classList.add('gekozen')
+      b.setAttribute('aria-pressed', 'true')
+      document.getElementById('pl-detail').textContent = detailTekst(uitvoeringOp.get(b.dataset.u))
+      return
+    }
+    if (e.target.closest('#pl-herlaad')) { el.innerHTML = '<p class="lijst-laden">De seizoensplanner wordt geladen...</p>'; laad() }
+  })
+  el.addEventListener('change', e => {
+    if (e.target.id !== 'pl-domein') return
+    staat.domein = e.target.value
+    teken()
+    document.getElementById('pl-domein')?.focus()
+  })
+
+  async function laad() {
+    try {
+      const [activiteiten, uitvoeringen, vermogens, domeinen, commissies] = await Promise.all([
+        laadActiviteiten(db, clubId), laadUitvoeringen(db, clubId), laadVermogens(db, clubId), laadStructuurelementen(),
+        laadOnderdelen(db, clubId, 'commissies').catch(e => { console.error('Commissies laden mislukt:', e?.code); return null }),
+      ])
+      if (!el.isConnected) return
+      gegevens = {
+        activiteiten, uitvoeringen, vermogens, domeinen,
+        activiteitVan: new Map(activiteiten.map(a => [a.id, a])),
+        vermogenNaam: naamVan(vermogens), commissieNaam: commissies ? naamVan(commissies) : null,
+      }
+      teken()
+    } catch (e) {
+      console.error('Seizoensplanner laden mislukt:', e?.code)
+      if (el.isConnected) el.innerHTML = laadfoutHTML('De seizoensplanner kon niet worden geladen.', 'pl-herlaad', e, 'seizoensplanner')
+    }
+  }
+  await laad()
+}
+
 async function renderOrganogram(gebruiker) {
   const clubId = huidigClubId
   document.querySelector('#app').innerHTML = vmShell('organogram', `
@@ -1568,7 +1751,7 @@ const zichtbaar = x => x.zichtbaar ? x.zichtbaar() : true
 // Instellingen (CK-193) staat onderaan het menu, bij Mijn account; 'rollen' is de oude naam en leidt daarheen
 const BEHEER_PAGINAS = new Set(['beheer', 'rollen', 'instellingen', ...ZIJMENU.find(g => g.id === 'beheer').items.map(i => i.id)])
 const magNaar = id => !BEHEER_PAGINAS.has(id) || isBeheerder()
-const PAGINA_NAAM = { domeinenoverzicht: 'Domeinen', vermogens: 'Vermogens', organogram: 'Organogram', beheer: 'Domeinen', account: 'Mijn account', instellingen: 'Instellingen', rollen: 'Instellingen' }
+const PAGINA_NAAM = { domeinenoverzicht: 'Domeinen', vermogens: 'Vermogens', organogram: 'Organogram', seizoensplanner: 'Seizoensplanner', beheer: 'Domeinen', account: 'Mijn account', instellingen: 'Instellingen', rollen: 'Instellingen' }
 
 const navNaam = id => ZIJMENU.flatMap(g => g.items).find(i => i.id === id)?.naam || PAGINA_NAAM[id] || id
 
@@ -1580,6 +1763,7 @@ const NAV_DOEL = new Map([
   ['domeinenoverzicht', renderDomeinenoverzicht],
   ['vermogens', renderPlaat],
   ['organogram', renderOrganogram],
+  ['seizoensplanner', renderSeizoensplanner],
   ['beheer', renderPijlersDomeinenBeheer],
   ['domeinen', renderPijlersDomeinenBeheer],
   ['activiteiten', renderActiviteitenBeheer],

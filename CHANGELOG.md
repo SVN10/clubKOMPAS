@@ -1,5 +1,10 @@
 # Changelog
 
+## Nog niet uitgebracht
+
+### Toegevoegd (CK-197: Seizoensplanner)
+- Nieuw tabblad **Seizoensplanner** op Verenigingsmodel: alle activiteiten van het seizoen (1 juli – 30 juni) per domein. Weergave **Jaar** met balken op twaalf maanden en een oranje lijn voor vandaag, of **Lijst** per maand (standaard op de telefoon). Bladeren naar vorig en volgend seizoen, filteren op domein; klik op een balk voor datums, vermogen en commissie. Alleen lezen; beheren blijft in Beheer → Activiteiten.
+
 ## [0.32.0] – 2026-12-11
 
 ### Toegevoegd (CK-196: Onze identiteit en KOERS2030)

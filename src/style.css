@@ -1646,3 +1646,62 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 @container (max-width: 600px) { .org-kolommen { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (max-width: 480px) { .org-kolommen { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .org-commissie summary svg { transition: none; } }
+
+/* ── Seizoensplanner (CK-197): tabblad van Verenigingsmodel, alleen lezen ──
+   Jaar: per domein een petrol kopbalk, per activiteit een regel met balken op twaalf maanden (juli–juni).
+   Plekken komen via --l (begin) en --b (breedte) als deel van 1, gezet met CSSOM (CSP). */
+.pl-bediening { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin: 0 0 16px; }
+.pl-seizoen { display: flex; align-items: center; gap: 8px; }
+.pl-seizoen-naam { margin: 0; min-width: 11em; text-align: center; font-size: var(--fs-paragraaf, 18px); font-weight: 400; color: var(--petrol); }
+.pl-seizoen .btn-kaart-actie { width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.pl-seizoen .btn-kaart-actie svg { width: 18px; height: 18px; }
+.pl-seizoen [data-seizoen="-1"] svg { transform: rotate(180deg); }
+.pl-weergave { margin: 0; border-bottom: 0; }
+.pl-filter .form-input { min-width: 14em; }
+.pl-beheer { margin-left: auto; }
+
+.pl-scroll { overflow-x: auto; background: var(--card); border: 1px solid var(--border); }
+.pl-jaar { --naam: 200px; position: relative; min-width: calc(var(--naam) + 640px); }
+.pl-raster, .pl-regel { display: grid; grid-template-columns: var(--naam) minmax(640px, 1fr); }
+.pl-raster { border-bottom: 1px solid var(--border); }
+.pl-naamkop, .pl-maand { font-size: var(--fs-label); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; line-height: 36px; }
+.pl-naamkop { padding: 0 12px; }
+.pl-maanden { position: relative; height: 36px; }
+.pl-maand { position: absolute; top: 0; left: calc(var(--l) * 100%); width: calc(var(--b) * 100%); text-align: center; border-left: 1px solid var(--border); box-sizing: border-box; letter-spacing: 0; overflow: hidden; }
+.pl-domein { margin: 0; }
+.pl-domeinkop { margin: 0; padding: 6px 12px; background: var(--petrol-vlak); color: var(--on-petrol); font-size: var(--fs-label); font-weight: 400; letter-spacing: .08em; text-transform: uppercase; }
+.pl-regels { list-style: none; margin: 0; padding: 0; }
+.pl-regel { min-height: 46px; border-top: 1px solid var(--border); align-items: center; }
+.pl-domeinkop + .pl-regels .pl-regel:first-child { border-top: 0; }
+.pl-naam { padding: 0 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--petrol); }
+.pl-baan { position: relative; height: 46px; }
+.pl-balk, .pl-dag {
+  position: absolute; top: 15px; height: 16px; padding: 0; margin: 0; border: 0; cursor: pointer;
+  left: calc(var(--l) * 100%); background: var(--petrol);
+}
+.pl-balk { width: max(6px, calc(var(--b) * 100%)); }
+.pl-balk::after, .pl-dag::after { content: ""; position: absolute; inset: -8px -4px; }   /* groter aanraakvlak (WCAG 2.5.8) */
+.pl-dag { width: 16px; margin-left: calc(var(--b) * 50% - 8px); }
+.pl-balk.afgekapt { background: var(--surface); border: 2px solid var(--petrol); box-sizing: border-box; }   /* loopt door in een ander seizoen; geen verloop (huisstijl) */
+.pl-balk:hover, .pl-dag:hover, .pl-balk.gekozen, .pl-dag.gekozen { background: var(--petrol-vlak); outline: 2px solid var(--petrol); outline-offset: 1px; }
+.pl-balk:focus-visible, .pl-dag:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.pl-vandaag {
+  position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid var(--orange); pointer-events: none;
+  left: calc(var(--naam) + (100% - var(--naam)) * var(--l));
+}
+.pl-detail { margin: 12px 0 4px; min-height: 24px; color: var(--petrol); }
+
+.pl-maandblok { margin: 0 0 16px; background: var(--card); border: 1px solid var(--border); }
+.pl-maandkop { margin: 0; padding: 6px 12px; background: var(--petrol-vlak); color: var(--on-petrol); font-size: var(--fs-label); font-weight: 400; letter-spacing: .08em; text-transform: uppercase; }
+.pl-lijst { list-style: none; margin: 0; padding: 0; }
+.pl-lijstregel { display: grid; grid-template-columns: 14em 1fr minmax(8em, 14em); gap: 4px 16px; align-items: center; min-height: 46px; padding: 6px 12px; border-top: 1px solid var(--border); box-sizing: border-box; }
+.pl-lijstregel:first-child { border-top: 0; }
+.pl-datum { color: var(--muted); }
+.pl-lnaam { color: var(--petrol); }
+.pl-ldom { color: var(--muted); }
+@media (max-width: 700px) {
+  .pl-jaar { --naam: 130px; }
+  .pl-seizoen-naam { min-width: 0; }
+  .pl-beheer { margin-left: 0; }
+  .pl-lijstregel { grid-template-columns: 1fr; gap: 0; }
+}

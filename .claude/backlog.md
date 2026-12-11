@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-197; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-198; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1025,3 +1025,23 @@ Besluit van Paul (11 december 2026): alvast twee pagina's met titel en de tekst 
 - [x] CHANGELOG
 - [x] Paul test op tst (11 december 2026), live in v0.32.0
 - [ ] Later: inhoud uitwerken (eigen story per laag)
+
+### CK-197 — Seizoensplanner in het verenigingsmodel (eerste stap van CK-160)
+**Status:** gebouwd op `test` (11 december 2026), wacht op test door Paul op tst · route middel (nieuw scherm, geen nieuw datamodel, geen nieuwe regels: leden mogen activiteiten en uitvoeringen al lezen)
+
+*Als lid van de club wil ik in één beeld zien welke activiteiten er dit seizoen zijn en wanneer, per domein.*
+
+Besluiten van Paul (11 december 2026): vierde tabblad **Seizoensplanner** op Verenigingsmodel ("Wat wij doen en wanneer" in het clubKOMPAS); seizoen loopt van **1 juli tot en met 30 juni**; groeperen **per domein**. Schets in het gesprek van 11-12-2026.
+
+- [x] Tabblad Seizoensplanner (route `seizoensplanner`), alleen lezen; voor beheerders een link naar Beheer → Activiteiten
+- [x] Paul (11-12-2026): bouwen in deze sessie
+- [x] Kop "Seizoen 2026–2027": het seizoen waarin vandaag valt (1 juli – 30 juni); bladeren naar vorig en volgend seizoen met ‹ en ›
+- [x] Weergave **Jaar**: twaalf kolommen juli t/m juni, per domein een petrol kopbalk, per activiteit een regel; uitvoering van meer dagen = balk, één dag = blokje; oranje lijn = vandaag; klik/Enter op een balk toont naam, datums, vermogen en commissie
+- [x] Weergave **Lijst**: uitvoeringen op datum, per maand een kopje; standaard op de telefoon
+- [x] Filter op domein; uitvoeringen die over de seizoensgrens lopen worden afgekapt getoond
+- [x] Wezen (uitvoering zonder activiteit) overslaan; activiteit zonder uitvoering in dit seizoen niet tonen
+- [x] Toegankelijk: de lijst is de tekstversie van het jaaroverzicht; balken met naam en datums voor de schermlezer
+- [x] Controle (één agent): filter blijft staan bij bladeren, maandnamen passen, groter aanraakvlak, seizoen voorgelezen, gekozen balk met aria-pressed, laadtekst bij opnieuw laden
+- [x] Doc `.claude/docs/CK-197.md`, CHANGELOG
+- [ ] Paul test op tst
+- Later: ruit voor termijnen (CK-173), seizoensdatums instelbaar (CK-161), groeperen per commissie
