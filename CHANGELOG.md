@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet uitgebracht
+## [0.29.0] – 2026-12-11
 
 ### Gewijzigd (CK-193: Instellingen met keuzelijsten)
 - Nieuw menu-item Instellingen onderaan het zijmenu, tussen Mijn account en Uitloggen (alleen voor beheerders). Het tabblad Keuzelijsten onder Club is weg; Club toont alleen nog de clubgegevens.
