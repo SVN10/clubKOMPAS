@@ -1074,4 +1074,4 @@ Besluiten van Paul (11 december 2026):
 - [x] Gebouwd en met Paul bekeken in de ontwikkelomgeving
 - [x] CHANGELOG, huisstijl
 - [x] Paul test op tst (12 december 2026), live in v0.35.0
-- [ ] Ontwerpsysteem bijwerken (ritme, Seizoensplan, organogram, Mijn account)
+- [x] Ontwerpsysteem bijgewerkt: Seizoensplan en Kerncijfers (12 december 2026); organogram en Mijn account staan niet als onderdeel in het ontwerpsysteem
