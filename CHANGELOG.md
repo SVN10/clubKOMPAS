@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet uitgebracht
+## [0.39.0] – 2026-12-12
 
 ### Gewijzigd (CK-203)
 - Seizoensplan, Lijst: de maandkop is wit met een donkergroene lijn eronder, zoals de vaktitels (was lichtgrijs).

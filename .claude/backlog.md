@@ -1117,7 +1117,7 @@ Besluiten van Paul (12 december 2026):
 - [x] Paul test op tst (12 december 2026), live in v0.38.0
 
 ### CK-203 — Witte maandkop in het Seizoensplan (Lijst) en huisstijl v0.14
-**Status:** gebouwd (12 december 2026) · route klein
+**Status:** live in v0.39.0 (12 december 2026) · route klein
 
 Besluiten van Paul (12 december 2026):
 - Maandkop in de Lijst-weergave wit met petrol hoofdletters en een donkergroene lijn eronder, zoals de vaktitels bij Vermogens; het invoervlak blijft alleen voor invoervelden.
