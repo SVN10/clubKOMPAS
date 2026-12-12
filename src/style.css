@@ -1726,7 +1726,8 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .info-lijst dd { margin: 0; overflow-wrap: anywhere; }
 
 .pl-maandblok { margin: 0; background: var(--card); }
-.pl-maandkop { margin: 0; padding: 0 12px; min-height: 46px; display: flex; align-items: center; box-sizing: border-box; background: var(--vlak-invoer); color: var(--petrol); gap: 8px; font-size: var(--fs-label); font-weight: 400; letter-spacing: .08em; text-transform: uppercase; }   /* lichtgrijs vlak met petrol hoofdletters (Paul, 12-12-2026) */
+.pl-maandkop { margin: 0; padding: 0 12px; min-height: 46px; display: flex; align-items: center; box-sizing: border-box; background: var(--card); border-bottom: 1px solid var(--petrol); color: var(--petrol); gap: 8px; font-size: var(--fs-label); font-weight: 400; letter-spacing: .08em; text-transform: uppercase; }   /* wit met petrol hoofdletters en een donkergroene lijn eronder, zoals de vaktitels; invoervlak blijft voor invoervelden (Paul, 12-12-2026, huisstijl v0.14) */
+.pl-maandblok + .pl-maandblok .pl-maandkop { border-top: 1px solid var(--border); }
 .pl-lijst { list-style: none; margin: 0; padding: 0; }
 .pl-lijstregel { display: grid; grid-template-columns: 14em 1fr minmax(8em, 14em); gap: 4px 16px; align-items: center; min-height: 46px; padding: 6px 12px; border-top: 1px solid var(--border); box-sizing: border-box; }
 .pl-lijstregel:first-child { border-top: 0; }

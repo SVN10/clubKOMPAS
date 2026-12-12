@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-203; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-204; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1115,3 +1115,15 @@ Besluiten van Paul (12 december 2026):
 - [x] Gebouwd en bekeken in de ontwikkelomgeving
 - [x] Huisstijl, CHANGELOG, ontwerpsysteem (Overzichtvlak)
 - [x] Paul test op tst (12 december 2026), live in v0.38.0
+
+### CK-203 — Witte maandkop in het Seizoensplan (Lijst) en huisstijl v0.14
+**Status:** gebouwd (12 december 2026) · route klein
+
+Besluiten van Paul (12 december 2026):
+- Maandkop in de Lijst-weergave wit met petrol hoofdletters en een donkergroene lijn eronder, zoals de vaktitels bij Vermogens; het invoervlak blijft alleen voor invoervelden.
+- Alle adviezen uit de vergelijking met Richtlijn Huisstijl v0.13 overnemen: Richtlijn v0.14 met de stand van de app (kerncijfers zonder link, ritme 20/8, vaktitel met #hashtag, aanspreekpunt onderaan, domeinkaartje, ster voor #HCADoet, keuzerondjes, vinkje, bevestigvenster, tweede focusafwijking, paginatitel bij tabbladen, Seizoensplan).
+
+- [x] Maandkop gebouwd
+- [x] Richtlijn v0.14 (Word), Huisstijlboek (HTML en PDF) en pictogrambestanden #HCADoet in Teams (12 december 2026); v0.13 naar Archief; ontwerpsysteem bijgewerkt
+- [ ] Paul plakt de tekst van het projectdocument (v0.14) in het Claude-project; domein Communicatie keurt de ster goed
+- [ ] Paul test op tst
