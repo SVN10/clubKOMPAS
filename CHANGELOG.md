@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.44.0] – 2026-12-13
+
+### Toegevoegd (CK-211b)
+- Bibliotheek: documenten per domein (in de volgorde van het Verenigingsmodel), met een zoekveld op titel en per document de soort en de knop Openen. Zonder link staat er "Link volgt".
+- Beheer → Bibliotheek: documenten toevoegen, wijzigen en verwijderen (tabel en venster). Vaste lijst van 8 soorten (Statuten, Huishoudelijk reglement, Beleidsstuk, Gedragscode, Protocol, Jaarverslag, Handleiding, Overig); een link moet naar SharePoint of OneDrive van de club wijzen.
+- Nieuwe collectie `documenten` met Firestore-regels en tests (alleen beheerders schrijven, leden lezen).
+
 ## [0.43.0] – 2026-12-13
 
 ### Toegevoegd (CK-211a)

@@ -1212,7 +1212,7 @@ Vraag van Paul: "kun je onder verenigingsmodel een nieuwe dummie pagina Biblioth
 - [x] Paul keurt het pictogram goed en test op tst (live in v0.42.0)
 
 ### CK-211 — Onze identiteit: missie, waarden en afspraken (epic)
-**Status:** CK-211a live in v0.43.0 (13 december 2026); CK-211b gebouwd (nog niet live); CK-211c nog te doen · route groot (nieuwe collecties en Firestore-regels) · in drie stappen, elk een eigen sessie
+**Status:** CK-211a live in v0.43.0 (13 december 2026); CK-211b live in v0.44.0; CK-211c nog te doen · route groot (nieuwe collecties en Firestore-regels) · in drie stappen, elk een eigen sessie
 
 Vraag van Paul (13 december 2026): missie, waarden en afspraken opnemen in Onze identiteit. Missie verandert bijna nooit, maar met historie; waarden net zo, met meer wijzigingen; afspraken zijn alle afspraken, beleidsstukken en de statuten.
 
@@ -1236,9 +1236,9 @@ Stappen:
 - [x] **CK-211a** Missie en waarden: collectie `identiteit`, regels + tests (274/274), tabbladen Missie, Waarden en Afspraken (in ontwikkeling), Beheer → Identiteit · live in v0.43.0 (13-12-2026) · doc `.claude/docs/CK-211a.md`
   - Besluiten Paul (13-12-2026): tabblad Afspraken tonen als "in ontwikkeling"; `openbaar` blijft na vaststellen wijzigbaar, `reden` niet; bij vastgestelde waarden aantal en volgorde vast; missie één alinea; "op [besluitdatum]"; pictogram `idkaart` in Beheer; waardenaam niet vet (huisstijl) maar als vaktitel; Beheer in twee groepen zonder kolom Soort.
   - [x] Paul: regels publiceren in test, testlijst op tst, daarna regels in productie en live (13-12-2026)
-- [x] **CK-211b** Bibliotheek: collectie `documenten` (links), pagina Bibliotheek per domein met zoekveld, Beheer → Bibliotheek, regels + tests (279/279) · gebouwd 13-12-2026, nog niet live · doc `.claude/docs/CK-211b.md`
+- [x] **CK-211b** Bibliotheek: collectie `documenten` (links), pagina Bibliotheek per domein met zoekveld, Beheer → Bibliotheek, regels + tests (279/279) · live in v0.44.0 (13-12-2026) · doc `.claude/docs/CK-211b.md`
   - Besluiten Paul (13-12-2026): vaste lijst van 8 soorten (Statuten, Huishoudelijk reglement, Beleidsstuk, Gedragscode, Protocol, Jaarverslag, Handleiding, Overig; geen notulen); link voorlopig optioneel ("Link volgt"), en als hij er is alleen https naar *.sharepoint.com; eigen Beheer → Bibliotheek; pagina ingedeeld op domeinen (elk document precies één domein).
-  - [ ] Paul: regels publiceren in test, testlijst op tst, daarna regels in productie en live
+  - [x] Paul: regels publiceren in test, testlijst op tst, daarna regels in productie en live (13-12-2026)
 - [ ] **CK-211c** Afspraken: collectie `afspraken` met verwijzing naar een document, tabblad Afspraken, beheer
 - [ ] Later: "herzien op" als termijn in het Seizoensplan; openbaar tonen via P4
 - Open: soorten afspraken als vaste lijst (voorstel) of als keuzelijst in Instellingen; documenten zelf uploaden (nu alleen links, CK-211b)
