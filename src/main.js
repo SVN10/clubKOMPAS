@@ -1107,7 +1107,7 @@ function cijferHTML(getal, label) {
   return `<div class="cijfer">${getal}<span class="l">${label}</span></div>`
 }
 
-// CK-196: pagina's Onze identiteit en KOERS2030 uit het clubKOMPAS; nog in ontwikkeling, alleen titel en uitleg
+// CK-196: pagina's Onze identiteit en KOERS2030 (en CK-210 Bibliotheek) uit het clubKOMPAS; nog in ontwikkeling, alleen titel en uitleg
 function renderInOntwikkeling(gebruiker, id, wat) {
   document.querySelector('#app').innerHTML = appShellHTML({ actief: id, kruimels: [['Home', 'home'], [navNaam(id)]], inhoud: `
         <div class="pagina-kop">
@@ -1814,6 +1814,8 @@ const MENU_ICOON = {
   // Club = schild met hockeystick en bal, Domeinen = pijlers. Niet het hart: dat is van Vrijwilligers (huisstijl)
   idkaart: '<rect x="6" y="11" width="36" height="26" rx="2"/><circle cx="17" cy="21" r="4"/><path d="M11 32 C11 28 14 26.5 17 26.5 C20 26.5 23 28 23 32"/><path d="M28 19 H37"/><path d="M28 26 H37"/>',
   pijl: '<path d="M10 38 L38 10"/><path d="M24 10 H38 V24"/>',
+  // CK-210 (13-12-2026): Bibliotheek = boeken op een plank, één boek leunt schuin
+  boeken: '<rect x="8" y="9" width="7" height="31"/><rect x="18" y="14" width="7" height="26"/><path d="M28.2 38.2 L35 40 L41.7 14.9 L35 13.1 Z"/><path d="M8 15 H15"/><path d="M18 19 H25"/><path d="M5 40 H43"/>',
   clubschild: '<path d="M24 6 L40 12 V24 C40 33 33 39 24 42 C15 39 8 33 8 24 V12 Z"/><path d="M30 14 L21 29 C19.5 32 16.5 32.5 15.5 30.5"/><circle cx="28.5" cy="29.5" r="2.2"/>',
   pijlers: '<path d="M6 16 L24 7 L42 16 Z"/><path d="M11 20 V36"/><path d="M20 20 V36"/><path d="M28 20 V36"/><path d="M37 20 V36"/><path d="M6 40 H42"/>',
   huis: '<path d="M7 22 L24 8 L41 22"/><path d="M11 19 V40 H37 V19"/><path d="M20 40 V29 H28 V40"/>',
@@ -1852,6 +1854,7 @@ const ZIJMENU = [
     { id: 'identiteit', naam: 'Onze identiteit', ico: 'idkaart' },        // CK-196: lagen van het clubKOMPAS, van basis naar uitvoering
     { id: 'koers2030', naam: 'KOERS2030', ico: 'pijl' },   // zo geschreven in het clubKOMPAS (Paul, 11-12-2026)
     { id: 'verenigingsmodel', naam: 'Verenigingsmodel', ico: 'tegels' },   // CK-195: met tabbladen Domeinen, Vermogens, Organogram
+    { id: 'bibliotheek', naam: 'Bibliotheek', ico: 'boeken' },   // CK-210: dummypagina, straks alle publicaties en documenten
   ]},
   { id: 'beheer', kop: 'Beheer', zichtbaar: () => isBeheerder(), items: [
     { id: 'club', naam: 'Club', ico: 'clubschild' },
@@ -1876,6 +1879,7 @@ const NAV_DOEL = new Map([
   ['home', renderHome],
   ['identiteit', g => renderInOntwikkeling(g, 'identiteit', 'missie (waarom wij bestaan), waarden (waar wij voor staan) en statuten (waar wij ons aan houden)')],
   ['koers2030', g => renderInOntwikkeling(g, 'koers2030', 'visie (waar wij naar toe willen), strategie (hoe wij daar komen) en tactiek (wat wij nu oppakken)')],
+  ['bibliotheek', g => renderInOntwikkeling(g, 'bibliotheek', 'publicaties, documenten en andere stukken')],
   ['verenigingsmodel', renderDomeinenoverzicht],
   ['domeinenoverzicht', renderDomeinenoverzicht],
   ['vermogens', renderPlaat],

@@ -1,5 +1,10 @@
 # Changelog
 
+## Nog niet uitgebracht
+
+### Toegevoegd (CK-210)
+- Menu Overzicht: nieuwe pagina Bibliotheek, direct onder Verenigingsmodel, met een pictogram van boeken op een plank. De pagina is nog in ontwikkeling; hier komen straks alle publicaties en documenten van de club.
+
 ## [0.41.0] – 2026-12-13
 
 ### Gewijzigd (CK-209)

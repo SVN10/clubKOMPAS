@@ -1200,3 +1200,13 @@ Besluit van Paul (13 december 2026), na een proef naast elkaar (nu/voorstel): de
 - [x] `.claude/huisstijl.md`
 - [x] Ontwerpsysteem (bij live zetten)
 - [x] Paul test op tst, live in v0.41.0
+
+### CK-210 — Dummypagina Bibliotheek
+**Status:** gebouwd op test (13 december 2026), wacht op Paul · route klein
+
+Vraag van Paul: "kun je onder verenigingsmodel een nieuwe dummie pagina Bibliotheek maken. Bibliotheek is waar alle publicaties, documenten enz straks een plek moeten krijgen."
+
+- [x] Menu Overzicht: Bibliotheek direct onder Verenigingsmodel, pictogram boeken op een plank (`boeken` in `MENU_ICOON`)
+- [x] Pagina "in ontwikkeling" via `renderInOntwikkeling` (titel, kruimelpad, uitleg); geen data, geen Firestore, geen regels
+- [x] `.claude/huisstijl.md` (menupictogrammen)
+- [ ] Paul keurt het pictogram goed en test op tst
