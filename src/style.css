@@ -589,6 +589,8 @@ input:is([type="checkbox"], [type="radio"]):disabled { opacity: 0.5; cursor: def
 
 /* Dashboard: paginatitel met kerncijfers (CK-034) */
 .pagina-kop { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 20px; }
+/* CK-212: knop Beheren rechts in de paginakop (alleen beheerders) */
+.pagina-kop .pagina-actie { align-self: center; text-decoration: none; }
 .pagina-titel { font-size: var(--fs-titel); line-height: 1.1; font-weight: 400; color: var(--petrol); }
 @media (max-width: 700px) {
   .pagina-titel { font-size: var(--fs-hoofdstuk); }
@@ -1798,8 +1800,8 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
   .pl-lijstregel { grid-template-columns: 1fr; gap: 0; }
 }
 
-/* CK-211a Onze identiteit: missie in het lichtgroene blok, waarden als witte kaartjes; Beheer → Identiteit */
-.id-missie { margin: 0; font-size: var(--fs-paragraaf); line-height: 28px; color: var(--text); overflow-wrap: anywhere; }
+/* CK-211a Onze identiteit: missie als wit blok in het lichtgroene vak (CK-212), waarden als witte kaartjes; Beheer → Identiteit */
+.id-missie { margin: 0; padding: 20px; background: var(--card); font-size: var(--fs-paragraaf); line-height: 28px; color: var(--text); overflow-wrap: anywhere; }
 .id-besluit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
 .id-besluit-tekst { margin: 0; font-size: var(--fs-toelichting); font-style: italic; color: var(--muted); }
 .id-waarden { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 8px; }
@@ -1818,10 +1820,6 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .id-versie .id-waarde { border: 1px solid var(--border); }   /* wit op wit: dunne rand */
 #inhoud .id-versies-venster .venster-kaart { width: min(760px, 100%); }
 textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-height: 24px; }
-.id-hint { display: flex; justify-content: space-between; gap: 12px; font-size: var(--fs-toelichting); line-height: 19px; color: var(--muted); }
-.id-hint > :first-child { font-style: italic; }
-.id-teller { flex: none; font-variant-numeric: tabular-nums; }
-.id-waarde-blok > .id-hint { margin-bottom: 8px; }
 .pijler-bewerk-form > .form-groep.form-breed { grid-column: 1 / -1; }
 @media (min-width: 701px) { .venster-knoppen .id-extra { margin-right: auto; } }
 .identiteit-status.concept, .identiteit-status.vervangen { color: var(--muted); }

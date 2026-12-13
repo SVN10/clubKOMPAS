@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-212; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-213; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1239,6 +1239,25 @@ Stappen:
 - [x] **CK-211b** Bibliotheek: collectie `documenten` (links), pagina Bibliotheek per domein met zoekveld, Beheer → Bibliotheek, regels + tests (279/279) · live in v0.44.0 (13-12-2026) · doc `.claude/docs/CK-211b.md`
   - Besluiten Paul (13-12-2026): vaste lijst van 8 soorten (Statuten, Huishoudelijk reglement, Beleidsstuk, Gedragscode, Protocol, Jaarverslag, Handleiding, Overig; geen notulen); link voorlopig optioneel ("Link volgt"), en als hij er is alleen https naar *.sharepoint.com; eigen Beheer → Bibliotheek; pagina ingedeeld op domeinen (elk document precies één domein).
   - [x] Paul: regels publiceren in test, testlijst op tst, daarna regels in productie en live (13-12-2026)
-- [ ] **CK-211c** Afspraken: collectie `afspraken` met verwijzing naar een document, tabblad Afspraken, beheer
+- [ ] **CK-211c** Afspraken: collectie `afspraken` met verwijzing naar een document, tabblad Afspraken, beheer (beheer via de knop Beheren op Onze identiteit, CK-212)
 - [ ] Later: "herzien op" als termijn in het Seizoensplan; openbaar tonen via P4
 - Open: soorten afspraken als vaste lijst (voorstel) of als keuzelijst in Instellingen; documenten zelf uploaden (nu alleen links, CK-211b)
+
+### CK-212 — Geen dubbele menu-items: knop Beheren op de pagina
+**Status:** gebouwd op test (13 december 2026), wacht op Paul · route klein
+
+Vraag van Paul: "wat vind je van de dubbele dingen tussen overzicht en beheer?" Identiteit en Bibliotheek stonden onder Overzicht én Beheer, met dezelfde naam en hetzelfde pictogram.
+
+Besluit Paul (13 december 2026): elk onderwerp één plek in het menu. Beheer is voor de inrichting van de club (Club, Domeinen, Commissies, Activiteiten, Projecten, Samenwerkingen). Waar de Overzicht-pagina zelf het onderwerp is, beheert een beheerder via een knop Beheren op die pagina.
+
+- [x] Identiteit en Bibliotheek uit het menu Beheer
+- [x] Knop Beheren rechts in de paginakop van Onze identiteit en Bibliotheek, alleen voor beheerders
+- [x] Besluit Paul (13-12-2026): per item een eigen beheerscherm. Op Onze identiteit opent Beheren het scherm van het open tabblad: Missie beheren of Waarden beheren (kruimelpad Home › Onze identiteit › Missie › Beheren). Op Afspraken nog geen knop (CK-211c).
+- [x] Beheerschermen: menu-item van de pagina blijft gemarkeerd; kruimelpad Home › Onze identiteit › Missie/Waarden › Beheren en Home › Bibliotheek › Beheren
+- [x] Links in de lege toestand: "Missie vastleggen", "Waarden vastleggen", "Document toevoegen"
+- [x] Missie als wit blok in het lichtgroene vak, zoals de waarden (Paul, 13-12-2026)
+- [x] Beheer binnen de pagina (Paul, 13-12-2026): titel en tabbladen blijven staan, knop Terug in plaats van Beheren, vaktitel "… beheren"; in beheer leiden de tabbladen naar het beheer van dat tabblad. Bibliotheek op dezelfde manier.
+- [x] Nieuwe vensters gelijk met de oudere (Paul, 13-12-2026): tips van Missie, Waarden en Bibliotheek achter de "?"; geen tellers, grijze hints of losse info-meldingen; voorbeelden ("Bijv. …") in de vrije velden. Regel in `.claude/huisstijl.md`.
+- [x] `.claude/huisstijl.md`, CLAUDE.md
+- [ ] Paul test op tst
+- [ ] Ontwerpsysteem (Zijmenu) bij het live zetten

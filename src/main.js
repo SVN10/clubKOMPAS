@@ -1134,18 +1134,31 @@ function renderInOntwikkeling(gebruiker, id, wat) {
 // Leden zien alleen de geldende versie; eerdere vastgestelde versies staan achter de knop "Eerdere versies".
 const ID_TABBLADEN = [['identiteit', 'Missie'], ['identiteit-waarden', 'Waarden'], ['identiteit-afspraken', 'Afspraken']]
 const ID_TAB_SOORT = { identiteit: 'missie', 'identiteit-waarden': 'waarden' }
+// CK-212: elk tabblad een eigen beheerscherm (besluit Paul, 13-12-2026); Afspraken volgt in CK-211c
+const ID_BEHEER = { identiteit: 'identiteitbeheer', 'identiteit-waarden': 'identiteit-waardenbeheer' }
 const ID_WAT = { missie: { de: 'de missie', Naam: 'Missie' }, waarden: { de: 'de waarden', Naam: 'Waarden' } }
-const idShell = (tab, inhoud) => appShellHTML({
-  actief: 'identiteit',
-  kruimels: [['Home', 'home'], ['Onze identiteit', 'identiteit'], [ID_TABBLADEN.find(([id]) => id === tab)[1]]],
-  inhoud: `
+// CK-212: knop Beheren rechts in de paginakop, alleen voor beheerders; opent het beheerscherm van deze pagina
+const beherenKnop = (doel, pagina) => isBeheerder()
+  ? `<a href="#" class="btn pagina-actie" data-nav="${doel}" aria-label="Beheren: ${pagina}">Beheren</a>` : ''
+// In het beheerblok blijven titel en tabbladen staan; Terug gaat naar de gewone pagina (Paul, 13-12-2026)
+const terugKnop = (doel, pagina) => `<a href="#" class="btn pagina-actie" data-nav="${doel}" aria-label="Terug naar ${pagina}">Terug</a>`
+
+// beheer: true = het beheerblok van dit tabblad; de tabbladen leiden dan naar het beheer van dat tabblad (als dat er is)
+const idShell = (tab, inhoud, beheer = false) => {
+  const naam = ID_TABBLADEN.find(([id]) => id === tab)[1]
+  const knop = beheer ? terugKnop(tab, naam) : ID_BEHEER[tab] ? beherenKnop(ID_BEHEER[tab], naam) : ''
+  return appShellHTML({
+    actief: 'identiteit',
+    kruimels: [['Home', 'home'], ['Onze identiteit', 'identiteit'], ...(beheer ? [[naam, tab], ['Beheren']] : [[naam]])],
+    inhoud: `
         <div class="pagina-kop">
-          <h1 class="pagina-titel">Onze identiteit</h1>
+          <h1 class="pagina-titel">Onze identiteit</h1>${knop}
         </div>
-        <nav class="tabbladen" aria-label="Onze identiteit">${ID_TABBLADEN.map(([id, naam]) =>
-          `<a href="#" class="tabblad" data-nav="${id}"${id === tab ? ' aria-current="page"' : ''}>${naam}</a>`).join('')}</nav>
+        <nav class="tabbladen" aria-label="Onze identiteit">${ID_TABBLADEN.map(([id, t]) =>
+          `<a href="#" class="tabblad" data-nav="${beheer && ID_BEHEER[id] ? ID_BEHEER[id] : id}"${id === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
 ${inhoud}`,
-})
+  })
+}
 
 const idWaardenHTML = (waarden, kop = 'h3') => `<ol class="id-waarden">${(Array.isArray(waarden) ? waarden : []).map(w => `
             <li class="id-waarde"><${kop} class="id-waarde-naam">${esc(w?.naam ?? '')}</${kop}><p class="id-waarde-uitleg">${esc(w?.uitleg ?? '')}</p></li>`).join('')}
@@ -1223,7 +1236,7 @@ async function renderIdentiteit(gebruiker, tab = 'identiteit') {
           <div class="leeg-blok">
             <p>${soort === 'missie' ? 'Er is nog geen missie vastgesteld.' : 'Er zijn nog geen waarden vastgesteld.'}</p>${komend ? `
             <p class="id-besluit-tekst">Gaat in op ${esc(datumVoluit(komend.geldigVanaf))}.</p>` : ''}${isBeheerder() ? `
-            <a href="#" class="tussen-link" data-nav="identiteitbeheer">Vastleggen in Beheer → Identiteit</a>` : ''}${knop}
+            <a href="#" class="tussen-link" data-nav="${ID_BEHEER[tab]}">${soort === 'missie' ? 'Missie' : 'Waarden'} vastleggen</a>` : ''}${knop}
           </div>`
   }
   async function laad() {
@@ -1273,7 +1286,7 @@ function bibGroepHTML({ domein, documenten }) {
 async function renderBibliotheek(gebruiker) {
   document.querySelector('#app').innerHTML = appShellHTML({ actief: 'bibliotheek', kruimels: [['Home', 'home'], [navNaam('bibliotheek')]], inhoud: `
         <div class="pagina-kop">
-          <h1 class="pagina-titel">Bibliotheek</h1>
+          <h1 class="pagina-titel">Bibliotheek</h1>${beherenKnop('bibliotheekbeheer', 'Bibliotheek')}
         </div>
         <div class="sectie" role="region" aria-labelledby="bib-kop">
           <div class="sectie-kop">
@@ -1304,7 +1317,7 @@ async function renderBibliotheek(gebruiker) {
       lijstEl.innerHTML = `
           <div class="leeg-blok">
             <p>Er staan nog geen documenten in de Bibliotheek.</p>${isBeheerder() ? `
-            <a href="#" class="tussen-link" data-nav="bibliotheekbeheer">Toevoegen in Beheer → Bibliotheek</a>` : ''}
+            <a href="#" class="tussen-link" data-nav="bibliotheekbeheer">Document toevoegen</a>` : ''}
           </div>`
       aantalEl.textContent = ''
       return
@@ -2075,17 +2088,16 @@ const ZIJMENU = [
     { id: 'activiteiten', naam: 'Activiteiten', ico: 'kalender' },
     { id: 'projecten', naam: 'Projecten', ico: 'klembord' },
     { id: 'samenwerkingen', naam: 'Samenwerkingen', ico: 'schakels' },
-    { id: 'identiteitbeheer', naam: 'Identiteit', ico: 'idkaart' },   // CK-211a: versies van missie en waarden
-    { id: 'bibliotheekbeheer', naam: 'Bibliotheek', ico: 'boeken' },   // CK-211b: documenten als link
   ]},
 ]
 const zichtbaar = x => x.zichtbaar ? x.zichtbaar() : true
 // Beheerpagina's (P0d): alleen voor de rol beheerder. Dit is gemak, geen beveiliging; de Firestore-regels
 // weigeren elke schrijfactie op masterdata van iemand die geen beheerder is.
 // Instellingen (CK-193) staat onderaan het menu, bij Mijn account; 'rollen' is de oude naam en leidt daarheen
-const BEHEER_PAGINAS = new Set(['beheer', 'rollen', 'instellingen', ...ZIJMENU.find(g => g.id === 'beheer').items.map(i => i.id)])
+// CK-212: Identiteit en Bibliotheek staan niet in Beheer; beheerders komen er via de knop Beheren op de pagina
+const BEHEER_PAGINAS = new Set(['beheer', 'rollen', 'instellingen', 'identiteitbeheer', 'identiteit-waardenbeheer', 'bibliotheekbeheer', ...ZIJMENU.find(g => g.id === 'beheer').items.map(i => i.id)])
 const magNaar = id => !BEHEER_PAGINAS.has(id) || isBeheerder()
-const PAGINA_NAAM = { domeinenoverzicht: 'Domeinen', vermogens: 'Vermogens', organogram: 'Organogram', seizoensplanner: 'Seizoensplan', 'identiteit-waarden': 'Waarden', 'identiteit-afspraken': 'Afspraken', beheer: 'Domeinen', account: 'Mijn account', instellingen: 'Instellingen', rollen: 'Instellingen' }
+const PAGINA_NAAM = { domeinenoverzicht: 'Domeinen', vermogens: 'Vermogens', organogram: 'Organogram', seizoensplanner: 'Seizoensplan', 'identiteit-waarden': 'Waarden', 'identiteit-afspraken': 'Afspraken', beheer: 'Domeinen', identiteitbeheer: 'Missie beheren', 'identiteit-waardenbeheer': 'Waarden beheren', bibliotheekbeheer: 'Bibliotheek beheren', account: 'Mijn account', instellingen: 'Instellingen', rollen: 'Instellingen' }
 
 const navNaam = id => ZIJMENU.flatMap(g => g.items).find(i => i.id === id)?.naam || PAGINA_NAAM[id] || id
 
@@ -2107,7 +2119,8 @@ const NAV_DOEL = new Map([
   ['commissies', g => renderOnderdeelBeheer(g, 'commissies')],
   ['projecten', g => renderOnderdeelBeheer(g, 'projecten')],
   ['samenwerkingen', g => renderOnderdeelBeheer(g, 'samenwerkingen')],
-  ['identiteitbeheer', renderIdentiteitBeheer],
+  ['identiteitbeheer', g => renderIdentiteitBeheer(g, 'missie')],
+  ['identiteit-waardenbeheer', g => renderIdentiteitBeheer(g, 'waarden')],
   ['bibliotheekbeheer', renderBibliotheekBeheer],
   ['rollen', renderInstellingen],
   ['instellingen', renderInstellingen],
@@ -2981,6 +2994,16 @@ const UITLEG_MIJLPALEN = uitlegTekst(
   `Per mijlpaal één korte regel over wat er af moet zijn, zonder namen (maximaal ${MAX_BESCHRIJVING} tekens).`,
   'Een project heeft maximaal één Eindresultaat.',
   'Na Opslaan staan de mijlpalen op datum.')
+// CK-212: uitleg van Missie, Waarden en Bibliotheek achter de "?", net als in de oudere vensters (geen tellers of hints onder het veld)
+const UITLEG_ID_OPENBAAR = 'Openbaar maken kan pas na vaststellen. Het vinkje heeft nog geen effect; dat komt met de openbare plaat.'
+const UITLEG_ID_VERSIE = 'Een concept kun je nog aanpassen of verwijderen. Na vaststellen kun je alleen nog typefouten herstellen; een inhoudelijke wijziging wordt een nieuwe versie.'
+const UITLEG_ID_REDEN = `Reden (optioneel): kort waarom er een nieuwe versie is, zonder namen (maximaal ${MAX_REDEN} tekens).`
+const UITLEG_MISSIE = uitlegTekst(`De missie is één alinea van maximaal ${MAX_TEKST} tekens, zonder namen.`, UITLEG_ID_VERSIE, UITLEG_ID_OPENBAAR, UITLEG_ID_REDEN)
+const UITLEG_WAARDEN = uitlegTekst(`Maximaal ${MAX_WAARDEN} waarden. Per waarde een naam (maximaal ${MAX_NAAM} tekens) en een korte uitleg (maximaal ${MAX_UITLEG} tekens), zonder namen van personen.`, UITLEG_ID_VERSIE, UITLEG_ID_OPENBAAR, UITLEG_ID_REDEN)
+const UITLEG_ID_VAST = uitlegTekst('Deze versie is vastgesteld. Je kunt alleen nog typefouten herstellen en Openbaar aan- of uitzetten.', 'Een inhoudelijke wijziging is een nieuwe versie: kies Nieuwe versie.', 'Het vinkje Openbaar heeft nog geen effect; dat komt met de openbare plaat.')
+const UITLEG_DOCUMENT = uitlegTekst(`Titel: zonder namen, maximaal ${MAX_TITEL} tekens.`,
+  'Link: alleen SharePoint of OneDrive van de club (https://…sharepoint.com/…). Laat leeg als het document nog niet gedeeld is; dan staat er "Link volgt".',
+  'Het vinkje Openbaar heeft nog geen effect; dat komt met de openbare plaat.')
 const clubadresHint = domein => `Gebruik een adres van de club${domein ? ` dat eindigt op @${domein}` : ''}, geen privéadres of adres met een persoonsnaam.`
 
 // ── Activiteiten (CK-170) en uitvoeringen (CK-172, CK-174) ────────────────────
@@ -4892,24 +4915,26 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
   await laadEnRender()
 }
 
-// ── Beheer → Identiteit (CK-211a) ─────────────────────────────────────────────
+// ── Identiteit beheren (CK-211a; sinds CK-212 via de knop Beheren op Onze identiteit) ─────────────────────────────────────────────
 // Per soort (missie, waarden) een tabel met alle versies, een venster per versie en een plusregel. Een concept is vrij
 // te wijzigen en te verwijderen; een vastgestelde versie alleen voor typefouten. "Nieuwe versie" begint een concept
 // met de tekst of waarden van die versie. Per soort hoogstens één concept (alleen de app controleert dat).
 
-async function renderIdentiteitBeheer(gebruiker) {
+// paginaSoort: 'missie' of 'waarden' — elk tabblad een eigen beheerscherm (CK-212)
+async function renderIdentiteitBeheer(gebruiker, paginaSoort = 'missie') {
   if (geenBeheer(gebruiker)) return
-  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'identiteitbeheer', kruimels: [['Home', 'home'], ['Beheer', 'beheer'], [navNaam('identiteitbeheer')]], inhoud: `
+  const tab = paginaSoort === 'missie' ? 'identiteit' : 'identiteit-waarden'
+  document.querySelector('#app').innerHTML = idShell(tab, `
         <div class="sectie" data-meldblok role="region" aria-labelledby="sectie-kop-identiteit">
           <div class="sectie-kop">
-            <h1 id="sectie-kop-identiteit">Identiteit</h1>
+            <h2 id="sectie-kop-identiteit">${paginaSoort === 'missie' ? 'Onze missie' : 'Onze waarden'} beheren</h2>
           </div>
           <div class="sectie-lijf">
             ${meldingenHTML('identiteit-ok', 'identiteit-fout', meldingHTML('identiteit-letop', 'letop'))}
             <div id="identiteit-lijst"><p class="lijst-laden">De versies worden geladen...</p></div>
           </div>
         </div>
-` })
+`, true)
 
   bindAppShell(gebruiker)
   bindMeldblokken()
@@ -4952,17 +4977,17 @@ async function renderIdentiteitBeheer(gebruiker) {
     const tabel = versies.length ? `
           <div role="table" aria-label="Versies van ${de}">
             <div class="beheer-rij beheer-kop identiteit-rij" role="row"><span role="columnheader">Status</span><span role="columnheader">Geldig vanaf</span><span role="columnheader">Vastgesteld door</span><span role="columnheader">Besluitdatum</span><span role="columnheader">Openbaar</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>${versies.map(rijHTML).join('')}
-          </div>` : ''
+          </div>` : `
+          <p class="lijst-leeg">Nog geen versies van ${de}.</p>`
     return `
-        <div class="vermogen-groep">
-          <h2 class="groep-kop">${Naam}</h2>${tabel}
+        <div class="vermogen-groep">${tabel}
           <div class="toevoeg-regel"><button class="btn-kaart-actie btn-icoon btn-plus" type="button" id="identiteit-plus-${soort}" data-identiteit-plus="${soort}" aria-label="${Naam} toevoegen">${menuIcoon('plus')}<span class="tip" aria-hidden="true">${Naam} toevoegen</span></button></div>
         </div>`
   }
 
   function tekenLijst() {
     if (!lijstEl.isConnected) return
-    lijstEl.innerHTML = groepHTML('missie') + groepHTML('waarden')
+    lijstEl.innerHTML = groepHTML(paginaSoort)
   }
 
   async function laadEnRender() {
@@ -4972,7 +4997,7 @@ async function renderIdentiteitBeheer(gebruiker) {
       console.error('Identiteit laden mislukt:', e?.code)
       if (lijstEl.isConnected) {
         venster.sluit()
-        lijstEl.innerHTML = laadfoutHTML('De versies van missie en waarden konden niet worden geladen.', 'identiteit-herlaad', e, 'de identiteit')
+        lijstEl.innerHTML = laadfoutHTML(`De versies van ${ID_WAT[paginaSoort].de} konden niet worden geladen.`, 'identiteit-herlaad', e, 'de identiteit')
       }
       return false
     }
@@ -4991,12 +5016,12 @@ async function renderIdentiteitBeheer(gebruiker) {
                   <span class="uv-nr" aria-hidden="true">${nr}</span>
                   <div class="uv-veld rol-keuze">
                     <label class="uv-label" for="${r}-naam">Naam<span class="sr-only"> waarde ${nr}</span></label>
-                    <input class="form-input" id="${r}-naam" type="text" value="${esc(naam)}" maxlength="${MAX_NAAM}" autocomplete="off" aria-describedby="${r}-naam-fout idv-waarden-hint">
+                    <input class="form-input" id="${r}-naam" type="text" value="${esc(naam)}" maxlength="${MAX_NAAM}" autocomplete="off" placeholder="Bijv. Samen" aria-describedby="${r}-naam-fout">
                     <span class="form-fout" id="${r}-naam-fout"></span>
                   </div>
                   <div class="uv-veld rol-mail">
                     <label class="uv-label" for="${r}-uitleg">Uitleg<span class="sr-only"> waarde ${nr}</span></label>
-                    <input class="form-input" id="${r}-uitleg" type="text" value="${esc(uitleg)}" maxlength="${MAX_UITLEG}" autocomplete="off" aria-describedby="${r}-uitleg-fout idv-waarden-hint">
+                    <input class="form-input" id="${r}-uitleg" type="text" value="${esc(uitleg)}" maxlength="${MAX_UITLEG}" autocomplete="off" placeholder="Bijv. We doen het met elkaar en voor elkaar." aria-describedby="${r}-uitleg-fout">
                     <span class="form-fout" id="${r}-uitleg-fout"></span>
                   </div>${vast ? '' : `
                   <div class="rol-acties">
@@ -5006,14 +5031,12 @@ async function renderIdentiteitBeheer(gebruiker) {
                 </li>`
   }
 
-  const waardenTeller = n => `${n} van ${MAX_WAARDEN}`
   function waardenBlokHTML(waarden, vast) {
     const regels = waarden.map(w => ({ ...w, sleutel: `w${++waardeTeller}` }))
     const n = regels.length
     return `
               <fieldset class="uv-blok rol-blok id-waarde-blok${vast ? ' vast' : ''}" id="idv-waarden">
                 <legend class="form-label">Waarden</legend>
-                <div class="id-hint" id="idv-waarden-hint"><span>Zonder namen. Naam max. ${MAX_NAAM}, uitleg max. ${MAX_UITLEG} tekens.</span><span class="id-teller" id="idv-waarden-teller">${waardenTeller(n)}</span></div>
                 <div class="uv-tabel">
                   <div class="uv-kop" aria-hidden="true"${n ? '' : ' hidden'}><span>#</span><span>Naam</span><span>Uitleg</span></div>
                   <ol class="uv-regels" id="idv-waarden-regels">${regels.map((w, i) => waardeRegelHTML(w, i + 1, n, vast)).join('')}
@@ -5038,7 +5061,6 @@ async function renderIdentiteitBeheer(gebruiker) {
     const vast = el('idv-waarden').classList.contains('vast')
     const n = regels.length
     el('idv-waarden-regels').innerHTML = regels.map((w, i) => waardeRegelHTML(w, i + 1, n, vast)).join('')
-    el('idv-waarden-teller').textContent = waardenTeller(n)
     el('idv-waarden-leeg').hidden = n > 0
     el('idv-waarden').querySelector('.uv-kop').hidden = !n
     const plusKnop = el('idv-waarden').querySelector('[data-w-actie="toevoegen"]')
@@ -5087,8 +5109,7 @@ async function renderIdentiteitBeheer(gebruiker) {
   const tekstGroepHTML = tekst => `
               <div class="form-groep">
                 <label class="form-label" for="idv-tekst">Missie</label>
-                <textarea class="form-input id-tekst-veld" id="idv-tekst" maxlength="${MAX_TEKST}" rows="5" aria-describedby="idv-tekst-hint idv-tekst-fout">${esc(tekst)}</textarea>
-                <div class="id-hint" id="idv-tekst-hint"><span>Zonder namen, max. ${MAX_TEKST} tekens</span><span class="id-teller" id="idv-tekst-teller">${tekst.length} / ${MAX_TEKST}</span></div>
+                <textarea class="form-input id-tekst-veld" id="idv-tekst" maxlength="${MAX_TEKST}" rows="5" placeholder="Bijv. Wij zijn de hockeyclub waar iedereen zich thuis voelt." aria-describedby="idv-tekst-fout">${esc(tekst)}</textarea>
                 <span class="form-fout" id="idv-tekst-fout"></span>
               </div>`
 
@@ -5096,8 +5117,7 @@ async function renderIdentiteitBeheer(gebruiker) {
               <div class="form-groep">
                 <span class="form-label" id="idv-openbaar-label">Openbaar</span>
                 <div class="vink-veld">
-                  <label class="soort-optie"><input type="checkbox" id="idv-openbaar"${aan ? ' checked' : ''}${uit ? ' disabled' : ''} aria-describedby="idv-openbaar-hint"> Openbaar maken</label>
-                  <span class="vermogens-hint" id="idv-openbaar-hint"${uit ? '' : ' hidden'}>Kan pas na vaststellen.</span>
+                  <label class="soort-optie"><input type="checkbox" id="idv-openbaar"${aan ? ' checked' : ''}${uit ? ' disabled' : ''}> Openbaar maken</label>
                 </div>
               </div>`
 
@@ -5115,7 +5135,6 @@ async function renderIdentiteitBeheer(gebruiker) {
               <div class="form-groep" role="radiogroup" aria-labelledby="idv-status-label">
                 <span class="form-label" id="idv-status-label">Status</span>
                 <div class="form-rij soort-keuze">${radio('concept', 'Concept')}${radio('vastgesteld', 'Vastgesteld')}</div>
-                <div class="melding melding-info" id="idv-status-info" role="status">${status === 'vastgesteld' ? 'Na vaststellen kun je alleen nog typefouten herstellen.' : ''}</div>
               </div>${datum('idv-vanaf', 'Geldig vanaf', w.geldigVanaf)}${datum('idv-besluit', 'Besluitdatum', w.besluitdatum)}
               <div class="form-groep">
                 <label class="form-label" for="idv-door">Vastgesteld door</label>
@@ -5124,15 +5143,14 @@ async function renderIdentiteitBeheer(gebruiker) {
               </div>${openbaarHTML(status === 'vastgesteld' && w.openbaar, status !== 'vastgesteld')}
               <div class="form-groep form-breed">
                 <label class="form-label" for="idv-reden">Reden (optioneel)</label>
-                <input class="form-input" id="idv-reden" type="text" value="${esc(reden)}" maxlength="${MAX_REDEN}" autocomplete="off" aria-describedby="idv-reden-hint idv-reden-fout">
-                <div class="id-hint" id="idv-reden-hint"><span>Zonder namen, max. ${MAX_REDEN} tekens</span><span class="id-teller" id="idv-reden-teller">${reden.length} / ${MAX_REDEN}</span></div>
+                <input class="form-input" id="idv-reden" type="text" value="${esc(reden)}" maxlength="${MAX_REDEN}" autocomplete="off" placeholder="Bijv. Nieuwe koers vastgesteld" aria-describedby="idv-reden-fout">
                 <span class="form-fout" id="idv-reden-fout"></span>
               </div>`
   }
 
   function vastVeldenHTML(x) {
     return `
-              <div class="melding melding-info">Alleen voor typefouten. Een inhoudelijke wijziging is een nieuwe versie.</div>${x.soort === 'missie' ? tekstGroepHTML(x.tekst || '') : waardenBlokHTML(x.waarden || [], true)}
+              ${x.soort === 'missie' ? tekstGroepHTML(x.tekst || '') : waardenBlokHTML(x.waarden || [], true)}
               <dl class="info-lijst">
                 <dt>Status</dt><dd>${esc(versieStandTekst(x, lijst, vandaag))}</dd>
                 <dt>Geldig vanaf</dt><dd>${esc(datumVoluit(x.geldigVanaf))}</dd>
@@ -5152,6 +5170,7 @@ async function renderIdentiteitBeheer(gebruiker) {
       inhoud: `${vast ? vastVeldenHTML(x) : conceptVeldenHTML(soort, x || start || {})}
               ${meldingenHTML(null, 'idv-fout')}`,
       opslaan: knop => (knop.dataset.venster === 'verwijder' ? verwijder(knop) : knop.dataset.venster === 'nieuw' ? nieuweVersie() : bewaar(knop)),
+      uitleg: vast ? UITLEG_ID_VAST : soort === 'missie' ? UITLEG_MISSIE : UITLEG_WAARDEN,
       terug: () => (x && potlood(x.id)) || plus(soort),
       opSluiten: () => { venster.el.querySelectorAll('.id-extra').forEach(k => k.remove()); open = null },
     })
@@ -5277,17 +5296,14 @@ async function renderIdentiteitBeheer(gebruiker) {
     venster.el.focus()
   }
 
-  // Invoer in het venster: tellers, geen regeleinden in de missie, status bepaalt of openbaar kan
+  // Invoer in het venster: geen regeleinden in de missie, status bepaalt of openbaar kan
   venster.el.addEventListener('input', e => {
     const t = e.target
-    if (t.id === 'idv-tekst') {
-      if (/[\r\n]/.test(t.value)) {
-        const plek = t.selectionStart
-        t.value = t.value.replace(/\r?\n|\r/g, ' ')
-        t.setSelectionRange(plek, plek)
-      }
-      el('idv-tekst-teller').textContent = `${t.value.length} / ${MAX_TEKST}`
-    } else if (t.id === 'idv-reden') el('idv-reden-teller').textContent = `${t.value.length} / ${MAX_REDEN}`
+    if (t.id === 'idv-tekst' && /[\r\n]/.test(t.value)) {
+      const plek = t.selectionStart
+      t.value = t.value.replace(/\r?\n|\r/g, ' ')
+      t.setSelectionRange(plek, plek)
+    }
   })
   venster.el.addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.target.id === 'idv-tekst') e.preventDefault()
@@ -5298,8 +5314,6 @@ async function renderIdentiteitBeheer(gebruiker) {
     const vink = el('idv-openbaar')
     vink.disabled = !vast
     if (!vast) vink.checked = false
-    el('idv-openbaar-hint').hidden = vast
-    el('idv-status-info').textContent = vast ? 'Na vaststellen kun je alleen nog typefouten herstellen.' : ''
   })
   venster.el.addEventListener('click', waardeKlik)
 
@@ -5321,21 +5335,24 @@ async function renderIdentiteitBeheer(gebruiker) {
     const x = lijst.find(v => v.id === knop.dataset.id)
     if (x) openVenster({ soort: x.soort, x })
   })
-  bindHerlaad(lijstEl, 'identiteit-herlaad', laadEnRender, () => plus('missie'))
+  bindHerlaad(lijstEl, 'identiteit-herlaad', laadEnRender, () => plus(paginaSoort))
 
   await laadEnRender()
 }
 
-// ── Beheer → Bibliotheek (CK-211b) ───────────────────────────────────────────
+// ── Bibliotheek beheren (CK-211b; sinds CK-212 via de knop Beheren op de Bibliotheek) ───────────────────────────────────────────
 // Eén tabel met alle documenten (per domein, dan op titel), een venster per document en een plusregel. Een document mag
 // (nog) zonder link (besluit Paul, 13-12-2026); een link gaat alleen naar SharePoint/OneDrive van de club.
 
 async function renderBibliotheekBeheer(gebruiker) {
   if (geenBeheer(gebruiker)) return
-  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'bibliotheekbeheer', kruimels: [['Home', 'home'], ['Beheer', 'beheer'], [navNaam('bibliotheekbeheer')]], inhoud: `
+  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'bibliotheek', kruimels: [['Home', 'home'], ['Bibliotheek', 'bibliotheek'], ['Beheren']], inhoud: `
+        <div class="pagina-kop">
+          <h1 class="pagina-titel">Bibliotheek</h1>${terugKnop('bibliotheek', 'Bibliotheek')}
+        </div>
         <div class="sectie" data-meldblok role="region" aria-labelledby="sectie-kop-bibliotheek">
           <div class="sectie-kop">
-            <h1 id="sectie-kop-bibliotheek">Bibliotheek</h1>
+            <h2 id="sectie-kop-bibliotheek">Documenten beheren</h2>
           </div>
           <div class="sectie-lijf">
             ${meldingenHTML('bibliotheek-ok', 'bibliotheek-fout')}
@@ -5416,8 +5433,7 @@ async function renderBibliotheekBeheer(gebruiker) {
       inhoud: `
               <div class="form-groep form-breed">
                 <label class="form-label" for="bib-titel">Titel</label>
-                <input class="form-input" id="bib-titel" type="text" value="${esc(w.titel)}" maxlength="${MAX_TITEL}" autocomplete="off" aria-describedby="bib-titel-hint bib-titel-fout">
-                <div class="id-hint" id="bib-titel-hint"><span>Zonder namen, max. ${MAX_TITEL} tekens</span><span class="id-teller" id="bib-titel-teller">${w.titel.length} / ${MAX_TITEL}</span></div>
+                <input class="form-input" id="bib-titel" type="text" value="${esc(w.titel)}" maxlength="${MAX_TITEL}" autocomplete="off" placeholder="Bijv. Statuten HCA" aria-describedby="bib-titel-fout">
                 <span class="form-fout" id="bib-titel-fout"></span>
               </div>
               <div class="form-groep">
@@ -5432,19 +5448,17 @@ async function renderBibliotheekBeheer(gebruiker) {
               </div>
               <div class="form-groep form-breed">
                 <label class="form-label" for="bib-link">Link (optioneel)</label>
-                <input class="form-input" id="bib-link" type="text" inputmode="url" value="${esc(w.link)}" maxlength="${MAX_LINK}" autocomplete="off" spellcheck="false" aria-describedby="bib-link-hint bib-link-fout">
-                <div class="id-hint" id="bib-link-hint"><span>Alleen SharePoint of OneDrive van de club (https://…sharepoint.com/…). Leeg = link volgt.</span></div>
+                <input class="form-input" id="bib-link" type="text" inputmode="url" value="${esc(w.link)}" maxlength="${MAX_LINK}" autocomplete="off" spellcheck="false" placeholder="Bijv. https://hcalphen.sharepoint.com/…" aria-describedby="bib-link-fout">
                 <span class="form-fout" id="bib-link-fout"></span>
               </div>
               <div class="form-groep">
                 <span class="form-label" id="bib-openbaar-label">Openbaar</span>
                 <div class="vink-veld">
-                  <label class="soort-optie"><input type="checkbox" id="bib-openbaar"${w.openbaar ? ' checked' : ''} aria-describedby="bib-openbaar-hint"> Openbaar maken</label>
-                  <span class="vermogens-hint" id="bib-openbaar-hint">Nog zonder effect; komt met de openbare plaat.</span>
+                  <label class="soort-optie"><input type="checkbox" id="bib-openbaar"${w.openbaar ? ' checked' : ''}> Openbaar maken</label>
                 </div>
               </div>
               ${meldingenHTML(null, 'bib-fout')}`,
-      opslaan: knop => (knop.dataset.venster === 'verwijder' ? verwijder(knop) : bewaar(knop)),
+      opslaan: knop => (knop.dataset.venster === 'verwijder' ? verwijder(knop) : bewaar(knop)), uitleg: UITLEG_DOCUMENT,
       terug: () => (x && potlood(x.id)) || plus(),
       opSluiten: () => { venster.el.querySelectorAll('.id-extra').forEach(k => k.remove()); open = null },
     })
@@ -5510,10 +5524,6 @@ async function renderBibliotheekBeheer(gebruiker) {
       meldingInBeeld(sectieOk)
     }
   }
-
-  venster.el.addEventListener('input', e => {
-    if (e.target.id === 'bib-titel') el('bib-titel-teller').textContent = `${e.target.value.length} / ${MAX_TITEL}`
-  })
 
   // ── Plusregel en potloden ──
   plus().addEventListener('click', () => openVenster())

@@ -1,5 +1,13 @@
 # Changelog
 
+## Nog niet uitgebracht
+
+### Gewijzigd (CK-212)
+- Menu: Identiteit en Bibliotheek staan niet meer dubbel in het menu. Ze staan alleen onder Overzicht; beheerders zien op die pagina's rechtsboven de knop Beheren, die het beheerscherm opent. Missie en Waarden hebben elk een eigen beheerscherm; Beheren opent dat van het open tabblad.
+- Beheren gebeurt binnen de pagina: de titel en de tabbladen blijven staan en rechtsboven staat de knop Terug. Dit geldt voor Onze identiteit en de Bibliotheek.
+- Onze identiteit: de missie staat in een wit blok, net als de waarden.
+- Vensters van Missie, Waarden en Bibliotheek werken nu als de oudere vensters: de tips staan achter de knop "?" in plaats van onder de velden, zonder tellers, en de vrije velden hebben een voorbeeldtekst.
+
 ## [0.44.0] – 2026-12-13
 
 ### Toegevoegd (CK-211b)
