@@ -1127,3 +1127,20 @@ Besluiten van Paul (12 december 2026):
 - [x] Richtlijn v0.14 (Word), Huisstijlboek (HTML en PDF) en pictogrambestanden #HCADoet in Teams (12 december 2026); v0.13 naar Archief; ontwerpsysteem bijgewerkt
 - [ ] Paul plakt de tekst van het projectdocument (v0.14) in het Claude-project; domein Communicatie keurt de ster goed
 - [ ] Paul test op tst
+
+### CK-204 — Lopende projecten in het Seizoensplan
+**Status:** gebouwd (13 december 2026), nog niet getest op tst · route middel (geen datamodel- of regelwijziging)
+
+Vraag van Paul: "kunnen we de projecten ook opnemen in het Seizoensplan?"
+
+Besluiten van Paul (13 december 2026):
+- Alleen **lopende** projecten, onder het domein **Projecten** (ook in het domeinfilter).
+- Project als **balk** van begin- tot einddatum; een lege datum wordt aangevuld met de eerste of laatste mijlpaal; zonder datums en mijlpalen staat een project niet in het plan.
+- **Mijlpalen als ruit** op hun datum: open = Tussenresultaat, gevuld = Eindresultaat. De ruit is daarmee in de planner voor mijlpalen; een termijn (CK-173) krijgt later een andere vorm.
+- Lijst: project in de maand waarin het begint, elke mijlpaal als eigen regel.
+- Vier kerncijfers: **Domeinen, Activiteiten, Projecten, Nog te gaan** (Keren vervalt; Nog te gaan telt keren en mijlpalen vanaf vandaag).
+
+- [x] Gebouwd (`src/planner.js` projectRegels, Seizoensplan in `src/main.js`, `.pl-ruit` in `src/style.css`), `npm run build`
+- [x] Controle (test, huisstijl, toegankelijkheid, beveiliging) en doc `.claude/docs/CK-204.md`
+- [ ] Paul test op tst
+- [ ] Huisstijl en ontwerpsysteem: ruit voor mijlpalen bij het Seizoensplan (bij live zetten)

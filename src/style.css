@@ -1707,6 +1707,17 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .pl-balk.afgekapt { background: var(--surface); border: 2px solid var(--petrol); box-sizing: border-box; }   /* loopt door in een ander seizoen; geen verloop (huisstijl) */
 .pl-balk:hover, .pl-dag:hover { background: var(--petrol-vlak); outline: 2px solid var(--petrol); outline-offset: 1px; }
 .pl-balk:focus-visible, .pl-dag:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+/* Mijlpaal van een project als ruit op zijn datum (CK-204): open = tussenresultaat, gevuld = eindresultaat.
+   Een witte rand houdt de ruit zichtbaar op de petrol balk van het project. */
+.pl-ruit {
+  position: absolute; top: 16px; left: calc(var(--l) * 100%); width: 14px; height: 14px; padding: 0; margin: 0 0 0 calc(var(--b) * 50% - 7px);
+  cursor: pointer; transform: rotate(45deg); box-sizing: border-box;
+  background: var(--card); border: 2px solid var(--petrol); box-shadow: 0 0 0 2px var(--card);
+}
+.pl-ruit.eind { background: var(--petrol); }
+.pl-ruit::after { content: ""; position: absolute; inset: -6px; }   /* groter aanraakvlak (WCAG 2.5.8) */
+.pl-ruit:hover { background: var(--petrol-vlak); }
+.pl-ruit:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 .pl-vandaag {
   position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid var(--orange); pointer-events: none;
   left: calc(var(--naam) + (100% - var(--naam)) * var(--l));
@@ -1719,6 +1730,8 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .pl-vb-balk { width: 32px; height: 12px; background: var(--petrol); }
 .pl-vb-dag { width: 12px; height: 12px; background: var(--petrol); }
 .pl-vb-door { width: 32px; height: 12px; background: var(--surface); border: 2px solid var(--petrol); }
+.pl-vb-ruit { width: 11px; height: 11px; margin: 0 2px; transform: rotate(45deg); background: var(--card); border: 2px solid var(--petrol); }
+.pl-vb-ruit.eind { background: var(--petrol); }
 .pl-vb-vandaag { width: 2px; height: 20px; background: var(--orange); }
 /* Detailvenster: gegevens onder elkaar, label grijs */
 .info-lijst { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; }

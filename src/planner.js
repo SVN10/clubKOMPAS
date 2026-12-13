@@ -60,10 +60,43 @@ export function lijstMaand(u, s) {
   return (u.begindatum < s.begin ? s.begin : u.begindatum).slice(0, 7)
 }
 
+// Naam van een regel: een activiteit of (CK-204) een project
+export const regelNaam = r => (r.activiteit || r.project).naam
+
+const geldig = d => typeof d === 'string' && d !== '' && geldigeDatum(d)
+const opDatum = (x, y) => x.datum.localeCompare(y.datum) || (x.soort === 'eindresultaat') - (y.soort === 'eindresultaat')
+
+// Projecten in het seizoen (CK-204): alleen lopende projecten (Paul, 13-12-2026). De balk loopt van de begindatum tot
+// de einddatum van het project; een lege datum wordt aangevuld met de eerste of laatste mijlpaal. Zonder datums en
+// zonder mijlpalen staat een project niet in het plan. Mijlpalen staan als ruit op hun datum.
+// periode is null als alleen mijlpalen (en niet de balk) in het seizoen vallen.
+export function projectRegels({ projecten = [], mijlpalen = [] }, s) {
+  const per = new Map()
+  for (const m of mijlpalen) {
+    if (!geldig(m.datum)) continue
+    if (!per.has(m.projectId)) per.set(m.projectId, [])
+    per.get(m.projectId).push(m)
+  }
+  const uit = []
+  for (const p of projecten) {
+    if (p.status !== 'lopend') continue
+    const alle = (per.get(p.id) || []).sort(opDatum)
+    const randen = [geldig(p.begindatum) ? p.begindatum : alle[0]?.datum, geldig(p.einddatum) ? p.einddatum : alle.at(-1)?.datum]
+      .filter(Boolean).sort()
+    const periode = randen.length ? { begindatum: randen[0], einddatum: randen.at(-1) > randen[0] ? randen.at(-1) : '' } : null
+    const inBeeld = periode && inSeizoen(periode, s) ? periode : null
+    const binnen = alle.filter(m => m.datum >= s.begin && m.datum <= s.eind)
+    if (!inBeeld && !binnen.length) continue
+    uit.push({ project: p, periode: inBeeld, mijlpalen: binnen, alleMijlpalen: alle, eerste: inBeeld ? inBeeld.begindatum : binnen[0].datum })
+  }
+  return uit
+}
+
 // Groepeer per domein. Een activiteit hoort bij de domeinen van haar vermogens (soms meer dan één);
 // zonder bruikbaar vermogen komt ze onder "Zonder domein". Alleen activiteiten met een uitvoering in het seizoen.
-// Wezen (een uitvoering zonder activiteit) vallen vanzelf weg.
-export function plannerGroepen({ activiteiten, uitvoeringen, vermogens, domeinen }, s) {
+// Wezen (een uitvoering zonder activiteit) vallen vanzelf weg. Lopende projecten (CK-204) staan onder het overkoepelende
+// domein Projecten; bestaat dat niet, dan onder "Zonder domein".
+export function plannerGroepen({ activiteiten, uitvoeringen, vermogens, domeinen, projecten = [], mijlpalen = [] }, s) {
   const domeinVanVermogen = new Map(vermogens.map(v => [v.id, v.domeinId]))
   const perActiviteit = new Map()
   for (const u of uitvoeringen) {
@@ -83,7 +116,10 @@ export function plannerGroepen({ activiteiten, uitvoeringen, vermogens, domeinen
     if (!ids.size) zonder.regels.push(regel)
     ids.forEach(id => groepen.get(id).regels.push(regel))
   }
-  const volgorde = (x, y) => x.eerste.localeCompare(y.eerste) || x.activiteit.naam.localeCompare(y.activiteit.naam, 'nl')
+  const projectDomein = domeinen.find(d => d.type === 'overkoepelend' && d.bevat === 'projecten')
+  const projectGroep = projectDomein ? groepen.get(projectDomein.id) : zonder
+  projectRegels({ projecten, mijlpalen }, s).forEach(r => projectGroep.regels.push(r))
+  const volgorde = (x, y) => x.eerste.localeCompare(y.eerste) || regelNaam(x).localeCompare(regelNaam(y), 'nl')
   const uit = [...groepen.values(), zonder].filter(g => g.regels.length)
   uit.forEach(g => g.regels.sort(volgorde))
   return uit
