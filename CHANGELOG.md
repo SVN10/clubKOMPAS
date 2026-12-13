@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.43.0] – 2026-12-13
+
+### Toegevoegd (CK-211a)
+- Onze identiteit: tabbladen Missie, Waarden en Afspraken (Afspraken nog in ontwikkeling). De missie staat in een lichtgroen blok en de waarden als kaartjes, elk met "vastgesteld door … op …" en de eerdere versies.
+- Beheer → Identiteit: missie en waarden beheren als versies met de knop "Nieuwe versie". Een concept kun je aanpassen of verwijderen. Een vastgestelde versie blijft altijd bewaard; daarin kun je alleen typefouten herstellen en "openbaar" aanpassen.
+- Nieuwe collectie `identiteit` met Firestore-regels en tests (alleen beheerders schrijven, leden lezen).
+
 ## [0.42.0] – 2026-12-13
 
 ### Toegevoegd (CK-210)

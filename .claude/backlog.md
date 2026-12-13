@@ -1212,7 +1212,7 @@ Vraag van Paul: "kun je onder verenigingsmodel een nieuwe dummie pagina Biblioth
 - [x] Paul keurt het pictogram goed en test op tst (live in v0.42.0)
 
 ### CK-211 — Onze identiteit: missie, waarden en afspraken (epic)
-**Status:** voorstel, nog niet gebouwd · route groot (nieuwe collecties en Firestore-regels) · in drie stappen, elk een eigen sessie
+**Status:** CK-211a live in v0.43.0 (13 december 2026); CK-211b en CK-211c nog te doen · route groot (nieuwe collecties en Firestore-regels) · in drie stappen, elk een eigen sessie
 
 Vraag van Paul (13 december 2026): missie, waarden en afspraken opnemen in Onze identiteit. Missie verandert bijna nooit, maar met historie; waarden net zo, met meer wijzigingen; afspraken zijn alle afspraken, beleidsstukken en de statuten.
 
@@ -1233,9 +1233,9 @@ Opzet:
 - Geen persoonsgegevens: raakt CK-049 niet hard; hulptekst "zonder namen" bij vrije tekst.
 
 Stappen:
-- [x] **CK-211a** Missie en waarden: collectie `identiteit`, regels + tests (274/274), tabbladen Missie, Waarden en Afspraken (in ontwikkeling), Beheer → Identiteit · gebouwd 13-12-2026 op `test`, nog niet live · doc `.claude/docs/CK-211a.md`
+- [x] **CK-211a** Missie en waarden: collectie `identiteit`, regels + tests (274/274), tabbladen Missie, Waarden en Afspraken (in ontwikkeling), Beheer → Identiteit · live in v0.43.0 (13-12-2026) · doc `.claude/docs/CK-211a.md`
   - Besluiten Paul (13-12-2026): tabblad Afspraken tonen als "in ontwikkeling"; `openbaar` blijft na vaststellen wijzigbaar, `reden` niet; bij vastgestelde waarden aantal en volgorde vast; missie één alinea; "op [besluitdatum]"; pictogram `idkaart` in Beheer; waardenaam niet vet (huisstijl) maar als vaktitel; Beheer in twee groepen zonder kolom Soort.
-  - [ ] Paul: regels publiceren in test, testlijst op tst, daarna regels in productie en live
+  - [x] Paul: regels publiceren in test, testlijst op tst, daarna regels in productie en live (13-12-2026)
 - [ ] **CK-211b** Bibliotheek: collectie `documenten` (links), pagina Bibliotheek vullen, beheer
 - [ ] **CK-211c** Afspraken: collectie `afspraken` met verwijzing naar een document, tabblad Afspraken, beheer
 - [ ] Later: "herzien op" als termijn in het Seizoensplan; openbaar tonen via P4
