@@ -1797,3 +1797,53 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
   .pl-seizoen { margin-left: 0; }
   .pl-lijstregel { grid-template-columns: 1fr; gap: 0; }
 }
+
+/* CK-211a Onze identiteit: missie in het lichtgroene blok, waarden als witte kaartjes; Beheer → Identiteit */
+.id-missie { margin: 0; font-size: var(--fs-paragraaf); line-height: 28px; color: var(--text); overflow-wrap: anywhere; }
+.id-besluit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
+.id-besluit-tekst { margin: 0; font-size: var(--fs-toelichting); font-style: italic; color: var(--muted); }
+.id-waarden { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 8px; }
+.id-waarde { background: var(--card); display: flex; flex-direction: column; min-width: 0; }
+.id-waarde-naam {
+  box-sizing: border-box; min-height: 46px; display: flex; align-items: center; margin: 0; padding: 6px 12px;
+  border-bottom: 1px solid var(--petrol); font-size: var(--fs-lopend); line-height: 19px; font-weight: 400;
+  letter-spacing: .06em; text-transform: uppercase; color: var(--petrol); overflow-wrap: anywhere;
+}
+.id-waarde-uitleg { margin: 0; padding: 12px; font-size: var(--fs-lopend); line-height: 22px; color: var(--text); overflow-wrap: anywhere; }
+.id-versies { list-style: none; margin: 0; padding: 0; }
+.id-versie + .id-versie { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 20px; }
+.id-versie > * + * { margin-top: 12px; }
+.id-versie-kop { margin: 0; font-size: var(--fs-lopend); line-height: 19px; font-weight: 400; letter-spacing: .06em; text-transform: uppercase; color: var(--petrol); }
+.id-versie-tekst { margin: 0; line-height: 24px; overflow-wrap: anywhere; }
+.id-versie .id-waarde { border: 1px solid var(--border); }   /* wit op wit: dunne rand */
+#inhoud .id-versies-venster .venster-kaart { width: min(760px, 100%); }
+textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-height: 24px; }
+.id-hint { display: flex; justify-content: space-between; gap: 12px; font-size: var(--fs-toelichting); line-height: 19px; color: var(--muted); }
+.id-hint > :first-child { font-style: italic; }
+.id-teller { flex: none; font-variant-numeric: tabular-nums; }
+.id-waarde-blok > .id-hint { margin-bottom: 8px; }
+.pijler-bewerk-form > .form-groep.form-breed { grid-column: 1 / -1; }
+@media (min-width: 701px) { .venster-knoppen .id-extra { margin-right: auto; } }
+.identiteit-status.concept, .identiteit-status.vervangen { color: var(--muted); }
+.identiteit-status.concept { font-style: italic; }
+@container uv-blok (min-width: 680px) {
+  .venster-lijf .id-waarde-blok :is(.uv-kop, .uv-regel) { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 2fr) 114px; column-gap: 20px; }
+  .venster-lijf .id-waarde-blok.vast :is(.uv-kop, .uv-regel) { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 2fr); }
+}
+#identiteit-lijst { container-type: inline-size; display: flex; flex-direction: column; gap: 20px; }
+#identiteit-lijst .groep-kop { margin: 0; }
+#identiteit-lijst [role="table"] { display: grid; column-gap: 30px; grid-template-columns: auto auto auto auto auto minmax(0, 1fr) 152px; }
+#identiteit-lijst [role="table"] > * { grid-column: 1 / -1; }
+.beheer-kop.identiteit-rij > span:first-child { text-align: left; }
+@container (min-width: 641px) {
+  #identiteit-lijst .beheer-rij.identiteit-rij { grid-template-columns: subgrid; column-gap: 30px; }
+  #identiteit-lijst .identiteit-rij > :last-child { grid-column: -2 / -1; }
+}
+@container (max-width: 640px) {
+  #identiteit-lijst [role="table"] { grid-template-columns: minmax(0, 1fr); }
+  .beheer-rij.beheer-kop.identiteit-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } /* alleen voor de schermlezer */
+  #identiteit-lijst .beheer-rij.identiteit-rij { grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px; }
+  .identiteit-rij > :not(.cel-acties) { grid-column: 1; }
+  .identiteit-rij .cel-acties { grid-column: 2; grid-row: 1 / span 5; align-self: start; }
+  .identiteit-rij .cel-label { display: inline; }
+}

@@ -258,6 +258,58 @@ service cloud.firestore {
         && existsAfter(projectPad(clubId, d.projectId));
     }
 
+    // ── Missie en waarden (CK-211a) ──
+    // Elke versie een eigen document met een vaste set velden per soort. Teksten getrimd en zonder stuurtekens (één
+    // alinea, zonder namen: alleen in de app te zeggen). Datums JJJJ-MM-DD. Een concept is nooit openbaar; een
+    // vastgestelde versie heeft geldigVanaf, besluitdatum (niet later) en vastgesteldDoor. Welke versie geldt: alleen de app.
+    function identiteitTekst(v, min, max) {
+      return v is string && v.size() >= min && v.size() <= max && v == v.trim() && geenStuurtekens(v);
+    }
+    // Eén patroon per veld (lengte, geen spatie aan begin of eind, geen stuurtekens): tien waarden blijven zo
+    // onder de grens van 1000 expressies per verzoek
+    function geldigeWaarde(w) {
+      return w is map && w.size() == 2 && 'naam' in w && 'uitleg' in w
+        && w.naam is string && w.naam.matches('[^\\p{Z}\\p{Cc}\\p{Cf}]([^\\p{Zl}\\p{Zp}\\p{Cc}\\p{Cf}]{0,38}[^\\p{Z}\\p{Cc}\\p{Cf}])?')
+        && w.uitleg is string && w.uitleg.matches('[^\\p{Z}\\p{Cc}\\p{Cf}]([^\\p{Zl}\\p{Zp}\\p{Cc}\\p{Cf}]{0,198}[^\\p{Z}\\p{Cc}\\p{Cf}])?');
+    }
+    // Zonder lussen: elke plek 0-9 apart
+    function geldigeWaarden(l) {
+      return l is list && l.size() >= 1 && l.size() <= 10
+        && geldigeWaarde(l[0])
+        && (l.size() <= 1 || geldigeWaarde(l[1]))
+        && (l.size() <= 2 || geldigeWaarde(l[2]))
+        && (l.size() <= 3 || geldigeWaarde(l[3]))
+        && (l.size() <= 4 || geldigeWaarde(l[4]))
+        && (l.size() <= 5 || geldigeWaarde(l[5]))
+        && (l.size() <= 6 || geldigeWaarde(l[6]))
+        && (l.size() <= 7 || geldigeWaarde(l[7]))
+        && (l.size() <= 8 || geldigeWaarde(l[8]))
+        && (l.size() <= 9 || geldigeWaarde(l[9]));
+    }
+    function geldigeIdentiteit(d) {
+      return d.keys().hasOnly(['soort', 'tekst', 'waarden', 'status', 'geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden', 'openbaar'])
+        && d.keys().hasAll(['soort', 'status', 'geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden', 'openbaar'])
+        && ((d.soort == 'missie' && !('waarden' in d) && 'tekst' in d && identiteitTekst(d.tekst, 1, 500))
+          || (d.soort == 'waarden' && !('tekst' in d) && 'waarden' in d && geldigeWaarden(d.waarden)))
+        && geldigeDatum(d.geldigVanaf) && geldigeDatum(d.besluitdatum)
+        && d.vastgesteldDoor in ['', 'alv', 'bestuur', 'commissie']
+        && identiteitTekst(d.reden, 0, 120)
+        && d.openbaar is bool
+        && ((d.status == 'concept' && d.openbaar == false)
+          || (d.status == 'vastgesteld' && d.geldigVanaf != '' && d.besluitdatum != '' && d.vastgesteldDoor != ''
+            && d.besluitdatum <= d.geldigVanaf));
+    }
+    // Na vaststellen alleen typefouten herstellen: tekst, of naam en uitleg van de waarden (aantal gelijk), en openbaar
+    // (besluit Paul, 13-12-2026). Status, datums, vastgesteldDoor en reden liggen vast.
+    function ongewijzigdNaVaststellen(oud, nieuw) {
+      return nieuw.status == 'vastgesteld'
+        && nieuw.geldigVanaf == oud.geldigVanaf
+        && nieuw.vastgesteldDoor == oud.vastgesteldDoor
+        && nieuw.besluitdatum == oud.besluitdatum
+        && nieuw.reden == oud.reden
+        && (nieuw.soort == 'missie' || nieuw.waarden.size() == oud.waarden.size());
+    }
+
     // ── Veldcontrole masterdata (P0d) ──
     // Velden die ontbreken mogen (oudere documenten, schrijven met merge); wat er staat, moet kloppen.
     function nietLeeg(v, max) {
@@ -445,6 +497,16 @@ service cloud.firestore {
         allow create: if isBeheerder(clubId) && geldigeMijlpaal(clubId, request.resource.data);
         allow update: if isBeheerder(clubId) && geldigeMijlpaal(clubId, request.resource.data)
           && request.resource.data.projectId == resource.data.projectId;
+      }
+
+      // Missie en waarden (CK-211a): versies; alleen een concept kan weg, de soort wijzigt nooit
+      match /identiteit/{id} {
+        allow read: if isLid(clubId);
+        allow create: if isBeheerder(clubId) && geldigeIdentiteit(request.resource.data);
+        allow update: if isBeheerder(clubId) && geldigeIdentiteit(request.resource.data)
+          && request.resource.data.soort == resource.data.soort
+          && (resource.data.status == 'concept' || ongewijzigdNaVaststellen(resource.data, request.resource.data));
+        allow delete: if isBeheerder(clubId) && resource.data.status == 'concept';
       }
 
       // Activiteiten (CK-170): naam, soort, één vermogen en eventueel een commissie

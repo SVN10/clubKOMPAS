@@ -36,6 +36,10 @@ import {
   eerstvolgendeMijlpaal, mijlpaalTekst, laadMijlpalenVanProject, telMijlpalenVanProject, bewaarProject, verwijderProject,
 } from '../src/mijlpalen.js'
 import {
+  geldigeIdentiteit, toegestaneWijziging, normaliseerTekst, datumVoluit, besluitTekst, geldendeVersie, eerdereVersies, komendeVersie,
+  versieStandTekst, versiesVoorBeheer, identiteitFouten, heeftIdentiteitFouten, laadIdentiteit, bewaarIdentiteit, verwijderIdentiteit,
+} from '../src/identiteit.js'
+import {
   ACTIVITEIT_SOORTEN, ACTIVITEIT_SOORT_LABEL, activiteitSoortLabel, activiteitVelden, geldigeActiviteit, activiteitDatumFout,
   datumTekst, sorteerActiviteiten, activiteitBezet, laadActiviteiten, laadActiviteitenVanVermogen, telActiviteitenVanCommissie,
   voegActiviteitToe, bewerkActiviteit, verwijderActiviteit,
@@ -3240,5 +3244,153 @@ describe('CK-191 mijlpalen bij projecten', () => {
     assert.equal(await lees('projecten', 'p1'), null)
     assert.deepEqual(await mijlpalenVan('p2'), [['2027-03-01', 'tussenresultaat', 'Offertes binnen']])
     assert.equal((await fout(verwijderProject(db, CLUB, 'p1'))).code, 'project-weg')
+  })
+})
+
+describe('CK-211a missie en waarden', () => {
+  let kees
+  const ref = (fs, id) => doc(fs, ...pad('identiteit', id))
+  const BASIS = { status: 'concept', geldigVanaf: '', vastgesteldDoor: '', besluitdatum: '', reden: '', openbaar: false }
+  const MISSIE = { soort: 'missie', tekst: 'Wij maken hockey mogelijk voor iedereen in Alphen.', ...BASIS }
+  const W = (naam = 'Samen', uitleg = 'Wij doen het met elkaar.') => ({ naam, uitleg })
+  const WAARDEN = { soort: 'waarden', waarden: [W(), W('Sportief', 'Wij spelen eerlijk.')], ...BASIS }
+  const VAST = { status: 'vastgesteld', geldigVanaf: '2026-09-01', vastgesteldDoor: 'alv', besluitdatum: '2026-06-12', reden: 'Eerste versie', openbaar: false }
+  beforeEach(async () => {
+    kees = await gemeenschappelijk()
+    await admin(async x => {
+      await setDoc(ref(x, 'mc'), MISSIE)
+      await setDoc(ref(x, 'mv'), { ...MISSIE, ...VAST })
+      await setDoc(ref(x, 'wc'), WAARDEN)
+      await setDoc(ref(x, 'wv'), { ...WAARDEN, ...VAST })
+    })
+  })
+
+  test('pure functies: geldig, wijziging, geldende en eerdere versies, fouten', () => {
+    assert.ok(geldigeIdentiteit(MISSIE))
+    assert.ok(geldigeIdentiteit({ ...WAARDEN, ...VAST }))
+    assert.ok(geldigeIdentiteit({ ...WAARDEN, waarden: Array.from({ length: 10 }, () => W()) }))
+    for (const extra of [{ waarden: Array.from({ length: 11 }, () => W()) }, { waarden: [] }, { waarden: [{ ...W(), x: 1 }] },
+      { waarden: [W('x'.repeat(41))] }, { waarden: [W('a', 'x'.repeat(201))] }, { openbaar: true }, { status: 'vastgesteld' }]) {
+      assert.ok(!geldigeIdentiteit({ ...WAARDEN, ...extra }), JSON.stringify(extra))
+    }
+    for (const extra of [{ tekst: 'x'.repeat(501) }, { tekst: ' x' }, { tekst: 'a\nb' }, { waarden: [] }, { soort: 'visie' }, { reden: 'x'.repeat(121) },
+      { ...VAST, besluitdatum: '2026-09-02' }, { geldigVanaf: '2026-13-01' }]) {
+      assert.ok(!geldigeIdentiteit({ ...MISSIE, ...extra }), JSON.stringify(extra))
+    }
+    const mv = { ...MISSIE, ...VAST }
+    assert.ok(toegestaneWijziging(mv, { ...mv, tekst: 'Anders.', openbaar: true }))
+    assert.ok(!toegestaneWijziging(mv, { ...mv, reden: 'Anders' }))
+    assert.ok(!toegestaneWijziging(mv, { ...mv, ...BASIS }))
+    assert.ok(toegestaneWijziging(MISSIE, mv))
+    assert.equal(normaliseerTekst('  a\n\tb​  c '), 'a b c')
+    assert.equal(datumVoluit('2026-06-12'), '12 juni 2026')
+    assert.equal(besluitTekst(mv), 'Vastgesteld door de ALV op 12 juni 2026')
+    const lijst = [
+      { id: 'a', ...mv, geldigVanaf: '2022-09-01', besluitdatum: '2022-06-01' },
+      { id: 'b', ...mv },
+      { id: 'c', ...mv, geldigVanaf: '2027-09-01' },
+      { id: 'd', ...MISSIE },
+    ]
+    assert.equal(geldendeVersie(lijst, 'missie', '2026-12-13').id, 'b')
+    assert.deepEqual(eerdereVersies(lijst, 'missie', '2026-12-13').map(x => x.id), ['a'])
+    assert.equal(komendeVersie(lijst, 'missie', '2026-12-13').id, 'c')
+    assert.equal(geldendeVersie(lijst, 'missie', '2022-01-01'), null)
+    assert.deepEqual(lijst.map(x => versieStandTekst(x, lijst, '2026-12-13')), ['Vervangen', 'Geldend', 'Gaat in op 1 september 2027', 'Concept'])
+    assert.deepEqual(versiesVoorBeheer(lijst, 'missie').map(x => x.id), ['d', 'c', 'b', 'a'])
+    const f = identiteitFouten({ soort: 'waarden', status: 'vastgesteld', waarden: [W(''), W('a', '')], geldigVanaf: '2026-01-01', besluitdatum: '2026-02-01', vastgesteldDoor: '', reden: '' })
+    assert.deepEqual(f, { regels: [{ naam: 'Vul een naam in.' }, { uitleg: 'Vul een uitleg in.' }], vastgesteldDoor: 'Maak een keuze.', besluitdatum: 'Mag niet na Geldig vanaf liggen.' })
+    assert.ok(!heeftIdentiteitFouten(identiteitFouten({ soort: 'missie', status: 'concept', tekst: 'x', geldigVanaf: '', besluitdatum: '', vastgesteldDoor: '', reden: '' })))
+  })
+
+  test('1-2: lid leest, niet-lid niet; alleen een beheerder schrijft', async () => {
+    const anoniem = env.unauthenticatedContext().firestore()
+    await assertSucceeds(getDocs(collection(kees, ...pad('identiteit'))))
+    await assertSucceeds(getDoc(ref(kees, 'mv')))
+    for (const fs of [buiten, anoniem]) await assertFails(getDoc(ref(fs, 'mv')))
+    for (const fs of [kees, buiten, anoniem]) {
+      await assertFails(setDoc(ref(fs, 'x'), MISSIE))
+      await assertFails(updateDoc(ref(fs, 'mc'), { tekst: 'Anders.' }))
+      await assertFails(deleteDoc(ref(fs, 'mc')))
+    }
+  })
+
+  test('3: beheerder maakt een missie- en een waarden-concept', async () => {
+    await assertSucceeds(setDoc(ref(db, 'x'), MISSIE))
+    await assertSucceeds(setDoc(ref(db, 'y'), WAARDEN))
+    await assertSucceeds(setDoc(ref(db, 'z'), { ...MISSIE, tekst: 'x'.repeat(500), reden: 'r'.repeat(120) }))
+    await assertSucceeds(setDoc(ref(db, 'v'), { ...WAARDEN, ...VAST, openbaar: true }))
+  })
+
+  test('4: ongeldige velden worden geweigerd', async () => {
+    const x = ref(db, 'x')
+    for (const veld of Object.keys(MISSIE)) {
+      const { [veld]: _, ...zonder } = MISSIE
+      await assertFails(setDoc(x, zonder), veld)
+    }
+    for (const extra of [
+      { soort: 'visie' }, { soort: 'waarden' }, { volgorde: 1 }, { waarden: [W()] }, { tekst: 'x'.repeat(501) }, { tekst: '' },
+      { tekst: 'regel 1\nregel 2' }, { tekst: ' Wij' }, { tekst: 'Wij ' }, { tekst: 7 }, { reden: 'x'.repeat(121) }, { reden: ' x' },
+      { geldigVanaf: '2026-13-01' }, { besluitdatum: '1-9-2026' }, { vastgesteldDoor: 'leden' }, { status: 'gepland' }, { openbaar: 'nee' },
+    ]) await assertFails(setDoc(x, { ...MISSIE, ...extra }), JSON.stringify(extra))
+    for (const waarden of [
+      Array.from({ length: 11 }, () => W()), [], [W('x'.repeat(41))], [W('a', 'x'.repeat(201))], [{ ...W(), extra: 'x' }],
+      [{ naam: 'Samen' }], [W('')], [W(' Samen')], [W('a', 'b\nc')], [W(), 'tekst'], 'Samen',
+    ]) await assertFails(setDoc(x, { ...WAARDEN, waarden }), JSON.stringify(waarden))
+    await assertFails(setDoc(x, { ...WAARDEN, tekst: 'Ook tekst' }))
+    await assertSucceeds(setDoc(x, { ...WAARDEN, waarden: Array.from({ length: 10 }, () => W('x'.repeat(40), 'y'.repeat(200))) }))
+    await assertSucceeds(updateDoc(x, { waarden: Array.from({ length: 9 }, () => W()).concat([W('Laatste')]) }))
+    await assertFails(updateDoc(x, { waarden: Array.from({ length: 9 }, () => W()).concat([W('')]) }))
+  })
+
+  test('5-6: concept nooit openbaar; vastgesteld met datums, door en besluit niet na ingang', async () => {
+    const x = ref(db, 'x')
+    await assertFails(setDoc(x, { ...MISSIE, openbaar: true }))
+    for (const extra of [{ geldigVanaf: '' }, { besluitdatum: '' }, { vastgesteldDoor: '' }, { besluitdatum: '2026-09-02' }]) {
+      await assertFails(setDoc(x, { ...MISSIE, ...VAST, ...extra }), JSON.stringify(extra))
+    }
+    await assertSucceeds(setDoc(x, { ...MISSIE, ...VAST, besluitdatum: VAST.geldigVanaf }))
+  })
+
+  test('7: concept naar vastgesteld mag; terug naar concept niet', async () => {
+    await assertSucceeds(updateDoc(ref(db, 'mc'), VAST))
+    await assertFails(updateDoc(ref(db, 'mv'), BASIS))
+    await assertFails(updateDoc(ref(db, 'mv'), { status: 'concept', openbaar: false }))
+  })
+
+  test('8: vastgesteld: alleen tekst, naam/uitleg en openbaar wijzigen', async () => {
+    await assertSucceeds(updateDoc(ref(db, 'mv'), { tekst: 'Wij maken hockey mogelijk voor iedereen.' }))
+    await assertSucceeds(updateDoc(ref(db, 'mv'), { openbaar: true }))
+    await assertSucceeds(updateDoc(ref(db, 'mv'), { openbaar: false }))
+    await assertSucceeds(updateDoc(ref(db, 'wv'), { waarden: [W('Samen!', 'Anders gezegd.'), W('Sportief', 'Wij spelen eerlijk.')] }))
+    await assertFails(updateDoc(ref(db, 'wv'), { waarden: [W()] }))
+    await assertFails(updateDoc(ref(db, 'wv'), { waarden: [W(), W(), W()] }))
+    for (const extra of [{ soort: 'waarden' }, { geldigVanaf: '2026-10-01' }, { vastgesteldDoor: 'bestuur' }, { besluitdatum: '2026-06-13' }, { reden: 'Anders' }]) {
+      await assertFails(updateDoc(ref(db, 'mv'), extra), JSON.stringify(extra))
+    }
+  })
+
+  test('9: concept verwijderen mag, vastgesteld niet', async () => {
+    await assertSucceeds(deleteDoc(ref(db, 'mc')))
+    await assertSucceeds(deleteDoc(ref(db, 'wc')))
+    await assertFails(deleteDoc(ref(db, 'mv')))
+    await assertFails(deleteDoc(ref(db, 'wv')))
+  })
+
+  test('10: soort van een concept wijzigt niet', async () => {
+    await assertFails(setDoc(ref(db, 'mc'), WAARDEN))
+    await assertFails(setDoc(ref(db, 'wc'), MISSIE))
+    await assertSucceeds(setDoc(ref(db, 'mc'), { ...MISSIE, tekst: 'Nieuw.' }))
+  })
+
+  test('bewaarIdentiteit en verwijderIdentiteit: één concept per soort, weg = not-found', async () => {
+    assert.equal((await fout(bewaarIdentiteit(db, CLUB, { velden: { soort: 'missie', tekst: 'Tweede concept' } }))).code, 'concept-bestaat')
+    await assertSucceeds(bewaarIdentiteit(db, CLUB, { id: 'mc', velden: { soort: 'missie', tekst: '  Nieuwe\ntekst ' } }))
+    assert.equal((await lees('identiteit', 'mc')).tekst, 'Nieuwe tekst')
+    const id = await assertSucceeds(bewaarIdentiteit(db, CLUB, { velden: { soort: 'missie', tekst: 'Meteen vast', ...VAST, openbaar: true } }))
+    assert.equal((await lees('identiteit', id)).openbaar, true)
+    await assertSucceeds(verwijderIdentiteit(db, CLUB, 'mc'))
+    assert.equal((await fout(verwijderIdentiteit(db, CLUB, 'mc'))).code, 'not-found')
+    assert.equal((await fout(bewaarIdentiteit(db, CLUB, { id: 'mc', velden: { soort: 'missie', tekst: 'x' } }))).code, 'not-found')
+    assert.equal((await laadIdentiteit(db, CLUB)).length, 4)
   })
 })

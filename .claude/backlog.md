@@ -1233,7 +1233,9 @@ Opzet:
 - Geen persoonsgegevens: raakt CK-049 niet hard; hulptekst "zonder namen" bij vrije tekst.
 
 Stappen:
-- [ ] **CK-211a** Missie en waarden: collectie `identiteit`, regels + tests, tabbladen Missie en Waarden, Beheer → Identiteit
+- [x] **CK-211a** Missie en waarden: collectie `identiteit`, regels + tests (274/274), tabbladen Missie, Waarden en Afspraken (in ontwikkeling), Beheer → Identiteit · gebouwd 13-12-2026 op `test`, nog niet live · doc `.claude/docs/CK-211a.md`
+  - Besluiten Paul (13-12-2026): tabblad Afspraken tonen als "in ontwikkeling"; `openbaar` blijft na vaststellen wijzigbaar, `reden` niet; bij vastgestelde waarden aantal en volgorde vast; missie één alinea; "op [besluitdatum]"; pictogram `idkaart` in Beheer; waardenaam niet vet (huisstijl) maar als vaktitel; Beheer in twee groepen zonder kolom Soort.
+  - [ ] Paul: regels publiceren in test, testlijst op tst, daarna regels in productie en live
 - [ ] **CK-211b** Bibliotheek: collectie `documenten` (links), pagina Bibliotheek vullen, beheer
 - [ ] **CK-211c** Afspraken: collectie `afspraken` met verwijzing naar een document, tabblad Afspraken, beheer
 - [ ] Later: "herzien op" als termijn in het Seizoensplan; openbaar tonen via P4
