@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-213; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-214; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1261,3 +1261,18 @@ Besluit Paul (13 december 2026): elk onderwerp één plek in het menu. Beheer is
 - [x] `.claude/huisstijl.md`, CLAUDE.md
 - [x] Paul test op tst (live in v0.45.0)
 - [x] Ontwerpsysteem (Zijmenu) bij het live zetten
+
+### CK-213 — Beheren binnen de pagina bij het Verenigingsmodel
+**Status:** gebouwd op test (13 december 2026), wacht op Paul · route klein (besluit Paul, 13-12-2026)
+
+Zelfde patroon als CK-212, nu voor het Verenigingsmodel. Geen nieuwe gegevens of regels; het beheer zelf is gelijk gebleven, alleen de schil (kop, tabbladen, knop, kruimelpad) verandert.
+
+Besluiten Paul (13 december 2026):
+- [x] Elk tabblad krijgt voor beheerders rechts in de paginakop de knop Beheren: Domeinen → domeinen beheren; Vermogens → het domeinbeheer (vermogens beheer je in het venster van een domein), vaktitel "Vermogens beheren"; Organogram → commissies beheren; Seizoensplan → activiteiten beheren
+- [x] Beheer binnen de pagina: titel "Verenigingsmodel" en tabbladen blijven staan, rechts de knop Terug, vaktitel "… beheren"; in beheer leiden de tabbladen naar het beheer van dat tabblad
+- [x] Kruimelpad Home › Verenigingsmodel › tabblad › Beheren; menu-item Verenigingsmodel blijft gemarkeerd
+- [x] Menu Beheer (Domeinen, Commissies, Activiteiten) blijft voorlopig staan als tweede weg naar hetzelfde beheer (daar de gewone beheerpagina, kruimelpad Home › Beheer › …)
+- [x] Projecten in het Seizoensplan blijven onder Beheer → Projecten
+- [x] `.claude/huisstijl.md`
+- [ ] Paul test op tst
+- [ ] Later (Paul): kunnen Domeinen, Commissies en Activiteiten uit het menu Beheer?

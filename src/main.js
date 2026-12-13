@@ -1349,17 +1349,35 @@ async function renderBibliotheek(gebruiker) {
 // CK-195: Domeinen, Vermogens en Organogram zijn tabbladen van één pagina Verenigingsmodel (het clubKOMPAS, Paul 11-12-2026).
 // Elk tabblad houdt zijn eigen adres (domeinenoverzicht, vermogens, organogram), zodat bestaande links blijven werken.
 const VM_TABBLADEN = [['domeinenoverzicht', 'Domeinen'], ['vermogens', 'Vermogens'], ['organogram', 'Organogram'], ['seizoensplanner', 'Seizoensplan']]
-const vmShell = (tab, inhoud) => appShellHTML({
-  actief: 'verenigingsmodel',
-  kruimels: [['Home', 'home'], ['Verenigingsmodel', 'verenigingsmodel'], [navNaam(tab)]],
-  inhoud: `
+// CK-213: elk tabblad een eigen beheerscherm binnen de pagina, zoals Onze identiteit (Paul, 13-12-2026).
+// Vermogens beheer je in het venster van een domein, dus dat tabblad opent het domeinbeheer.
+// De items in het menu Beheer blijven voorlopig een tweede weg naar hetzelfde beheer.
+const VM_BEHEER = { domeinenoverzicht: 'domeinenoverzichtbeheer', vermogens: 'vermogensbeheer', organogram: 'organogrambeheer', seizoensplanner: 'seizoensplannerbeheer' }
+const VM_BEHEER_TITEL = { domeinenoverzicht: 'Domeinen beheren', vermogens: 'Vermogens beheren', organogram: 'Commissies beheren', seizoensplanner: 'Activiteiten beheren' }
+// beheer: true = het beheerblok van dit tabblad; de tabbladen leiden dan naar het beheer van dat tabblad
+const vmShell = (tab, inhoud, beheer = false) => {
+  const naam = navNaam(tab)
+  const knop = beheer ? terugKnop(tab, naam) : beherenKnop(VM_BEHEER[tab], naam)
+  return appShellHTML({
+    actief: 'verenigingsmodel',
+    kruimels: [['Home', 'home'], ['Verenigingsmodel', 'verenigingsmodel'], ...(beheer ? [[naam, tab], ['Beheren']] : [[naam]])],
+    inhoud: `
         <div class="pagina-kop">
-          <h1 class="pagina-titel">Verenigingsmodel</h1>
+          <h1 class="pagina-titel">Verenigingsmodel</h1>${knop}
         </div>
-        <nav class="tabbladen" aria-label="Verenigingsmodel">${VM_TABBLADEN.map(([id, naam]) =>
-          `<a href="#" class="tabblad" data-nav="${id}"${id === tab ? ' aria-current="page"' : ''}>${naam}</a>`).join('')}</nav>
+        <nav class="tabbladen" aria-label="Verenigingsmodel">${VM_TABBLADEN.map(([id, t]) =>
+          `<a href="#" class="tabblad" data-nav="${beheer ? VM_BEHEER[id] : id}"${id === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
 ${inhoud}`,
-})
+  })
+}
+// Beheerscherm in het Verenigingsmodel (vm = tabblad) of via het menu Beheer (vm leeg): andere schil, zelfde beheer
+const beheerSchil = ({ vm, actief, kopId, kop, inhoud }) => {
+  const sectie = inhoud.replace('%KOP%', vm
+    ? `<h2 id="${kopId}">${VM_BEHEER_TITEL[vm]}</h2>`
+    : `<h1 id="${kopId}">${kop}</h1>`)
+  return vm ? vmShell(vm, sectie, true)
+    : appShellHTML({ actief, kruimels: [['Home', 'home'], ['Beheer', 'beheer'], [navNaam(actief)]], inhoud: sectie })
+}
 
 function renderDomeinenoverzicht(gebruiker) {
   document.querySelector('#app').innerHTML = vmShell('domeinenoverzicht', `
@@ -2095,9 +2113,9 @@ const zichtbaar = x => x.zichtbaar ? x.zichtbaar() : true
 // weigeren elke schrijfactie op masterdata van iemand die geen beheerder is.
 // Instellingen (CK-193) staat onderaan het menu, bij Mijn account; 'rollen' is de oude naam en leidt daarheen
 // CK-212: Identiteit en Bibliotheek staan niet in Beheer; beheerders komen er via de knop Beheren op de pagina
-const BEHEER_PAGINAS = new Set(['beheer', 'rollen', 'instellingen', 'identiteitbeheer', 'identiteit-waardenbeheer', 'bibliotheekbeheer', ...ZIJMENU.find(g => g.id === 'beheer').items.map(i => i.id)])
+const BEHEER_PAGINAS = new Set(['beheer', 'rollen', 'instellingen', 'identiteitbeheer', 'identiteit-waardenbeheer', 'bibliotheekbeheer', ...Object.values(VM_BEHEER), ...ZIJMENU.find(g => g.id === 'beheer').items.map(i => i.id)])
 const magNaar = id => !BEHEER_PAGINAS.has(id) || isBeheerder()
-const PAGINA_NAAM = { domeinenoverzicht: 'Domeinen', vermogens: 'Vermogens', organogram: 'Organogram', seizoensplanner: 'Seizoensplan', 'identiteit-waarden': 'Waarden', 'identiteit-afspraken': 'Afspraken', beheer: 'Domeinen', identiteitbeheer: 'Missie beheren', 'identiteit-waardenbeheer': 'Waarden beheren', bibliotheekbeheer: 'Bibliotheek beheren', account: 'Mijn account', instellingen: 'Instellingen', rollen: 'Instellingen' }
+const PAGINA_NAAM = { domeinenoverzicht: 'Domeinen', vermogens: 'Vermogens', organogram: 'Organogram', seizoensplanner: 'Seizoensplan', 'identiteit-waarden': 'Waarden', 'identiteit-afspraken': 'Afspraken', beheer: 'Domeinen', identiteitbeheer: 'Missie beheren', 'identiteit-waardenbeheer': 'Waarden beheren', bibliotheekbeheer: 'Bibliotheek beheren', domeinenoverzichtbeheer: 'Domeinen beheren', vermogensbeheer: 'Vermogens beheren', organogrambeheer: 'Commissies beheren', seizoensplannerbeheer: 'Activiteiten beheren', account: 'Mijn account', instellingen: 'Instellingen', rollen: 'Instellingen' }
 
 const navNaam = id => ZIJMENU.flatMap(g => g.items).find(i => i.id === id)?.naam || PAGINA_NAAM[id] || id
 
@@ -2113,6 +2131,10 @@ const NAV_DOEL = new Map([
   ['vermogens', renderPlaat],
   ['organogram', renderOrganogram],
   ['seizoensplanner', renderSeizoensplanner],
+  ['domeinenoverzichtbeheer', g => renderPijlersDomeinenBeheer(g, { vm: 'domeinenoverzicht' })],
+  ['vermogensbeheer', g => renderPijlersDomeinenBeheer(g, { vm: 'vermogens' })],
+  ['organogrambeheer', g => renderOnderdeelBeheer(g, 'commissies', { vm: 'organogram' })],
+  ['seizoensplannerbeheer', g => renderActiviteitenBeheer(g, { vm: 'seizoensplanner' })],
   ['beheer', renderPijlersDomeinenBeheer],
   ['domeinen', renderPijlersDomeinenBeheer],
   ['activiteiten', renderActiviteitenBeheer],
@@ -2322,17 +2344,17 @@ function bindAppShell(gebruiker) {
   })
 }
 
-async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {}) {
+async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles', vm } = {}) {
   if (geenBeheer(gebruiker)) return
   // Eerst de pagina tekenen, dan laden (26-11-2026): wachten vóór het tekenen liet een klik op Domeinen
   // bij een trage verbinding niets doen, en een late uitkomst kon een nieuwere pagina overschrijven.
   // Zonder bestuursfuncties kan de lijst niet goed getekend worden: dan een laadfout (CK-048)
   let functies = []
   let functieNaam = new Map()
-  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'domeinen', kruimels: [['Home', 'home'], ['Beheer', 'beheer'], [navNaam('domeinen')]], inhoud: `
+  document.querySelector('#app').innerHTML = beheerSchil({ vm, actief: 'domeinen', kopId: 'sectie-kop-2', kop: 'Domeinen', inhoud: `
         <div class="sectie" data-meldblok role="region" aria-labelledby="sectie-kop-2">
           <div class="sectie-kop">
-            <h1 id="sectie-kop-2">Domeinen</h1>
+            %KOP%
           </div>
           <div class="sectie-lijf">
             <div class="beheer-balk">
@@ -3014,12 +3036,12 @@ const clubadresHint = domein => `Gebruik een adres van de club${domein ? ` dat e
 const VOLGORDE_SLEUTEL = 'clubkompas-uitvoering-volgorde'
 const leesUitvoeringVolgorde = () => { try { return localStorage.getItem(VOLGORDE_SLEUTEL) === 'nieuw' ? 'nieuw' : 'oud' } catch { return 'oud' } }
 
-async function renderActiviteitenBeheer(gebruiker) {
+async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
   if (geenBeheer(gebruiker)) return
-  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'activiteiten', kruimels: [['Home', 'home'], ['Beheer', 'beheer'], [navNaam('activiteiten')]], inhoud: `
+  document.querySelector('#app').innerHTML = beheerSchil({ vm, actief: 'activiteiten', kopId: 'sectie-kop-9', kop: 'Activiteiten', inhoud: `
         <div class="sectie" data-meldblok role="region" aria-labelledby="sectie-kop-9">
           <div class="sectie-kop">
-            <h1 id="sectie-kop-9">Activiteiten</h1>
+            %KOP%
           </div>
           <div class="sectie-lijf">
             <div class="beheer-balk" id="activiteit-balk" hidden>
@@ -3680,7 +3702,7 @@ async function renderActiviteitenBeheer(gebruiker) {
 // ── Projecten en samenwerkingen (CK-046), commissies (CK-041) ─────────────────
 // Eén beheerpagina voor alle soorten; id-voorvoegsel onderdeel- (er is er één tegelijk open)
 
-async function renderOnderdeelBeheer(gebruiker, soort) {
+async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
   if (geenBeheer(gebruiker)) return
   const cfg = SOORT_ONDERDEEL[soort]
   const filterHTML = cfg.status ? `
@@ -3691,10 +3713,10 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
                   ${STATUSSEN.map(([k, label]) => `<option value="${k}">${label}</option>`).join('')}
                 </select>
               </div>` : ''
-  document.querySelector('#app').innerHTML = appShellHTML({ actief: soort, kruimels: [['Home', 'home'], ['Beheer', 'beheer'], [navNaam(soort)]], inhoud: `
+  document.querySelector('#app').innerHTML = beheerSchil({ vm, actief: soort, kopId: 'sectie-kop-4', kop: cfg.Meer, inhoud: `
         <div class="sectie" data-meldblok role="region" aria-labelledby="sectie-kop-4">
           <div class="sectie-kop">
-            <h1 id="sectie-kop-4">${cfg.Meer}</h1>
+            %KOP%
           </div>
           <div class="sectie-lijf">
             <div class="beheer-balk" id="onderdeel-balk" hidden>${filterHTML}
