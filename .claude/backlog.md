@@ -1126,10 +1126,10 @@ Besluiten van Paul (12 december 2026):
 - [x] Maandkop gebouwd
 - [x] Richtlijn v0.14 (Word), Huisstijlboek (HTML en PDF) en pictogrambestanden #HCADoet in Teams (12 december 2026); v0.13 naar Archief; ontwerpsysteem bijgewerkt
 - [ ] Paul plakt de tekst van het projectdocument (v0.14) in het Claude-project; domein Communicatie keurt de ster goed
-- [ ] Paul test op tst
+- [x] Paul test op tst, live in v0.39.0
 
 ### CK-204 — Lopende projecten in het Seizoensplan
-**Status:** gebouwd (13 december 2026), nog niet getest op tst · route middel (geen datamodel- of regelwijziging)
+**Status:** live in v0.40.0 (13 december 2026) · route middel (geen datamodel- of regelwijziging)
 
 Vraag van Paul: "kunnen we de projecten ook opnemen in het Seizoensplan?"
 
@@ -1143,20 +1143,20 @@ Besluiten van Paul (13 december 2026):
 
 - [x] Gebouwd (`src/planner.js` projectRegels, Seizoensplan in `src/main.js`, `.pl-ruit` in `src/style.css`), `npm run build`
 - [x] Controle (test, huisstijl, toegankelijkheid, beveiliging) en doc `.claude/docs/CK-204.md`
-- [ ] Paul test op tst
-- [ ] Huisstijl en ontwerpsysteem: ruit voor mijlpalen bij het Seizoensplan (bij live zetten)
+- [x] Paul test op tst, live in v0.40.0
+- [x] Huisstijl en ontwerpsysteem: ruit voor mijlpalen bij het Seizoensplan (bij live zetten)
 
 ### CK-205 — Eindresultaat niet vóór een Tussenresultaat
-**Status:** gebouwd (13 december 2026), nog niet getest op tst · route klein
+**Status:** live in v0.40.0 (13 december 2026) · route klein
 
 Besluit van Paul (13 december 2026): binnen een project mag een Eindresultaat nooit eerder zijn dan een Tussenresultaat. Op dezelfde dag mag wel (in die volgorde getoond).
 
 - [x] Controle in `mijlpaalRegelFouten` (`src/mijlpalen.js`): melding bij de datum van het Eindresultaat met het regelnummer van het laatste Tussenresultaat; test in `tests/regels.test.mjs`
-- [ ] Paul test op tst
+- [x] Paul test op tst, live in v0.40.0
 - Niet in de Firestore-regels: die zien één mijlpaal tegelijk. Bestaande mijlpalen in de verkeerde volgorde krijgen de melding bij de volgende keer opslaan.
 
 ### CK-206 — Meldingen op één plek, met pictogrammen
-**Status:** gebouwd (13 december 2026), nog niet getest op tst · route middel (zuinig: hoofdsessie bouwt, één controle-agent)
+**Status:** live in v0.40.0 (13 december 2026) · route middel (zuinig: hoofdsessie bouwt, één controle-agent)
 
 Vraag van Paul: "kunnen we alle meldingen zoals een foutmelding op de zelfde locatie tonen in een beheerscherm? En kunnen we pictogrammen inzetten die passen bij onze huisstijl?"
 
@@ -1166,24 +1166,24 @@ Besluiten van Paul (13 december 2026):
 
 - [x] Gebouwd: `meldingenHTML(…, extra)` en `meldingHTML()` in `src/main.js`; pictogrammen als mask in `src/style.css`; hints van Domeinen, Activiteiten, Projecten/Samenwerkingen/Commissies en Keuzelijsten verhuisd
 - [x] `.claude/huisstijl.md` bijgewerkt
-- [ ] Ontwerpsysteem: voorbeeld Meldingen (bij live zetten)
-- [ ] Paul test op tst
+- [x] Ontwerpsysteem: voorbeeld Meldingen (bij live zetten)
+- [x] Paul test op tst, live in v0.40.0
 
 ### CK-207 — Zoekveld in lange keuzelijsten
-**Status:** gebouwd (13 december 2026), nog niet getest op tst · route klein
+**Status:** live in v0.40.0 (13 december 2026) · route klein
 
 Besluit van Paul (13 december 2026): heeft een keuzelijst meer dan 10 waarden, dan verschijnt er een zoekbalk.
 
 - [x] Zoekveld (combobox) bovenin het paneel van de eigen keuzelijst (`src/keuzelijst.js`, `ZOEK_VANAF = 10`); filtert op een stukje tekst, groepskoppen zonder treffer verdwijnen, "Niets gevonden." bij geen treffer; pijltjes, Enter, Escape en Tab vanuit het zoekveld
 - [x] Proef in de browser: zoeken, kiezen met Enter, korte lijst zonder zoekveld
-- [ ] Paul test op tst
+- [x] Paul test op tst, live in v0.40.0
 
 ### CK-208 — Alle meldingen van een venster op één plek
-**Status:** gebouwd (13 december 2026), nog niet getest op tst · route klein (één centrale wijziging)
+**Status:** live in v0.40.0 (13 december 2026) · route klein (één centrale wijziging)
 
 Besluit van Paul (13 december 2026): ook de foutmeldingen bij velden in een venster (bijv. "Datum mijlpaal 3: Het Eindresultaat kan niet eerder zijn …") staan in het meldingenvlak, niet onder het veld. Keuze "Alle meldingen" (niet alleen meldingen over meer regels). Vervangt het besluit bij CK-206 dat veldfouten onder het veld blijven.
 
 - [x] `verzamelVeldfouten` in `src/venster.js`: kijkt mee met alle `.form-fout` in het venster en toont ze in `.venster-veldfouten` bovenaan het laatste meldingenvlak, met de naam van het veld (label, zonder "(optioneel)"); in `src/style.css` is de fout bij het veld alleen nog voor de schermlezer
 - [x] Proef in de browser met een proefvenster (één en twee fouten)
-- [ ] Paul test op tst (projectvenster met mijlpalen, domeinvenster, activiteitvenster)
+- [x] Paul test op tst, live in v0.40.0
 - Niet aangepast: het inlogscherm (geen venster)

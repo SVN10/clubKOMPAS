@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet uitgebracht
+## [0.40.0] – 2026-12-13
 
 ### Toegevoegd (CK-204)
 - Seizoensplan: lopende projecten onder het domein Projecten, als balk van begin- tot einddatum; mijlpalen als ruit (open = Tussenresultaat, oranje = Eindresultaat). Een blokje voor één dag heeft een groen verticaal streepje op de exacte dag dat boven en onder uitsteekt. Kerncijfers: Domeinen, Activiteiten, Projecten, Nog te gaan.
