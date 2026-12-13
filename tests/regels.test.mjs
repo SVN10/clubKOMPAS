@@ -44,6 +44,11 @@ import {
   laadDocumenten, bewaarDocument, verwijderDocument,
 } from '../src/documenten.js'
 import {
+  AFSPRAAK_SOORTEN, geldigeAfspraak, toegestaneAfspraakwijziging, afspraakVelden, afspraakFouten, herzienVoorbij, geldendePerSoort,
+  afsprakenVoorBeheer, conceptVoor, afsprakenMetDocument, eigenaarSleutel, eigenaarUitSleutel,
+  laadAfspraken, bewaarAfspraak, laatAfspraakVervallen, verwijderAfspraak,
+} from '../src/afspraken.js'
+import {
   ACTIVITEIT_SOORTEN, ACTIVITEIT_SOORT_LABEL, activiteitSoortLabel, activiteitVelden, geldigeActiviteit, activiteitDatumFout,
   datumTekst, sorteerActiviteiten, activiteitBezet, laadActiviteiten, laadActiviteitenVanVermogen, telActiviteitenVanCommissie,
   voegActiviteitToe, bewerkActiviteit, verwijderActiviteit,
@@ -3486,5 +3491,139 @@ describe('CK-211b Bibliotheek: documenten als link', () => {
     await assertSucceeds(verwijderDocument(db, CLUB, 'd1'))
     assert.equal((await fout(verwijderDocument(db, CLUB, 'd1'))).code, 'not-found')
     assert.equal((await fout(bewaarDocument(db, CLUB, { id: 'd1', velden: DOC }))).code, 'not-found')
+  })
+})
+
+describe('CK-211c Afspraken', () => {
+  let kees
+  const ref = (fs, id) => doc(fs, ...pad('afspraken', id))
+  const ROL = { soort: 'rol', id: 'vz' }
+  const CONCEPT = { soort: 'gedragscode', titel: 'Gedragscode', status: 'concept', vastgesteldOp: '', vastgesteldDoor: '', herzienOp: '',
+    eigenaar: ROL, documentId: '', vervangt: '', openbaar: false }
+  const VAST = { ...CONCEPT, status: 'vastgesteld', vastgesteldOp: '2026-06-12', vastgesteldDoor: 'alv', herzienOp: '2028-06-12', documentId: 'd1', openbaar: true }
+  beforeEach(async () => {
+    kees = await gemeenschappelijk()
+    await admin(async x => {
+      await setDoc(doc(x, ...pad('commissierollen', 'vz')), { naam: 'Voorzitter', volgorde: 1, bestuursfunctie: true })
+      await setDoc(doc(x, ...pad('documenten', 'd1')), { titel: 'Gedragscode', soort: 'gedragscode', domeinId: 'leden', link: '', openbaar: false })
+      await setDoc(ref(x, 'a1'), VAST)
+      await setDoc(ref(x, 'c1'), { ...CONCEPT, titel: 'Protocol ongevallen', soort: 'protocol', eigenaar: { soort: 'commissie', id: 'c1' } })
+      await setDoc(ref(x, 'o1'), { ...VAST, status: 'vervallen', openbaar: false, vastgesteldOp: '2020-01-01', herzienOp: '' })
+    })
+  })
+
+  test('pure functies: geldig, wijziging, velden, fouten, volgorde', () => {
+    assert.equal(AFSPRAAK_SOORTEN.length, 6)
+    for (const x of [CONCEPT, VAST, { ...VAST, status: 'vervallen', openbaar: false }, { ...VAST, herzienOp: '' }]) assert.ok(geldigeAfspraak(x), JSON.stringify(x))
+    for (const extra of [{ omschrijving: 'x' }, { soort: 'jaarverslag' }, { titel: '' }, { titel: 'x'.repeat(81) }, { titel: 'a\nb' },
+      { status: 'vervallen', openbaar: true }, { status: 'x' }, { vastgesteldOp: '' }, { vastgesteldDoor: '' }, { herzienOp: '2026-06-12' },
+      { eigenaar: { soort: 'persoon', id: 'jan' } }, { eigenaar: { soort: 'rol', id: '' } }, { eigenaar: { soort: 'rol', id: 'vz', naam: 'Jan' } },
+      { documentId: 'x'.repeat(101) }, { openbaar: 'ja' }]) {
+      assert.ok(!geldigeAfspraak({ ...VAST, ...extra }), JSON.stringify(extra))
+    }
+    assert.ok(!geldigeAfspraak({ ...CONCEPT, openbaar: true }))
+    assert.ok(toegestaneAfspraakwijziging(CONCEPT, VAST))
+    assert.ok(toegestaneAfspraakwijziging(VAST, { ...VAST, titel: 'Gedragscode HCA', eigenaar: { soort: 'commissie', id: 'c1' }, documentId: '', herzienOp: '', openbaar: false }))
+    for (const extra of [{ soort: 'protocol' }, { vastgesteldOp: '2026-06-13' }, { vastgesteldDoor: 'bestuur' }, { vervangt: 'x' }, { status: 'concept', openbaar: false }]) {
+      assert.ok(!toegestaneAfspraakwijziging(VAST, { ...VAST, ...extra }), JSON.stringify(extra))
+    }
+    assert.ok(toegestaneAfspraakwijziging(VAST, { ...VAST, status: 'vervallen', openbaar: false }))
+    assert.ok(!toegestaneAfspraakwijziging(VAST, { ...VAST, status: 'vervallen', openbaar: false, titel: 'Anders' }))
+    assert.ok(!toegestaneAfspraakwijziging({ ...VAST, status: 'vervallen', openbaar: false }, VAST))
+    assert.deepEqual(afspraakVelden({ titel: ' Gedrags\ncode ', soort: 'gedragscode', eigenaar: ROL, openbaar: true }),
+      { ...CONCEPT, titel: 'Gedrags code' })
+    assert.deepEqual(eigenaarUitSleutel(eigenaarSleutel(ROL)), ROL)
+    assert.deepEqual(eigenaarUitSleutel(''), { soort: '', id: '' })
+    const bestaand = { rollen: new Set(['vz']), commissies: new Set(['c1']), documenten: new Set(['d1']) }
+    assert.deepEqual(Object.keys(afspraakFouten(afspraakVelden({ status: 'vastgesteld' }), bestaand)),
+      ['titel', 'soort', 'eigenaar', 'vastgesteldOp', 'vastgesteldDoor'])
+    assert.deepEqual(afspraakFouten(afspraakVelden(VAST), bestaand), {})
+    assert.match(afspraakFouten(afspraakVelden({ ...VAST, herzienOp: '2026-06-12' }), bestaand).herzienOp, /na Vastgesteld op/)
+    assert.match(afspraakFouten(afspraakVelden({ ...VAST, eigenaar: { soort: 'rol', id: 'weg' } }), bestaand).eigenaar, /bestaat niet meer/)
+    assert.match(afspraakFouten(afspraakVelden({ ...VAST, documentId: 'weg' }), bestaand).documentId, /Bibliotheek/)
+    assert.ok(herzienVoorbij(VAST, '2028-06-12') && !herzienVoorbij(VAST, '2028-06-11') && !herzienVoorbij({ ...VAST, herzienOp: '' }, '2099-01-01'))
+    const lijst = [{ id: 'a', ...VAST, titel: 'B' }, { id: 'b', ...VAST, soort: 'statuten', titel: 'Statuten' }, { id: 'c', ...CONCEPT, titel: 'A' },
+      { id: 'd', ...VAST, titel: 'A', status: 'vervallen' }, { id: 'e', ...VAST, titel: 'A' }, { id: 'f', ...CONCEPT, vervangt: 'e' }]
+    assert.deepEqual(geldendePerSoort(lijst).map(g => [g.soort, g.afspraken.map(x => x.id)]), [['statuten', ['b']], ['gedragscode', ['e', 'a']]])
+    assert.deepEqual(afsprakenVoorBeheer(lijst).map(x => x.id), ['b', 'c', 'e', 'd', 'a', 'f'])
+    assert.equal(conceptVoor(lijst, 'e')?.id, 'f')
+    assert.equal(conceptVoor(lijst, 'e', 'f'), null)
+    assert.equal(conceptVoor(lijst, ''), null)
+    assert.deepEqual(afsprakenMetDocument([{ id: 'a', documentId: 'd1' }, { id: 'b', documentId: '' }], 'd1').map(x => x.id), ['a'])
+  })
+
+  test('1-2: lid leest, niet-lid niet; alleen een beheerder schrijft', async () => {
+    const anoniem = env.unauthenticatedContext().firestore()
+    await assertSucceeds(getDocs(collection(kees, ...pad('afspraken'))))
+    for (const fs of [buiten, anoniem]) await assertFails(getDoc(ref(fs, 'a1')))
+    for (const fs of [kees, buiten, anoniem]) {
+      await assertFails(setDoc(ref(fs, 'x'), CONCEPT))
+      await assertFails(updateDoc(ref(fs, 'c1'), { titel: 'Anders' }))
+      await assertFails(deleteDoc(ref(fs, 'c1')))
+    }
+  })
+
+  test('3: beheerder maakt concept en vastgestelde afspraak; eigenaar en document moeten bestaan', async () => {
+    await assertSucceeds(setDoc(ref(db, 'x'), CONCEPT))
+    await assertSucceeds(setDoc(ref(db, 'y'), { ...VAST, eigenaar: { soort: 'commissie', id: 'c1' } }))
+    await assertFails(setDoc(ref(db, 'z'), { ...VAST, status: 'vervallen', openbaar: false }))
+    await assertFails(setDoc(ref(db, 'z'), { ...CONCEPT, eigenaar: { soort: 'rol', id: 'bestaatniet' } }))
+    await assertFails(setDoc(ref(db, 'z'), { ...CONCEPT, eigenaar: { soort: 'commissie', id: 'vz' } }))
+    await assertFails(setDoc(ref(db, 'z'), { ...CONCEPT, documentId: 'bestaatniet' }))
+    for (const veld of Object.keys(CONCEPT)) {
+      const { [veld]: _, ...zonder } = CONCEPT
+      await assertFails(setDoc(ref(db, 'z'), zonder), veld)
+    }
+    for (const extra of [{ omschrijving: 'x' }, { soort: 'overig' }, { titel: ' x' }, { titel: 'a\u200bb' }, { openbaar: true },
+      { eigenaar: 'vz' }, { eigenaar: { soort: 'persoon', id: 'jan' } }, { eigenaar: { soort: 'rol', id: 'vz', email: 'a@b.nl' } },
+      { vastgesteldOp: '12-06-2026' }, { vastgesteldDoor: 'leden' }, { vervangt: 7 }]) {
+      await assertFails(setDoc(ref(db, 'z'), { ...CONCEPT, ...extra }), JSON.stringify(extra))
+    }
+    await assertFails(setDoc(ref(db, 'z'), { ...VAST, herzienOp: VAST.vastgesteldOp }))
+    // ids zonder vreemde tekens; een nieuwe versie vervangt een bestaande vastgestelde afspraak van dezelfde soort
+    for (const extra of [{ documentId: '../d1' }, { vervangt: 'a/b' }, { eigenaar: { soort: 'rol', id: 'v z' } }]) {
+      await assertFails(setDoc(ref(db, 'z'), { ...CONCEPT, ...extra }), JSON.stringify(extra))
+    }
+    for (const vervangt of ['bestaatniet', 'c1', 'o1']) await assertFails(setDoc(ref(db, 'z'), { ...CONCEPT, vervangt }), vervangt)
+    await assertFails(setDoc(ref(db, 'z'), { ...CONCEPT, soort: 'protocol', vervangt: 'a1' }))
+    await assertSucceeds(setDoc(ref(db, 'z'), { ...CONCEPT, vervangt: 'a1' }))
+    await assertFails(setDoc(ref(db, 'z'), { ...VAST, vastgesteldDoor: '' }))
+  })
+
+  test('4: wijzigen na vaststellen, vervallen en verwijderen', async () => {
+    await assertSucceeds(updateDoc(ref(db, 'a1'), { titel: 'Gedragscode HCA', eigenaar: { soort: 'commissie', id: 'c1' }, documentId: '', herzienOp: '', openbaar: false }))
+    for (const extra of [{ soort: 'protocol' }, { vastgesteldOp: '2026-06-13' }, { vastgesteldDoor: 'bestuur' }, { vervangt: 'o1' },
+      { status: 'concept', openbaar: false }, { eigenaar: { soort: 'rol', id: 'bestaatniet' } }, { documentId: 'bestaatniet' }]) {
+      await assertFails(updateDoc(ref(db, 'a1'), extra), JSON.stringify(extra))
+    }
+    await assertFails(updateDoc(ref(db, 'a1'), { status: 'vervallen', openbaar: false, titel: 'Anders' }))
+    await assertFails(updateDoc(ref(db, 'a1'), { status: 'vervallen', openbaar: true }))
+    await assertFails(deleteDoc(ref(db, 'a1')))
+    await assertSucceeds(updateDoc(ref(db, 'a1'), { status: 'vervallen', openbaar: false }))
+    for (const extra of [{ status: 'vastgesteld' }, { titel: 'Anders' }]) await assertFails(updateDoc(ref(db, 'o1'), extra))
+    await assertFails(deleteDoc(ref(db, 'o1')))
+    // concept: vrij, maar niet meteen vervallen en vervangt ligt vast
+    await assertSucceeds(updateDoc(ref(db, 'c1'), { titel: 'Protocol bij ongevallen', soort: 'afspraak' }))
+    await assertFails(updateDoc(ref(db, 'c1'), { status: 'vervallen', vastgesteldOp: '2026-01-01', vastgesteldDoor: 'bestuur' }))
+    await assertFails(updateDoc(ref(db, 'c1'), { vervangt: 'a1' }))
+    await assertSucceeds(deleteDoc(ref(db, 'c1')))
+    // een rol die intussen weg is houdt het laten vervallen niet tegen
+    await admin(async x => { await setDoc(ref(x, 'r1'), { ...VAST, eigenaar: { soort: 'rol', id: 'weg' } }) })
+    await assertSucceeds(updateDoc(ref(db, 'r1'), { status: 'vervallen', openbaar: false }))
+  })
+
+  test('bewaarAfspraak: nieuwe versie vaststellen laat de vorige vervallen; één concept per versie', async () => {
+    const id = await assertSucceeds(bewaarAfspraak(db, CLUB, { velden: { ...CONCEPT, titel: ' Gedragscode 2027 ', vervangt: 'a1' } }))
+    assert.equal((await lees('afspraken', id)).titel, 'Gedragscode 2027')
+    assert.equal((await fout(bewaarAfspraak(db, CLUB, { velden: { ...CONCEPT, vervangt: 'a1' } }))).code, 'concept-bestaat')
+    await assertSucceeds(bewaarAfspraak(db, CLUB, { id, velden: { ...VAST, titel: 'Gedragscode 2027', vervangt: 'a1', vastgesteldOp: '2027-01-01', herzienOp: '' } }))
+    assert.equal((await lees('afspraken', id)).status, 'vastgesteld')
+    assert.deepEqual(await lees('afspraken', 'a1'), { ...VAST, status: 'vervallen', openbaar: false })
+    await assertSucceeds(laatAfspraakVervallen(db, CLUB, id))
+    assert.equal((await fout(laatAfspraakVervallen(db, CLUB, id))).code, 'niet-vastgesteld')
+    assert.equal((await laadAfspraken(kees, CLUB)).length, 4)
+    await assertSucceeds(verwijderAfspraak(db, CLUB, 'c1'))
+    assert.equal((await fout(verwijderAfspraak(db, CLUB, 'c1'))).code, 'not-found')
+    assert.equal((await fout(bewaarAfspraak(db, CLUB, { id: 'c1', velden: CONCEPT }))).code, 'not-found')
   })
 })

@@ -47,6 +47,11 @@ import {
   geldendeVersie, eerdereVersies, komendeVersie, versieStand, versieStandTekst, versiesVoorBeheer, conceptVan, zelfdeIngang,
   identiteitFouten, heeftIdentiteitFouten, laadIdentiteit, bewaarIdentiteit, verwijderIdentiteit,
 } from './identiteit.js'
+import {
+  AFSPRAAK_SOORTEN, MAX_TITEL as MAX_AFSPRAAK_TITEL, afspraakSoortLabel, afspraakSoortMeervoud, AFSPRAAK_STATUS_LABEL,
+  afspraakVelden, afspraakFouten, herzienVoorbij, geldendePerSoort, afsprakenVoorBeheer, conceptVoor, afsprakenMetDocument,
+  eigenaarSleutel, eigenaarUitSleutel, laadAfspraken, bewaarAfspraak, laatAfspraakVervallen, verwijderAfspraak,
+} from './afspraken.js'
 
 let huidigClubId = null
 let huidigProfiel = null
@@ -1134,8 +1139,8 @@ function renderInOntwikkeling(gebruiker, id, wat) {
 // Leden zien alleen de geldende versie; eerdere vastgestelde versies staan achter de knop "Eerdere versies".
 const ID_TABBLADEN = [['identiteit', 'Missie'], ['identiteit-waarden', 'Waarden'], ['identiteit-afspraken', 'Afspraken']]
 const ID_TAB_SOORT = { identiteit: 'missie', 'identiteit-waarden': 'waarden' }
-// CK-212: elk tabblad een eigen beheerscherm (besluit Paul, 13-12-2026); Afspraken volgt in CK-211c
-const ID_BEHEER = { identiteit: 'identiteitbeheer', 'identiteit-waarden': 'identiteit-waardenbeheer' }
+// CK-212: elk tabblad een eigen beheerscherm (besluit Paul, 13-12-2026); Afspraken sinds CK-211c
+const ID_BEHEER = { identiteit: 'identiteitbeheer', 'identiteit-waarden': 'identiteit-waardenbeheer', 'identiteit-afspraken': 'identiteit-afsprakenbeheer' }
 const ID_WAT = { missie: { de: 'de missie', Naam: 'Missie' }, waarden: { de: 'de waarden', Naam: 'Waarden' } }
 // CK-212: knop Beheren rechts in de paginakop, alleen voor beheerders; opent het beheerscherm van deze pagina
 const beherenKnop = (doel, pagina) => isBeheerder()
@@ -1199,24 +1204,20 @@ function toonEerdereVersies(soort, versies, terug) {
 }
 
 async function renderIdentiteit(gebruiker, tab = 'identiteit') {
+  if (tab === 'identiteit-afspraken') return renderAfspraken(gebruiker)
   const soort = ID_TAB_SOORT[tab]
-  const kop = soort === 'missie' ? 'Onze missie' : soort === 'waarden' ? 'Onze waarden' : 'Onze afspraken'
+  const kop = soort === 'missie' ? 'Onze missie' : 'Onze waarden'
   document.querySelector('#app').innerHTML = idShell(tab, `
         <div class="sectie" role="region" aria-labelledby="id-kop">
           <div class="sectie-kop">
             <h2 id="id-kop">${kop}</h2>
           </div>
-          <div class="sectie-lijf" id="id-lijf">${soort ? `
-            <p class="lijst-laden">${soort === 'missie' ? 'De missie wordt' : 'De waarden worden'} geladen...</p>` : `
-            <div class="leeg-blok">
-              <h3>In ontwikkeling</h3>
-              <p>Hier komen de afspraken die we als club met elkaar maken.</p>
-            </div>`}
+          <div class="sectie-lijf" id="id-lijf">
+            <p class="lijst-laden">${soort === 'missie' ? 'De missie wordt' : 'De waarden worden'} geladen...</p>
           </div>
         </div>
 `)
   bindAppShell(gebruiker)
-  if (!soort) return
 
   const lijf = document.getElementById('id-lijf')
   let eerdere = []
@@ -1281,6 +1282,92 @@ function bibGroepHTML({ domein, documenten }) {
               </div>`).join('')}
             </div>
           </div>`
+}
+
+// ── CK-211c: tabblad Afspraken ──────────────────────────────────────────────────────────────────────────────────────
+// Alleen vastgestelde afspraken, per soort een kleine tabel: titel, eigenaar (rol of commissie), vastgesteld op,
+// herzien op (met een ruit als die datum voorbij is) en een knop naar het document in de Bibliotheek.
+// Naam van de eigenaar; een rol of commissie die er niet meer is: een streep
+function eigenaarNaam(e, rollen, commissies) {
+  const bron = e?.soort === 'rol' ? rollen : e?.soort === 'commissie' ? commissies : []
+  return bron.find(x => x.id === e?.id)?.naam || ''
+}
+const afsLeeg = label => `<span class="leeg-streep"><span aria-hidden="true">–</span><span class="sr-only">${label}</span></span>`
+function afsHerzienHTML(x, vandaag) {
+  if (!x.herzienOp) return afsLeeg('geen datum')
+  return herzienVoorbij(x, vandaag)
+    ? `<span class="afs-herzien voorbij"><span class="afs-ruit" aria-hidden="true"></span>${esc(datumVoluit(x.herzienOp))}<span class="sr-only"> (herzien is aan de beurt)</span></span>`
+    : esc(datumVoluit(x.herzienOp))
+}
+function afsDocumentHTML(x, documenten) {
+  const d = x.documentId ? documenten.find(y => y.id === x.documentId) : null
+  if (!d) return '<span class="bib-volgt">Document volgt</span>'
+  return d.link && geldigeLink(d.link)
+    ? `<a class="btn bib-open" href="${esc(d.link)}" target="_blank" rel="noopener noreferrer" aria-label="Openen: ${esc(x.titel)} (opent in een nieuw tabblad)">Openen</a>`
+    : '<span class="bib-volgt">Link volgt</span>'
+}
+
+async function renderAfspraken(gebruiker) {
+  const tab = 'identiteit-afspraken'
+  document.querySelector('#app').innerHTML = idShell(tab, `
+        <div class="sectie" role="region" aria-labelledby="id-kop">
+          <div class="sectie-kop">
+            <h2 id="id-kop">Onze afspraken</h2>
+          </div>
+          <div class="sectie-lijf" id="id-lijf">
+            <p class="lijst-laden">De afspraken worden geladen...</p>
+          </div>
+        </div>
+`)
+  bindAppShell(gebruiker)
+  const lijf = document.getElementById('id-lijf')
+
+  function teken({ afspraken, documenten, rollen, commissies }) {
+    const vandaag = vandaagTekst()
+    const groepen = geldendePerSoort(afspraken)
+    if (!groepen.length) {
+      lijf.innerHTML = `
+          <div class="leeg-blok">
+            <p>Er zijn nog geen afspraken vastgesteld.</p>${isBeheerder() ? `
+            <a href="#" class="tussen-link" data-nav="${ID_BEHEER[tab]}">Afspraak vastleggen</a>` : ''}
+          </div>`
+      return
+    }
+    const cel = (label, inhoud, klasse) => `
+                <span class="${klasse}" role="cell"><span class="cel-label" aria-hidden="true">${label}: </span>${inhoud}</span>`
+    lijf.innerHTML = `<div class="bib-groepen afs-groepen">${groepen.map(({ soort, afspraken: rijen }) => `
+          <div class="vermogen-groep afs-groep">
+            <h3 class="groep-kop"><span class="groep-naam">${esc(afspraakSoortMeervoud(soort))}</span></h3>
+            <div role="table" aria-label="${esc(afspraakSoortMeervoud(soort))}">
+              <div class="beheer-rij beheer-kop afs-rij" role="row"><span role="columnheader">Titel</span><span role="columnheader">Eigenaar</span><span role="columnheader">Vastgesteld op</span><span role="columnheader">Herzien op</span><span role="columnheader"><span class="sr-only">Document</span></span></div>${rijen.map(x => {
+                const eigenaar = eigenaarNaam(x.eigenaar, rollen, commissies)
+                return `
+              <div class="structuur-rij beheer-rij afs-rij" role="row">
+                <span class="cel-naam" role="cell">${esc(x.titel)}</span>${cel('Eigenaar', eigenaar ? esc(eigenaar) : afsLeeg('onbekend'), 'cel-functie')}${cel('Vastgesteld op', esc(datumVoluit(x.vastgesteldOp)), 'cel-datum')}${cel('Herzien op', afsHerzienHTML(x, vandaag), 'cel-datum')}
+                <span class="cel-open" role="cell">${afsDocumentHTML(x, documenten)}</span>
+              </div>`
+              }).join('')}
+            </div>
+          </div>`).join('')}${groepen.some(g => g.afspraken.some(x => herzienVoorbij(x, vandaag))) ? `
+          <p class="afs-legenda"><span class="afs-ruit" aria-hidden="true"></span>Herzien is aan de beurt</p>` : ''}</div>`
+  }
+  async function laad() {
+    let data
+    try {
+      const [afspraken, documenten, rollen, commissies] = await Promise.all([
+        laadAfspraken(db, huidigClubId), laadDocumenten(db, huidigClubId), laadCommissierollen(db, huidigClubId), laadOnderdelen(db, huidigClubId, 'commissies')])
+      data = { afspraken, documenten, rollen, commissies }
+    } catch (e) {
+      console.error('Afspraken laden mislukt:', e?.code)
+      if (lijf.isConnected) lijf.innerHTML = laadfoutHTML('De afspraken konden niet worden geladen.', 'afs-herlaad', e, 'de afspraken')
+      return false
+    }
+    if (!lijf.isConnected) return false
+    teken(data)
+    return true
+  }
+  bindHerlaad(lijf, 'afs-herlaad', laad, () => document.getElementById('inhoud'))
+  await laad()
 }
 
 async function renderBibliotheek(gebruiker) {
@@ -2113,9 +2200,9 @@ const zichtbaar = x => x.zichtbaar ? x.zichtbaar() : true
 // weigeren elke schrijfactie op masterdata van iemand die geen beheerder is.
 // Instellingen (CK-193) staat onderaan het menu, bij Mijn account; 'rollen' is de oude naam en leidt daarheen
 // CK-212: Identiteit en Bibliotheek staan niet in Beheer; beheerders komen er via de knop Beheren op de pagina
-const BEHEER_PAGINAS = new Set(['beheer', 'rollen', 'instellingen', 'identiteitbeheer', 'identiteit-waardenbeheer', 'bibliotheekbeheer', ...Object.values(VM_BEHEER), ...ZIJMENU.find(g => g.id === 'beheer').items.map(i => i.id)])
+const BEHEER_PAGINAS = new Set(['beheer', 'rollen', 'instellingen', 'identiteitbeheer', 'identiteit-waardenbeheer', 'identiteit-afsprakenbeheer', 'bibliotheekbeheer', ...Object.values(VM_BEHEER), ...ZIJMENU.find(g => g.id === 'beheer').items.map(i => i.id)])
 const magNaar = id => !BEHEER_PAGINAS.has(id) || isBeheerder()
-const PAGINA_NAAM = { domeinenoverzicht: 'Domeinen', vermogens: 'Vermogens', organogram: 'Organogram', seizoensplanner: 'Seizoensplan', 'identiteit-waarden': 'Waarden', 'identiteit-afspraken': 'Afspraken', beheer: 'Domeinen', identiteitbeheer: 'Missie beheren', 'identiteit-waardenbeheer': 'Waarden beheren', bibliotheekbeheer: 'Bibliotheek beheren', domeinenoverzichtbeheer: 'Domeinen beheren', vermogensbeheer: 'Vermogens beheren', organogrambeheer: 'Commissies beheren', seizoensplannerbeheer: 'Activiteiten beheren', account: 'Mijn account', instellingen: 'Instellingen', rollen: 'Instellingen' }
+const PAGINA_NAAM = { domeinenoverzicht: 'Domeinen', vermogens: 'Vermogens', organogram: 'Organogram', seizoensplanner: 'Seizoensplan', 'identiteit-waarden': 'Waarden', 'identiteit-afspraken': 'Afspraken', beheer: 'Domeinen', identiteitbeheer: 'Missie beheren', 'identiteit-waardenbeheer': 'Waarden beheren', 'identiteit-afsprakenbeheer': 'Afspraken beheren', bibliotheekbeheer: 'Bibliotheek beheren', domeinenoverzichtbeheer: 'Domeinen beheren', vermogensbeheer: 'Vermogens beheren', organogrambeheer: 'Commissies beheren', seizoensplannerbeheer: 'Activiteiten beheren', account: 'Mijn account', instellingen: 'Instellingen', rollen: 'Instellingen' }
 
 const navNaam = id => ZIJMENU.flatMap(g => g.items).find(i => i.id === id)?.naam || PAGINA_NAAM[id] || id
 
@@ -2143,6 +2230,7 @@ const NAV_DOEL = new Map([
   ['samenwerkingen', g => renderOnderdeelBeheer(g, 'samenwerkingen')],
   ['identiteitbeheer', g => renderIdentiteitBeheer(g, 'missie')],
   ['identiteit-waardenbeheer', g => renderIdentiteitBeheer(g, 'waarden')],
+  ['identiteit-afsprakenbeheer', renderAfsprakenBeheer],
   ['bibliotheekbeheer', renderBibliotheekBeheer],
   ['rollen', renderInstellingen],
   ['instellingen', renderInstellingen],
@@ -3026,6 +3114,16 @@ const UITLEG_ID_VAST = uitlegTekst('Deze versie is vastgesteld. Je kunt alleen n
 const UITLEG_DOCUMENT = uitlegTekst(`Titel: zonder namen, maximaal ${MAX_TITEL} tekens.`,
   'Link: alleen SharePoint of OneDrive van de club (https://…sharepoint.com/…). Laat leeg als het document nog niet gedeeld is; dan staat er "Link volgt".',
   'Het vinkje Openbaar heeft nog geen effect; dat komt met de openbare plaat.')
+// CK-211c: afspraken, net als missie en waarden achter de "?"
+const UITLEG_AFSPRAAK = uitlegTekst(`Titel: zonder namen, maximaal ${MAX_AFSPRAAK_TITEL} tekens.`,
+  'Eigenaar: de rol of commissie die de afspraak bijhoudt, nooit een persoon.',
+  'Document: het document in de Bibliotheek. Staat het er nog niet in, laat dan leeg; op het tabblad staat dan "Document volgt".',
+  'Herzien op (optioneel): wanneer de afspraak opnieuw bekeken moet worden. Is die datum voorbij, dan staat er een ruit bij.',
+  'Een concept kun je nog aanpassen of verwijderen; leden zien het niet. Openbaar maken kan pas na vaststellen. Het vinkje heeft nog geen effect; dat komt met de openbare plaat.')
+const UITLEG_AFSPRAAK_VAST = uitlegTekst('Deze afspraak is vastgesteld. Soort, datum en wie hem vaststelde liggen vast. Titel, eigenaar, document, herzien op en openbaar kun je nog aanpassen.',
+  'Is de afspraak inhoudelijk herzien, kies dan Nieuwe versie. Zodra die is vastgesteld, vervalt deze versie vanzelf.',
+  'Geldt de afspraak niet meer, kies dan Laten vervallen. Een vervallen afspraak blijft bewaard, maar staat niet meer op het tabblad.')
+const UITLEG_AFSPRAAK_VERVALLEN = uitlegTekst('Deze afspraak is vervallen. Hij blijft bewaard als geschiedenis en kan niet meer veranderen.')
 const clubadresHint = domein => `Gebruik een adres van de club${domein ? ` dat eindigt op @${domein}` : ''}, geen privéadres of adres met een persoonsnaam.`
 
 // ── Activiteiten (CK-170) en uitvoeringen (CK-172, CK-174) ────────────────────
@@ -5362,6 +5460,321 @@ async function renderIdentiteitBeheer(gebruiker, paginaSoort = 'missie') {
   await laadEnRender()
 }
 
+// ── Afspraken beheren (CK-211c; via de knop Beheren op het tabblad Afspraken) ──────────────────────────────────────────
+// Eén tabel met alle versies (per soort, dan titel, dan concept → vastgesteld → vervallen), een venster per versie en een
+// plusregel. Een concept is vrij te wijzigen en te verwijderen. Na vaststellen: titel, eigenaar, document, herzien op en
+// openbaar (besluit Paul, 13-12-2026); "Nieuwe versie" begint een concept dat deze versie vervangt; "Laten vervallen"
+// zet hem op vervallen. Een vervallen versie is alleen te bekijken.
+async function renderAfsprakenBeheer(gebruiker) {
+  if (geenBeheer(gebruiker)) return
+  const tab = 'identiteit-afspraken'
+  document.querySelector('#app').innerHTML = idShell(tab, `
+        <div class="sectie" data-meldblok role="region" aria-labelledby="sectie-kop-afspraken">
+          <div class="sectie-kop">
+            <h2 id="sectie-kop-afspraken">Onze afspraken beheren</h2>
+          </div>
+          <div class="sectie-lijf">
+            ${meldingenHTML('afspraken-ok', 'afspraken-fout')}
+            <div id="afspraken-lijst"><p class="lijst-laden">De afspraken worden geladen...</p></div>
+            ${toevoegRegelHTML('afspraken-plus', 'Afspraak toevoegen')}
+          </div>
+        </div>
+`, true)
+
+  bindAppShell(gebruiker)
+  bindMeldblokken()
+
+  const clubId = huidigClubId
+  const el = id => document.getElementById(id)
+  const lijstEl = el('afspraken-lijst')
+  const venster = maakVenster(lijstEl.closest('.sectie').parentElement)
+  const sectieOk = el('afspraken-ok')
+  const sectieFout = el('afspraken-fout')
+  const plus = () => el('afspraken-plus')
+
+  let lijst = []
+  let documenten = []
+  let rollen = []
+  let commissies = []
+  let vandaag = vandaagTekst()
+  let open = null        // { x (de opgeslagen versie of null), start (inhoud van een nieuwe versie) }
+
+  const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"][data-id="${CSS.escape(id)}"]`)
+  const conceptMelding = 'Er is al een concept van een nieuwe versie van deze afspraak; open dat.'
+  const bestaand = () => ({ rollen: new Set(rollen.map(r => r.id)), commissies: new Set(commissies.map(c => c.id)), documenten: new Set(documenten.map(d => d.id)) })
+
+  // ── Tabel ──
+  function rijHTML(x) {
+    const cel = (label, inhoud, klasse = '') => `
+          <span${klasse ? ` class="${klasse}"` : ''} role="cell"><span class="cel-label" aria-hidden="true">${label}: </span>${inhoud}</span>`
+    return `
+        <div class="structuur-rij beheer-rij afspraak-rij" role="row" data-id="${esc(x.id)}">
+          <span class="cel-naam" role="cell">${esc(x.titel)}</span>${cel('Soort', esc(afspraakSoortLabel(x.soort)))}${cel('Status', esc(AFSPRAAK_STATUS_LABEL[x.status] || ''), `identiteit-status ${x.status === 'vastgesteld' ? 'geldend' : x.status === 'vervallen' ? 'vervangen' : 'concept'}`)}${cel('Vastgesteld op', x.vastgesteldOp ? esc(datumVoluit(x.vastgesteldOp)) : afsLeeg('geen datum'))}${cel('Herzien op', x.status === 'vastgesteld' ? afsHerzienHTML(x, vandaag) : x.herzienOp ? esc(datumVoluit(x.herzienOp)) : afsLeeg('geen datum'))}${cel('Openbaar', x.openbaar ? 'Ja' : afsLeeg('nee'))}
+          <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', x.id, 'bewerk', `${x.titel} (${(AFSPRAAK_STATUS_LABEL[x.status] || '').toLowerCase()})`)}</div>
+        </div>`
+  }
+
+  function tekenLijst() {
+    if (!lijstEl.isConnected) return
+    const rijen = afsprakenVoorBeheer(lijst)
+    lijstEl.innerHTML = rijen.length ? `
+          <div role="table" aria-label="Afspraken">
+            <div class="beheer-rij beheer-kop afspraak-rij" role="row"><span role="columnheader">Titel</span><span role="columnheader">Soort</span><span role="columnheader">Status</span><span role="columnheader">Vastgesteld op</span><span role="columnheader">Herzien op</span><span role="columnheader">Openbaar</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>${rijen.map(rijHTML).join('')}
+          </div>` : '<p class="lijst-leeg">Nog geen afspraken.</p>'
+  }
+
+  async function laadEnRender() {
+    try {
+      ;[lijst, documenten, rollen, commissies] = await Promise.all([
+        laadAfspraken(db, clubId), laadDocumenten(db, clubId), laadCommissierollen(db, clubId), laadOnderdelen(db, clubId, 'commissies')])
+    } catch (e) {
+      console.error('Afspraken laden mislukt:', e?.code)
+      if (lijstEl.isConnected) {
+        venster.sluit()
+        lijstEl.innerHTML = laadfoutHTML('De afspraken konden niet worden geladen.', 'afspraken-herlaad', e, 'de afspraken')
+      }
+      return false
+    }
+    vandaag = vandaagTekst()
+    tekenLijst()
+    return lijstEl.isConnected
+  }
+
+  // ── Venster ──
+  const optie = (waarde, label, gekozen) => `<option value="${esc(waarde)}"${waarde === gekozen ? ' selected' : ''}>${esc(label)}</option>`
+  function eigenaarOptiesHTML(e) {
+    const gekozen = eigenaarSleutel(e)
+    const groep = (label, soort, l) => (l.length ? `<optgroup label="${label}">${l.map(x => optie(`${soort}:${x.id}`, x.naam, gekozen)).join('')}</optgroup>` : '')
+    return `<option value="">Kies een rol of commissie</option>${groep('Rollen', 'rol', rollen)}${groep('Commissies', 'commissie', commissies)}`
+  }
+  function documentOptiesHTML(gekozen) {
+    const groepen = DOCUMENT_SOORTEN.map(([k, label]) => {
+      const l = documenten.filter(d => d.soort === k).sort((a, b) => String(a.titel).localeCompare(String(b.titel), 'nl'))
+      return l.length ? `<optgroup label="${label}">${l.map(d => optie(d.id, d.titel, gekozen)).join('')}</optgroup>` : ''
+    }).join('')
+    return `<option value="">Geen document</option>${groepen}`
+  }
+  const veld = (id, label, invoer, breed = false) => `
+              <div class="form-groep${breed ? ' form-breed' : ''}">
+                <label class="form-label" for="${id}">${label}</label>
+                ${invoer}
+                <span class="form-fout" id="${id}-fout"></span>
+              </div>`
+  const datumVeld = (id, label, waarde) => veld(id, label, `<input class="form-input" id="${id}" type="date" value="${esc(waarde || '')}" aria-describedby="${id}-fout">`)
+  const openbaarHTML = (aan, uit) => `
+              <div class="form-groep">
+                <span class="form-label" id="afs-openbaar-label">Openbaar</span>
+                <div class="vink-veld">
+                  <label class="soort-optie"><input type="checkbox" id="afs-openbaar"${aan ? ' checked' : ''}${uit ? ' disabled' : ''}> Openbaar maken</label>
+                </div>
+              </div>`
+  // Velden die na vaststellen nog kunnen veranderen (titel, eigenaar, document); soort alleen bij een concept
+  const titelVeldHTML = w => veld('afs-titel', 'Titel', `<input class="form-input" id="afs-titel" type="text" value="${esc(w.titel || '')}" maxlength="${MAX_AFSPRAAK_TITEL}" autocomplete="off" placeholder="Bijv. Gedragscode HCA" aria-describedby="afs-titel-fout">`, true)
+  const eigenaarDocumentHTML = w => `${veld('afs-eigenaar', 'Eigenaar', `<select class="form-input" id="afs-eigenaar" aria-describedby="afs-eigenaar-fout">${eigenaarOptiesHTML(w.eigenaar)}</select>`)}${
+    veld('afs-document', 'Document (optioneel)', `<select class="form-input" id="afs-document" aria-describedby="afs-document-fout">${documentOptiesHTML(w.documentId || '')}</select>`)}`
+
+  function conceptVeldenHTML(w) {
+    const status = w.status === 'vastgesteld' ? 'vastgesteld' : 'concept'
+    const radio = (k, label) => `<label class="soort-optie"><input type="radio" name="afs-status" value="${k}"${k === status ? ' checked' : ''}> ${label}</label>`
+    return `${titelVeldHTML(w)}${
+      veld('afs-soort', 'Soort', `<select class="form-input" id="afs-soort" aria-describedby="afs-soort-fout"><option value="">Kies een soort</option>${AFSPRAAK_SOORTEN.map(([k, label]) => optie(k, label, w.soort || '')).join('')}</select>`)}${eigenaarDocumentHTML(w)}
+              <div class="form-groep" role="radiogroup" aria-labelledby="afs-status-label">
+                <span class="form-label" id="afs-status-label">Status</span>
+                <div class="form-rij soort-keuze">${radio('concept', 'Concept')}${radio('vastgesteld', 'Vastgesteld')}</div>
+              </div>${datumVeld('afs-vastgesteld', 'Vastgesteld op', w.vastgesteldOp)}${
+      veld('afs-door', 'Vastgesteld door', `<select class="form-input" id="afs-door" aria-describedby="afs-door-fout"><option value="">Kies wie</option>${VASTGESTELD_DOOR.map(([k, label]) => optie(k, label, w.vastgesteldDoor || '')).join('')}</select>`)}${
+      datumVeld('afs-herzien', 'Herzien op (optioneel)', w.herzienOp)}${openbaarHTML(status === 'vastgesteld' && w.openbaar, status !== 'vastgesteld')}`
+  }
+
+  const infoHTML = x => `
+              <dl class="info-lijst">
+                <dt>Soort</dt><dd>${esc(afspraakSoortLabel(x.soort))}</dd>
+                <dt>Status</dt><dd>${esc(AFSPRAAK_STATUS_LABEL[x.status] || '')}</dd>
+                <dt>Vastgesteld op</dt><dd>${esc(datumVoluit(x.vastgesteldOp))}</dd>
+                <dt>Vastgesteld door</dt><dd>${esc(doorLabel(x.vastgesteldDoor))}</dd>
+              </dl>`
+
+  const vastVeldenHTML = x => `${titelVeldHTML(x)}${eigenaarDocumentHTML(x)}${datumVeld('afs-herzien', 'Herzien op (optioneel)', x.herzienOp)}${infoHTML(x)}${openbaarHTML(x.openbaar === true, false)}`
+
+  function vervallenHTML(x) {
+    const eigenaar = eigenaarNaam(x.eigenaar, rollen, commissies)
+    const stuk = documenten.find(d => d.id === x.documentId)
+    return `
+              <dl class="info-lijst">
+                <dt>Titel</dt><dd>${esc(x.titel)}</dd>
+                <dt>Soort</dt><dd>${esc(afspraakSoortLabel(x.soort))}</dd>
+                <dt>Status</dt><dd>Vervallen</dd>
+                <dt>Eigenaar</dt><dd>${eigenaar ? esc(eigenaar) : '–'}</dd>
+                <dt>Document</dt><dd>${stuk ? esc(stuk.titel) : '–'}</dd>
+                <dt>Vastgesteld op</dt><dd>${esc(datumVoluit(x.vastgesteldOp))}</dd>
+                <dt>Vastgesteld door</dt><dd>${esc(doorLabel(x.vastgesteldDoor))}</dd>
+              </dl>`
+  }
+
+  // x = de opgeslagen versie (bewerken) of null (nieuw); start = de inhoud van een nieuwe versie (met vervangt)
+  function openVenster({ x = null, start = null } = {}) {
+    const stand = x?.status || 'nieuw'
+    const titel = !x ? (start ? 'Nieuwe versie van de afspraak' : 'Afspraak toevoegen')
+      : stand === 'vastgesteld' ? 'Afspraak (vastgesteld)' : stand === 'vervallen' ? 'Afspraak (vervallen)' : 'Afspraak bewerken'
+    const inhoud = stand === 'vastgesteld' ? vastVeldenHTML(x) : stand === 'vervallen' ? vervallenHTML(x) : conceptVeldenHTML(x || start || {})
+    venster.open({
+      titel, klasse: 'pijler-bewerk-form',
+      inhoud: `${inhoud}
+              ${meldingenHTML(null, 'afs-fout')}`,
+      opslaan: knop => (knop.dataset.venster === 'verwijder' ? verwijder(knop) : knop.dataset.venster === 'nieuw' ? nieuweVersie()
+        : knop.dataset.venster === 'vervallen' ? laatVervallen(knop) : bewaar(knop)),
+      uitleg: stand === 'vastgesteld' ? UITLEG_AFSPRAAK_VAST : stand === 'vervallen' ? UITLEG_AFSPRAAK_VERVALLEN : UITLEG_AFSPRAAK,
+      terug: () => (x && potlood(x.id)) || plus(),
+      opSluiten: () => { venster.el.querySelectorAll('.id-extra').forEach(k => k.remove()); venster.opslaanKnop.hidden = false; open = null },
+    })
+    open = { x, start }
+    venster.opslaanKnop.hidden = stand === 'vervallen'
+    const balk = venster.el.querySelector('.venster-knoppen')
+    balk.querySelectorAll('.id-extra').forEach(k => k.remove())
+    const extra = stand === 'vastgesteld'
+      ? '<button class="btn gevaar id-extra" type="button" data-venster="vervallen">Laten vervallen</button><button class="btn id-extra" type="button" data-venster="nieuw">Nieuwe versie</button>'
+      : stand === 'concept' ? '<button class="btn gevaar id-extra" type="button" data-venster="verwijder">Verwijderen</button>' : ''
+    balk.querySelector('[data-venster="sluit"]').insertAdjacentHTML('beforebegin', extra)
+  }
+
+  function leesFormulier() {
+    const { x, start } = open
+    const basis = x || start || {}
+    const vast = x?.status === 'vastgesteld'
+    const herzien = el('afs-herzien')
+    const v = {
+      titel: el('afs-titel')?.value, eigenaar: eigenaarUitSleutel(el('afs-eigenaar')?.value), documentId: el('afs-document')?.value || '',
+      herzienOp: herzien?.value || '', openbaar: !!el('afs-openbaar')?.checked, vervangt: basis.vervangt || '',
+    }
+    const extra = { herzienHalf: !!herzien?.validity?.badInput }
+    if (vast) return { ...afspraakVelden({ ...x, ...v, status: 'vastgesteld' }), ...extra }
+    const vastgesteld = el('afs-vastgesteld')
+    const status = venster.lijf.querySelector('input[name="afs-status"]:checked')?.value === 'vastgesteld' ? 'vastgesteld' : 'concept'
+    return {
+      ...afspraakVelden({ ...v, soort: el('afs-soort')?.value || '', status, vastgesteldOp: vastgesteld?.value || '', vastgesteldDoor: el('afs-door')?.value || '' }),
+      ...extra, vastgesteldHalf: !!vastgesteld?.validity?.badInput,
+    }
+  }
+
+  const alsDocument = v => afspraakVelden(v)
+  const zelfdeInhoud = (v, x) => JSON.stringify(alsDocument(v)) === JSON.stringify(alsDocument(x))
+
+  async function bewaar(knop) {
+    const { x } = open
+    const vast = x?.status === 'vastgesteld'
+    const formFout = el('afs-fout')
+    const v = leesFormulier()
+    const f = afspraakFouten(v, bestaand())
+    const regels = [['afs-titel', 'afs-titel-fout', f.titel || ''], ...(vast ? [] : [['afs-soort', 'afs-soort-fout', f.soort || '']]),
+      ['afs-eigenaar', 'afs-eigenaar-fout', f.eigenaar || ''], ['afs-document', 'afs-document-fout', f.documentId || ''],
+      ...(vast ? [] : [['afs-vastgesteld', 'afs-vastgesteld-fout', f.vastgesteldOp || ''], ['afs-door', 'afs-door-fout', f.vastgesteldDoor || '']]),
+      ['afs-herzien', 'afs-herzien-fout', f.herzienOp || '']]
+    formFout.textContent = ''
+    if (!valideerVelden(regels)) return
+    if (x && zelfdeInhoud(v, x)) {
+      venster.sluit()
+      stilFocus(potlood(x.id) || plus())
+      return
+    }
+    const vorige = v.vervangt && v.status === 'vastgesteld' && !vast ? lijst.find(y => y.id === v.vervangt && y.status === 'vastgesteld') : null
+    if (vorige && !(await bevestig(`Bij vaststellen vervalt de vorige versie, vastgesteld op ${datumVoluit(vorige.vastgesteldOp)}. Doorgaan?`, { titel: 'Nieuwe versie vaststellen', ja: 'Vaststellen' }))) return
+
+    const wegMelding = document.createElement('div')
+    let id = x?.id || null
+    let code = ''
+    const uitkomst = await metOpslaan(knop, async () => {
+      try {
+        id = await bewaarAfspraak(db, clubId, { id: x?.id || null, velden: alsDocument(v) })
+      } catch (e) { code = e?.code || ''; throw e }
+    }, { fout: formFout, weg: x ? wegMelding : formFout })
+    if (!lijstEl.isConnected) return
+    if (uitkomst === 'fout') {
+      if (code === 'concept-bestaat') formFout.textContent = conceptMelding
+      return
+    }
+    if (uitkomst === 'weg' && !x) return
+    venster.sluit()
+    await laadEnRender()
+    if (uitkomst === 'weg') {
+      stilFocus(plus())
+      zetNaVenster(sectieFout, wegMelding)
+      return
+    }
+    stilFocus(potlood(id) || plus())
+    toonOk(sectieOk, vast ? 'Wijziging opgeslagen.' : v.status === 'vastgesteld' ? (vorige ? 'Afspraak vastgesteld; de vorige versie is vervallen.' : 'Afspraak vastgesteld.') : 'Concept opgeslagen.')
+    meldingInBeeld(sectieOk)
+  }
+
+  async function verwijder(knop) {
+    const { x } = open
+    if (!(await bevestig(`Weet je zeker dat je het concept "${x.titel}" wilt verwijderen?`, { titel: 'Concept verwijderen' }))) return
+    el('afs-fout').textContent = ''
+    const wegMelding = document.createElement('div')
+    const uitkomst = await metOpslaan(knop, () => verwijderAfspraak(db, clubId, x.id), { fout: el('afs-fout'), weg: wegMelding })
+    if (!lijstEl.isConnected || uitkomst === 'fout') return
+    venster.sluit()
+    await laadEnRender()
+    stilFocus(plus())
+    if (uitkomst === 'weg') zetNaVenster(sectieFout, wegMelding)
+    else {
+      toonOk(sectieOk, 'Concept verwijderd.')
+      meldingInBeeld(sectieOk)
+    }
+  }
+
+  async function laatVervallen(knop) {
+    const { x } = open
+    if (!(await bevestig(`Weet je zeker dat "${x.titel}" vervalt? Hij staat daarna niet meer op het tabblad Afspraken. Dit kan niet terug.`, { titel: 'Afspraak laten vervallen', ja: 'Laten vervallen' }))) return
+    el('afs-fout').textContent = ''
+    const wegMelding = document.createElement('div')
+    const uitkomst = await metOpslaan(knop, () => laatAfspraakVervallen(db, clubId, x.id), { fout: el('afs-fout'), weg: wegMelding })
+    if (!lijstEl.isConnected || uitkomst === 'fout') return
+    venster.sluit()
+    await laadEnRender()
+    if (uitkomst === 'weg') {
+      stilFocus(plus())
+      zetNaVenster(sectieFout, wegMelding)
+      return
+    }
+    stilFocus(potlood(x.id) || plus())
+    toonOk(sectieOk, 'Afspraak vervallen.')
+    meldingInBeeld(sectieOk)
+  }
+
+  async function nieuweVersie() {
+    const { x } = open
+    if (conceptVoor(lijst, x.id)) {
+      el('afs-fout').textContent = conceptMelding
+      return
+    }
+    if (!zelfdeInhoud(leesFormulier(), x) && !(await bevestig('Je wijziging is nog niet opgeslagen. Toch een nieuwe versie maken?', { ja: 'Nieuwe versie' }))) return
+    openVenster({ start: { soort: x.soort, titel: x.titel, eigenaar: x.eigenaar, documentId: x.documentId, vervangt: x.id } })
+    venster.el.scrollTop = 0
+    venster.el.focus()
+  }
+
+  // Status bepaalt of openbaar kan
+  venster.el.addEventListener('change', e => {
+    if (e.target.name !== 'afs-status') return
+    const vast = e.target.value === 'vastgesteld'
+    const vink = el('afs-openbaar')
+    vink.disabled = !vast
+    if (!vast) vink.checked = false
+  })
+
+  // ── Plusregel en potloden ──
+  plus().addEventListener('click', () => openVenster())
+  lijstEl.addEventListener('click', e => {
+    const knop = e.target.closest('[data-actie="bewerk"]')
+    if (!knop || knop.getAttribute('aria-disabled') === 'true') return
+    const x = lijst.find(v => v.id === knop.dataset.id)
+    if (x) openVenster({ x })
+  })
+  bindHerlaad(lijstEl, 'afspraken-herlaad', laadEnRender, plus)
+
+  await laadEnRender()
+}
+
 // ── Bibliotheek beheren (CK-211b; sinds CK-212 via de knop Beheren op de Bibliotheek) ───────────────────────────────────────────
 // Eén tabel met alle documenten (per domein, dan op titel), een venster per document en een plusregel. Een document mag
 // (nog) zonder link (besluit Paul, 13-12-2026); een link gaat alleen naar SharePoint/OneDrive van de club.
@@ -5532,6 +5945,19 @@ async function renderBibliotheekBeheer(gebruiker) {
 
   async function verwijder(knop) {
     const x = open
+    // CK-211c: een document waar een geldende afspraak of een concept naar verwijst, blijft staan (vers geteld)
+    let inGebruik
+    try {
+      inGebruik = afsprakenMetDocument(await laadAfspraken(db, clubId), x.id).filter(a => a.status !== 'vervallen')
+    } catch (e) {
+      console.error('Afspraken tellen mislukt:', e?.code)
+      el('bib-fout').textContent = 'Kon niet nagaan of een afspraak dit document gebruikt. Probeer het opnieuw.'
+      return
+    }
+    if (inGebruik.length) {
+      el('bib-fout').textContent = `Dit document hoort bij ${inGebruik.length === 1 ? `de afspraak "${inGebruik[0].titel}"` : `${inGebruik.length} afspraken`}. Kies daar eerst een ander document.`
+      return
+    }
     if (!(await bevestig(`Weet je zeker dat je "${x.titel}" uit de Bibliotheek wilt verwijderen? Het bestand in SharePoint blijft bestaan.`, { titel: 'Document verwijderen' }))) return
     el('bib-fout').textContent = ''
     const wegMelding = document.createElement('div')

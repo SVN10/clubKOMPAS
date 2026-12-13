@@ -329,6 +329,57 @@ service cloud.firestore {
         && d.openbaar is bool;
     }
 
+    // ── Afspraken (CK-211c) ──
+    // Statuten, reglementen, beleid, gedragscode, protocollen en afspraken. Elke versie een eigen document. Geen omschrijving.
+    // Eigenaar is een rol of een commissie, nooit een persoon. documentId verwijst (optioneel) naar een document in de
+    // Bibliotheek; vervangt is het id van de vorige versie (of leeg). Concept en vervallen zijn nooit openbaar.
+    // Bestaan van eigenaar en document alleen controleren als ze veranderen: een afspraak waarvan de rol intussen weg is,
+    // blijft zo te laten vervallen.
+    function geldigeAfspraak(d) {
+      return d.keys().hasOnly(['soort', 'titel', 'status', 'vastgesteldOp', 'vastgesteldDoor', 'herzienOp', 'eigenaar', 'documentId', 'vervangt', 'openbaar'])
+        && d.keys().hasAll(['soort', 'titel', 'status', 'vastgesteldOp', 'vastgesteldDoor', 'herzienOp', 'eigenaar', 'documentId', 'vervangt', 'openbaar'])
+        && d.soort in ['statuten', 'huishoudelijk-reglement', 'beleidsstuk', 'gedragscode', 'protocol', 'afspraak']
+        && identiteitTekst(d.titel, 1, 80)
+        && geldigeDatum(d.vastgesteldOp) && geldigeDatum(d.herzienOp)
+        && d.vastgesteldDoor in ['', 'alv', 'bestuur', 'commissie']
+        && d.eigenaar is map && d.eigenaar.keys().hasOnly(['soort', 'id']) && d.eigenaar.keys().hasAll(['soort', 'id'])
+        && d.eigenaar.soort in ['rol', 'commissie']
+        && d.eigenaar.id is string && d.eigenaar.id.matches('[A-Za-z0-9_-]{1,100}')
+        && d.documentId is string && d.documentId.matches('[A-Za-z0-9_-]{0,100}')
+        && d.vervangt is string && d.vervangt.matches('[A-Za-z0-9_-]{0,100}')
+        && d.openbaar is bool
+        && ((d.status == 'concept' && d.openbaar == false)
+          || (d.status in ['vastgesteld', 'vervallen'] && d.vastgesteldOp != '' && d.vastgesteldDoor != ''
+            && (d.herzienOp == '' || d.herzienOp > d.vastgesteldOp)
+            && (d.status == 'vastgesteld' || d.openbaar == false)));
+    }
+    function eigenaarBestaat(clubId, e) {
+      return (e.soort == 'rol' && exists(/databases/$(database)/documents/clubs/$(clubId)/commissierollen/$(e.id)))
+        || (e.soort == 'commissie' && exists(commissiePad(clubId, e.id)));
+    }
+    function documentBestaat(clubId, id) {
+      return id == '' || exists(/databases/$(database)/documents/clubs/$(clubId)/documenten/$(id));
+    }
+    // Een nieuwe versie vervangt een bestaande, vastgestelde afspraak van dezelfde soort (alleen bij aanmaken; daarna ligt
+    // vervangt vast). Dat de vorige vervalt zodra de nieuwe is vastgesteld, regelt de app in één batch.
+    function vorigeVersieKlopt(clubId, d) {
+      return d.vervangt == ''
+        || (exists(/databases/$(database)/documents/clubs/$(clubId)/afspraken/$(d.vervangt))
+          && get(/databases/$(database)/documents/clubs/$(clubId)/afspraken/$(d.vervangt)).data.status == 'vastgesteld'
+          && get(/databases/$(database)/documents/clubs/$(clubId)/afspraken/$(d.vervangt)).data.soort == d.soort);
+    }
+    // Een concept mag alles (niet vervallen, vervangt blijft gelijk). Een vastgestelde versie: titel, eigenaar, document,
+    // herzienOp en openbaar wijzigen (besluit Paul, 13-12-2026), of laten vervallen (alleen status en openbaar).
+    // Een vervallen versie ligt vast.
+    function toegestaneAfspraakwijziging(oud, nieuw) {
+      return (oud.status == 'concept' && nieuw.status in ['concept', 'vastgesteld'] && nieuw.vervangt == oud.vervangt)
+        || (oud.status == 'vastgesteld' && nieuw.status == 'vastgesteld'
+          && nieuw.soort == oud.soort && nieuw.vastgesteldOp == oud.vastgesteldOp
+          && nieuw.vastgesteldDoor == oud.vastgesteldDoor && nieuw.vervangt == oud.vervangt)
+        || (oud.status == 'vastgesteld' && nieuw.status == 'vervallen'
+          && nieuw.diff(oud).affectedKeys().hasOnly(['status', 'openbaar']));
+    }
+
     // ── Veldcontrole masterdata (P0d) ──
     // Velden die ontbreken mogen (oudere documenten, schrijven met merge); wat er staat, moet kloppen.
     function nietLeeg(v, max) {
@@ -533,6 +584,21 @@ service cloud.firestore {
         allow read: if isLid(clubId);
         allow create, update: if isBeheerder(clubId) && geldigDocument(clubId, request.resource.data);
         allow delete: if isBeheerder(clubId);
+      }
+
+      // Afspraken (CK-211c): versies; alleen een concept kan weg, een vervallen versie ligt vast
+      match /afspraken/{id} {
+        allow read: if isLid(clubId);
+        allow create: if isBeheerder(clubId) && geldigeAfspraak(request.resource.data)
+          && request.resource.data.status in ['concept', 'vastgesteld']
+          && eigenaarBestaat(clubId, request.resource.data.eigenaar)
+          && documentBestaat(clubId, request.resource.data.documentId)
+          && vorigeVersieKlopt(clubId, request.resource.data);
+        allow update: if isBeheerder(clubId) && geldigeAfspraak(request.resource.data)
+          && toegestaneAfspraakwijziging(resource.data, request.resource.data)
+          && (request.resource.data.eigenaar == resource.data.eigenaar || eigenaarBestaat(clubId, request.resource.data.eigenaar))
+          && (request.resource.data.documentId == resource.data.documentId || documentBestaat(clubId, request.resource.data.documentId));
+        allow delete: if isBeheerder(clubId) && resource.data.status == 'concept';
       }
 
       // Activiteiten (CK-170): naam, soort, één vermogen en eventueel een commissie
