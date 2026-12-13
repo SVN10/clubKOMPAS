@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-210; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-212; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1210,3 +1210,31 @@ Vraag van Paul: "kun je onder verenigingsmodel een nieuwe dummie pagina Biblioth
 - [x] Pagina "in ontwikkeling" via `renderInOntwikkeling` (titel, kruimelpad, uitleg); geen data, geen Firestore, geen regels
 - [x] `.claude/huisstijl.md` (menupictogrammen)
 - [x] Paul keurt het pictogram goed en test op tst (live in v0.42.0)
+
+### CK-211 — Onze identiteit: missie, waarden en afspraken (epic)
+**Status:** voorstel, nog niet gebouwd · route groot (nieuwe collecties en Firestore-regels) · in drie stappen, elk een eigen sessie
+
+Vraag van Paul (13 december 2026): missie, waarden en afspraken opnemen in Onze identiteit. Missie verandert bijna nooit, maar met historie; waarden net zo, met meer wijzigingen; afspraken zijn alle afspraken, beleidsstukken en de statuten.
+
+Besluiten van Paul (13 december 2026):
+- Vaststellen door ALV, bestuur of commissie.
+- Waarden als één set: één versie voor alle waarden samen.
+- Soorten afspraken: statuten, huishoudelijk reglement, beleidsstuk, gedragscode, protocol, afspraak.
+- De documenten komen uiteindelijk in de Bibliotheek (CK-210); een afspraak verwijst naar het document daar.
+- Typefouten in een vastgestelde versie mogen hersteld worden (alleen de tekst; datum en besluit blijven gelijk).
+- Openbaar (P4) per item te kiezen; concepten en vervallen versies nooit openbaar.
+
+Opzet:
+- Pagina Onze identiteit met tabbladen Missie, Waarden, Afspraken. Missie in een lichtgroen blok met "vastgesteld door … op …" en "Eerdere versies"; waarden als witte kaartjes (naam + korte uitleg); afspraken als tabel per soort met eigenaar (rol of commissie), vastgesteld op, herzien op (aandachtsteken als voorbij) en knop naar het document.
+- `clubs/{clubId}/identiteit/{id}`: soort (missie|waarden), tekst (missie, max. 500) of waarden (max. 10 × naam max. 40 + uitleg max. 200), status (concept|vastgesteld), geldigVanaf, vastgesteldDoor (alv|bestuur|commissie), besluitdatum, reden (optioneel, max. 120, zonder namen), openbaar. Geldend = vastgestelde versie met de laatste geldigVanaf ≤ vandaag. Vastgesteld: niet verwijderen; alleen de tekst nog aanpassen.
+- `clubs/{clubId}/documenten/{id}` (Bibliotheek): titel, soort, link (https naar OneDrive/SharePoint van de club), openbaar. Uploaden in clubKOMPAS nog niet (open).
+- `clubs/{clubId}/afspraken/{id}`: soort, titel, status (concept|vastgesteld|vervallen), vastgesteldOp, vastgesteldDoor, herzienOp, eigenaar {soort: rol|commissie, id} (nooit een persoon), documentId, vervangt (vorige versie), openbaar. Geen omschrijving.
+- Alleen beheerders schrijven, leden lezen. Beheer in een nieuw menu-item Beheer → Identiteit (tabel + venster, knop "Nieuwe versie"); Instellingen blijft voor keuzelijsten.
+- Geen persoonsgegevens: raakt CK-049 niet hard; hulptekst "zonder namen" bij vrije tekst.
+
+Stappen:
+- [ ] **CK-211a** Missie en waarden: collectie `identiteit`, regels + tests, tabbladen Missie en Waarden, Beheer → Identiteit
+- [ ] **CK-211b** Bibliotheek: collectie `documenten` (links), pagina Bibliotheek vullen, beheer
+- [ ] **CK-211c** Afspraken: collectie `afspraken` met verwijzing naar een document, tabblad Afspraken, beheer
+- [ ] Later: "herzien op" als termijn in het Seizoensplan; openbaar tonen via P4
+- Open: soorten afspraken als vaste lijst (voorstel) of als keuzelijst in Instellingen; documenten zelf uploaden of alleen links
