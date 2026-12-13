@@ -1138,7 +1138,7 @@ Besluiten van Paul (13 december 2026):
 - Project als **balk** van begin- tot einddatum; een lege datum wordt aangevuld met de eerste of laatste mijlpaal; zonder datums en mijlpalen staat een project niet in het plan.
 - **Mijlpalen als ruit** op hun datum: open = Tussenresultaat, gevuld = Eindresultaat. De ruit is daarmee in de planner voor mijlpalen; een termijn (CK-173) krijgt later een andere vorm.
 - Lijst: project in de maand waarin het begint, elke mijlpaal als eigen regel.
-- Aanvulling 13-12-2026: de ruit voor een **Eindresultaat is oranje** (uitzondering op "oranje alleen als lijn"); een blokje voor **één dag** krijgt een verticaal streepje op de exacte dag dat boven en onder uitsteekt; later dezelfde dag: het streepje helemaal wit.
+- Aanvulling 13-12-2026: de ruit voor een **Eindresultaat is oranje** (uitzondering op "oranje alleen als lijn"); een blokje voor **één dag** krijgt een verticaal streepje op de exacte dag dat boven en onder uitsteekt; uiteindelijk (13-12-2026): het streepje helemaal groen (petrol).
 - Vier kerncijfers: **Domeinen, Activiteiten, Projecten, Nog te gaan** (Keren vervalt; Nog te gaan telt keren en mijlpalen vanaf vandaag).
 
 - [x] Gebouwd (`src/planner.js` projectRegels, Seizoensplan in `src/main.js`, `.pl-ruit` in `src/style.css`), `npm run build`

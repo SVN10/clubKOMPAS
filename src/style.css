@@ -1722,10 +1722,10 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .pl-balk { width: max(6px, calc(var(--b) * 100%)); }
 .pl-balk::after, .pl-dag::after { content: ""; position: absolute; inset: -8px -4px; }   /* groter aanraakvlak (WCAG 2.5.8) */
 .pl-dag { width: 16px; margin-left: calc(var(--b) * 50% - 8px); }
-/* Eén dag: een verticaal streepje op de exacte dag, wit in het blokje en petrol erboven en eronder (Paul, 13-12-2026) */
+/* Eén dag: een groen (petrol) verticaal streepje op de exacte dag dat boven en onder 5px uitsteekt (Paul, 13-12-2026) */
 .pl-dag::before, .pl-vb-dag::before {
   content: ""; position: absolute; left: calc(50% - 1px); top: -5px; bottom: -5px; width: 2px; box-sizing: border-box;
-  background: var(--card);
+  background: var(--petrol);
 }
 .pl-balk.afgekapt { background: var(--surface); border: 2px solid var(--petrol); box-sizing: border-box; }   /* loopt door in een ander seizoen; geen verloop (huisstijl) */
 .pl-balk:hover, .pl-dag:hover { background: var(--petrol-vlak); outline: 2px solid var(--petrol); outline-offset: 1px; }
