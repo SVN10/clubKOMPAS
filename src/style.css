@@ -973,7 +973,15 @@ a.btn { text-decoration: none; }
 .uv-regel .form-input, .uv-regel .eigen-datum-knop { height: 32px; }
 .uv-regel .eigen-datum-knop { width: 32px; }   /* vierkant, ook nu het knopje elders 46px is */
 .uv-regel .form-input { padding-top: 4px; padding-bottom: 4px; font-size: var(--fs-toelichting); }
-.uv-veld .form-fout:empty { display: none; }   /* geen lege ruimte onder het veld; een foutmelding maakt de rij wel hoger */
+.uv-veld .form-fout:empty { display: none; }
+/* CK-208: in een venster staat de fout van een veld niet onder het veld, maar in het meldingenvlak onderaan
+   (.venster-veldfouten); de tekst blijft voor de schermlezer bij het veld (aria-describedby) */
+.venster-lijf .form-fout:not(:has(button)) {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.venster-veldfouten-lijst { margin: 0; padding-left: 18px; }
+.venster-veldfouten-lijst li + li { margin-top: 4px; }   /* geen lege ruimte onder het veld; een foutmelding maakt de rij wel hoger */
 /* Toevoegregel onder een beheertabel (26-11-2026): een plusknop rechts, op de plek van de prullenbak.
    Sluit aan op de tabel erboven; zonder tabel (lege lijst) krijgt de regel een eigen bovenrand. */
 .toevoeg-regel { display: flex; justify-content: flex-end; align-items: center; box-sizing: border-box; min-height: 46px; padding: 6px 12px; background: var(--card); border-top: 1px solid var(--border); }   /* CK-188: geen buitenrand */

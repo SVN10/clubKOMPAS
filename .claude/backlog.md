@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-208; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-209; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1177,3 +1177,13 @@ Besluit van Paul (13 december 2026): heeft een keuzelijst meer dan 10 waarden, d
 - [x] Zoekveld (combobox) bovenin het paneel van de eigen keuzelijst (`src/keuzelijst.js`, `ZOEK_VANAF = 10`); filtert op een stukje tekst, groepskoppen zonder treffer verdwijnen, "Niets gevonden." bij geen treffer; pijltjes, Enter, Escape en Tab vanuit het zoekveld
 - [x] Proef in de browser: zoeken, kiezen met Enter, korte lijst zonder zoekveld
 - [ ] Paul test op tst
+
+### CK-208 — Alle meldingen van een venster op één plek
+**Status:** gebouwd (13 december 2026), nog niet getest op tst · route klein (één centrale wijziging)
+
+Besluit van Paul (13 december 2026): ook de foutmeldingen bij velden in een venster (bijv. "Datum mijlpaal 3: Het Eindresultaat kan niet eerder zijn …") staan in het meldingenvlak, niet onder het veld. Keuze "Alle meldingen" (niet alleen meldingen over meer regels). Vervangt het besluit bij CK-206 dat veldfouten onder het veld blijven.
+
+- [x] `verzamelVeldfouten` in `src/venster.js`: kijkt mee met alle `.form-fout` in het venster en toont ze in `.venster-veldfouten` bovenaan het laatste meldingenvlak, met de naam van het veld (label, zonder "(optioneel)"); in `src/style.css` is de fout bij het veld alleen nog voor de schermlezer
+- [x] Proef in de browser met een proefvenster (één en twee fouten)
+- [ ] Paul test op tst (projectvenster met mijlpalen, domeinvenster, activiteitvenster)
+- Niet aangepast: het inlogscherm (geen venster)

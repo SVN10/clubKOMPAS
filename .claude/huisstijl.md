@@ -101,7 +101,9 @@ Focus met het toetsenbord: alleen een oranje rand van 2px, zonder zwarte of witt
   - info (`.melding-info`): petrol, i in een cirkel (uitleg, zoals "staat nog niet op de plaat").
 - Eén plek per beheerscherm: alle meldingen staan in `.meldingen` onder de filterbalk en boven de tabel
   (`meldingenHTML(okId, foutId, extra)`, extra met `meldingHTML(id, soort)`). Geen losse hints of voetnoten.
-  In een venster staat een veldfout onder het veld; de algemene fout onderaan is een `.melding-fout`.
+  In een venster staan alle fouten in één `.melding-fout` onderaan het venster, met de naam van het veld ervoor
+  ("Datum mijlpaal 3: …"), meer dan één als lijstje (CK-208, Paul 13-12-2026). Het veld zelf krijgt alleen de rode rand;
+  de fouttekst blijft verborgen bij het veld voor de schermlezer.
 
 ## Status en legenda
 

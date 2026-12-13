@@ -21,6 +21,52 @@ export function stilFocus(el) {
   document.addEventListener('keydown', weg, true)
 }
 
+// CK-208: alle meldingen van een venster op één plek (Paul, 13-12-2026). De fout van een veld blijft in de pagina
+// staan (verborgen, voor de schermlezer via aria-describedby en voor de bestaande code), maar is zichtbaar
+// in het meldingenvlak onderaan het venster, met de naam van het veld ervoor: "Datum mijlpaal 3: …".
+// Het veld zelf krijgt de rode rand. Werkt voor elke tekst in een .form-fout, hoe die er ook in komt.
+const schoon = t => t.replace(/\s+/g, ' ').replace(/\s*\(optioneel\)/i, '').trim()
+function veldNaam(fout) {
+  const veld = document.querySelector(`[aria-describedby~="${CSS.escape(fout.id)}"]`)
+    || (fout.id.endsWith('-fout') ? document.getElementById(fout.id.slice(0, -5)) : null)
+  let label = ''
+  if (veld?.id) label = document.querySelector(`label[for="${CSS.escape(veld.id)}"]`)?.textContent || ''
+  if (!label && veld) label = veld.getAttribute('aria-label') || ''
+  if (!label) {
+    const groep = fout.closest('.form-groep, .uv-veld, .form-rij, [role="radiogroup"]')
+    label = groep?.querySelector('.form-label, .uv-label, label')?.textContent || ''
+  }
+  return schoon(label)
+}
+function verzamelVeldfouten(lijf) {
+  const vlak = document.createElement('div')
+  vlak.className = 'melding melding-fout venster-veldfouten'
+  let vorige = ''
+  function werkBij() {
+    const fouten = [...lijf.querySelectorAll('.form-fout')]
+      .filter(f => !vlak.contains(f) && !f.querySelector('button') && f.textContent.trim())
+      .map(f => { const naam = veldNaam(f); const tekst = schoon(f.textContent); return naam ? `${naam}: ${tekst}` : tekst })
+    // In het laatste meldingenvlak van het venster, bovenaan; anders onderaan het venster
+    const doel = [...lijf.querySelectorAll('.meldingen')].pop() || lijf
+    if (vlak.parentNode !== doel) doel.prepend(vlak)
+    const sleutel = fouten.join('\n')
+    if (sleutel === vorige) return
+    vorige = sleutel
+    if (fouten.length > 1) {
+      const ul = document.createElement('ul')
+      ul.className = 'venster-veldfouten-lijst'
+      for (const f of fouten) { const li = document.createElement('li'); li.textContent = f; ul.append(li) }
+      vlak.replaceChildren(ul)
+    } else vlak.replaceChildren(...fouten)
+  }
+  let gepland = false
+  new MutationObserver(lijst => {
+    if (gepland || lijst.every(m => vlak.contains(m.target) || m.target === vlak)) return
+    gepland = true
+    queueMicrotask(() => { gepland = false; if (!lijf.contains(vlak) || !vlak.isConnected) vorige = ''; werkBij() })
+  }).observe(lijf, { subtree: true, childList: true, characterData: true })
+}
+
 export function beheerVenster(houder) {
   const id = `beheer-venster-${++teller}`
   const dialoog = document.createElement('dialog')
@@ -49,6 +95,7 @@ export function beheerVenster(houder) {
   const knoppenBalk = dialoog.querySelector('.venster-knoppen')
   const uitlegBlok = dialoog.querySelector('.venster-uitleg')
   const uitlegKnop = dialoog.querySelector('.venster-uitleg-knop')
+  verzamelVeldfouten(lijf)
 
   // Uitleg (CK-192): de tips en gebruiksteksten van een venster staan achter de knop "?" linksonder,
   // in een blok dat boven de knoppenbalk openklapt. Bij elk nieuw venster staat de uitleg dicht.
