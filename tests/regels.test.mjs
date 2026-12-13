@@ -40,6 +40,10 @@ import {
   versieStandTekst, versiesVoorBeheer, identiteitFouten, heeftIdentiteitFouten, laadIdentiteit, bewaarIdentiteit, verwijderIdentiteit,
 } from '../src/identiteit.js'
 import {
+  DOCUMENT_SOORTEN, geldigDocument, geldigeLink, documentVelden, documentFouten, documentenPerDomein, zoekDocumenten,
+  laadDocumenten, bewaarDocument, verwijderDocument,
+} from '../src/documenten.js'
+import {
   ACTIVITEIT_SOORTEN, ACTIVITEIT_SOORT_LABEL, activiteitSoortLabel, activiteitVelden, geldigeActiviteit, activiteitDatumFout,
   datumTekst, sorteerActiviteiten, activiteitBezet, laadActiviteiten, laadActiviteitenVanVermogen, telActiviteitenVanCommissie,
   voegActiviteitToe, bewerkActiviteit, verwijderActiviteit,
@@ -3392,5 +3396,95 @@ describe('CK-211a missie en waarden', () => {
     assert.equal((await fout(verwijderIdentiteit(db, CLUB, 'mc'))).code, 'not-found')
     assert.equal((await fout(bewaarIdentiteit(db, CLUB, { id: 'mc', velden: { soort: 'missie', tekst: 'x' } }))).code, 'not-found')
     assert.equal((await laadIdentiteit(db, CLUB)).length, 4)
+  })
+})
+
+describe('CK-211b Bibliotheek: documenten als link', () => {
+  let kees
+  const ref = (fs, id) => doc(fs, ...pad('documenten', id))
+  const LINK = 'https://hcalphen.sharepoint.com/sites/bestuur/Gedeelde%20documenten/Statuten.pdf?web=1'
+  const DOC = { titel: 'Statuten HCA', soort: 'statuten', domeinId: 'leden', link: '', openbaar: false }
+  beforeEach(async () => {
+    kees = await gemeenschappelijk()
+    await admin(async x => { await setDoc(ref(x, 'd1'), DOC) })
+  })
+
+  test('pure functies: geldig, link, fouten, groeperen en zoeken', () => {
+    assert.equal(DOCUMENT_SOORTEN.length, 8)
+    assert.ok(geldigDocument(DOC))
+    assert.ok(geldigDocument({ ...DOC, link: LINK, openbaar: true }))
+    for (const extra of [{ titel: '' }, { titel: ' x' }, { titel: 'x'.repeat(81) }, { titel: 'a\nb' }, { soort: 'notulen' }, { domeinId: '' },
+      { link: 'http://hcalphen.sharepoint.com/x' }, { openbaar: 'ja' }, { omschrijving: 'x' }]) {
+      assert.ok(!geldigDocument({ ...DOC, ...extra }), JSON.stringify(extra))
+    }
+    for (const l of ['', LINK, 'https://hcalphen-my.sharepoint.com/:b:/g/personal/x/abc', 'https://a.sharepoint.com']) assert.ok(geldigeLink(l), l)
+    for (const l of ['https://sharepoint.com/x', 'https://evil.com/?.sharepoint.com', 'https://a.sharepoint.com.evil.com/x',
+      'https://a.sharepoint.com@evil.com', 'https://a.sharepoint.com:8443/x', 'https://A.sharepoint.com/x', 'https://a.sharepoint.com/a b',
+      'javascript:alert(1)', 'https://a.sharepoint.com/' + 'x'.repeat(1000)]) assert.ok(!geldigeLink(l), l)
+    assert.deepEqual(documentVelden({ titel: '  Statuten\n HCA ', soort: 'statuten', domeinId: 'leden', link: ' https://a.sharepoint.com/x \n', openbaar: 'ja' }),
+      { titel: 'Statuten HCA', soort: 'statuten', domeinId: 'leden', link: 'https://a.sharepoint.com/x', openbaar: false })
+    const ids = new Set(['leden'])
+    assert.deepEqual(documentFouten(documentVelden({}), ids), { titel: 'Vul een titel in.', soort: 'Kies een soort.', domeinId: 'Kies een domein.' })
+    assert.match(documentFouten(documentVelden({ ...DOC, domeinId: 'weg' }), ids).domeinId, /bestaat niet meer/)
+    assert.match(documentFouten(documentVelden({ ...DOC, link: 'www.x.nl' }), ids).link, /https:\/\//)
+    assert.match(documentFouten(documentVelden({ ...DOC, link: 'https://drive.google.com/x' }), ids).link, /sharepoint\.com/)
+    assert.deepEqual(documentFouten(documentVelden({ ...DOC, link: LINK }), ids), {})
+    const lijst = [{ id: 'a', titel: 'Zwemprotocol', domeinId: 'leden' }, { id: 'b', titel: 'Begroting', domeinId: 'fin' },
+      { id: 'c', titel: 'Ārbo', domeinId: 'leden' }, { id: 'd', titel: 'Los', domeinId: 'weg' }]
+    const domeinen = [{ id: 'speelt' }, { id: 'leden' }, { id: 'fin' }]
+    assert.deepEqual(documentenPerDomein(lijst, domeinen).map(g => [g.domein?.id ?? null, g.documenten.map(x => x.id)]),
+      [['leden', ['c', 'a']], ['fin', ['b']], [null, ['d']]])
+    assert.deepEqual(zoekDocumenten(lijst, ' arbo ').map(x => x.id), ['c'])
+    assert.equal(zoekDocumenten(lijst, '').length, 4)
+  })
+
+  test('1-2: lid leest, niet-lid niet; alleen een beheerder schrijft', async () => {
+    const anoniem = env.unauthenticatedContext().firestore()
+    await assertSucceeds(getDocs(collection(kees, ...pad('documenten'))))
+    await assertSucceeds(getDoc(ref(kees, 'd1')))
+    for (const fs of [buiten, anoniem]) await assertFails(getDoc(ref(fs, 'd1')))
+    for (const fs of [kees, buiten, anoniem]) {
+      await assertFails(setDoc(ref(fs, 'x'), DOC))
+      await assertFails(updateDoc(ref(fs, 'd1'), { titel: 'Anders' }))
+      await assertFails(deleteDoc(ref(fs, 'd1')))
+    }
+  })
+
+  test('3: beheerder maakt, wijzigt en verwijdert een document', async () => {
+    await assertSucceeds(setDoc(ref(db, 'x'), { ...DOC, titel: 'x'.repeat(80), link: LINK, openbaar: true }))
+    await assertSucceeds(setDoc(ref(db, 'y'), { ...DOC, domeinId: 'proj', soort: 'overig' }))
+    await assertSucceeds(updateDoc(ref(db, 'd1'), { link: LINK, domeinId: 'fin', soort: 'beleidsstuk' }))
+    await assertSucceeds(updateDoc(ref(db, 'd1'), { link: '' }))
+    await assertSucceeds(deleteDoc(ref(db, 'd1')))
+  })
+
+  test('4: ongeldige velden worden geweigerd', async () => {
+    const x = ref(db, 'x')
+    for (const veld of Object.keys(DOC)) {
+      const { [veld]: _, ...zonder } = DOC
+      await assertFails(setDoc(x, zonder), veld)
+    }
+    for (const extra of [
+      { omschrijving: 'Tekst' }, { volgorde: 1 }, { titel: '' }, { titel: 'x'.repeat(81) }, { titel: ' Statuten' }, { titel: 'a\nb' },
+      { titel: 'a\u200bb' }, { titel: 7 }, { soort: 'notulen' }, { soort: '' }, { domeinId: '' }, { domeinId: 'bestaatniet' },
+      { domeinId: 'x'.repeat(101) }, { openbaar: 'nee' }, { link: 'http://hcalphen.sharepoint.com/x' }, { link: 'https://sharepoint.com/x' },
+      { link: 'https://evil.com/?.sharepoint.com' }, { link: 'https://hcalphen.sharepoint.com.evil.com/x' },
+      { link: 'https://hcalphen.sharepoint.com@evil.com/x' }, { link: 'https://hcalphen.sharepoint.com:443/x' },
+      { link: 'https://hcalphen.sharepoint.com/a b' }, { link: 'https://hcalphen.sharepoint.com/a\u202eb' },
+      { link: 'javascript:alert(1)//.sharepoint.com' }, { link: 'https://hcalphen.sharepoint.com/' + 'x'.repeat(1000) }, { link: 7 },
+    ]) await assertFails(setDoc(x, { ...DOC, ...extra }), JSON.stringify(extra))
+    await assertFails(updateDoc(ref(db, 'd1'), { domeinId: 'bestaatniet' }))
+    await assertFails(updateDoc(ref(db, 'd1'), { omschrijving: 'x' }))
+  })
+
+  test('bewaarDocument en verwijderDocument: normaliseren, weg = not-found', async () => {
+    const id = await assertSucceeds(bewaarDocument(db, CLUB, { velden: { titel: ' Gedragscode\n', soort: 'gedragscode', domeinId: 'vrijw', link: ` ${LINK} ` } }))
+    assert.deepEqual(await lees('documenten', id), { titel: 'Gedragscode', soort: 'gedragscode', domeinId: 'vrijw', link: LINK, openbaar: false })
+    await assertSucceeds(bewaarDocument(db, CLUB, { id: 'd1', velden: { ...DOC, titel: 'Statuten 2027' } }))
+    assert.equal((await lees('documenten', 'd1')).titel, 'Statuten 2027')
+    assert.equal((await laadDocumenten(kees, CLUB)).length, 2)
+    await assertSucceeds(verwijderDocument(db, CLUB, 'd1'))
+    assert.equal((await fout(verwijderDocument(db, CLUB, 'd1'))).code, 'not-found')
+    assert.equal((await fout(bewaarDocument(db, CLUB, { id: 'd1', velden: DOC }))).code, 'not-found')
   })
 })

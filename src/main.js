@@ -28,6 +28,10 @@ import {
   laadUitvoeringen, telUitvoeringenVanActiviteit,
   uitvoeringRegelFouten, uitvoeringWijzigingen, uitvoeringWijzigingTekst,
 } from './activiteiten.js'
+import {
+  DOCUMENT_SOORTEN, MAX_TITEL, MAX_LINK, soortLabel, geldigeLink, normaliseerTitel, documentVelden, documentFouten,
+  documentenPerDomein, zoekDocumenten, laadDocumenten, bewaarDocument, verwijderDocument,
+} from './documenten.js'
 import { seizoenVan, seizoen, seizoenMaanden, plek, plekVandaag, lijstMaand, plannerGroepen, regelNaam } from './planner.js'
 import {
   MAX_THEMAS_MEE, themasTekst, themasPerSamenwerking, THEMA_DUBBEL, THEMA_ROL_WEG, themaRegelFouten, themaWijzigingen,
@@ -1112,7 +1116,7 @@ function cijferHTML(getal, label) {
   return `<div class="cijfer">${getal}<span class="l">${label}</span></div>`
 }
 
-// CK-196: pagina's KOERS2030 en (CK-210) Bibliotheek uit het clubKOMPAS; nog in ontwikkeling, alleen titel en uitleg
+// CK-196: pagina KOERS2030 uit het clubKOMPAS; nog in ontwikkeling, alleen titel en uitleg (de Bibliotheek is gevuld in CK-211b)
 function renderInOntwikkeling(gebruiker, id, wat) {
   document.querySelector('#app').innerHTML = appShellHTML({ actief: id, kruimels: [['Home', 'home'], [navNaam(id)]], inhoud: `
         <div class="pagina-kop">
@@ -1240,6 +1244,92 @@ async function renderIdentiteit(gebruiker, tab = 'identiteit') {
     const knop = e.target.closest('[data-id-versies]')
     if (knop && eerdere.length) toonEerdereVersies(soort, eerdere, knop)
   })
+  await laad()
+}
+
+// ── Bibliotheek (CK-211b) ─────────────────────────────────────────────────────
+// Documenten van de club als link naar SharePoint/OneDrive, per domein in de volgorde van het Verenigingsmodel
+// (besluit Paul, 13-12-2026). Per domein een kleine tabel: titel, soort en Openen (nieuw tabblad). Zonder link: "Link volgt".
+const bibOpenHTML = x => (x.link && geldigeLink(x.link)
+  ? `<a class="btn bib-open" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer" aria-label="Openen: ${esc(x.titel)} (opent in een nieuw tabblad)">Openen</a>`
+  : '<span class="bib-volgt">Link volgt</span>')
+
+function bibGroepHTML({ domein, documenten }) {
+  const naam = domein?.naam || 'Zonder domein'
+  return `
+          <div class="vermogen-groep bib-groep">
+            <h3 class="groep-kop"><span class="groep-picto">${domein ? pictogramHTML(domein, 'picto-klein') : ''}</span><span class="groep-naam">${esc(naam)}</span></h3>
+            <div role="table" aria-label="Documenten van ${esc(naam)}">
+              <div class="beheer-rij beheer-kop bib-rij" role="row"><span role="columnheader">Titel</span><span role="columnheader">Soort</span><span role="columnheader"><span class="sr-only">Document</span></span></div>${documenten.map(x => `
+              <div class="structuur-rij beheer-rij bib-rij" role="row">
+                <span class="cel-naam" role="cell">${esc(x.titel)}</span>
+                <span class="cel-functie" role="cell">${esc(soortLabel(x.soort))}</span>
+                <span class="cel-open" role="cell">${bibOpenHTML(x)}</span>
+              </div>`).join('')}
+            </div>
+          </div>`
+}
+
+async function renderBibliotheek(gebruiker) {
+  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'bibliotheek', kruimels: [['Home', 'home'], [navNaam('bibliotheek')]], inhoud: `
+        <div class="pagina-kop">
+          <h1 class="pagina-titel">Bibliotheek</h1>
+        </div>
+        <div class="sectie" role="region" aria-labelledby="bib-kop">
+          <div class="sectie-kop">
+            <h2 id="bib-kop">Documenten</h2>
+          </div>
+          <div class="sectie-lijf">
+            <div class="form-groep bib-zoek">
+              <label class="form-label" for="bib-zoek">Zoeken op titel</label>
+              <input class="form-input" id="bib-zoek" type="search" autocomplete="off" aria-describedby="bib-aantal">
+            </div>
+            <p class="sr-only" id="bib-aantal" role="status"></p>
+            <div id="bib-lijst"><p class="lijst-laden">De documenten worden geladen...</p></div>
+          </div>
+        </div>
+` })
+  bindAppShell(gebruiker)
+
+  const lijstEl = document.getElementById('bib-lijst')
+  const zoekEl = document.getElementById('bib-zoek')
+  const aantalEl = document.getElementById('bib-aantal')
+  let lijst = null
+  let domeinen = []
+  const docTekst = n => (n === 1 ? '1 document' : `${n} documenten`)
+
+  function teken() {
+    if (!lijstEl.isConnected || !lijst) return
+    if (!lijst.length) {
+      lijstEl.innerHTML = `
+          <div class="leeg-blok">
+            <p>Er staan nog geen documenten in de Bibliotheek.</p>${isBeheerder() ? `
+            <a href="#" class="tussen-link" data-nav="bibliotheekbeheer">Toevoegen in Beheer → Bibliotheek</a>` : ''}
+          </div>`
+      aantalEl.textContent = ''
+      return
+    }
+    const zoek = zoekEl.value
+    const gevonden = zoekDocumenten(lijst, zoek)
+    lijstEl.innerHTML = gevonden.length
+      ? `<div class="bib-groepen">${documentenPerDomein(gevonden, domeinen).map(bibGroepHTML).join('')}</div>`
+      : '<p class="lijst-leeg">Geen documenten gevonden.</p>'
+    zetStatus(aantalEl, normaliseerTitel(zoek) ? `${docTekst(gevonden.length)} gevonden.` : '')
+  }
+
+  async function laad() {
+    try {
+      ;[lijst, domeinen] = await Promise.all([laadDocumenten(db, huidigClubId), laadStructuurelementen()])
+    } catch (e) {
+      console.error('Bibliotheek laden mislukt:', e?.code)
+      if (lijstEl.isConnected) lijstEl.innerHTML = laadfoutHTML('De documenten konden niet worden geladen.', 'bib-herlaad', e, 'de documenten')
+      return false
+    }
+    teken()
+    return lijstEl.isConnected
+  }
+  zoekEl.addEventListener('input', teken)
+  bindHerlaad(lijstEl, 'bib-herlaad', laad, () => zoekEl)
   await laad()
 }
 
@@ -1976,7 +2066,7 @@ const ZIJMENU = [
     { id: 'identiteit', naam: 'Onze identiteit', ico: 'idkaart' },        // CK-196: lagen van het clubKOMPAS, van basis naar uitvoering
     { id: 'koers2030', naam: 'KOERS2030', ico: 'pijl' },   // zo geschreven in het clubKOMPAS (Paul, 11-12-2026)
     { id: 'verenigingsmodel', naam: 'Verenigingsmodel', ico: 'tegels' },   // CK-195: met tabbladen Domeinen, Vermogens, Organogram
-    { id: 'bibliotheek', naam: 'Bibliotheek', ico: 'boeken' },   // CK-210: dummypagina, straks alle publicaties en documenten
+    { id: 'bibliotheek', naam: 'Bibliotheek', ico: 'boeken' },   // CK-210, gevuld in CK-211b: documenten als link, per domein
   ]},
   { id: 'beheer', kop: 'Beheer', zichtbaar: () => isBeheerder(), items: [
     { id: 'club', naam: 'Club', ico: 'clubschild' },
@@ -1986,6 +2076,7 @@ const ZIJMENU = [
     { id: 'projecten', naam: 'Projecten', ico: 'klembord' },
     { id: 'samenwerkingen', naam: 'Samenwerkingen', ico: 'schakels' },
     { id: 'identiteitbeheer', naam: 'Identiteit', ico: 'idkaart' },   // CK-211a: versies van missie en waarden
+    { id: 'bibliotheekbeheer', naam: 'Bibliotheek', ico: 'boeken' },   // CK-211b: documenten als link
   ]},
 ]
 const zichtbaar = x => x.zichtbaar ? x.zichtbaar() : true
@@ -2004,7 +2095,7 @@ const NAV_DOEL = new Map([
   ['identiteit-waarden', g => renderIdentiteit(g, 'identiteit-waarden')],
   ['identiteit-afspraken', g => renderIdentiteit(g, 'identiteit-afspraken')],
   ['koers2030', g => renderInOntwikkeling(g, 'koers2030', 'visie (waar wij naar toe willen), strategie (hoe wij daar komen) en tactiek (wat wij nu oppakken)')],
-  ['bibliotheek', g => renderInOntwikkeling(g, 'bibliotheek', 'publicaties, documenten en andere stukken')],
+  ['bibliotheek', renderBibliotheek],
   ['verenigingsmodel', renderDomeinenoverzicht],
   ['domeinenoverzicht', renderDomeinenoverzicht],
   ['vermogens', renderPlaat],
@@ -2017,6 +2108,7 @@ const NAV_DOEL = new Map([
   ['projecten', g => renderOnderdeelBeheer(g, 'projecten')],
   ['samenwerkingen', g => renderOnderdeelBeheer(g, 'samenwerkingen')],
   ['identiteitbeheer', renderIdentiteitBeheer],
+  ['bibliotheekbeheer', renderBibliotheekBeheer],
   ['rollen', renderInstellingen],
   ['instellingen', renderInstellingen],
   ['club', renderClubBeheer],
@@ -5230,6 +5322,208 @@ async function renderIdentiteitBeheer(gebruiker) {
     if (x) openVenster({ soort: x.soort, x })
   })
   bindHerlaad(lijstEl, 'identiteit-herlaad', laadEnRender, () => plus('missie'))
+
+  await laadEnRender()
+}
+
+// ── Beheer → Bibliotheek (CK-211b) ───────────────────────────────────────────
+// Eén tabel met alle documenten (per domein, dan op titel), een venster per document en een plusregel. Een document mag
+// (nog) zonder link (besluit Paul, 13-12-2026); een link gaat alleen naar SharePoint/OneDrive van de club.
+
+async function renderBibliotheekBeheer(gebruiker) {
+  if (geenBeheer(gebruiker)) return
+  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'bibliotheekbeheer', kruimels: [['Home', 'home'], ['Beheer', 'beheer'], [navNaam('bibliotheekbeheer')]], inhoud: `
+        <div class="sectie" data-meldblok role="region" aria-labelledby="sectie-kop-bibliotheek">
+          <div class="sectie-kop">
+            <h1 id="sectie-kop-bibliotheek">Bibliotheek</h1>
+          </div>
+          <div class="sectie-lijf">
+            ${meldingenHTML('bibliotheek-ok', 'bibliotheek-fout')}
+            <div id="bibliotheek-lijst"><p class="lijst-laden">De documenten worden geladen...</p></div>
+            ${toevoegRegelHTML('bibliotheek-plus', 'Document toevoegen')}
+          </div>
+        </div>
+` })
+
+  bindAppShell(gebruiker)
+  bindMeldblokken()
+
+  const clubId = huidigClubId
+  const el = id => document.getElementById(id)
+  const lijstEl = el('bibliotheek-lijst')
+  const venster = maakVenster(lijstEl.closest('.sectie').parentElement)
+  const sectieOk = el('bibliotheek-ok')
+  const sectieFout = el('bibliotheek-fout')
+  const plus = () => el('bibliotheek-plus')
+
+  let lijst = []
+  let domeinen = []
+  let open = null        // het opgeslagen document of null (nieuw)
+
+  const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"][data-id="${CSS.escape(id)}"]`)
+  const leeg = label => `<span class="leeg-streep"><span aria-hidden="true">–</span><span class="sr-only">${label}</span></span>`
+  const domeinNaam = id => domeinen.find(d => d.id === id)?.naam || ''
+
+  // ── Tabel ──
+  function rijHTML(x) {
+    const cel = (label, inhoud, klasse = '') => `
+          <span${klasse ? ` class="${klasse}"` : ''} role="cell"><span class="cel-label" aria-hidden="true">${label}: </span>${inhoud}</span>`
+    return `
+        <div class="structuur-rij beheer-rij bibliotheek-rij" role="row" data-id="${esc(x.id)}">
+          <span class="cel-naam" role="cell">${esc(x.titel)}</span>${cel('Soort', esc(soortLabel(x.soort)))}${cel('Domein', domeinNaam(x.domeinId) ? esc(domeinNaam(x.domeinId)) : leeg('geen domein'))}${cel('Link', x.link ? 'Ja' : leeg('nog geen link'))}${cel('Openbaar', x.openbaar ? 'Ja' : leeg('nee'))}
+          <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', x.id, 'bewerk', x.titel)}</div>
+        </div>`
+  }
+
+  function tekenLijst() {
+    if (!lijstEl.isConnected) return
+    const rijen = documentenPerDomein(lijst, domeinen).flatMap(g => g.documenten)
+    lijstEl.innerHTML = rijen.length ? `
+          <div role="table" aria-label="Documenten">
+            <div class="beheer-rij beheer-kop bibliotheek-rij" role="row"><span role="columnheader">Titel</span><span role="columnheader">Soort</span><span role="columnheader">Domein</span><span role="columnheader">Link</span><span role="columnheader">Openbaar</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>${rijen.map(rijHTML).join('')}
+          </div>` : '<p class="lijst-leeg">Nog geen documenten.</p>'
+  }
+
+  async function laadEnRender() {
+    try {
+      ;[lijst, domeinen] = await Promise.all([laadDocumenten(db, clubId), laadStructuurelementen()])
+    } catch (e) {
+      console.error('Bibliotheek laden mislukt:', e?.code)
+      if (lijstEl.isConnected) {
+        venster.sluit()
+        lijstEl.innerHTML = laadfoutHTML('De documenten konden niet worden geladen.', 'bibliotheek-herlaad', e, 'de documenten')
+      }
+      return false
+    }
+    tekenLijst()
+    return lijstEl.isConnected
+  }
+
+  // ── Venster ──
+  function domeinOptiesHTML(gekozen) {
+    const optie = d => `<option value="${esc(d.id)}"${d.id === gekozen ? ' selected' : ''}>${esc(d.naam)}</option>`
+    const groep = (label, type) => {
+      const l = domeinen.filter(d => d.type === type)
+      return l.length ? `<optgroup label="${label}">${l.map(optie).join('')}</optgroup>` : ''
+    }
+    return `<option value="">Kies een domein</option>${groep('Pijlers', 'pijler')}${groep('Ondersteunende domeinen', 'domein')}${groep('Overkoepelende domeinen', 'overkoepelend')}`
+  }
+
+  function openVenster(x = null) {
+    const w = x || { titel: '', soort: '', domeinId: '', link: '', openbaar: false }
+    venster.open({
+      titel: x ? 'Document bewerken' : 'Document toevoegen', klasse: 'pijler-bewerk-form',
+      inhoud: `
+              <div class="form-groep form-breed">
+                <label class="form-label" for="bib-titel">Titel</label>
+                <input class="form-input" id="bib-titel" type="text" value="${esc(w.titel)}" maxlength="${MAX_TITEL}" autocomplete="off" aria-describedby="bib-titel-hint bib-titel-fout">
+                <div class="id-hint" id="bib-titel-hint"><span>Zonder namen, max. ${MAX_TITEL} tekens</span><span class="id-teller" id="bib-titel-teller">${w.titel.length} / ${MAX_TITEL}</span></div>
+                <span class="form-fout" id="bib-titel-fout"></span>
+              </div>
+              <div class="form-groep">
+                <label class="form-label" for="bib-soort">Soort</label>
+                <select class="form-input" id="bib-soort" aria-describedby="bib-soort-fout"><option value="">Kies een soort</option>${DOCUMENT_SOORTEN.map(([k, label]) => `<option value="${k}"${k === w.soort ? ' selected' : ''}>${label}</option>`).join('')}</select>
+                <span class="form-fout" id="bib-soort-fout"></span>
+              </div>
+              <div class="form-groep">
+                <label class="form-label" for="bib-domein">Domein</label>
+                <select class="form-input" id="bib-domein" aria-describedby="bib-domein-fout">${domeinOptiesHTML(w.domeinId)}</select>
+                <span class="form-fout" id="bib-domein-fout"></span>
+              </div>
+              <div class="form-groep form-breed">
+                <label class="form-label" for="bib-link">Link (optioneel)</label>
+                <input class="form-input" id="bib-link" type="text" inputmode="url" value="${esc(w.link)}" maxlength="${MAX_LINK}" autocomplete="off" spellcheck="false" aria-describedby="bib-link-hint bib-link-fout">
+                <div class="id-hint" id="bib-link-hint"><span>Alleen SharePoint of OneDrive van de club (https://…sharepoint.com/…). Leeg = link volgt.</span></div>
+                <span class="form-fout" id="bib-link-fout"></span>
+              </div>
+              <div class="form-groep">
+                <span class="form-label" id="bib-openbaar-label">Openbaar</span>
+                <div class="vink-veld">
+                  <label class="soort-optie"><input type="checkbox" id="bib-openbaar"${w.openbaar ? ' checked' : ''} aria-describedby="bib-openbaar-hint"> Openbaar maken</label>
+                  <span class="vermogens-hint" id="bib-openbaar-hint">Nog zonder effect; komt met de openbare plaat.</span>
+                </div>
+              </div>
+              ${meldingenHTML(null, 'bib-fout')}`,
+      opslaan: knop => (knop.dataset.venster === 'verwijder' ? verwijder(knop) : bewaar(knop)),
+      terug: () => (x && potlood(x.id)) || plus(),
+      opSluiten: () => { venster.el.querySelectorAll('.id-extra').forEach(k => k.remove()); open = null },
+    })
+    open = x
+    const balk = venster.el.querySelector('.venster-knoppen')
+    balk.querySelectorAll('.id-extra').forEach(k => k.remove())
+    if (x) balk.querySelector('[data-venster="sluit"]').insertAdjacentHTML('beforebegin', '<button class="btn gevaar id-extra" type="button" data-venster="verwijder">Verwijderen</button>')
+  }
+
+  const leesFormulier = () => documentVelden({
+    titel: el('bib-titel')?.value, soort: el('bib-soort')?.value, domeinId: el('bib-domein')?.value,
+    link: el('bib-link')?.value, openbaar: !!el('bib-openbaar')?.checked,
+  })
+  const zelfde = (v, x) => ['titel', 'soort', 'domeinId', 'link', 'openbaar'].every(k => v[k] === (k === 'openbaar' ? x.openbaar === true : x[k]))
+
+  async function bewaar(knop) {
+    const x = open
+    const formFout = el('bib-fout')
+    const v = leesFormulier()
+    const f = documentFouten(v, new Set(domeinen.map(d => d.id)))
+    formFout.textContent = ''
+    if (!valideerVelden([
+      ['bib-titel', 'bib-titel-fout', f.titel || ''], ['bib-soort', 'bib-soort-fout', f.soort || ''],
+      ['bib-domein', 'bib-domein-fout', f.domeinId || ''], ['bib-link', 'bib-link-fout', f.link || ''],
+    ])) return
+    if (x && zelfde(v, x)) {
+      venster.sluit()
+      stilFocus(potlood(x.id) || plus())
+      return
+    }
+    const wegMelding = document.createElement('div')
+    let id = x?.id || null
+    const uitkomst = await metOpslaan(knop, async () => {
+      id = await bewaarDocument(db, clubId, { id: x?.id || null, velden: v })
+    }, { fout: formFout, weg: x ? wegMelding : formFout })
+    if (!lijstEl.isConnected || uitkomst === 'fout') return
+    if (uitkomst === 'weg' && !x) return
+    venster.sluit()
+    await laadEnRender()
+    if (uitkomst === 'weg') {
+      stilFocus(plus())
+      zetNaVenster(sectieFout, wegMelding)
+      return
+    }
+    stilFocus(potlood(id) || plus())
+    toonOk(sectieOk, x ? 'Document opgeslagen.' : 'Document toegevoegd.')
+    meldingInBeeld(sectieOk)
+  }
+
+  async function verwijder(knop) {
+    const x = open
+    if (!(await bevestig(`Weet je zeker dat je "${x.titel}" uit de Bibliotheek wilt verwijderen? Het bestand in SharePoint blijft bestaan.`, { titel: 'Document verwijderen' }))) return
+    el('bib-fout').textContent = ''
+    const wegMelding = document.createElement('div')
+    const uitkomst = await metOpslaan(knop, () => verwijderDocument(db, clubId, x.id), { fout: el('bib-fout'), weg: wegMelding })
+    if (!lijstEl.isConnected || uitkomst === 'fout') return
+    venster.sluit()
+    await laadEnRender()
+    stilFocus(plus())
+    if (uitkomst === 'weg') zetNaVenster(sectieFout, wegMelding)
+    else {
+      toonOk(sectieOk, 'Document verwijderd.')
+      meldingInBeeld(sectieOk)
+    }
+  }
+
+  venster.el.addEventListener('input', e => {
+    if (e.target.id === 'bib-titel') el('bib-titel-teller').textContent = `${e.target.value.length} / ${MAX_TITEL}`
+  })
+
+  // ── Plusregel en potloden ──
+  plus().addEventListener('click', () => openVenster())
+  lijstEl.addEventListener('click', e => {
+    const knop = e.target.closest('[data-actie="bewerk"]')
+    if (!knop || knop.getAttribute('aria-disabled') === 'true') return
+    const x = lijst.find(d => d.id === knop.dataset.id)
+    if (x) openVenster(x)
+  })
+  bindHerlaad(lijstEl, 'bibliotheek-herlaad', laadEnRender, plus)
 
   await laadEnRender()
 }

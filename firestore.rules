@@ -310,6 +310,25 @@ service cloud.firestore {
         && (nieuw.soort == 'missie' || nieuw.waarden.size() == oud.waarden.size());
     }
 
+    // ── Bibliotheek (CK-211b) ──
+    // Een document is een link: titel (1-80, één regel, getrimd), soort uit de vaste lijst, één bestaand domein, link
+    // leeg of https naar *.sharepoint.com (SharePoint/OneDrive van de club; geen poort, geen gebruikersnaam, geen spaties)
+    // en openbaar (nog zonder effect, P4). Geen omschrijving en geen persoonsgegevens.
+    function geldigeLink(v) {
+      return v is string && v.size() <= 1000
+        && (v == '' || v.matches('https://([a-z0-9]([a-z0-9-]*[a-z0-9])?[.])+sharepoint[.]com(/[^\\p{Z}\\p{Cc}\\p{Cf}]*)?'));
+    }
+    function geldigDocument(clubId, d) {
+      return d.keys().hasOnly(['titel', 'soort', 'domeinId', 'link', 'openbaar'])
+        && d.keys().hasAll(['titel', 'soort', 'domeinId', 'link', 'openbaar'])
+        && identiteitTekst(d.titel, 1, 80)
+        && d.soort in ['statuten', 'huishoudelijk-reglement', 'beleidsstuk', 'gedragscode', 'protocol', 'jaarverslag', 'handleiding', 'overig']
+        && d.domeinId is string && d.domeinId.size() > 0 && d.domeinId.size() <= 100
+        && exists(domeinPad(clubId, d.domeinId))
+        && geldigeLink(d.link)
+        && d.openbaar is bool;
+    }
+
     // ── Veldcontrole masterdata (P0d) ──
     // Velden die ontbreken mogen (oudere documenten, schrijven met merge); wat er staat, moet kloppen.
     function nietLeeg(v, max) {
@@ -507,6 +526,13 @@ service cloud.firestore {
           && request.resource.data.soort == resource.data.soort
           && (resource.data.status == 'concept' || ongewijzigdNaVaststellen(resource.data, request.resource.data));
         allow delete: if isBeheerder(clubId) && resource.data.status == 'concept';
+      }
+
+      // Bibliotheek (CK-211b): documenten als link; leden lezen, beheerders schrijven en verwijderen
+      match /documenten/{id} {
+        allow read: if isLid(clubId);
+        allow create, update: if isBeheerder(clubId) && geldigDocument(clubId, request.resource.data);
+        allow delete: if isBeheerder(clubId);
       }
 
       // Activiteiten (CK-170): naam, soort, één vermogen en eventueel een commissie

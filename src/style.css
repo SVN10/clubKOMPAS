@@ -1847,3 +1847,38 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
   .identiteit-rij .cel-acties { grid-column: 2; grid-row: 1 / span 5; align-self: start; }
   .identiteit-rij .cel-label { display: inline; }
 }
+
+/* CK-211b Bibliotheek: per domein een kleine tabel (titel, soort, Openen); Beheer → Bibliotheek als één tabel */
+.bib-zoek { max-width: 480px; margin-bottom: 20px; }
+.bib-groepen { container-type: inline-size; display: flex; flex-direction: column; gap: 20px; }
+.bib-groep .groep-kop { margin: 0; }
+.bib-groep [role="table"] { display: grid; column-gap: 30px; grid-template-columns: minmax(0, 1fr) auto auto; }
+.bib-groep [role="table"] > * { grid-column: 1 / -1; }
+.bib-groep .beheer-rij.bib-rij { grid-template-columns: subgrid; column-gap: 30px; }
+.bib-rij .cel-open { display: flex; justify-content: flex-end; }
+.btn.bib-open { min-height: 32px; padding-top: 4px; padding-bottom: 4px; text-decoration: none; }
+.bib-volgt { font-size: var(--fs-toelichting); font-style: italic; color: var(--muted); white-space: nowrap; }
+@container (max-width: 520px) {
+  .bib-groep [role="table"], .bib-groep .beheer-rij.bib-rij { column-gap: 12px; }
+  .bib-groep [role="table"] { grid-template-columns: minmax(0, 1fr) auto; }
+  .beheer-rij.beheer-kop.bib-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } /* alleen voor de schermlezer */
+  .bib-groep .beheer-rij.bib-rij { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
+  .bib-rij .cel-naam, .bib-rij .cel-functie { grid-column: 1; }
+  .bib-rij .cel-open { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+}
+#bibliotheek-lijst { container-type: inline-size; }
+#bibliotheek-lijst [role="table"] { display: grid; column-gap: 30px; grid-template-columns: minmax(0, 1fr) auto auto auto auto 152px; }
+#bibliotheek-lijst [role="table"] > * { grid-column: 1 / -1; }
+.beheer-kop.bibliotheek-rij > span:first-child { text-align: left; }
+@container (min-width: 641px) {
+  #bibliotheek-lijst .beheer-rij.bibliotheek-rij { grid-template-columns: subgrid; column-gap: 30px; }
+  #bibliotheek-lijst .bibliotheek-rij > :last-child { grid-column: -2 / -1; }
+}
+@container (max-width: 640px) {
+  #bibliotheek-lijst [role="table"] { grid-template-columns: minmax(0, 1fr); }
+  .beheer-rij.beheer-kop.bibliotheek-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } /* alleen voor de schermlezer */
+  #bibliotheek-lijst .beheer-rij.bibliotheek-rij { grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px; }
+  .bibliotheek-rij > :not(.cel-acties) { grid-column: 1; }
+  .bibliotheek-rij .cel-acties { grid-column: 2; grid-row: 1 / span 5; align-self: start; }
+  .bibliotheek-rij .cel-label { display: inline; }
+}
