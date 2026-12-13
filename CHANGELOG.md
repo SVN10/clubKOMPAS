@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet uitgebracht
+## [0.48.0] – 2026-12-13
 
 ### Gewijzigd (CK-217)
 - Menu: het menu Beheer is vervallen. Alles beheer je via de knop Beheren op de pagina zelf (Onze identiteit, KOERS2030, Verenigingsmodel, Bibliotheek). Oude adressen openen hetzelfde beheer binnen de pagina.

@@ -1281,7 +1281,7 @@ Besluiten Paul (13 december 2026):
 - [x] Later (Paul): kunnen Domeinen, Commissies en Activiteiten uit het menu Beheer? Ja, in CK-217 (13-12-2026)
 
 ### CK-214 — Domeinen en Vermogens samen in één tabblad Domeinen
-**Status:** gebouwd, nog niet uitgebracht · route middel (besluit Paul, 13-12-2026)
+**Status:** live in v0.48.0 (13 december 2026) · route middel (besluit Paul, 13-12-2026)
 
 Het Verenigingsmodel had twee tabbladen die hetzelfde lieten zien op een andere manier. Nu één tabblad Domeinen waarin je zelf kiest wat je ziet. Geen nieuwe gegevens of regels.
 
@@ -1303,11 +1303,11 @@ Besluiten Paul (13 december 2026):
 - [x] Organogram: het blok Overkoepelend onder de boom is vervallen; projecten en samenwerkingen staan op het Domeinoverzicht (Paul, 13-12-2026)
 - [x] Vinkje heet Eindverantwoordelijke; de tekst "Eerste aanspreekpunt:" staat niet meer in het overzicht, alleen de functie (Paul, 13-12-2026)
 - [x] `.claude/huisstijl.md`, CHANGELOG
-- [ ] Paul test op tst
+- [x] Paul test op tst (live in v0.48.0)
 - [ ] Later (P4): de openbare plaat kan dezelfde weergave met een vaste keuze gebruiken
 
 ### CK-215 — Club onder Onze identiteit
-**Status:** gebouwd, nog niet uitgebracht · route klein (besluit Paul, 13-12-2026)
+**Status:** live in v0.48.0 (13 december 2026) · route klein (besluit Paul, 13-12-2026)
 
 Zelfde patroon als CK-212 en CK-213: geen dubbele menu-items, beheer binnen de pagina. Geen nieuwe gegevens of regels.
 
@@ -1318,10 +1318,10 @@ Besluiten Paul (13 december 2026):
 - [x] Club is weg uit het menu Beheer. Het oude adres `club` opent het tabblad Club; het menu-item Onze identiteit opent nu Club (Missie heeft het adres `identiteit-missie`).
 - [x] CK-019 (clubprofiel veilig opslaan) bewust niet meegenomen
 - [x] `.claude/huisstijl.md`, CLAUDE.md, CHANGELOG
-- [ ] Paul test op tst
+- [x] Paul test op tst (live in v0.48.0)
 
 ### CK-216 — Projecten onder KOERS2030, Samenwerkingen onder Verenigingsmodel
-**Status:** gebouwd, nog niet uitgebracht · route middel (besluit Paul, 13-12-2026)
+**Status:** live in v0.48.0 (13 december 2026) · route middel (besluit Paul, 13-12-2026)
 
 Vervolg op CK-212, CK-213 en CK-215: elk onderwerp staat op zijn eigen pagina, beheer binnen de pagina, geen dubbele menu-items. Geen nieuwe gegevens of regels.
 
@@ -1332,10 +1332,10 @@ Besluiten Paul (13 december 2026):
 - [x] Projecten en Samenwerkingen zijn weg uit het menu Beheer; de oude adressen openen de nieuwe tabbladen. De link vanuit Domeinen beheren gaat naar het nieuwe beheer.
 - [x] Kerncijfers Domeinoverzicht nu Pijlers, Ondersteunende domeinen, Overkoepelende domeinen, Vermogens (een cijfer staat op één tabblad; Projecten en Samenwerkingen hebben nu een eigen plek)
 - [x] `.claude/huisstijl.md`, CLAUDE.md, CHANGELOG
-- [ ] Paul test op tst
+- [x] Paul test op tst (live in v0.48.0)
 
 ### CK-217 — Menu Beheer opgeheven
-**Status:** gebouwd, nog niet uitgebracht · route klein (besluit Paul, 13-12-2026)
+**Status:** live in v0.48.0 (13 december 2026) · route klein (besluit Paul, 13-12-2026)
 
 Na CK-215 en CK-216 stonden in het menu Beheer alleen nog Domeinen, Commissies en Activiteiten, en die waren ook bereikbaar via de knop Beheren op het Verenigingsmodel.
 
@@ -1344,5 +1344,5 @@ Besluiten Paul (13 december 2026):
 - [x] Oude adressen (beheer, domeinen, commissies, activiteiten) openen hetzelfde beheer binnen het Verenigingsmodel; een filter (bijv. pijler) blijft werken
 - [x] Teksten in de app verwijzen naar de pagina ("via Verenigingsmodel → Seizoensplan → Beheren") in plaats van "Beheer → …"
 - [x] `.claude/huisstijl.md`, CLAUDE.md, CHANGELOG
-- [ ] Paul test op tst
-- [ ] Ontwerpsysteem Huisstijl HCA (Zijmenu) bijwerken bij het live zetten
+- [x] Paul test op tst (live in v0.48.0)
+- [x] Ontwerpsysteem Huisstijl HCA (Zijmenu) bijgewerkt bij het live zetten
