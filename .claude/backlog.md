@@ -1189,7 +1189,7 @@ Besluit van Paul (13 december 2026): ook de foutmeldingen bij velden in een vens
 - Niet aangepast: het inlogscherm (geen venster)
 
 ### CK-209 — Keuzelijst in de stijl van de app
-**Status:** gebouwd (13 december 2026), nog niet getest op tst · route klein (alleen CSS)
+**Status:** live in v0.41.0 (13 december 2026) · route klein (alleen CSS)
 
 Vraag van Paul: "ik vind het uiterlijk van de dropdownlijsten niet passen bij het uiterlijk van de applicatie."
 
@@ -1198,5 +1198,5 @@ Besluit van Paul (13 december 2026), na een proef naast elkaar (nu/voorstel): de
 - [x] `src/style.css` (`.eigen-paneel`, `.eigen-optie`, `.eigen-groep`, `.eigen-zoek`); datumkiezer hangt ook direct onder het veld
 - [x] Proef in de browser
 - [x] `.claude/huisstijl.md`
-- [ ] Ontwerpsysteem (bij live zetten)
-- [ ] Paul test op tst
+- [x] Ontwerpsysteem (bij live zetten)
+- [x] Paul test op tst, live in v0.41.0
