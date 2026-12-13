@@ -1244,7 +1244,7 @@ Stappen:
 - Open: soorten afspraken als vaste lijst (voorstel) of als keuzelijst in Instellingen; documenten zelf uploaden (nu alleen links, CK-211b)
 
 ### CK-212 — Geen dubbele menu-items: knop Beheren op de pagina
-**Status:** gebouwd op test (13 december 2026), wacht op Paul · route klein
+**Status:** live in v0.45.0 (13 december 2026) · route klein
 
 Vraag van Paul: "wat vind je van de dubbele dingen tussen overzicht en beheer?" Identiteit en Bibliotheek stonden onder Overzicht én Beheer, met dezelfde naam en hetzelfde pictogram.
 
@@ -1259,5 +1259,5 @@ Besluit Paul (13 december 2026): elk onderwerp één plek in het menu. Beheer is
 - [x] Beheer binnen de pagina (Paul, 13-12-2026): titel en tabbladen blijven staan, knop Terug in plaats van Beheren, vaktitel "… beheren"; in beheer leiden de tabbladen naar het beheer van dat tabblad. Bibliotheek op dezelfde manier.
 - [x] Nieuwe vensters gelijk met de oudere (Paul, 13-12-2026): tips van Missie, Waarden en Bibliotheek achter de "?"; geen tellers, grijze hints of losse info-meldingen; voorbeelden ("Bijv. …") in de vrije velden. Regel in `.claude/huisstijl.md`.
 - [x] `.claude/huisstijl.md`, CLAUDE.md
-- [ ] Paul test op tst
-- [ ] Ontwerpsysteem (Zijmenu) bij het live zetten
+- [x] Paul test op tst (live in v0.45.0)
+- [x] Ontwerpsysteem (Zijmenu) bij het live zetten

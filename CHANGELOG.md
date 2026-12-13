@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet uitgebracht
+## [0.45.0] – 2026-12-13
 
 ### Gewijzigd (CK-212)
 - Menu: Identiteit en Bibliotheek staan niet meer dubbel in het menu. Ze staan alleen onder Overzicht; beheerders zien op die pagina's rechtsboven de knop Beheren, die het beheerscherm opent. Missie en Waarden hebben elk een eigen beheerscherm; Beheren opent dat van het open tabblad.
