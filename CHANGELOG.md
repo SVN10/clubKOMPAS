@@ -1,5 +1,13 @@
 # Changelog
 
+## Nog niet uitgebracht
+
+### Toegevoegd (CK-211c)
+- Onze identiteit → Afspraken: per soort (statuten, huishoudelijk reglement, beleidsstuk, gedragscode, protocol, afspraak) een tabel met de vastgestelde afspraken: titel, eigenaar (rol of commissie), vastgesteld op, herzien op (ruit met ! als herzien aan de beurt is) en Openen naar het document in de Bibliotheek.
+- Beheren op het tabblad Afspraken (binnen de pagina): concept, vaststellen, nieuwe versie (de vorige vervalt en blijft bewaard) en laten vervallen.
+- Bibliotheek: een document dat bij een concept of geldende afspraak hoort, kan niet verwijderd worden.
+- Nieuwe collectie `afspraken` met Firestore-regels en tests (alleen beheerders schrijven, leden lezen).
+
 ## [0.46.0] – 2026-12-13
 
 ### Gewijzigd (CK-213)

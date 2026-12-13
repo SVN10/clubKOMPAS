@@ -1212,7 +1212,7 @@ Vraag van Paul: "kun je onder verenigingsmodel een nieuwe dummie pagina Biblioth
 - [x] Paul keurt het pictogram goed en test op tst (live in v0.42.0)
 
 ### CK-211 — Onze identiteit: missie, waarden en afspraken (epic)
-**Status:** CK-211a live in v0.43.0 (13 december 2026); CK-211b live in v0.44.0; CK-211c nog te doen · route groot (nieuwe collecties en Firestore-regels) · in drie stappen, elk een eigen sessie
+**Status:** CK-211a live in v0.43.0 (13 december 2026); CK-211b live in v0.44.0; CK-211c gebouwd (nog niet live) · route groot (nieuwe collecties en Firestore-regels) · in drie stappen, elk een eigen sessie
 
 Vraag van Paul (13 december 2026): missie, waarden en afspraken opnemen in Onze identiteit. Missie verandert bijna nooit, maar met historie; waarden net zo, met meer wijzigingen; afspraken zijn alle afspraken, beleidsstukken en de statuten.
 
@@ -1239,9 +1239,12 @@ Stappen:
 - [x] **CK-211b** Bibliotheek: collectie `documenten` (links), pagina Bibliotheek per domein met zoekveld, Beheer → Bibliotheek, regels + tests (279/279) · live in v0.44.0 (13-12-2026) · doc `.claude/docs/CK-211b.md`
   - Besluiten Paul (13-12-2026): vaste lijst van 8 soorten (Statuten, Huishoudelijk reglement, Beleidsstuk, Gedragscode, Protocol, Jaarverslag, Handleiding, Overig; geen notulen); link voorlopig optioneel ("Link volgt"), en als hij er is alleen https naar *.sharepoint.com; eigen Beheer → Bibliotheek; pagina ingedeeld op domeinen (elk document precies één domein).
   - [x] Paul: regels publiceren in test, testlijst op tst, daarna regels in productie en live (13-12-2026)
-- [ ] **CK-211c** Afspraken: collectie `afspraken` met verwijzing naar een document, tabblad Afspraken, beheer (beheer via de knop Beheren op Onze identiteit, CK-212)
+- [ ] **CK-211c** Afspraken: collectie `afspraken` (versies; nieuwe versie vaststellen laat de vorige vervallen), tabblad Afspraken per soort, beheer via Beheren op het tabblad (vaktitel "Onze afspraken beheren"), regels + tests (284/284) · doc `.claude/docs/CK-211c.md`
+  - Besluiten Paul (13-12-2026): soorten als vaste lijst (6); de 5 gedeelde soorten heten gelijk aan de Bibliotheek, bij een afspraak kies je elk document; document optioneel ("Document volgt"); na vaststellen nog te wijzigen: titel, eigenaar, document, herzien op en openbaar
+  - [ ] Paul: regels publiceren in test, testlijst op tst, daarna regels in productie en live
 - [ ] Later: "herzien op" als termijn in het Seizoensplan; openbaar tonen via P4
-- Open: soorten afspraken als vaste lijst (voorstel) of als keuzelijst in Instellingen; documenten zelf uploaden (nu alleen links, CK-211b)
+- [ ] Later: rol of commissie verwijderen met de afspraken meetellen (nu toont de eigenaar dan een streep)
+- Open: documenten zelf uploaden (nu alleen links, CK-211b)
 
 ### CK-212 — Geen dubbele menu-items: knop Beheren op de pagina
 **Status:** live in v0.45.0 (13 december 2026) · route klein
