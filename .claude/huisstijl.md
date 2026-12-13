@@ -87,7 +87,8 @@ Focus met het toetsenbord: alleen een oranje rand van 2px, zonder zwarte of witt
 - Label boven elk veld (`.form-label`: 14px, hoofdletters, petrol). Tekst in het veld is alleen een voorbeeld.
 - Invoervelden, keuzelijsten en datumvelden zijn 46px hoog, even hoog als een tabelrij (CK-188); velden in een tabelrij 32px.
 - Invoerveld (`.form-input`): invoervlak zonder rand; rand petrol-rand bij aanwijzen en focus, donkerrood bij fout.
-- Keuzelijst met meer dan 10 keuzes (CK-207, Paul 13-12-2026): bovenin de opengeklapte lijst een zoekveld (invoervlak, 40px, "Zoeken"); de lijst filtert op een stukje van de tekst, zonder treffer "Niets gevonden.". Pijltjes en Enter werken vanuit het zoekveld.
+- Opengeklapte keuzelijst als kleine tabel (CK-209, Paul 13-12-2026): vast onder het veld, wit, rand `border`, bovenaan een petrol lijn van 2px (klapt hij omhoog: onderaan); keuzes 46px met dunne lijnen ertussen; groepskop als kolomkop (14px hoofdletters, `muted`, petrol lijn eronder); aangewezen keuze lichtgrijs (`vlak-invoer`); gekozen keuze petrol met rechts een petrol vinkje in pictogramstijl. Ook de datumkiezer hangt zo onder het veld.
+- Keuzelijst met meer dan 10 keuzes (CK-207, Paul 13-12-2026): bovenin de opengeklapte lijst een zoekveld over de volle breedte (invoervlak, 46px, "Zoeken", dunne lijn eronder); de lijst filtert op een stukje van de tekst, zonder treffer "Niets gevonden.". Pijltjes en Enter werken vanuit het zoekveld.
 - Vinkje en keuzerondje (11-12-2026): eigen ontwerp, 22px, rechte hoeken, wit met een petrol rand van 2px; aangewezen het invoervlak. Vinkje aan: petrol vlak met een wit vinkje. Keuzerondje aan: een petrol blokje van 10px in het midden (ook vierkant). Focus oranje, fout donkerrood. In een tabelkolom staat het vinkje recht onder de kolomtitel, zonder herhaalde tekst ernaast.
 - Venster (`.venster-kaart`): wit, rand petrol-rand, links een petrol lijn van 4px; witte kop met dunne
   lijn eronder; knoppenbalk vast onderin.

@@ -1,5 +1,10 @@
 # Changelog
 
+## Nog niet uitgebracht
+
+### Gewijzigd (CK-209)
+- Keuzelijsten: de opengeklapte lijst ziet eruit als een kleine tabel: vast onder het veld met een petrol lijn bovenaan, keuzes van 46px met dunne lijnen, groepskoppen als kolomkoppen en een petrol vinkje bij de gekozen keuze. De datumkiezer hangt op dezelfde manier onder het veld.
+
 ## [0.40.0] – 2026-12-13
 
 ### Toegevoegd (CK-204)

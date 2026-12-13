@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-209; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-210; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1187,3 +1187,16 @@ Besluit van Paul (13 december 2026): ook de foutmeldingen bij velden in een vens
 - [x] Proef in de browser met een proefvenster (één en twee fouten)
 - [x] Paul test op tst, live in v0.40.0
 - Niet aangepast: het inlogscherm (geen venster)
+
+### CK-209 — Keuzelijst in de stijl van de app
+**Status:** gebouwd (13 december 2026), nog niet getest op tst · route klein (alleen CSS)
+
+Vraag van Paul: "ik vind het uiterlijk van de dropdownlijsten niet passen bij het uiterlijk van de applicatie."
+
+Besluit van Paul (13 december 2026), na een proef naast elkaar (nu/voorstel): de lijst als kleine tabel: keuzes 46px met dunne lijnen, vast aan het veld met een petrol lijn bovenaan, groepskop als kolomkop, aanwijzen lichtgrijs, petrol vinkje in pictogramstijl bij de gekozen keuze, zoekveld over de volle breedte. Het pijltje in het veld blijft zoals het is.
+
+- [x] `src/style.css` (`.eigen-paneel`, `.eigen-optie`, `.eigen-groep`, `.eigen-zoek`); datumkiezer hangt ook direct onder het veld
+- [x] Proef in de browser
+- [x] `.claude/huisstijl.md`
+- [ ] Ontwerpsysteem (bij live zetten)
+- [ ] Paul test op tst
