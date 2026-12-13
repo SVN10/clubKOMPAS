@@ -54,6 +54,8 @@ function volgAttributen(veld, doel, aria = true) {
 }
 
 // ── Keuzelijst ──────────────────────────────────────────────────────────────────
+const ZOEK_VANAF = 10   // meer dan 10 keuzes: zoekveld (Paul, 13-12-2026)
+
 function verbeterSelect(select) {
   select.dataset.eigen = '1'
   const omhulsel = document.createElement('div')
@@ -70,10 +72,29 @@ function verbeterSelect(select) {
   lijst.id = nieuwId('eigen-lijst')
   lijst.setAttribute('role', 'listbox')
   lijst.tabIndex = -1
-  lijst.hidden = true
+  // CK-207: bij meer dan ZOEK_VANAF keuzes staat boven de lijst een zoekveld (combobox); de lijst filtert mee
+  const zoekVeld = document.createElement('input')
+  zoekVeld.type = 'text'
+  zoekVeld.className = 'form-input eigen-zoek'
+  zoekVeld.id = nieuwId('eigen-zoek')
+  zoekVeld.placeholder = 'Zoeken'
+  zoekVeld.autocomplete = 'off'
+  zoekVeld.setAttribute('role', 'combobox')
+  zoekVeld.setAttribute('aria-autocomplete', 'list')
+  zoekVeld.setAttribute('aria-expanded', 'true')
+  zoekVeld.setAttribute('aria-controls', lijst.id)
+  zoekVeld.hidden = true
+  const geenTreffer = document.createElement('p')
+  geenTreffer.className = 'eigen-geen'
+  geenTreffer.textContent = 'Niets gevonden.'
+  geenTreffer.hidden = true
+  const paneel = document.createElement('div')
+  paneel.className = 'eigen-paneel'
+  paneel.hidden = true
+  paneel.append(zoekVeld, lijst, geenTreffer)
   knop.setAttribute('aria-controls', lijst.id)
   select.before(omhulsel)
-  omhulsel.append(select, knop, lijst)
+  omhulsel.append(select, knop, paneel)
   select.classList.add('eigen-verborgen')
   select.tabIndex = -1
   select.setAttribute('aria-hidden', 'true')
@@ -86,6 +107,7 @@ function verbeterSelect(select) {
     knop.setAttribute('aria-label', select.getAttribute('aria-label'))
     lijst.setAttribute('aria-label', select.getAttribute('aria-label'))
   }
+  zoekVeld.setAttribute('aria-label', `Zoeken in ${(labelId && document.getElementById(labelId)?.textContent.trim()) || select.getAttribute('aria-label') || 'de lijst'}`)
   volgAttributen(select, knop)
   select.focus = () => knop.focus()
 
@@ -137,40 +159,63 @@ function verbeterSelect(select) {
     lijst.append(li)
     opties.push({ li, optie })
   }
+  const metZoeken = () => !zoekVeld.hidden
+  const focusEl = () => (metZoeken() ? zoekVeld : lijst)
   function zetActief(i, scroll = true) {
-    if (i < 0 || i >= opties.length) return
     opties[actief]?.li.classList.remove('actief')
+    if (i < 0 || i >= opties.length) { actief = -1; focusEl().removeAttribute('aria-activedescendant'); return }
     actief = i
     const { li } = opties[i]
     li.classList.add('actief')
-    lijst.setAttribute('aria-activedescendant', li.id)
+    focusEl().setAttribute('aria-activedescendant', li.id)
     if (scroll) li.scrollIntoView({ block: 'nearest' })
   }
+  const kiesbaar = i => !opties[i].optie.disabled && !opties[i].li.hidden
   function stap(van, richting) {
     let i = van
-    do { i += richting } while (i >= 0 && i < opties.length && opties[i].optie.disabled)
+    do { i += richting } while (i >= 0 && i < opties.length && !kiesbaar(i))
     return i >= 0 && i < opties.length ? i : van
   }
+  // Filtert op een stukje van de tekst, hoofdletters maken niet uit; groepskoppen zonder treffer gaan mee weg
+  function filter() {
+    const q = zoekVeld.value.trim().toLowerCase()
+    for (const { li } of opties) li.hidden = !!q && !li.textContent.toLowerCase().includes(q)
+    for (const kop of lijst.querySelectorAll('.eigen-groep')) {
+      let n = kop.nextElementSibling, iets = false
+      while (n && !n.classList.contains('eigen-groep')) { if (!n.hidden) iets = true; n = n.nextElementSibling }
+      kop.hidden = !iets
+    }
+    const geen = opties.every(o => o.li.hidden)
+    geenTreffer.hidden = !geen
+    lijst.hidden = geen
+    const gekozen = opties.findIndex((o, i) => o.optie.selected && kiesbaar(i))
+    zetActief(gekozen >= 0 ? gekozen : stap(-1, 1) === -1 ? -1 : stap(-1, 1))
+  }
   function open() {
-    if (knop.disabled || !lijst.hidden) return
+    if (knop.disabled || !paneel.hidden) return
     openSluiter?.sluit(false)
     bouwLijst()
+    zoekVeld.value = ''
+    zoekVeld.hidden = opties.filter(o => !o.optie.disabled).length <= ZOEK_VANAF
+    geenTreffer.hidden = true
     lijst.hidden = false
+    paneel.hidden = false
     knop.setAttribute('aria-expanded', 'true')
     omhulsel.classList.add('open')
     // Lijst naar boven openklappen als er onder te weinig ruimte is
     const r = knop.getBoundingClientRect()
     omhulsel.classList.toggle('omhoog', window.innerHeight - r.bottom < 240 && r.top > window.innerHeight - r.bottom)
     zetActief(Math.max(0, opties.findIndex(x => x.optie.selected)))
-    lijst.focus()
+    focusEl().focus()
     openSluiter = { bevat: el => omhulsel.contains(el), sluit }
   }
   function sluit(focusTerug = true) {
-    if (lijst.hidden) return
-    lijst.hidden = true
+    if (paneel.hidden) return
+    paneel.hidden = true
     knop.setAttribute('aria-expanded', 'false')
     omhulsel.classList.remove('open', 'omhoog')
     lijst.removeAttribute('aria-activedescendant')
+    zoekVeld.removeAttribute('aria-activedescendant')
     if (openSluiter?.sluit === sluit) openSluiter = null
     if (focusTerug) knop.focus()
   }
@@ -184,11 +229,23 @@ function verbeterSelect(select) {
     if (anders) verstuur(select)
   }
 
-  knop.addEventListener('click', () => (lijst.hidden ? open() : sluit()))
+  knop.addEventListener('click', () => (paneel.hidden ? open() : sluit()))
   knop.addEventListener('keydown', e => {
     if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) { e.preventDefault(); open() }
   })
   let zoek = '', zoekTijd = 0
+  zoekVeld.addEventListener('input', filter)
+  zoekVeld.addEventListener('keydown', e => {
+    const k = e.key
+    if (k === 'ArrowDown') zetActief(stap(actief, 1))
+    else if (k === 'ArrowUp') zetActief(stap(actief, -1))
+    else if (k === 'PageDown' || k === 'PageUp') { for (let n = 0; n < 8; n++) zetActief(stap(actief, k === 'PageDown' ? 1 : -1)) }
+    else if (k === 'Enter') { if (actief >= 0 && kiesbaar(actief)) kies(actief) }
+    else if (k === 'Escape') { e.stopPropagation(); sluit() }
+    else if (k === 'Tab') { sluit(false); return }
+    else return
+    e.preventDefault()
+  })
   lijst.addEventListener('keydown', e => {
     const k = e.key
     if (k === 'ArrowDown') zetActief(stap(actief, 1))
@@ -210,7 +267,7 @@ function verbeterSelect(select) {
     } else return
     e.preventDefault()
   })
-  lijst.addEventListener('focusout', e => { if (!omhulsel.contains(e.relatedTarget)) sluit(false) })
+  paneel.addEventListener('focusout', e => { if (!omhulsel.contains(e.relatedTarget)) sluit(false) })
 }
 
 // ── Datumkiezer ─────────────────────────────────────────────────────────────────

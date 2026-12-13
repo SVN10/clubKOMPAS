@@ -1327,13 +1327,18 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .eigen-kal-nav:focus-visible, .eigen-dag:focus-visible, .eigen-kal-actie:focus-visible {
   outline: 2px solid var(--orange); outline-offset: 2px;
 }
-.eigen-lijst, .eigen-kalender {
+.eigen-paneel, .eigen-kalender {
   position: absolute; z-index: 50; top: calc(100% + 4px); left: 0;
   background: var(--card); border: 1px solid var(--petrol);}
-.eigen-keuze.omhoog .eigen-lijst, .eigen-datum.omhoog .eigen-kalender { top: auto; bottom: calc(100% + 4px); }
+.eigen-keuze.omhoog .eigen-paneel, .eigen-datum.omhoog .eigen-kalender { top: auto; bottom: calc(100% + 4px); }
+.eigen-paneel { min-width: 100%; }
 .eigen-lijst {
-  min-width: 100%; max-height: 280px; overflow-y: auto; margin: 0; padding: 4px 0; list-style: none;
+  max-height: 280px; overflow-y: auto; margin: 0; padding: 4px 0; list-style: none;
 }
+/* CK-207: zoekveld boven een lange keuzelijst (meer dan 10 keuzes) */
+.eigen-zoek { display: block; width: calc(100% - 8px); margin: 4px; height: 40px; background-color: var(--vlak-invoer); }
+.eigen-zoek[hidden], .eigen-lijst[hidden], .eigen-geen[hidden], .eigen-optie[hidden], .eigen-groep[hidden] { display: none; }
+.eigen-geen { margin: 0; padding: 7px 12px; color: var(--muted); }
 .eigen-lijst:focus { outline: none; }
 .eigen-optie { padding: 7px 12px; cursor: pointer; white-space: nowrap; color: var(--text); }
 .eigen-optie.ingesprongen { padding-left: 24px; }
@@ -1720,7 +1725,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 /* Eén dag: een verticaal streepje op de exacte dag, wit in het blokje en petrol erboven en eronder (Paul, 13-12-2026) */
 .pl-dag::before, .pl-vb-dag::before {
   content: ""; position: absolute; left: calc(50% - 1px); top: -5px; bottom: -5px; width: 2px; box-sizing: border-box;
-  background: var(--card); border-top: 5px solid var(--petrol); border-bottom: 5px solid var(--petrol);
+  background: var(--card);
 }
 .pl-balk.afgekapt { background: var(--surface); border: 2px solid var(--petrol); box-sizing: border-box; }   /* loopt door in een ander seizoen; geen verloop (huisstijl) */
 .pl-balk:hover, .pl-dag:hover { background: var(--petrol-vlak); outline: 2px solid var(--petrol); outline-offset: 1px; }

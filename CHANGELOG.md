@@ -3,7 +3,10 @@
 ## Nog niet uitgebracht
 
 ### Toegevoegd (CK-204)
-- Seizoensplan: lopende projecten onder het domein Projecten, als balk van begin- tot einddatum; mijlpalen als ruit (open = Tussenresultaat, oranje = Eindresultaat). Een blokje voor één dag heeft een verticaal streepje op de exacte dag. Kerncijfers: Domeinen, Activiteiten, Projecten, Nog te gaan.
+- Seizoensplan: lopende projecten onder het domein Projecten, als balk van begin- tot einddatum; mijlpalen als ruit (open = Tussenresultaat, oranje = Eindresultaat). Een blokje voor één dag heeft een wit verticaal streepje op de exacte dag. Kerncijfers: Domeinen, Activiteiten, Projecten, Nog te gaan.
+
+### Toegevoegd (CK-207)
+- Keuzelijsten met meer dan 10 keuzes hebben bovenin een zoekveld; de lijst filtert terwijl je typt.
 
 ### Gewijzigd (CK-206)
 - Beheerschermen: alle meldingen (gelukt, fout, let op, info) staan op één plek, onder de filterbalk en boven de tabel; losse hints en voetnoten zijn daarin opgegaan. Elke melding heeft een pictogram in de huisstijl: vinkje, vierkant met !, ruit met !, i in een cirkel.

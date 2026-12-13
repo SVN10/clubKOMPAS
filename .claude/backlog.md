@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-207; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-208; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1138,7 +1138,7 @@ Besluiten van Paul (13 december 2026):
 - Project als **balk** van begin- tot einddatum; een lege datum wordt aangevuld met de eerste of laatste mijlpaal; zonder datums en mijlpalen staat een project niet in het plan.
 - **Mijlpalen als ruit** op hun datum: open = Tussenresultaat, gevuld = Eindresultaat. De ruit is daarmee in de planner voor mijlpalen; een termijn (CK-173) krijgt later een andere vorm.
 - Lijst: project in de maand waarin het begint, elke mijlpaal als eigen regel.
-- Aanvulling 13-12-2026: de ruit voor een **Eindresultaat is oranje** (uitzondering op "oranje alleen als lijn"); een blokje voor **één dag** krijgt een verticaal streepje op de exacte dag dat boven en onder uitsteekt.
+- Aanvulling 13-12-2026: de ruit voor een **Eindresultaat is oranje** (uitzondering op "oranje alleen als lijn"); een blokje voor **één dag** krijgt een verticaal streepje op de exacte dag dat boven en onder uitsteekt; later dezelfde dag: het streepje helemaal wit.
 - Vier kerncijfers: **Domeinen, Activiteiten, Projecten, Nog te gaan** (Keren vervalt; Nog te gaan telt keren en mijlpalen vanaf vandaag).
 
 - [x] Gebouwd (`src/planner.js` projectRegels, Seizoensplan in `src/main.js`, `.pl-ruit` in `src/style.css`), `npm run build`
@@ -1167,4 +1167,13 @@ Besluiten van Paul (13 december 2026):
 - [x] Gebouwd: `meldingenHTML(…, extra)` en `meldingHTML()` in `src/main.js`; pictogrammen als mask in `src/style.css`; hints van Domeinen, Activiteiten, Projecten/Samenwerkingen/Commissies en Keuzelijsten verhuisd
 - [x] `.claude/huisstijl.md` bijgewerkt
 - [ ] Ontwerpsysteem: voorbeeld Meldingen (bij live zetten)
+- [ ] Paul test op tst
+
+### CK-207 — Zoekveld in lange keuzelijsten
+**Status:** gebouwd (13 december 2026), nog niet getest op tst · route klein
+
+Besluit van Paul (13 december 2026): heeft een keuzelijst meer dan 10 waarden, dan verschijnt er een zoekbalk.
+
+- [x] Zoekveld (combobox) bovenin het paneel van de eigen keuzelijst (`src/keuzelijst.js`, `ZOEK_VANAF = 10`); filtert op een stukje tekst, groepskoppen zonder treffer verdwijnen, "Niets gevonden." bij geen treffer; pijltjes, Enter, Escape en Tab vanuit het zoekveld
+- [x] Proef in de browser: zoeken, kiezen met Enter, korte lijst zonder zoekveld
 - [ ] Paul test op tst
