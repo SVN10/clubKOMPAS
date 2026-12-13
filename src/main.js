@@ -673,9 +673,15 @@ function bindHerlaad(container, knopId, opnieuw, focusNaGelukt) {
 }
 
 // Live regions staan er vanaf het tekenen, leeg en zonder witruimte (anders werkt :empty niet)
-function meldingenHTML(okId, foutId) {
+// CK-206: alle meldingen van een scherm in één vlak, onder de filterbalk en boven de tabel.
+// extra: meldingHTML(...) voor let op en info; die staan onder gelukt en fout.
+function meldingenHTML(okId, foutId, extra = '') {
   const okEl = okId ? `<div class="melding melding-ok" id="${esc(okId)}" role="status"></div>` : ''
-  return `<div class="meldingen">${okEl}<div class="melding melding-fout" id="${esc(foutId)}" role="alert"></div></div>`
+  return `<div class="meldingen">${okEl}<div class="melding melding-fout" id="${esc(foutId)}" role="alert"></div>${extra}</div>`
+}
+// Eén melding: soort 'letop' of 'info'; zonder tekst neemt hij geen ruimte in
+function meldingHTML(id, soort, { tekst = '', verborgen = false, rol = 'status' } = {}) {
+  return `<div class="melding melding-${soort}" id="${esc(id)}"${rol ? ` role="${rol}"` : ''}${verborgen ? ' hidden' : ''}>${esc(tekst)}</div>`
 }
 
 function kompasIconSVG() {
@@ -2105,10 +2111,9 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles' } = {})
                 </select>
               </div>
             </div>
-            ${meldingenHTML('structuur-ok', 'structuur-fout')}
+            ${meldingenHTML('structuur-ok', 'structuur-fout', meldingHTML('structuur-volgorde-hint', 'info', { tekst: 'De volgorde wijzig je bij Alle domeinen.', verborgen: true, rol: '' }))}
             <div class="sr-only" id="structuur-volgorde" role="status"></div>
             <div class="sr-only" id="structuur-filter-status" role="status"></div>
-            <p class="lijst-voetnoot" id="structuur-volgorde-hint" hidden>De volgorde wijzig je bij Alle domeinen.</p>
             <div id="structuur-lijst"><p class="lijst-laden">De domeinen worden geladen...</p></div>
             ${toevoegRegelHTML('structuur-toevoegen-knop', 'Domein toevoegen')}
           </div>
@@ -2781,8 +2786,7 @@ async function renderActiviteitenBeheer(gebruiker) {
                 </select>
               </div>
             </div>
-            ${meldingenHTML('activiteit-ok', 'activiteit-fout')}
-            <p class="tussen-hint" id="activiteit-hint"></p>
+            ${meldingenHTML('activiteit-ok', 'activiteit-fout', meldingHTML('activiteit-hint', 'letop', { rol: '' }))}
             <div class="sr-only" id="activiteit-filter-status" role="status"></div>
             <div id="activiteit-lijst"><p class="lijst-laden">Activiteiten worden geladen...</p></div>
             ${toevoegRegelHTML('activiteit-toevoegen-knop', 'Activiteit toevoegen')}
@@ -3138,6 +3142,9 @@ async function renderActiviteitenBeheer(gebruiker) {
     if (toevoegKnop.disabled) toevoegKnop.setAttribute('aria-describedby', 'activiteit-hint')
     else toevoegKnop.removeAttribute('aria-describedby')
     const uitvoeringZin = perActiviteit ? '' : 'De uitvoeringen konden niet worden geladen. De activiteiten staan daarom op naam, zonder datums. Herlaad de pagina.'
+    const alleenUitleg = !!vermogens && !vermogens.length
+    hint.classList.toggle('melding-info', alleenUitleg)
+    hint.classList.toggle('melding-letop', !alleenUitleg)
     if (!vermogens) hint.textContent = ['De vermogens konden niet worden geladen. Toevoegen en opslaan kan nu niet. Herlaad de pagina.', uitvoeringZin].filter(Boolean).join(' ')
     else if (!vermogens.length) hint.innerHTML = `Maak eerst een vermogen aan in het formulier van een domein, via <a href="#" class="tussen-link" data-nav="domeinen">Beheer → Domeinen</a>. Daarna kun je activiteiten toevoegen.${uitvoeringZin ? ` ${esc(uitvoeringZin)}` : ''}`
     else if (!domeinen) hint.textContent = ['De domeinen konden niet worden geladen. De vermogens staan daarom op naam, zonder domein.', uitvoeringZin].filter(Boolean).join(' ')
@@ -3447,12 +3454,9 @@ async function renderOnderdeelBeheer(gebruiker, soort) {
           <div class="sectie-lijf">
             <div class="beheer-balk" id="onderdeel-balk" hidden>${filterHTML}
             </div>
-            ${meldingenHTML('onderdeel-ok', 'onderdeel-fout')}
-            <p class="vermogens-hint" id="onderdeel-functies-hint" role="status"></p>${cfg.rollen ? `
-            <p class="vermogens-hint" id="onderdeel-rollen-hint" role="status"></p>` : ''}${cfg.themas ? `
-            <p class="vermogens-hint" id="onderdeel-themas-hint" role="status"></p>` : ''}${cfg.mijlpalen ? `
-            <p class="vermogens-hint" id="onderdeel-mijlpalen-hint" role="status"></p>` : ''}
-            <p class="tussen-hint" id="onderdeel-plaat-hint"></p>
+            ${meldingenHTML('onderdeel-ok', 'onderdeel-fout', meldingHTML('onderdeel-functies-hint', 'letop')
+              + (cfg.rollen ? meldingHTML('onderdeel-rollen-hint', 'letop') : '') + (cfg.themas ? meldingHTML('onderdeel-themas-hint', 'letop') : '')
+              + (cfg.mijlpalen ? meldingHTML('onderdeel-mijlpalen-hint', 'letop') : '') + meldingHTML('onderdeel-plaat-hint', 'info', { rol: '' }))}
             <div class="sr-only" id="onderdeel-volgorde" role="status"></div>
             <div class="sr-only" id="onderdeel-filter-status" role="status"></div>
             <div id="onderdeel-lijst"><p class="lijst-laden">${cfg.Meer} worden geladen...</p></div>
@@ -4710,8 +4714,7 @@ async function renderInstellingen(gebruiker) {
             <h1 id="sectie-kop-12">Keuzelijsten</h1>
           </div>
           <div class="sectie-lijf">
-            ${meldingenHTML('keuzelijst-ok', 'keuzelijst-fout')}
-            <p class="vermogens-hint" id="keuzelijst-hint" role="status"></p>
+            ${meldingenHTML('keuzelijst-ok', 'keuzelijst-fout', meldingHTML('keuzelijst-hint', 'letop'))}
             <div id="keuzelijst-lijst"><p class="lijst-laden">Keuzelijsten worden geladen...</p></div>
           </div>
         </div>

@@ -580,6 +580,7 @@ input:is([type="checkbox"], [type="radio"]):focus-visible { outline: 2px solid v
 input:is([type="checkbox"], [type="radio"])[aria-invalid="true"] { border-color: var(--fout); }
 input:is([type="checkbox"], [type="radio"]):disabled { opacity: 0.5; cursor: default; }
 @media (forced-colors: active) {
+  .melding:not(:empty)::before { background-color: CanvasText; forced-color-adjust: none; }   /* CK-206: pictogram blijft zichtbaar */
   input:is([type="checkbox"], [type="radio"]) { -webkit-appearance: auto; appearance: auto; border: 0; }
   input:is([type="checkbox"], [type="radio"])::before { display: none; }
 }
@@ -892,9 +893,9 @@ body.met-omgeving-balk .inlog-wrap {
 /* ── Meldingen bij opslaan (CK-023/CK-025) ── */
 .meldingen { display: flex; flex-direction: column; }
 /* Geen gap: lege live regions mogen geen ruimte innemen; tussenruimte alleen tussen twee gevulde meldingen */
-.melding:not(:empty) + .melding:not(:empty) { margin-top: 8px; }
+.melding:not(:empty):not([hidden]) ~ .melding:not(:empty):not([hidden]) { margin-top: 8px; }
 /* Leeg: heft de flex-gap van de ouder op (zelfde truc als .tussen-hint:empty) */
-.meldingen:not(:has(.melding:not(:empty))) { margin-top: calc(-1 * var(--meld-gap, var(--sectie-gap, 16px))); }
+.meldingen:not(:has(.melding:not(:empty):not([hidden]))) { margin-top: calc(-1 * var(--meld-gap, var(--sectie-gap, 16px))); }
 .pijler-form        { --meld-gap: 12px; }
 .pijler-bewerk-form { --meld-gap: 10px; }
 .logo-upload-wrap   { --meld-gap: 8px; }
@@ -910,8 +911,20 @@ body.met-omgeving-balk .inlog-wrap {
   overflow-wrap: anywhere;
 }
 .melding:empty { border-left: 0; padding: 0; background: none; }
-.melding-ok   { color: var(--petrol); }
+.melding[hidden] { display: none; }
+.melding-ok, .melding-letop, .melding-info { color: var(--petrol); }
 .melding-fout { color: var(--fout); }
+/* CK-206: pictogram links in de melding, in de kleur van de melding; lijnstijl als de menupictogrammen, rechte hoeken.
+   Gelukt = vinkje, fout = vierkant met !, let op = ruit met !, info = i in een cirkel (Paul, 13-12-2026) */
+.melding:not(:empty) { position: relative; padding-left: 42px; }
+.melding:not(:empty)::before {
+  content: ''; position: absolute; left: 12px; top: 8px; width: 20px; height: 20px;
+  background-color: currentColor; -webkit-mask: var(--melding-ico) center / contain no-repeat; mask: var(--melding-ico) center / contain no-repeat;
+}
+.melding-ok { --melding-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='3.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M10 25 L20 35 L38 14'/%3E%3C/svg%3E"); }
+.melding-fout { --melding-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='3.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Crect x='8' y='8' width='32' height='32'/%3E%3Cpath d='M24 15 V28'/%3E%3Cpath d='M24 33.5 V34'/%3E%3C/svg%3E"); }
+.melding-letop { --melding-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='3.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M24 5 L43 24 L24 43 L5 24 Z'/%3E%3Cpath d='M24 16 V27'/%3E%3Cpath d='M24 32.5 V33'/%3E%3C/svg%3E"); }
+.melding-info { --melding-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='3.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Ccircle cx='24' cy='24' r='17'/%3E%3Cpath d='M24 22 V33'/%3E%3Cpath d='M24 15.5 V16'/%3E%3C/svg%3E"); }
 .melding .melding-actie { display: flex; width: fit-content; margin-top: 8px; }
 .melding .tussen-link { color: inherit; }
 
@@ -1704,6 +1717,11 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .pl-balk { width: max(6px, calc(var(--b) * 100%)); }
 .pl-balk::after, .pl-dag::after { content: ""; position: absolute; inset: -8px -4px; }   /* groter aanraakvlak (WCAG 2.5.8) */
 .pl-dag { width: 16px; margin-left: calc(var(--b) * 50% - 8px); }
+/* Eén dag: een verticaal streepje op de exacte dag, wit in het blokje en petrol erboven en eronder (Paul, 13-12-2026) */
+.pl-dag::before, .pl-vb-dag::before {
+  content: ""; position: absolute; left: calc(50% - 1px); top: -5px; bottom: -5px; width: 2px; box-sizing: border-box;
+  background: var(--card); border-top: 5px solid var(--petrol); border-bottom: 5px solid var(--petrol);
+}
 .pl-balk.afgekapt { background: var(--surface); border: 2px solid var(--petrol); box-sizing: border-box; }   /* loopt door in een ander seizoen; geen verloop (huisstijl) */
 .pl-balk:hover, .pl-dag:hover { background: var(--petrol-vlak); outline: 2px solid var(--petrol); outline-offset: 1px; }
 .pl-balk:focus-visible, .pl-dag:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
@@ -1714,7 +1732,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
   cursor: pointer; transform: rotate(45deg); box-sizing: border-box;
   background: var(--card); border: 2px solid var(--petrol); box-shadow: 0 0 0 2px var(--card);
 }
-.pl-ruit.eind { background: var(--petrol); }
+.pl-ruit.eind { background: var(--orange); border-color: var(--orange); }   /* Eindresultaat oranje (Paul, 13-12-2026) */
 .pl-ruit::after { content: ""; position: absolute; inset: -6px; }   /* groter aanraakvlak (WCAG 2.5.8) */
 .pl-ruit:hover { background: var(--petrol-vlak); }
 .pl-ruit:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
@@ -1728,10 +1746,10 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .pl-legenda li { display: flex; align-items: center; gap: 8px; }
 .pl-voorbeeld { display: inline-block; flex: none; box-sizing: border-box; }
 .pl-vb-balk { width: 32px; height: 12px; background: var(--petrol); }
-.pl-vb-dag { width: 12px; height: 12px; background: var(--petrol); }
+.pl-vb-dag { position: relative; width: 12px; height: 12px; background: var(--petrol); }
 .pl-vb-door { width: 32px; height: 12px; background: var(--surface); border: 2px solid var(--petrol); }
 .pl-vb-ruit { width: 11px; height: 11px; margin: 0 2px; transform: rotate(45deg); background: var(--card); border: 2px solid var(--petrol); }
-.pl-vb-ruit.eind { background: var(--petrol); }
+.pl-vb-ruit.eind { background: var(--orange); border-color: var(--orange); }
 .pl-vb-vandaag { width: 2px; height: 20px; background: var(--orange); }
 /* Detailvenster: gegevens onder elkaar, label grijs */
 .info-lijst { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; }

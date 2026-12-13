@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-206; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-207; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1138,6 +1138,7 @@ Besluiten van Paul (13 december 2026):
 - Project als **balk** van begin- tot einddatum; een lege datum wordt aangevuld met de eerste of laatste mijlpaal; zonder datums en mijlpalen staat een project niet in het plan.
 - **Mijlpalen als ruit** op hun datum: open = Tussenresultaat, gevuld = Eindresultaat. De ruit is daarmee in de planner voor mijlpalen; een termijn (CK-173) krijgt later een andere vorm.
 - Lijst: project in de maand waarin het begint, elke mijlpaal als eigen regel.
+- Aanvulling 13-12-2026: de ruit voor een **Eindresultaat is oranje** (uitzondering op "oranje alleen als lijn"); een blokje voor **één dag** krijgt een verticaal streepje op de exacte dag dat boven en onder uitsteekt.
 - Vier kerncijfers: **Domeinen, Activiteiten, Projecten, Nog te gaan** (Keren vervalt; Nog te gaan telt keren en mijlpalen vanaf vandaag).
 
 - [x] Gebouwd (`src/planner.js` projectRegels, Seizoensplan in `src/main.js`, `.pl-ruit` in `src/style.css`), `npm run build`
@@ -1153,3 +1154,17 @@ Besluit van Paul (13 december 2026): binnen een project mag een Eindresultaat no
 - [x] Controle in `mijlpaalRegelFouten` (`src/mijlpalen.js`): melding bij de datum van het Eindresultaat met het regelnummer van het laatste Tussenresultaat; test in `tests/regels.test.mjs`
 - [ ] Paul test op tst
 - Niet in de Firestore-regels: die zien één mijlpaal tegelijk. Bestaande mijlpalen in de verkeerde volgorde krijgen de melding bij de volgende keer opslaan.
+
+### CK-206 — Meldingen op één plek, met pictogrammen
+**Status:** gebouwd (13 december 2026), nog niet getest op tst · route middel (zuinig: hoofdsessie bouwt, één controle-agent)
+
+Vraag van Paul: "kunnen we alle meldingen zoals een foutmelding op de zelfde locatie tonen in een beheerscherm? En kunnen we pictogrammen inzetten die passen bij onze huisstijl?"
+
+Besluiten van Paul (13 december 2026):
+- Eén meldingenvlak per beheerscherm, onder de filterbalk en boven de tabel; losse hints en voetnoten gaan erin op. Laadtekst blijft in de tabel; veldfouten blijven onder het veld.
+- Vier soorten met pictogram: gelukt (vinkje, petrol), fout (vierkant met !, donkerrood), let op (ruit met !, petrol), info (i in cirkel, petrol). Geen oranje.
+
+- [x] Gebouwd: `meldingenHTML(…, extra)` en `meldingHTML()` in `src/main.js`; pictogrammen als mask in `src/style.css`; hints van Domeinen, Activiteiten, Projecten/Samenwerkingen/Commissies en Keuzelijsten verhuisd
+- [x] `.claude/huisstijl.md` bijgewerkt
+- [ ] Ontwerpsysteem: voorbeeld Meldingen (bij live zetten)
+- [ ] Paul test op tst

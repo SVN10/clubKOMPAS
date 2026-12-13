@@ -3,7 +3,10 @@
 ## Nog niet uitgebracht
 
 ### Toegevoegd (CK-204)
-- Seizoensplan: lopende projecten onder het domein Projecten, als balk van begin- tot einddatum; mijlpalen als ruit (open = Tussenresultaat, gevuld = Eindresultaat). Kerncijfers: Domeinen, Activiteiten, Projecten, Nog te gaan.
+- Seizoensplan: lopende projecten onder het domein Projecten, als balk van begin- tot einddatum; mijlpalen als ruit (open = Tussenresultaat, oranje = Eindresultaat). Een blokje voor één dag heeft een verticaal streepje op de exacte dag. Kerncijfers: Domeinen, Activiteiten, Projecten, Nog te gaan.
+
+### Gewijzigd (CK-206)
+- Beheerschermen: alle meldingen (gelukt, fout, let op, info) staan op één plek, onder de filterbalk en boven de tabel; losse hints en voetnoten zijn daarin opgegaan. Elke melding heeft een pictogram in de huisstijl: vinkje, vierkant met !, ruit met !, i in een cirkel.
 
 ### Gewijzigd (CK-205)
 - Projectvenster: het Eindresultaat mag niet eerder zijn dan een Tussenresultaat van hetzelfde project (op dezelfde dag mag wel). Anders verschijnt een melding bij de datum van het Eindresultaat.
