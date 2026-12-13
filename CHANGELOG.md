@@ -1,5 +1,13 @@
 # Changelog
 
+## Nog niet uitgebracht
+
+### Toegevoegd (CK-204)
+- Seizoensplan: lopende projecten onder het domein Projecten, als balk van begin- tot einddatum; mijlpalen als ruit (open = Tussenresultaat, gevuld = Eindresultaat). Kerncijfers: Domeinen, Activiteiten, Projecten, Nog te gaan.
+
+### Gewijzigd (CK-205)
+- Projectvenster: het Eindresultaat mag niet eerder zijn dan een Tussenresultaat van hetzelfde project (op dezelfde dag mag wel). Anders verschijnt een melding bij de datum van het Eindresultaat.
+
 ## [0.39.0] – 2026-12-12
 
 ### Gewijzigd (CK-203)

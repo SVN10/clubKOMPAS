@@ -60,13 +60,14 @@ export function eerstvolgendeMijlpaal(lijst = [], vandaag) {
 // "12 mrt 2027 · Eindresultaat"
 export const mijlpaalTekst = m => [datumTekst(m.datum), mijlpaalSoortLabel(m.soort)].filter(Boolean).join(' · ')
 
+export const EINDRESULTAAT_TE_VROEG = 'Het Eindresultaat kan niet eerder zijn dan een Tussenresultaat. Kijk naar regel'
 export const EINDRESULTAAT_DUBBEL = 'Een project heeft maar één Eindresultaat. Dat staat al op regel'
 
 // Fouten per regel, in de volgorde van het formulier: [{ datum?, soort?, beschrijving? }].
 // regels: [{ soort, datum, beschrijving, datumHalf }]; datumHalf = de datumkiezer heeft een onvolledige datum.
 export function mijlpaalRegelFouten(regels) {
   let eind = 0
-  return regels.map((r, i) => {
+  const fouten = regels.map((r, i) => {
     const fout = {}
     if (r.datumHalf || !geldigeDatum(r.datum)) fout.datum = 'Vul een hele datum in.'
     else if (!r.datum) fout.datum = 'Kies een datum.'
@@ -79,6 +80,17 @@ export function mijlpaalRegelFouten(regels) {
     else if (r.beschrijving.length > MAX_BESCHRIJVING) fout.beschrijving = `Gebruik maximaal ${MAX_BESCHRIJVING} tekens (nu ${r.beschrijving.length}).`
     return fout
   })
+  // Het Eindresultaat ligt nooit vóór een Tussenresultaat; op dezelfde dag mag (Paul, 13-12-2026)
+  const goed = i => !fouten[i].datum && regels[i].datum
+  const e = regels.findIndex((r, i) => r.soort === 'eindresultaat' && goed(i))
+  if (e >= 0) {
+    let laatste = -1
+    regels.forEach((r, i) => {
+      if (r.soort === 'tussenresultaat' && goed(i) && r.datum > regels[e].datum && (laatste < 0 || r.datum > regels[laatste].datum)) laatste = i
+    })
+    if (laatste >= 0) fouten[e].datum = `${EINDRESULTAAT_TE_VROEG} ${laatste + 1}.`
+  }
+  return fouten
 }
 
 const zelfde = (o, r) => o.soort === r.soort && o.datum === r.datum && o.beschrijving === r.beschrijving

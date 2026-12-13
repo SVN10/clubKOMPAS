@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-204; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-206; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1144,3 +1144,12 @@ Besluiten van Paul (13 december 2026):
 - [x] Controle (test, huisstijl, toegankelijkheid, beveiliging) en doc `.claude/docs/CK-204.md`
 - [ ] Paul test op tst
 - [ ] Huisstijl en ontwerpsysteem: ruit voor mijlpalen bij het Seizoensplan (bij live zetten)
+
+### CK-205 — Eindresultaat niet vóór een Tussenresultaat
+**Status:** gebouwd (13 december 2026), nog niet getest op tst · route klein
+
+Besluit van Paul (13 december 2026): binnen een project mag een Eindresultaat nooit eerder zijn dan een Tussenresultaat. Op dezelfde dag mag wel (in die volgorde getoond).
+
+- [x] Controle in `mijlpaalRegelFouten` (`src/mijlpalen.js`): melding bij de datum van het Eindresultaat met het regelnummer van het laatste Tussenresultaat; test in `tests/regels.test.mjs`
+- [ ] Paul test op tst
+- Niet in de Firestore-regels: die zien één mijlpaal tegelijk. Bestaande mijlpalen in de verkeerde volgorde krijgen de melding bij de volgende keer opslaan.

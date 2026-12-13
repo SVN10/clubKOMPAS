@@ -3116,6 +3116,17 @@ describe('CK-191 mijlpalen bij projecten', () => {
     assert.deepEqual(f[0], {})
     assert.deepEqual(f[1], { datum: 'Kies een datum.', soort: 'Een project heeft maar één Eindresultaat. Dat staat al op regel 1.', beschrijving: 'Vul een korte beschrijving in.' })
     assert.deepEqual(f[2], { datum: 'Vul een hele datum in.', beschrijving: 'Gebruik maximaal 120 tekens (nu 121).' })
+    const v = mijlpaalRegelFouten([
+      { soort: 'tussenresultaat', datum: '2027-03-01', beschrijving: 'A' },
+      { soort: 'eindresultaat', datum: '2027-02-01', beschrijving: 'B' },
+      { soort: 'tussenresultaat', datum: '2027-04-01', beschrijving: 'C' },
+    ])
+    assert.equal(v[1].datum, 'Het Eindresultaat kan niet eerder zijn dan een Tussenresultaat. Kijk naar regel 3.')
+    assert.deepEqual([v[0], v[2]], [{}, {}])
+    assert.deepEqual(mijlpaalRegelFouten([
+      { soort: 'eindresultaat', datum: '2027-02-01', beschrijving: 'B' },
+      { soort: 'tussenresultaat', datum: '2027-02-01', beschrijving: 'A' },
+    ]), [{}, {}])
     const lijst = [{ id: 'a', ...MIJLPAAL, datum: '2026-01-01' }, { id: 'b', ...MIJLPAAL, soort: 'eindresultaat', datum: '2027-06-01' }, { id: 'c', ...MIJLPAAL, datum: '2027-06-01' }]
     assert.equal(eerstvolgendeMijlpaal(lijst, '2026-12-11').id, 'c')
     assert.equal(eerstvolgendeMijlpaal(lijst, '2027-07-01'), null)
