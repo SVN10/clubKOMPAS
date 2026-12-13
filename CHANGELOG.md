@@ -1,5 +1,31 @@
 # Changelog
 
+## Nog niet uitgebracht
+
+### Gewijzigd (CK-217)
+- Menu: het menu Beheer is vervallen. Alles beheer je via de knop Beheren op de pagina zelf (Onze identiteit, KOERS2030, Verenigingsmodel, Bibliotheek). Oude adressen openen hetzelfde beheer binnen de pagina.
+- Teksten in de app verwijzen nu naar de pagina, bijvoorbeeld "via Verenigingsmodel → Seizoensplan → Beheren".
+
+### Gewijzigd (CK-216)
+- KOERS2030: tabbladen Projecten en Visie en strategie. Projecten toont alle projecten met status, looptijd, eerstvolgende mijlpaal en eerste aanspreekpunt; beheerders beheren ze via de knop Beheren, binnen de pagina. Visie en strategie is nog in ontwikkeling.
+- Verenigingsmodel: nieuw tabblad Samenwerkingen met de samenwerkingen en hun eerste aanspreekpunt; beheren via de knop Beheren, binnen de pagina.
+- Menu Beheer: Projecten en Samenwerkingen zijn vervallen; de oude adressen openen de nieuwe tabbladen.
+- Domeinoverzicht: de kerncijfers zijn nu Pijlers, Ondersteunende domeinen, Overkoepelende domeinen en Vermogens.
+
+### Gewijzigd (CK-215)
+- Onze identiteit: nieuw eerste tabblad Club met logo, clubnaam, afkorting en huidig seizoen. Beheerders passen het clubprofiel aan via de knop Beheren, binnen de pagina. Het maildomein staat alleen in het beheer.
+- Menu Beheer: Club is vervallen; het clubprofiel staat nu onder Onze identiteit. Het oude adres opent het tabblad Club.
+
+### Gewijzigd (CK-214)
+- Verenigingsmodel: de tabbladen Domeinen en Vermogens zijn samengevoegd tot één tabblad Domeinoverzicht. Het staat in één blok "Domeinoverzicht", net als het Organogram en het Seizoensplan, met Pijlers, Ondersteunende en Overkoepelende domeinen als groepen. Met drie vinkjes bovenin het blok kies je wat je ziet: Vermogens, Eindverantwoordelijke en Projecten en samenwerkingen. De indeling blijft daarbij gelijk: drie pijlers naast elkaar, de ondersteunende domeinen in twee rijen van vijf en de overkoepelende domeinen met twee naast elkaar. Alles uit geeft alleen de koppen van de vakken (zonder de soort, die staat al in de groepskop), alles aan de volledige plaat. De app onthoudt je keuze op dit apparaat.
+- De kerncijfers op Domeinoverzicht zijn één rij: Domeinen, Vermogens, Projecten, Samenwerkingen. Het aantal bestuursfuncties staat op het Organogram.
+- Het oude adres van Vermogens opent Domeinoverzicht met de vermogens aan. Beheren op Domeinoverzicht opent het domeinbeheer; het aparte beheerscherm "Vermogens beheren" is vervallen.
+- Verenigingsmodel: de balk met keuzes bovenin het blok is op alle drie de tabbladen even hoog (46px), zodat de inhoud overal op dezelfde hoogte begint.
+- Verenigingsmodel: de kerncijfers zijn opgeschoond. Elk woord betekent op elk tabblad hetzelfde en staat maar op één tabblad. Organogram: Bestuursfuncties, Commissies, Rollen en Zonder bestuursfunctie. Seizoensplan: Activiteiten, Uitvoeringen, Mijlpalen en Nog te gaan van het getoonde seizoen. Bij 1 staat er het enkelvoud (1 Project).
+- Hele app: keuzerondjes zijn rond, met een rond petrol stipje (waren vierkant). Vinkjes blijven vierkant.
+- Organogram: het blok Overkoepelend onder het organogram is vervallen. Projecten en samenwerkingen zie je op het Domeinoverzicht; de kerncijfers op het Organogram blijven.
+- Hele app: de ruimte voor de schuifbalk rechts blijft altijd vrij. Het beeld verspringt niet meer als je wisselt tussen een lange pagina (met schuifbalk) en een korte (zonder). De schuifbalk begint onder het kruimelpad, waarvan de lijn weer tot helemaal rechts loopt.
+
 ## [0.47.0] – 2026-12-13
 
 ### Toegevoegd (CK-211c)

@@ -1,5 +1,5 @@
 // Activiteiten (CK-170) en hun uitvoeringen (CK-172), modellaag: Club → Domein → Vermogen → Activiteit → Uitvoeringen.
-// Pure functies met db en clubId als parameter, zonder DOM: gedeeld door Beheer → Activiteiten,
+// Pure functies met db en clubId als parameter, zonder DOM: gedeeld door Activiteiten beheren (Verenigingsmodel → Seizoensplan),
 // de verwijderblokkade bij vermogens en commissies, de regeltests en later de vermogenskaart en de plaat.
 
 import {

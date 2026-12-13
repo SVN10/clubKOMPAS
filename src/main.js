@@ -11,7 +11,7 @@ import {
 } from './vermogens.js'
 import {
   SOORT_ONDERDEEL, PLAAT_SOORTEN, STATUSSEN, STATUS_LABEL, OP_PLAAT, normaliseerNaam, onderdeelnaamFout,
-  periodeTekst, datumFout, geldigeDatum, naamBezet, laadOnderdelen,
+  periodeTekst, datumFout, geldigeDatum, naamBezet, laadOnderdelen, sorteerOnderdelen,
   verwijderOnderdeel, normaliseerEmail, emailFout, normaliseerMaildomein, maildomeinFout,
 } from './onderdelen.js'
 import {
@@ -410,7 +410,7 @@ const FOUTTEKSTEN = {
   'uitvoering-intussen-weg': `Er is niets opgeslagen. Een uitvoering is intussen door iemand anders verwijderd. Kijk bij de regel met de melding.${STAART_INVOER}`,
   'dubbele-uitvoering-vers': `Er is niets opgeslagen. Deze activiteit heeft intussen al een uitvoering op een van deze datums.${STAART_INVOER}`,
   'vermogen-intussen-weg': `Er is niets opgeslagen. Een vermogen is intussen door iemand anders verwijderd of verplaatst. Kijk bij de regel met de melding.${STAART_INVOER}`,
-  'vermogen-heeft-activiteiten': `Er is niets opgeslagen. Een vermogen hoort nog bij activiteiten. Koppel die eerst aan een ander vermogen in Beheer → Activiteiten.${STAART_INVOER}`,
+  'vermogen-heeft-activiteiten': `Er is niets opgeslagen. Een vermogen hoort nog bij activiteiten. Koppel die eerst aan een ander vermogen via Verenigingsmodel → Seizoensplan → Beheren.${STAART_INVOER}`,
   'domein-weg': `Er is niets opgeslagen. Kijk bij de regel met de melding.${STAART_INVOER}`,
   'domein-overkoepelend': `Er is niets opgeslagen. Kijk bij de regel met de melding.${STAART_INVOER}`,
   'dubbel-vermogen': `Er is niets opgeslagen. Kijk bij de regel met de melding.${STAART_INVOER}`,
@@ -734,51 +734,6 @@ function footerHTML() {
       <span>clubKOMPAS · een product van SVN10</span>
       <span class="voet-versie">${label} · Versie ${version}<span class="tip voet-tip">${toonProject ? `Project ${esc(projectId)} · ` : ''}Gebouwd op ${esc(gebouwd)}</span></span>
     </footer>`
-}
-
-// ── Structuur grid (dashboard, read-only) ────────────────────────────────────
-
-async function renderStructuurGrid() {
-  const grid = document.getElementById('structuur-grid')
-  if (!grid) return
-  grid.querySelectorAll('.structuur-dyn').forEach(el => el.remove())
-  // De eindverantwoordelijken mogen het overzicht niet blokkeren: mislukt dat laden, dan de domeinen zonder functie
-  const [domeinUitkomst, functieUitkomst] = await Promise.allSettled([laadStructuurelementen(), laadBestuursfuncties()])
-  if (domeinUitkomst.status === 'rejected') throw domeinUitkomst.reason
-  const items = domeinUitkomst.value
-  const functieNaam = functieUitkomst.status === 'fulfilled' ? new Map(functieUitkomst.value.map(f => [f.id, f.naam])) : null
-  if (!grid.isConnected) return
-  const zet = (id, waarde) => { const el = document.getElementById(id); if (el) el.textContent = waarde }
-  zet('cijfer-pijlers', items.filter(i => i.type === 'pijler').length)
-  zet('cijfer-domeinen', items.filter(i => i.type === 'domein').length)
-  zet('cijfer-overkoepelend', items.filter(i => i.type === 'overkoepelend').length)
-  zet('cijfer-functies', functieUitkomst.status === 'fulfilled' ? functieUitkomst.value.filter(f => f.bestuursfunctie === true).length : '–')
-  if (!functieNaam) {
-    console.error('Bestuursfuncties laden mislukt:', functieUitkomst.reason?.code)
-    zet('domeinen-hint', 'De eindverantwoordelijken konden niet worden geladen. Herlaad de pagina om het opnieuw te proberen.')
-  }
-  if (items.length === 0) {
-    const leeg = document.createElement('p')
-    leeg.className = 'structuur-dyn grid-leeg'
-    leeg.textContent = isBeheerder() ? 'Nog geen domeinen. Voeg ze toe via Beheer.' : 'Er zijn nog geen domeinen. Vraag een beheerder ze toe te voegen.'
-    grid.appendChild(leeg)
-    return
-  }
-  // Pictogram, naam en #hashtag rechts; soort in gewone tekst; alleen de functie cursief en grijs onderaan
-  // (Paul, 12-12-2026; eerder 26-11-2026)
-  items.forEach(item => {
-    const div = document.createElement('div')
-    div.className = 'structuur-dyn'
-    const functie = functieNaam ? (functieNaam.get(item.bestuursfunctieId) || '') : ''
-    const tag = item.type !== 'overkoepelend' && item.hashtag && item.hashtag !== item.naam ? `<span class="kaart-tag">${esc(item.hashtag)}</span>` : ''
-    div.innerHTML = `
-      <div class="card domein-kaart">
-        <h3 class="card-titel">${pictogramHTML(item, 'picto-kaart')}<span>${esc(item.naam)}</span>${tag}</h3>
-        <p class="kaart-soort">${SOORT_SUB[item.type] || ''}</p>
-        ${functieNaam ? `<p class="kaart-verantw"><span class="sr-only">Eerste aanspreekpunt: </span>${functie ? esc(functie) : 'nog niet gekozen'}</p>` : ''}
-      </div>`
-    grid.appendChild(div)
-  })
 }
 
 // ── Schermen ──────────────────────────────────────────────────────────────────
@@ -1120,27 +1075,19 @@ function renderHome(gebruiker) {
 function cijferHTML(getal, label) {
   return `<div class="cijfer">${getal}<span class="l">${label}</span></div>`
 }
-
-// CK-196: pagina KOERS2030 uit het clubKOMPAS; nog in ontwikkeling, alleen titel en uitleg (de Bibliotheek is gevuld in CK-211b)
-function renderInOntwikkeling(gebruiker, id, wat) {
-  document.querySelector('#app').innerHTML = appShellHTML({ actief: id, kruimels: [['Home', 'home'], [navNaam(id)]], inhoud: `
-        <div class="pagina-kop">
-          <h1 class="pagina-titel">${esc(navNaam(id))}</h1>
-        </div>
-        <div class="leeg-blok">
-          <h2>In ontwikkeling</h2>
-          <p>Deze pagina is nog in ontwikkeling. Hier komen straks de ${esc(wat)} van de club.</p>
-        </div>
-` })
-  bindAppShell(gebruiker)
-}
+// Kerncijfer met enkelvoud bij 1 (1 Project, 2 Projecten), overal gelijk (CK-214, Paul 13-12-2026).
+// n mag ook HTML zijn (streepje als iets niet geladen is); dan het meervoud.
+const kerncijferHTML = (n, enkel, meer = enkel) => cijferHTML(`<span class="n">${n}</span>`, n === 1 ? enkel : meer)
+const NIET_GELADEN = '<span aria-hidden="true">–</span><span class="sr-only">niet geladen</span>'
 
 // CK-211a: Onze identiteit met tabbladen Missie, Waarden en Afspraken, elk met een eigen adres (zoals Verenigingsmodel).
 // Leden zien alleen de geldende versie; eerdere vastgestelde versies staan achter de knop "Eerdere versies".
-const ID_TABBLADEN = [['identiteit', 'Missie'], ['identiteit-waarden', 'Waarden'], ['identiteit-afspraken', 'Afspraken']]
-const ID_TAB_SOORT = { identiteit: 'missie', 'identiteit-waarden': 'waarden' }
-// CK-212: elk tabblad een eigen beheerscherm (besluit Paul, 13-12-2026); Afspraken sinds CK-211c
-const ID_BEHEER = { identiteit: 'identiteitbeheer', 'identiteit-waarden': 'identiteit-waardenbeheer', 'identiteit-afspraken': 'identiteit-afsprakenbeheer' }
+// CK-215: eerste tabblad Club (het clubprofiel, was Beheer → Club) op het adres 'identiteit'; Missie heeft nu een eigen
+// adres 'identiteit-missie'. Het oude adres 'club' opent het tabblad Club (Paul, 13-12-2026).
+const ID_TABBLADEN = [['identiteit', 'Club'], ['identiteit-missie', 'Missie'], ['identiteit-waarden', 'Waarden'], ['identiteit-afspraken', 'Afspraken']]
+const ID_TAB_SOORT = { 'identiteit-missie': 'missie', 'identiteit-waarden': 'waarden' }
+// CK-212: elk tabblad een eigen beheerscherm (besluit Paul, 13-12-2026); Afspraken sinds CK-211c, Club sinds CK-215
+const ID_BEHEER = { identiteit: 'clubbeheer', 'identiteit-missie': 'identiteitbeheer', 'identiteit-waarden': 'identiteit-waardenbeheer', 'identiteit-afspraken': 'identiteit-afsprakenbeheer' }
 const ID_WAT = { missie: { de: 'de missie', Naam: 'Missie' }, waarden: { de: 'de waarden', Naam: 'Waarden' } }
 // CK-212: knop Beheren rechts in de paginakop, alleen voor beheerders; opent het beheerscherm van deze pagina
 const beherenKnop = (doel, pagina) => isBeheerder()
@@ -1204,6 +1151,7 @@ function toonEerdereVersies(soort, versies, terug) {
 }
 
 async function renderIdentiteit(gebruiker, tab = 'identiteit') {
+  if (tab === 'identiteit') return renderClub(gebruiker)
   if (tab === 'identiteit-afspraken') return renderAfspraken(gebruiker)
   const soort = ID_TAB_SOORT[tab]
   const kop = soort === 'missie' ? 'Onze missie' : 'Onze waarden'
@@ -1433,17 +1381,40 @@ async function renderBibliotheek(gebruiker) {
   await laad()
 }
 
-// CK-195: Domeinen, Vermogens en Organogram zijn tabbladen van één pagina Verenigingsmodel (het clubKOMPAS, Paul 11-12-2026).
-// Elk tabblad houdt zijn eigen adres (domeinenoverzicht, vermogens, organogram), zodat bestaande links blijven werken.
-const VM_TABBLADEN = [['domeinenoverzicht', 'Domeinen'], ['vermogens', 'Vermogens'], ['organogram', 'Organogram'], ['seizoensplanner', 'Seizoensplan']]
+// CK-195: Domeinen, Organogram en Seizoensplan zijn tabbladen van één pagina Verenigingsmodel (het clubKOMPAS, Paul 11-12-2026).
+// Elk tabblad houdt zijn eigen adres. CK-214: Vermogens is opgegaan in Domeinen; het adres 'vermogens' opent Domeinen
+// met de vermogens aan (Paul, 13-12-2026).
+// CK-216: vierde tabblad Samenwerkingen (was Beheer → Samenwerkingen); het oude adres 'samenwerkingen' opent het tabblad.
+const VM_TABBLADEN = [['domeinenoverzicht', 'Domeinoverzicht'], ['organogram', 'Organogram'], ['seizoensplanner', 'Seizoensplan'], ['samenwerkingen', 'Samenwerkingen']]
 // CK-213: elk tabblad een eigen beheerscherm binnen de pagina, zoals Onze identiteit (Paul, 13-12-2026).
-// Vermogens beheer je in het venster van een domein, dus dat tabblad opent het domeinbeheer.
-// De items in het menu Beheer blijven voorlopig een tweede weg naar hetzelfde beheer.
-const VM_BEHEER = { domeinenoverzicht: 'domeinenoverzichtbeheer', vermogens: 'vermogensbeheer', organogram: 'organogrambeheer', seizoensplanner: 'seizoensplannerbeheer' }
-const VM_BEHEER_TITEL = { domeinenoverzicht: 'Domeinen beheren', vermogens: 'Vermogens beheren', organogram: 'Commissies beheren', seizoensplanner: 'Activiteiten beheren' }
+// Vermogens beheer je in het venster van een domein, dus via Beheren op het tabblad Domeinoverzicht.
+// Het menu Beheer is sinds CK-217 vervallen.
+const VM_BEHEER = { domeinenoverzicht: 'domeinenoverzichtbeheer', organogram: 'organogrambeheer', seizoensplanner: 'seizoensplannerbeheer', samenwerkingen: 'samenwerkingenbeheer' }
+const VM_BEHEER_TITEL = { domeinenoverzicht: 'Domeinen beheren', organogram: 'Commissies beheren', seizoensplanner: 'Activiteiten beheren', samenwerkingen: 'Samenwerkingen beheren' }
+
+// CK-216: KOERS2030 met tabbladen. Projecten (was Beheer → Projecten) op het adres 'koers2030'; het oude adres 'projecten'
+// opent dat tabblad. Visie en strategie is nog in ontwikkeling (Paul, 13-12-2026).
+const KOERS_TABBLADEN = [['koers2030', 'Projecten'], ['koers-visie', 'Visie en strategie']]
+const KOERS_BEHEER = { koers2030: 'projectenbeheer' }
+const KOERS_BEHEER_TITEL = { koers2030: 'Projecten beheren' }
+const koersShell = (tab, inhoud, beheer = false) => {
+  const naam = KOERS_TABBLADEN.find(([id]) => id === tab)[1]
+  const knop = beheer ? terugKnop(tab, naam) : KOERS_BEHEER[tab] ? beherenKnop(KOERS_BEHEER[tab], naam) : ''
+  return appShellHTML({
+    actief: 'koers2030',
+    kruimels: [['Home', 'home'], ['KOERS2030', 'koers2030'], ...(beheer ? [[naam, tab], ['Beheren']] : [[naam]])],
+    inhoud: `
+        <div class="pagina-kop">
+          <h1 class="pagina-titel">KOERS2030</h1>${knop}
+        </div>
+        <nav class="tabbladen" aria-label="KOERS2030">${KOERS_TABBLADEN.map(([id, t]) =>
+          `<a href="#" class="tabblad" data-nav="${beheer && KOERS_BEHEER[id] ? KOERS_BEHEER[id] : id}"${id === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
+${inhoud}`,
+  })
+}
 // beheer: true = het beheerblok van dit tabblad; de tabbladen leiden dan naar het beheer van dat tabblad
 const vmShell = (tab, inhoud, beheer = false) => {
-  const naam = navNaam(tab)
+  const naam = VM_TABBLADEN.find(([id]) => id === tab)[1]
   const knop = beheer ? terugKnop(tab, naam) : beherenKnop(VM_BEHEER[tab], naam)
   return appShellHTML({
     actief: 'verenigingsmodel',
@@ -1458,71 +1429,39 @@ ${inhoud}`,
   })
 }
 // Beheerscherm in het Verenigingsmodel (vm = tabblad) of via het menu Beheer (vm leeg): andere schil, zelfde beheer
+// vm kan ook een tabblad van KOERS2030 zijn (CK-216)
 const beheerSchil = ({ vm, actief, kopId, kop, inhoud }) => {
+  const koers = Object.hasOwn(KOERS_BEHEER, vm || '')
   const sectie = inhoud.replace('%KOP%', vm
-    ? `<h2 id="${kopId}">${VM_BEHEER_TITEL[vm]}</h2>`
+    ? `<h2 id="${kopId}">${(koers ? KOERS_BEHEER_TITEL : VM_BEHEER_TITEL)[vm]}</h2>`
     : `<h1 id="${kopId}">${kop}</h1>`)
+  if (koers) return koersShell(vm, sectie, true)
   return vm ? vmShell(vm, sectie, true)
     : appShellHTML({ actief, kruimels: [['Home', 'home'], ['Beheer', 'beheer'], [navNaam(actief)]], inhoud: sectie })
 }
 
-function renderDomeinenoverzicht(gebruiker) {
-  document.querySelector('#app').innerHTML = vmShell('domeinenoverzicht', `
-
-        <div class="cijfers" aria-label="Kerncijfers">
-          ${cijferHTML('<span class="n" id="cijfer-pijlers">–</span>', 'Pijlers')}
-          ${cijferHTML('<span class="n" id="cijfer-domeinen">–</span>', 'Ondersteunende domeinen')}
-          ${cijferHTML('<span class="n" id="cijfer-overkoepelend">–</span>', 'Overkoepelende domeinen')}
-          ${cijferHTML('<span class="n" id="cijfer-functies">–</span>', 'Bestuursfuncties')}
-        </div>
-
-        <div class="sectie" role="region" aria-labelledby="sectie-kop-1">
-          <div class="sectie-kop">
-            <h2 id="sectie-kop-1">Domeinen</h2>
-          </div>
-          <div class="sectie-lijf">
-            <p class="vermogens-hint" id="domeinen-hint" role="status"></p>
-            <div class="grid" id="structuur-grid">
-            </div>
-          </div>
-        </div>
-`)
-
-  bindAppShell(gebruiker)
-
-  const grid = document.getElementById('structuur-grid')
-  const laadGrid = async () => {
-    try {
-      await renderStructuurGrid()
-      return true
-    } catch (e) {
-      console.error('Domeinen laden mislukt:', e?.code)
-      if (!grid.isConnected) return false
-      grid.querySelectorAll('.structuur-dyn').forEach(el => el.remove())
-      const fout = document.createElement('div')
-      fout.className = 'structuur-dyn grid-fout'
-      fout.innerHTML = laadfoutHTML('De domeinen konden niet worden geladen.', 'grid-herlaad', e, 'domeinen')
-      grid.appendChild(fout)
-      return false
-    }
-  }
-  bindHerlaad(grid, 'grid-herlaad', laadGrid, () => document.getElementById('inhoud'))
-  laadGrid()
+// ── Domeinen: kaartjes of de plaat (CK-021, CK-214) ──────────────────────────
+// CK-214: de tabbladen Domeinen en Vermogens zijn één tabblad Domeinoverzicht (Paul, 13-12-2026). Met drie vinkjes
+// kies je wat je ziet. Alles uit: alleen de koppen van de plaatvakken (pictogram, naam, #hashtag). Alles aan: de plaat.
+// De keuze staat per apparaat in localStorage. Later kan de openbare plaat (P4) dezelfde weergave met een vaste keuze tonen.
+const WEERGAVE_SLEUTEL = 'clubkompas-domeinen-weergave'
+const WEERGAVE_KEUZES = [['vermogens', 'Vermogens'], ['aanspreekpunt', 'Eindverantwoordelijke'], ['onderdelen', 'Projecten en samenwerkingen']]
+const ALLES_AAN = { vermogens: true, aanspreekpunt: true, onderdelen: true }
+function leesWeergave() {
+  try {
+    const w = JSON.parse(localStorage.getItem(WEERGAVE_SLEUTEL))
+    if (w && typeof w === 'object') return Object.fromEntries(WEERGAVE_KEUZES.map(([k]) => [k, w[k] === true]))
+  } catch {}
+  return { ...ALLES_AAN }
 }
+const bewaarWeergave = w => { try { localStorage.setItem(WEERGAVE_SLEUTEL, JSON.stringify(w)) } catch {} }
 
-// ── Vermogens: de plaat (CK-021) ──────────────────────────────────────────────
-
-function plaatSectieHTML(kop, klasse, kaarten) {
-  if (!kaarten.length) return ''
+// Groep binnen het ene blok Domeinen (CK-214): groepskop zoals in de Bibliotheek, daaronder de kaarten
+function domeinGroepHTML(kop, lijstHTML) {
   return `
-          <div class="sectie plaat-sectie">
-            <div class="sectie-kop">
-              <h2>${kop}</h2>
-            </div>
-            <div class="sectie-lijf">
-              <ul class="plaat-rij ${klasse}" role="list">${kaarten.join('')}</ul>
-            </div>
-          </div>`
+            <div class="dm-groep">
+              <h3 class="groep-kop"><span class="groep-naam">${kop}</span></h3>${lijstHTML}
+            </div>`
 }
 
 // Kaartjes van projecten of samenwerkingen in het overkoepelende blok met bevat (CK-046, besluiten 11, 12 en 18)
@@ -1533,18 +1472,18 @@ function plaatOnderdelenHTML(d, { soort, items }) {
   return `<ul class="plaat-onderdelen" role="list" aria-label="${esc(d.naam)}">${items.map(kaartje).join('')}</ul>`
 }
 
-function plaatKaartHTML(d, lijst, functieNaam, onderdelen = null) {
+function plaatKaartHTML(d, lijst, functieNaam, onderdelen = null, w = ALLES_AAN) {
   const soort = d.type === 'pijler' ? 'pijler' : d.type === 'domein' ? 'steun' : 'over'
   // #hashtag rechts in de titelregel (Paul, 12-12-2026; stond eronder)
   const tag = d.type !== 'overkoepelend' && d.hashtag && d.hashtag !== d.naam ? `<span class="plaat-kop-tag">${esc(d.hashtag)}</span>` : ''
-  // Eerste aanspreekpunt als voetregel onderaan het vak (Paul, 11-12-2026; stond schuin onder de naam)
-  const verantw = functieNaam && d.type !== 'overkoepelend'
-    ? `<p class="plaat-voet">Eerste aanspreekpunt:<br>${esc(functieNaam.get(d.bestuursfunctieId) || 'nog niet gekozen')}</p>`
+  // Eindverantwoordelijke als voetregel onderaan het vak, alleen de functie (Paul, 13-12-2026; eerder met "Eerste aanspreekpunt:")
+  const verantw = w.aanspreekpunt && functieNaam && d.type !== 'overkoepelend'
+    ? `<p class="plaat-voet"><span class="sr-only">Eindverantwoordelijke: </span>${esc(functieNaam.get(d.bestuursfunctieId) || 'nog niet gekozen')}</p>`
     : ''
   let rest
-  if (d.type === 'overkoepelend' && onderdelen) {
+  if (d.type === 'overkoepelend' && onderdelen && w.onderdelen) {
     rest = plaatOnderdelenHTML(d, onderdelen)
-  } else if (d.type === 'overkoepelend') {
+  } else if (d.type === 'overkoepelend' || !w.vermogens) {
     rest = ''
   } else if (lijst.length) {
     rest = `<ul class="plaat-vermogens" role="list">${lijst.map(v => `<li class="plaat-vermogen">${esc(v.naam)}</li>`).join('')}</ul>`
@@ -1553,16 +1492,20 @@ function plaatKaartHTML(d, lijst, functieNaam, onderdelen = null) {
   }
   return `
                 <li class="plaat-domein ${soort}">
-                  <h3 class="plaat-kop"><span class="plaat-kop-naam">${pictogramHTML(d, 'picto-klein')}<span>${esc(d.naam)}</span></span>${tag}</h3>
+                  <h4 class="plaat-kop"><span class="plaat-kop-naam">${pictogramHTML(d, 'picto-klein')}<span>${esc(d.naam)}</span></span>${tag}</h4>
                   ${rest}${verantw}
                 </li>`
 }
 
-async function renderPlaat(gebruiker) {
+// opties.vermogens: het oude adres 'vermogens' opent Domeinen met de vermogens aan
+async function renderDomeinen(gebruiker, opties = {}) {
   const clubId = huidigClubId
-  document.querySelector('#app').innerHTML = vmShell('vermogens', `
+  const w = leesWeergave()
+  if (opties.vermogens && !w.vermogens) { w.vermogens = true; bewaarWeergave(w) }
+  let laatste = null   // gegevens van de laatste keer laden, om bij een ander vinkje opnieuw te tekenen
+  document.querySelector('#app').innerHTML = vmShell('domeinenoverzicht', `
         <p class="vermogens-hint" id="plaat-hint" role="status"></p>
-        <div id="plaat"><p class="lijst-laden">De vermogens worden geladen...</p></div>
+        <div id="plaat"><p class="lijst-laden">De domeinen worden geladen...</p></div>
 `)
   bindAppShell(gebruiker)
   const plaatEl = document.getElementById('plaat')
@@ -1570,11 +1513,12 @@ async function renderPlaat(gebruiker) {
 
   function toonLaadfout(e) {
     if (!plaatEl.isConnected) return
-    plaatEl.innerHTML = laadfoutHTML('De plaat kon niet worden geladen.', 'plaat-herlaad', e, 'vermogens')
+    plaatEl.innerHTML = laadfoutHTML('De domeinen konden niet worden geladen.', 'plaat-herlaad', e, 'domeinen en vermogens')
   }
 
   // onderdelen: { projecten: lijst | null, samenwerkingen: lijst | null }; null = laden mislukt
   function teken(domeinen, vermogens, functies, onderdelen) {
+    laatste = [domeinen, vermogens, functies, onderdelen]
     const functieNaam = functies ? new Map(functies.map(f => [f.id, f.naam])) : null
     const blokVan = new Map()
     let onderdelenMislukt = false
@@ -1587,8 +1531,8 @@ async function renderPlaat(gebruiker) {
       blokVan.set(blok.id, { soort, items })
     }
     hintEl.textContent = [
-      functies ? '' : 'De eindverantwoordelijken konden niet worden geladen. Herlaad de pagina om het opnieuw te proberen.',
-      onderdelenMislukt ? 'De projecten en samenwerkingen konden niet worden geladen. Herlaad de pagina om het opnieuw te proberen.' : '',
+      functies || !w.aanspreekpunt ? '' : 'De eindverantwoordelijken konden niet worden geladen. Herlaad de pagina om het opnieuw te proberen.',
+      onderdelenMislukt && w.onderdelen ? 'De projecten en samenwerkingen konden niet worden geladen. Herlaad de pagina om het opnieuw te proberen.' : '',
     ].filter(Boolean).join(' ')
     const geldig = new Set(domeinen.filter(d => KAN_VERMOGENS.has(d.type)).map(d => d.id))
     const perDomein = new Map()
@@ -1599,7 +1543,7 @@ async function renderPlaat(gebruiker) {
     perDomein.forEach(lijst => sorteerDomeinen(lijst))
     const aantalWees = vermogens.length - [...perDomein.values()].reduce((a, l) => a + l.length, 0)
     const vanType = type => domeinen.filter(d => d.type === type)
-    const kaarten = lijst => lijst.map(d => plaatKaartHTML(d, perDomein.get(d.id) || [], functieNaam, blokVan.get(d.id)))
+    const kaarten = lijst => lijst.map(d => plaatKaartHTML(d, perDomein.get(d.id) || [], functieNaam, blokVan.get(d.id), w))
     const pijlers = vanType('pijler')
     const steun = vanType('domein')
     const over = vanType('overkoepelend')
@@ -1607,39 +1551,53 @@ async function renderPlaat(gebruiker) {
     if (!pijlers.length && !steun.length) {
       leeg = `
           <div class="leeg-blok">
-            <h2>Nog geen domeinen</h2>
-            <p>De plaat toont de pijlers en ondersteunende domeinen van de club met hun vermogens. Die zijn er nog niet; ${isBeheerder() ? 'ze worden toegevoegd via Beheer' : 'een beheerder voegt ze toe'}.</p>
+            <h3>Nog geen domeinen</h3>
+            <p>De plaat toont de pijlers en ondersteunende domeinen van de club met hun vermogens. Die zijn er nog niet; ${isBeheerder() ? 'ze worden toegevoegd via de knop Beheren' : 'een beheerder voegt ze toe'}.</p>
           </div>`
-    } else if (!perDomein.size) {
+    } else if (!perDomein.size && w.vermogens) {
       leeg = `
           <div class="leeg-blok">
-            <h2>Nog geen vermogens</h2>
-            <p>Een vermogen is iets wat de club moet kunnen om een domein te laten werken. ${isBeheerder() ? 'Ze worden toegevoegd in het formulier van een domein, via Beheer → Domeinen' : 'Een beheerder voegt ze toe'}.</p>
+            <h3>Nog geen vermogens</h3>
+            <p>Een vermogen is iets wat de club moet kunnen om een domein te laten werken. ${isBeheerder() ? 'Ze worden toegevoegd in het formulier van een domein, via de knop Beheren' : 'Een beheerder voegt ze toe'}.</p>
           </div>`
     }
-    const voetnoot = aantalWees
+    const voetnoot = aantalWees && w.vermogens
       ? `<p class="lijst-voetnoot">${aantalWees === 1 ? '1 vermogen hoort' : `${aantalWees} vermogens horen`} niet bij een pijler of ondersteunend domein en staat${aantalWees === 1 ? '' : 'n'} daarom niet op de plaat.</p>`
       : ''
-    // Kerncijfers bovenaan de plaat, in dezelfde vorm als op het Domeinenoverzicht
-    const aantalOnderdelen = soort => {
-      const lijst = onderdelen[soort]
-      if (!lijst) return '<span aria-hidden="true">–</span><span class="sr-only">niet geladen</span>'
-      return (soort === 'projecten' ? lijst.filter(x => OP_PLAAT.has(x.status)) : lijst).length
-    }
-    // Elk kerncijfer is een link naar de beheerpagina (zoals Vermogens op het Domeinenoverzicht); zonder Beheer een vak
-    const cijfer = (n, label) => cijferHTML(`<span class="n">${n}</span>`, label)
+    // Kerncijfers bovenaan, één rij voor alle weergaven (CK-214)
+    // Elk woord in de kerncijfers betekent op elk tabblad hetzelfde en een cijfer staat op één tabblad. Projecten staan
+    // sinds CK-216 op KOERS2030 en Samenwerkingen op hun eigen tabblad; hier de domeinen per soort (Paul, 13-12-2026)
     const cijfers = `
         <div class="cijfers" aria-label="Kerncijfers">
-          ${cijfer(pijlers.length + steun.length, 'Domeinen')}
-          ${cijfer(vermogens.length - aantalWees, 'Vermogens')}
-          ${cijfer(aantalOnderdelen('projecten'), 'Projecten')}
-          ${cijfer(aantalOnderdelen('samenwerkingen'), 'Samenwerkingen')}
+          ${kerncijferHTML(pijlers.length, 'Pijler', 'Pijlers')}
+          ${kerncijferHTML(steun.length, 'Ondersteunend domein', 'Ondersteunende domeinen')}
+          ${kerncijferHTML(over.length, 'Overkoepelend domein', 'Overkoepelende domeinen')}
+          ${kerncijferHTML(vermogens.length - aantalWees, 'Vermogen', 'Vermogens')}
         </div>`
-    plaatEl.innerHTML = cijfers + leeg
-      + plaatSectieHTML('Pijlers', 'plaat-pijlers', kaarten(pijlers))
-      + plaatSectieHTML('Ondersteunende domeinen', 'plaat-steun', kaarten(steun))
-      + plaatSectieHTML('Overkoepelende domeinen', 'plaat-over', kaarten(over))
-      + voetnoot
+    // Eén lichtgroen blok "Domeinen", zoals Organogram en Seizoensplan: bovenin de drie vinkjes (opmaak van de keuzes
+    // bij het Organogram, eigen vinkje uit CK-193), daaronder per soort een groep (Paul, 13-12-2026)
+    const weergave = `
+            <fieldset class="org-tonen dm-weergave">
+              <legend class="sr-only">Weergave</legend>
+              ${WEERGAVE_KEUZES.map(([k, tekst]) => `<label class="soort-optie"><input type="checkbox" name="dm-weergave" id="dm-${k}" value="${k}"${w[k] ? ' checked' : ''}> ${tekst}</label>`).join('')}
+            </fieldset>`
+    const compact = !w.vermogens && !w.onderdelen
+    // Vaste indeling, welke vinkjes ook aan staan: pijlers 3 naast elkaar, ondersteunend 5, overkoepelend 2 (Paul, 13-12-2026)
+    const groep = (kop, klasse, lijst) => {
+      if (!lijst.length) return ''
+      // Ook zonder vinkjes de vakken van de plaat (alleen de kop): wit, 46px, geen rand, zoals het Organogram (Paul, 13-12-2026)
+      return domeinGroepHTML(kop, `<ul class="plaat-rij ${klasse}" role="list">${kaarten(lijst).join('')}</ul>`)
+    }
+    const groepen = groep('Pijlers', 'plaat-pijlers', pijlers)
+      + groep('Ondersteunende domeinen', 'plaat-steun', steun)
+      + groep('Overkoepelende domeinen', 'plaat-over', over)
+    const inhoud = `
+        <div class="sectie" role="region" aria-labelledby="dm-kop">
+          <div class="sectie-kop"><h2 id="dm-kop">Domeinoverzicht</h2></div>
+          <div class="sectie-lijf">${weergave}${compact && domeinen.length ? '' : leeg}${groepen}${compact ? '' : voetnoot}
+          </div>
+        </div>`
+    plaatEl.innerHTML = cijfers + inhoud
     vulLijnen()
   }
 
@@ -1696,6 +1654,14 @@ async function renderPlaat(gebruiker) {
     return true
   }
 
+  plaatEl.addEventListener('change', e => {
+    if (e.target.name !== 'dm-weergave' || !laatste) return
+    w[e.target.value] = e.target.checked
+    bewaarWeergave(w)
+    teken(...laatste)
+    document.getElementById(`dm-${e.target.value}`)?.focus()
+  })
+
   plaatEl.addEventListener('click', async e => {
     const knop = e.target.closest('#plaat-herlaad')
     if (!knop || knop.getAttribute('aria-disabled') === 'true') return
@@ -1708,6 +1674,106 @@ async function renderPlaat(gebruiker) {
   })
 
   await laadEnTeken()
+}
+
+// ── Projecten (KOERS2030) en Samenwerkingen (Verenigingsmodel), alleen lezen (CK-216) ─────────────
+// Zelfde opbouw als de andere tabbladen: kerncijfers, één lichtgroen blok met titelbalk, daarin een tabel zonder
+// knoppen. Beheren gaat via de knop rechtsboven naar het bestaande beheer, binnen de pagina.
+async function renderOnderdeelOverzicht(gebruiker, soort) {
+  const clubId = huidigClubId
+  const project = soort === 'projecten'
+  const schil = project ? inh => koersShell('koers2030', inh) : inh => vmShell('samenwerkingen', inh)
+  document.querySelector('#app').innerHTML = schil(`
+        <div id="ov-lijst"><p class="lijst-laden">De ${project ? 'projecten worden' : 'samenwerkingen worden'} geladen...</p></div>
+`)
+  bindAppShell(gebruiker)
+  const el = document.getElementById('ov-lijst')
+  const leeg = label => `<span class="leeg-streep"><span aria-hidden="true">—</span><span class="sr-only">${label}</span></span>`
+  const cel = (label, inhoud, klasse = '') => `<span class="${klasse}" role="cell"><span class="cel-label" aria-hidden="true">${label}: </span>${inhoud}</span>`
+
+  function teken(lijst, functies, extra) {
+    const vandaag = vandaagTekst()
+    const functieNaam = id => functies?.find(f => f.id === id)?.naam || ''
+    const aanspreekpunt = x => functies ? (functieNaam(x.bestuursfunctieId) ? esc(functieNaam(x.bestuursfunctieId)) : '<span class="geen">Nog niet gekozen</span>') : leeg('niet geladen')
+    let cijfers, kop, rijen
+    if (project) {
+      const tel = st => lijst.filter(x => x.status === st).length
+      const komend = extra ? [...extra.values()].flat().filter(m => typeof m.datum === 'string' && m.datum >= vandaag).length : NIET_GELADEN
+      cijfers = kerncijferHTML(tel('lopend'), 'Lopend') + kerncijferHTML(tel('in-voorbereiding'), 'In voorbereiding')
+        + kerncijferHTML(tel('afgerond'), 'Afgerond') + kerncijferHTML(komend, 'Komende mijlpaal', 'Komende mijlpalen')
+      kop = '<span role="columnheader">Project</span><span role="columnheader">Status</span><span role="columnheader">Looptijd</span><span role="columnheader">Eerstvolgende mijlpaal</span><span role="columnheader">Eerste aanspreekpunt</span>'
+      rijen = lijst.map(x => {
+        const m = extra ? eerstvolgendeMijlpaal(extra.get(x.id) || [], vandaag) : null
+        const mijlpaal = !extra ? leeg('niet geladen') : m ? esc(mijlpaalTekst(m)) : `<span class="geen">${(extra.get(x.id) || []).length ? 'Geen komende' : 'Geen mijlpalen'}</span>`
+        const periode = periodeTekst(x.begindatum, x.einddatum)
+        return `
+              <div class="structuur-rij beheer-rij ov-rij" role="row">
+                <span class="cel-naam" role="cell">${esc(x.naam)}</span>
+                ${cel('Status', Object.hasOwn(STATUS_LABEL, x.status) ? STATUS_LABEL[x.status] : leeg('geen status'))}
+                ${cel('Looptijd', periode ? esc(periode) : leeg('geen looptijd'))}
+                ${cel('Eerstvolgende mijlpaal', mijlpaal)}
+                ${cel('Eerste aanspreekpunt', aanspreekpunt(x))}
+              </div>`
+      }).join('')
+    } else {
+      const thema = extra ? [...extra.values()].reduce((n, l) => n + l.length, 0) : NIET_GELADEN
+      const met = lijst.filter(x => functies?.some(f => f.id === x.bestuursfunctieId)).length
+      cijfers = kerncijferHTML(lijst.length, 'Samenwerking', 'Samenwerkingen') + kerncijferHTML(thema, 'Thema', "Thema's")
+        + kerncijferHTML(functies ? met : NIET_GELADEN, 'Met eerste aanspreekpunt') + kerncijferHTML(functies ? lijst.length - met : NIET_GELADEN, 'Zonder eerste aanspreekpunt')
+      kop = '<span role="columnheader">Samenwerking</span><span role="columnheader">Eerste aanspreekpunt</span>'
+      rijen = lijst.map(x => `
+              <div class="structuur-rij beheer-rij ov-rij" role="row">
+                <span class="cel-naam" role="cell">${esc(x.naam)}</span>
+                ${cel('Eerste aanspreekpunt', aanspreekpunt(x))}
+              </div>`).join('')
+    }
+    const titel = project ? 'Projecten' : 'Samenwerkingen'
+    const inhoud = lijst.length ? `
+            <div class="ov-tabel ${project ? 'ov-projecten' : 'ov-samenwerkingen'}" role="table" aria-label="${titel}">
+              <div class="beheer-rij beheer-kop ov-rij" role="row">${kop}</div>${rijen}
+            </div>` : `
+            <div class="leeg-blok"><p>Er zijn nog geen ${project ? 'projecten' : 'samenwerkingen'}. ${isBeheerder() ? 'Voeg ze toe via de knop Beheren.' : 'Een beheerder voegt ze toe.'}</p></div>`
+    el.innerHTML = `
+        <div class="cijfers" aria-label="Kerncijfers">${cijfers}</div>
+        <div class="sectie" role="region" aria-labelledby="ov-kop">
+          <div class="sectie-kop"><h2 id="ov-kop">${titel}</h2></div>
+          <div class="sectie-lijf">${inhoud}
+          </div>
+        </div>`
+  }
+
+  async function laad() {
+    // Eerste aanspreekpunten en mijlpalen of thema's zijn bijzaak: mislukt dat laden, dan een streepje
+    const bijzaak = Promise.allSettled([laadBestuursfuncties(), project ? laadMijlpalen(db, clubId) : laadThemas(db, clubId)])
+    let lijst
+    try {
+      lijst = sorteerOnderdelen(await laadOnderdelen(db, clubId, soort))
+    } catch (e) {
+      console.error(`${SOORT_ONDERDEEL[soort].Meer} laden mislukt:`, e?.code)
+      if (el.isConnected) el.innerHTML = laadfoutHTML(`De ${SOORT_ONDERDEEL[soort].meer} konden niet worden geladen.`, 'ov-herlaad', e, SOORT_ONDERDEEL[soort].meer)
+      return false
+    }
+    const [fu, xu] = await bijzaak
+    if (fu.status === 'rejected') console.error('Bestuursfuncties laden mislukt:', fu.reason?.code)
+    if (xu.status === 'rejected') console.error(`${project ? 'Mijlpalen' : "Thema's"} laden mislukt:`, xu.reason?.code)
+    if (!el.isConnected) return false
+    const extra = xu.status === 'fulfilled' ? (project ? mijlpalenPerProject(xu.value) : themasPerSamenwerking(xu.value)) : null
+    teken(lijst, fu.status === 'fulfilled' ? fu.value : null, extra)
+    return true
+  }
+  bindHerlaad(el, 'ov-herlaad', laad, () => document.getElementById('inhoud'))
+  await laad()
+}
+
+// Tabblad Visie en strategie van KOERS2030: nog in ontwikkeling
+function renderKoersVisie(gebruiker) {
+  document.querySelector('#app').innerHTML = koersShell('koers-visie', `
+        <div class="leeg-blok">
+          <h2>In ontwikkeling</h2>
+          <p>Hier komen straks de visie (waar wij naar toe willen), de strategie (hoe wij daar komen) en de tactiek (wat wij nu oppakken) van de club.</p>
+        </div>
+`)
+  bindAppShell(gebruiker)
 }
 
 // ── Organogram (CK-187) ───────────────────────────────────────────────────────
@@ -1793,19 +1859,20 @@ async function renderSeizoensplanner(gebruiker) {
       `<option value="${esc(id)}"${id === staat.domein ? ' selected' : ''}>${esc(naam)}</option>`).join('')
     // Keuzerondjes Jaar/Lijst, filter links, seizoen rechts; geen link naar Beheer (Paul, 11-12-2026)
     const wk = (w, tekst) => `<label class="soort-optie"><input type="radio" name="pl-weergave" value="${w}"${staat.weergave === w ? ' checked' : ''}> ${tekst}</label>`
-    // Kerncijfers van het getoonde seizoen (en filter): domeinen, activiteiten, projecten, nog te gaan (Paul, 13-12-2026).
+    // Kerncijfers van het getoonde seizoen (en filter): activiteiten, uitvoeringen, mijlpalen, nog te gaan (Paul, 13-12-2026).
     // Nog te gaan: keren van activiteiten en mijlpalen van projecten vanaf vandaag.
-    const activiteitIds = new Set(), projectIds = new Set(), uvs = new Set(), mps = new Set()
+    const activiteitIds = new Set(), uvs = new Set(), mps = new Set()
     groepen.forEach(g => g.regels.forEach(r => {
-      if (r.project) { projectIds.add(r.project.id); r.mijlpalen.forEach(m => mps.add(m)) }
+      if (r.project) r.mijlpalen.forEach(m => mps.add(m))
       else { activiteitIds.add(r.activiteit.id); r.uitvoeringen.forEach(u => uvs.add(u)) }
     }))
     const nogTeGaan = [...uvs].filter(u => (u.einddatum && u.einddatum > u.begindatum ? u.einddatum : u.begindatum) >= vandaag).length
       + [...mps].filter(m => m.datum >= vandaag).length
-    const cijfer = (n, label) => cijferHTML(`<span class="n">${n}</span>`, label)
+    // Alleen wat bij het seizoen hoort, zodat geen woord iets anders telt dan op een ander tabblad (Paul, 13-12-2026;
+    // was Domeinen, Activiteiten, Projecten, Nog te gaan)
     const cijfers = `
         <div class="cijfers" aria-label="Kerncijfers">
-          ${cijfer(groepen.length, groepen.length === 1 ? 'Domein' : 'Domeinen')}${cijfer(activiteitIds.size, activiteitIds.size === 1 ? 'Activiteit' : 'Activiteiten')}${cijfer(projectIds.size, projectIds.size === 1 ? 'Project' : 'Projecten')}${cijfer(nogTeGaan, 'Nog te gaan')}
+          ${kerncijferHTML(activiteitIds.size, 'Activiteit', 'Activiteiten')}${kerncijferHTML(uvs.size, 'Uitvoering', 'Uitvoeringen')}${kerncijferHTML(mps.size, 'Mijlpaal', 'Mijlpalen')}${kerncijferHTML(nogTeGaan, 'Nog te gaan')}
         </div>`
     // Bediening onder de titelbalk, in het lichtgroene blok (Paul, 11-12-2026)
     const bediening = `
@@ -1832,7 +1899,7 @@ async function renderSeizoensplanner(gebruiker) {
       el.innerHTML = cijfers + blok(`
         <div class="leeg-blok">
           <h3>Geen activiteiten of projecten in dit seizoen</h3>
-          <p>Er staan geen activiteiten of lopende projecten met een datum tussen 1 juli ${s.jaar} en 30 juni ${s.jaar + 1}${staat.domein ? ' in dit domein' : ''}. ${isBeheerder() ? 'Activiteiten en hun datums voeg je toe via Beheer → Activiteiten, projecten en mijlpalen via Beheer → Projecten.' : 'Een beheerder voegt ze toe.'}</p>
+          <p>Er staan geen activiteiten of lopende projecten met een datum tussen 1 juli ${s.jaar} en 30 juni ${s.jaar + 1}${staat.domein ? ' in dit domein' : ''}. ${isBeheerder() ? 'Activiteiten en hun datums voeg je toe via de knop Beheren, projecten en mijlpalen via KOERS2030 → Projecten → Beheren.' : 'Een beheerder voegt ze toe.'}</p>
         </div>`)
       return
     }
@@ -2005,41 +2072,12 @@ async function renderOrganogram(gebruiker) {
     return `<li class="org-commissie"><div class="org-commissie-kop"><span>${esc(c.naam)}</span></div></li>`
   }
 
-  function teken(functies, domeinen, commissies, onderdelen = {}) {
-    laatste = [functies, domeinen, commissies, onderdelen]
-    const rolNaam = new Map(functies.map(f => [f.id, f.naam]))
-    // Overkoepelende domeinen (Projecten, Samenwerkingen) lopen dwars door de club: niet in een kolom, maar in een eigen
-    // strook onder de boom, zoals op het Vermogensoverzicht (Paul, 9-12-2026)
-    const overkoepelend = domeinen.filter(d => d.type === 'overkoepelend')
+  // koppelingen: de rollen in commissies; null = laden mislukt (dan een streepje bij Rollen)
+  function teken(functies, domeinen, commissies, koppelingen = null) {
+    laatste = [functies, domeinen, commissies, koppelingen]
+    // Overkoepelende domeinen (Projecten, Samenwerkingen) lopen dwars door de club: niet in een kolom. Het blok
+    // Overkoepelend onder de boom is vervallen; die staan op het Domeinoverzicht (Paul, 13-12-2026)
     const kolommen = organogramKolommen(functies, domeinen.filter(d => d.type !== 'overkoepelend'), commissies)
-    // Per overkoepelend domein de lopende projecten (en die in voorbereiding) of de samenwerkingen, elk met wie
-    // verantwoordelijk is (Paul, 9-12-2026). Zonder 'bevat' toont het blok alleen het eigen aanspreekpunt.
-    const verantw = id => rolNaam.get(id) || 'nog niet gekozen'
-    const overGroepHTML = d => {
-      const lijst = d.bevat ? onderdelen[d.bevat] : undefined
-      let rijen
-      if (lijst === null) rijen = `<p class="plaat-leeg org-over-leeg">De ${SOORT_ONDERDEEL[d.bevat].meer} konden niet worden geladen.</p>`
-      else if (!lijst) rijen = ''
-      else {
-        const items = d.bevat === 'projecten' ? lijst.filter(x => OP_PLAAT.has(x.status)) : lijst
-        rijen = items.length
-          ? `<ul class="org-over-items" role="list">${items.map(x => {
-              const voorbereiding = d.bevat === 'projecten' && x.status === 'in-voorbereiding'
-              return `<li class="org-domein"><span>${esc(x.naam)}${voorbereiding ? '<span class="org-status"><span class="sr-only">, </span>in voorbereiding</span>' : ''}</span><span class="org-sub"><span class="sr-only">Verantwoordelijk: </span>${esc(verantw(x.bestuursfunctieId))}</span></li>`
-            }).join('')}</ul>`
-          : `<p class="plaat-leeg org-over-leeg">Geen ${SOORT_ONDERDEEL[d.bevat].meer}</p>`
-      }
-      return `
-              <div class="org-vlak org-over-groep">
-                <h3 class="org-over-kop"><span class="org-over-naam">${pictogramHTML(d, 'picto-klein')}<span>${esc(d.naam)}</span></span></h3>${rijen}
-              </div>`
-    }
-    // Overkoepelend als eigen lichtgroen sectieblok, zoals op het Vermogensoverzicht (Paul, 11-12-2026)
-    const overStrookHTML = () => `
-        <div class="sectie" role="region" aria-labelledby="org-over-kop">
-          <div class="sectie-kop"><h2 id="org-over-kop">Overkoepelend</h2></div>
-          <div class="sectie-lijf"><div class="org-over-groepen">${overkoepelend.map(overGroepHTML).join('')}</div></div>
-        </div>`
     if (!kolommen.length) {
       orgEl.innerHTML = `
           <div class="leeg-blok">
@@ -2068,20 +2106,17 @@ async function renderOrganogram(gebruiker) {
     }
     // Keuzerondjes Domeinen of Commissies (Paul, 11-12-2026; waren schakelknoppen in tabbladstijl)
     const knop = (aan, tekst) => `<label class="soort-optie"><input type="radio" name="org-tonen" value="${aan ? '1' : '0'}"${metCommissies === aan ? ' checked' : ''}> ${tekst}</label>`
-    // Kerncijfers, zoals op het Vermogensoverzicht: wie doet wat. "Rollen bezet/open" kan pas als rollen aan personen
-    // gekoppeld zijn; nu het aantal rollen in commissies (Paul, 9-12-2026)
-    const telOnderdelen = soort => {
-      const lijst = onderdelen[soort]
-      if (!lijst) return '<span aria-hidden="true">–</span><span class="sr-only">niet geladen</span>'
-      return (soort === 'projecten' ? lijst.filter(x => OP_PLAAT.has(x.status)) : lijst).length
-    }
-    const cijfer = (n, label) => cijferHTML(`<span class="n">${n}</span>`, label)
+    // Kerncijfers: wie doet wat. Rollen = de rollen in commissies; "bezet/open" kan pas als rollen aan personen gekoppeld
+    // zijn. Zonder bestuursfunctie = domeinen en commissies in de kolom zonder bestuursfunctie. Geen Projecten en
+    // Samenwerkingen meer: die staan op het Domeinoverzicht (Paul, 13-12-2026)
+    const commissieIds = new Set(commissies.map(c => c.id))
+    const zonder = kolommen.find(k => !k.id)
     orgEl.innerHTML = `
         <div class="cijfers" aria-label="Kerncijfers">
-          ${cijfer(kolommen.filter(k => k.id).length, 'Bestuursfuncties')}
-          ${cijfer(commissies.length, 'Commissies')}
-          ${cijfer(telOnderdelen('projecten'), 'Projecten')}
-          ${cijfer(telOnderdelen('samenwerkingen'), 'Samenwerkingen')}
+          ${kerncijferHTML(kolommen.filter(k => k.id).length, 'Bestuursfunctie', 'Bestuursfuncties')}
+          ${kerncijferHTML(commissies.length, 'Commissie', 'Commissies')}
+          ${kerncijferHTML(koppelingen ? koppelingen.filter(k => commissieIds.has(k.commissieId)).length : NIET_GELADEN, 'Rol', 'Rollen')}
+          ${kerncijferHTML(zonder ? zonder.domeinen.length + zonder.commissies.length : 0, 'Zonder bestuursfunctie')}
         </div>
         <div class="sectie" role="region" aria-labelledby="org-kop">
           <div class="sectie-kop"><h2 id="org-kop">Organogram</h2></div>
@@ -2098,25 +2133,22 @@ async function renderOrganogram(gebruiker) {
               <div class="org-kolommen">${kolommen.map(kolomHTML).join('')}</div>
             </div>
           </div>
-        </div>${!metCommissies && overkoepelend.length ? overStrookHTML() : ''}`
+        </div>`
     // Via CSSOM, niet als style-attribuut: de CSP staat geen inline stijlen toe
     orgEl.querySelector('.org-kolommen')?.style.setProperty('--kolommen', kolommen.length)
   }
 
   async function laadEnTeken() {
-    // Projecten en samenwerkingen zijn bijzaak: mislukt dat laden, dan toont de strook een melding (null)
-    const onderdelenBelofte = Promise.allSettled(PLAAT_SOORTEN.map(soort => laadOnderdelen(db, clubId, soort)))
+    // De rollen zijn bijzaak: mislukt dat laden, dan een streepje bij het kerncijfer (null)
+    const koppelingenBelofte = Promise.allSettled([laadRolkoppelingen(db, clubId)])
     try {
       const [functies, domeinen, commissies] = await Promise.all([
         laadBestuursfuncties(), laadStructuurelementen(), laadOnderdelen(db, clubId, 'commissies'),
       ])
-      const onderdelen = {}
-      ;(await onderdelenBelofte).forEach((u, k) => {
-        if (u.status === 'rejected') console.error(`${SOORT_ONDERDEEL[PLAAT_SOORTEN[k]].Meer} laden mislukt:`, u.reason?.code)
-        onderdelen[PLAAT_SOORTEN[k]] = u.status === 'fulfilled' ? u.value : null
-      })
+      const [u] = await koppelingenBelofte
+      if (u.status === 'rejected') console.error('Rollen laden mislukt:', u.reason?.code)
       if (!orgEl.isConnected) return false
-      teken(functies, domeinen, commissies, onderdelen)
+      teken(functies, domeinen, commissies, u.status === 'fulfilled' ? u.value : null)
       return true
     } catch (e) {
       console.error('Organogram laden mislukt:', e?.code)
@@ -2183,63 +2215,62 @@ const ZIJMENU = [
     { id: 'home', naam: 'Home', ico: 'huis' },
     { id: 'identiteit', naam: 'Onze identiteit', ico: 'idkaart' },        // CK-196: lagen van het clubKOMPAS, van basis naar uitvoering
     { id: 'koers2030', naam: 'KOERS2030', ico: 'pijl' },   // zo geschreven in het clubKOMPAS (Paul, 11-12-2026)
-    { id: 'verenigingsmodel', naam: 'Verenigingsmodel', ico: 'tegels' },   // CK-195: met tabbladen Domeinen, Vermogens, Organogram
+    { id: 'verenigingsmodel', naam: 'Verenigingsmodel', ico: 'tegels' },   // CK-195: met tabbladen Domeinen, Organogram, Seizoensplan (CK-214)
     { id: 'bibliotheek', naam: 'Bibliotheek', ico: 'boeken' },   // CK-210, gevuld in CK-211b: documenten als link, per domein
   ]},
-  { id: 'beheer', kop: 'Beheer', zichtbaar: () => isBeheerder(), items: [
-    { id: 'club', naam: 'Club', ico: 'clubschild' },
-    { id: 'domeinen', naam: 'Domeinen', ico: 'pijlers' },
-    { id: 'commissies', naam: 'Commissies', ico: 'groep' },
-    { id: 'activiteiten', naam: 'Activiteiten', ico: 'kalender' },
-    { id: 'projecten', naam: 'Projecten', ico: 'klembord' },
-    { id: 'samenwerkingen', naam: 'Samenwerkingen', ico: 'schakels' },
-  ]},
+  // CK-217: geen menu Beheer meer. Alles beheer je via de knop Beheren op de pagina onder Overzicht (Paul, 13-12-2026).
 ]
 const zichtbaar = x => x.zichtbaar ? x.zichtbaar() : true
 // Beheerpagina's (P0d): alleen voor de rol beheerder. Dit is gemak, geen beveiliging; de Firestore-regels
 // weigeren elke schrijfactie op masterdata van iemand die geen beheerder is.
 // Instellingen (CK-193) staat onderaan het menu, bij Mijn account; 'rollen' is de oude naam en leidt daarheen
-// CK-212: Identiteit en Bibliotheek staan niet in Beheer; beheerders komen er via de knop Beheren op de pagina
-const BEHEER_PAGINAS = new Set(['beheer', 'rollen', 'instellingen', 'identiteitbeheer', 'identiteit-waardenbeheer', 'identiteit-afsprakenbeheer', 'bibliotheekbeheer', ...Object.values(VM_BEHEER), ...ZIJMENU.find(g => g.id === 'beheer').items.map(i => i.id)])
+// CK-212: beheerders komen in het beheer via de knop Beheren op de pagina; de oude adressen van het menu Beheer
+// (beheer, domeinen, commissies, activiteiten) leiden naar hetzelfde beheer binnen de pagina (CK-217)
+const BEHEER_PAGINAS = new Set(['beheer', 'domeinen', 'commissies', 'activiteiten', 'rollen', 'instellingen', 'clubbeheer', 'projectenbeheer', 'identiteitbeheer', 'identiteit-waardenbeheer', 'identiteit-afsprakenbeheer', 'bibliotheekbeheer', ...Object.values(VM_BEHEER)])
 const magNaar = id => !BEHEER_PAGINAS.has(id) || isBeheerder()
-const PAGINA_NAAM = { domeinenoverzicht: 'Domeinen', vermogens: 'Vermogens', organogram: 'Organogram', seizoensplanner: 'Seizoensplan', 'identiteit-waarden': 'Waarden', 'identiteit-afspraken': 'Afspraken', beheer: 'Domeinen', identiteitbeheer: 'Missie beheren', 'identiteit-waardenbeheer': 'Waarden beheren', 'identiteit-afsprakenbeheer': 'Afspraken beheren', bibliotheekbeheer: 'Bibliotheek beheren', domeinenoverzichtbeheer: 'Domeinen beheren', vermogensbeheer: 'Vermogens beheren', organogrambeheer: 'Commissies beheren', seizoensplannerbeheer: 'Activiteiten beheren', account: 'Mijn account', instellingen: 'Instellingen', rollen: 'Instellingen' }
+const PAGINA_NAAM = { domeinen: 'Domeinen beheren', commissies: 'Commissies beheren', activiteiten: 'Activiteiten beheren', projecten: 'Projecten', samenwerkingen: 'Samenwerkingen', 'koers-visie': 'Visie en strategie', projectenbeheer: 'Projecten beheren', samenwerkingenbeheer: 'Samenwerkingen beheren', club: 'Club', clubbeheer: 'Club beheren', 'identiteit-missie': 'Missie', domeinenoverzicht: 'Domeinoverzicht', vermogens: 'Domeinoverzicht', organogram: 'Organogram', seizoensplanner: 'Seizoensplan', 'identiteit-waarden': 'Waarden', 'identiteit-afspraken': 'Afspraken', beheer: 'Domeinen beheren', identiteitbeheer: 'Missie beheren', 'identiteit-waardenbeheer': 'Waarden beheren', 'identiteit-afsprakenbeheer': 'Afspraken beheren', bibliotheekbeheer: 'Bibliotheek beheren', domeinenoverzichtbeheer: 'Domeinen beheren', organogrambeheer: 'Commissies beheren', seizoensplannerbeheer: 'Activiteiten beheren', account: 'Mijn account', instellingen: 'Instellingen', rollen: 'Instellingen' }
 
 const navNaam = id => ZIJMENU.flatMap(g => g.items).find(i => i.id === id)?.naam || PAGINA_NAAM[id] || id
 
 const NAV_DOEL = new Map([
   ['home', renderHome],
   ['identiteit', g => renderIdentiteit(g, 'identiteit')],
+  ['identiteit-missie', g => renderIdentiteit(g, 'identiteit-missie')],
   ['identiteit-waarden', g => renderIdentiteit(g, 'identiteit-waarden')],
   ['identiteit-afspraken', g => renderIdentiteit(g, 'identiteit-afspraken')],
-  ['koers2030', g => renderInOntwikkeling(g, 'koers2030', 'visie (waar wij naar toe willen), strategie (hoe wij daar komen) en tactiek (wat wij nu oppakken)')],
+  ['koers2030', g => renderOnderdeelOverzicht(g, 'projecten')],
+  ['koers-visie', renderKoersVisie],
+  ['projectenbeheer', g => renderOnderdeelBeheer(g, 'projecten', { vm: 'koers2030' })],
+  ['samenwerkingenbeheer', g => renderOnderdeelBeheer(g, 'samenwerkingen', { vm: 'samenwerkingen' })],
   ['bibliotheek', renderBibliotheek],
-  ['verenigingsmodel', renderDomeinenoverzicht],
-  ['domeinenoverzicht', renderDomeinenoverzicht],
-  ['vermogens', renderPlaat],
+  ['verenigingsmodel', renderDomeinen],
+  ['domeinenoverzicht', renderDomeinen],
+  ['vermogens', g => renderDomeinen(g, { vermogens: true })],
   ['organogram', renderOrganogram],
   ['seizoensplanner', renderSeizoensplanner],
   ['domeinenoverzichtbeheer', g => renderPijlersDomeinenBeheer(g, { vm: 'domeinenoverzicht' })],
-  ['vermogensbeheer', g => renderPijlersDomeinenBeheer(g, { vm: 'vermogens' })],
   ['organogrambeheer', g => renderOnderdeelBeheer(g, 'commissies', { vm: 'organogram' })],
   ['seizoensplannerbeheer', g => renderActiviteitenBeheer(g, { vm: 'seizoensplanner' })],
-  ['beheer', renderPijlersDomeinenBeheer],
-  ['domeinen', renderPijlersDomeinenBeheer],
-  ['activiteiten', renderActiviteitenBeheer],
-  ['commissies', g => renderOnderdeelBeheer(g, 'commissies')],
-  ['projecten', g => renderOnderdeelBeheer(g, 'projecten')],
-  ['samenwerkingen', g => renderOnderdeelBeheer(g, 'samenwerkingen')],
+  // Oude adressen van het menu Beheer (CK-217): hetzelfde beheer, binnen het Verenigingsmodel
+  ['beheer', (g, o) => renderPijlersDomeinenBeheer(g, { ...o, vm: 'domeinenoverzicht' })],
+  ['domeinen', (g, o) => renderPijlersDomeinenBeheer(g, { ...o, vm: 'domeinenoverzicht' })],
+  ['activiteiten', g => renderActiviteitenBeheer(g, { vm: 'seizoensplanner' })],
+  ['commissies', g => renderOnderdeelBeheer(g, 'commissies', { vm: 'organogram' })],
+  ['projecten', g => renderOnderdeelOverzicht(g, 'projecten')],            // oude adressen van Beheer (CK-216)
+  ['samenwerkingen', g => renderOnderdeelOverzicht(g, 'samenwerkingen')],
   ['identiteitbeheer', g => renderIdentiteitBeheer(g, 'missie')],
   ['identiteit-waardenbeheer', g => renderIdentiteitBeheer(g, 'waarden')],
   ['identiteit-afsprakenbeheer', renderAfsprakenBeheer],
   ['bibliotheekbeheer', renderBibliotheekBeheer],
   ['rollen', renderInstellingen],
   ['instellingen', renderInstellingen],
-  ['club', renderClubBeheer],
+  ['club', g => renderIdentiteit(g, 'identiteit')],   // oude adres van Beheer → Club (CK-215)
+  ['clubbeheer', renderClubBeheer],
   ['account', renderMijnAccount],
 ])
 
 // Paginawissel door de gebruiker: titel bijwerken en focus naar de nieuwe inhoud (niet bij de eerste render).
-// opties gaan naar de render-functie, bijv. { filter: 'pijler' } voor Beheer → Domeinen.
+// opties gaan naar de render-functie, bijv. { filter: 'pijler' } voor Domeinen beheren.
 let navTeller = 0
 async function navigeer(id, gebruiker, opties = {}) {
   if (!magNaar(id)) return navigeer('home', gebruiker)
@@ -2251,7 +2282,7 @@ async function navigeer(id, gebruiker, opties = {}) {
   // Intussen naar een andere pagina gegaan: titel en focus horen bij die pagina (26-11-2026)
   if (deze !== navTeller) return
   document.title = paginaTitel(navNaam(id))
-  document.querySelector('.app-kolom')?.scrollTo(0, 0)
+  document.getElementById('inhoud')?.scrollTo(0, 0)   // alleen de inhoud scrolt, onder het kruimelpad
   document.getElementById('inhoud')?.focus({ preventScroll: true })
 }
 
@@ -2319,7 +2350,7 @@ function kruimelpadHTML(delen) {
   return `<nav class="kruimelpad" aria-label="Kruimelpad">${html}</nav>`
 }
 
-// actief: 'home' | 'domeinenoverzicht' | 'vermogens' | 'domeinen' | 'club' | 'account'
+// actief: 'home' | 'identiteit' | 'verenigingsmodel' | 'domeinen' | 'account'
 function appShellHTML({ actief, kruimels, inhoud }) {
   const logoSrc = veiligLogo(huidigProfiel?.logo)
   return `
@@ -2543,11 +2574,11 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles', vm } =
         const aantal = alleVermogens ? alleVermogens.filter(v => v.domeinId === item.id).length : null
         bevat = aantal === null ? '—' : aantal ? vermogensTekst(aantal) : '<span class="geen">Nog geen vermogens</span>'
       } else if (item.type === 'overkoepelend' && Object.hasOwn(SOORT_ONDERDEEL, item.bevat || '')) {
-        // Overkoepelend blok met bevat: link naar Beheer → Projecten of Samenwerkingen (Paul, 26-11-2026)
+        // Overkoepelend blok met bevat: link naar het beheer van Projecten (KOERS2030) of Samenwerkingen (Paul, 26-11-2026; CK-216)
         const cfg = SOORT_ONDERDEEL[item.bevat]
         const n = aantalVan.get(item.bevat)
         const tekst = n === null || n === undefined ? cfg.Meer : n ? `${n} ${n === 1 ? cfg.enkel : cfg.meer}` : `Nog geen ${cfg.meer}`
-        bevat = `<a href="#" class="tussen-link cel-sub" data-nav="${esc(item.bevat)}" aria-label="${esc(`${tekst} in ${item.naam}`)}">${esc(tekst)}</a>`
+        bevat = `<a href="#" class="tussen-link cel-sub" data-nav="${esc(item.bevat)}beheer" aria-label="${esc(`${tekst} in ${item.naam}`)}">${esc(tekst)}</a>`
       }
       return `
         <div class="structuur-rij beheer-rij domein-rij" role="row" data-id="${esc(item.id)}">
@@ -2815,7 +2846,7 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles', vm } =
   // Een ander wijzigde intussen iets, of een naam of domein kan niet: de fout bij de regels zetten
   function toonVmConflict(p, c, formFout) {
     if (c.code === 'vermogen-heeft-activiteiten' && formFout) {
-      formFout.textContent = `Er is niets opgeslagen. ${c.vermogens.length === 1 ? 'Dit vermogen hoort' : 'Deze vermogens horen'} nog bij activiteiten: ${metActiviteitenTekst(c.vermogens)}. Koppel die activiteiten eerst aan een ander vermogen in Beheer → Activiteiten, of zet de regel terug met Annuleren.`
+      formFout.textContent = `Er is niets opgeslagen. ${c.vermogens.length === 1 ? 'Dit vermogen hoort' : 'Deze vermogens horen'} nog bij activiteiten: ${metActiviteitenTekst(c.vermogens)}. Koppel die activiteiten eerst aan een ander vermogen via Verenigingsmodel → Seizoensplan → Beheren, of zet de regel terug met Annuleren.`
       return
     }
     const regel = VM_FOUT_REGEL[c.code]
@@ -3047,7 +3078,7 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles', vm } =
       }
       if (!knop.isConnected) return
       if (vooraf.metActiviteiten.length) {
-        meldNietWeg(knop, `Domein ${domein.naam} kan niet weg: ${metActiviteitenTekst(vooraf.metActiviteiten)} ${vooraf.metActiviteiten.length === 1 ? 'hoort' : 'horen'} nog bij activiteiten. Koppel die eerst aan een ander vermogen in Beheer → Activiteiten.`)
+        meldNietWeg(knop, `Domein ${domein.naam} kan niet weg: ${metActiviteitenTekst(vooraf.metActiviteiten)} ${vooraf.metActiviteiten.length === 1 ? 'hoort' : 'horen'} nog bij activiteiten. Koppel die eerst aan een ander vermogen via Verenigingsmodel → Seizoensplan → Beheren.`)
         return
       }
       const n = vooraf.vermogens.length
@@ -3511,7 +3542,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
     hint.classList.toggle('melding-info', alleenUitleg)
     hint.classList.toggle('melding-letop', !alleenUitleg)
     if (!vermogens) hint.textContent = ['De vermogens konden niet worden geladen. Toevoegen en opslaan kan nu niet. Herlaad de pagina.', uitvoeringZin].filter(Boolean).join(' ')
-    else if (!vermogens.length) hint.innerHTML = `Maak eerst een vermogen aan in het formulier van een domein, via <a href="#" class="tussen-link" data-nav="domeinen">Beheer → Domeinen</a>. Daarna kun je activiteiten toevoegen.${uitvoeringZin ? ` ${esc(uitvoeringZin)}` : ''}`
+    else if (!vermogens.length) hint.innerHTML = `Maak eerst een vermogen aan in het formulier van een domein, via <a href="#" class="tussen-link" data-nav="domeinenoverzichtbeheer">Verenigingsmodel → Domeinoverzicht → Beheren</a>. Daarna kun je activiteiten toevoegen.${uitvoeringZin ? ` ${esc(uitvoeringZin)}` : ''}`
     else if (!domeinen) hint.textContent = ['De domeinen konden niet worden geladen. De vermogens staan daarom op naam, zonder domein.', uitvoeringZin].filter(Boolean).join(' ')
     else hint.textContent = uitvoeringZin
   }
@@ -4944,7 +4975,7 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
         if (!lijstEl.isConnected) return
         if (n > 0) {
           sectieOk.textContent = ''
-          sectieFout.textContent = `Commissie ${x.naam} hoort nog bij ${activiteitenTekst(n)}. Koppel die eerst aan een andere commissie, of kies daar Geen commissie, in Beheer → Activiteiten.`
+          sectieFout.textContent = `Commissie ${x.naam} hoort nog bij ${activiteitenTekst(n)}. Koppel die eerst aan een andere commissie, of kies daar Geen commissie, via Verenigingsmodel → Seizoensplan → Beheren.`
           meldingInBeeld(sectieFout)
           return
         }
@@ -5043,7 +5074,7 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
 // paginaSoort: 'missie' of 'waarden' — elk tabblad een eigen beheerscherm (CK-212)
 async function renderIdentiteitBeheer(gebruiker, paginaSoort = 'missie') {
   if (geenBeheer(gebruiker)) return
-  const tab = paginaSoort === 'missie' ? 'identiteit' : 'identiteit-waarden'
+  const tab = paginaSoort === 'missie' ? 'identiteit-missie' : 'identiteit-waarden'
   document.querySelector('#app').innerHTML = idShell(tab, `
         <div class="sectie" data-meldblok role="region" aria-labelledby="sectie-kop-identiteit">
           <div class="sectie-kop">
@@ -6308,15 +6339,45 @@ async function renderInstellingen(gebruiker) {
 }
 
 // Club: overzicht van het clubprofiel (met logo) en een venster om te bewerken (26-11-2026, Paul)
+// CK-215: tabblad Club op Onze identiteit, alleen lezen: logo, clubnaam, afkorting en huidig seizoen. Het maildomein is een
+// instelling voor beheerders en staat alleen in het beheer (Paul, 13-12-2026).
+function renderClub(gebruiker) {
+  const p = huidigProfiel || {}
+  const logoSrc = veiligLogo(p.logo)
+  const leeg = tekst => `<span class="leeg-streep">${tekst}</span>`
+  const regel = (label, waarde) => `
+              <div class="structuur-rij beheer-rij clubinfo-rij" role="row">
+                <span class="cel-naam" role="cell">${label}</span>
+                <span role="cell">${waarde}</span>
+              </div>`
+  document.querySelector('#app').innerHTML = idShell('identiteit', `
+        <div class="sectie" role="region" aria-labelledby="club-kop">
+          <div class="sectie-kop">
+            <h2 id="club-kop">Onze club</h2>
+          </div>
+          <div class="sectie-lijf">
+            <div id="clubinfo-lijst" role="table" aria-label="Clubprofiel">
+              <div class="beheer-rij beheer-kop clubinfo-rij" role="row">
+                <span role="columnheader">Gegeven</span>
+                <span role="columnheader">Waarde</span>
+              </div>${regel('Logo', logoSrc ? `<img src="${esc(logoSrc)}" class="logo-klein" alt="Clublogo">` : leeg('Geen logo'))}${regel('Clubnaam', p.naam ? esc(p.naam) : leeg('Nog niet ingevuld'))}${regel('Afkorting', p.afkorting ? esc(p.afkorting) : leeg('Nog niet ingevuld'))}${regel('Huidig seizoen', p.seizoen ? esc(p.seizoen) : leeg('Nog niet ingevuld'))}
+            </div>
+          </div>
+        </div>
+`)
+  bindAppShell(gebruiker)
+}
+
 function renderClubBeheer(gebruiker, { succes = '' } = {}) {
   if (geenBeheer(gebruiker)) return
   const p = huidigProfiel || {}
   const logoSrc = veiligLogo(p.logo)
   const leeg = tekst => `<span class="leeg-streep">${tekst}</span>`
-  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'club', kruimels: [['Home', 'home'], ['Beheer', 'beheer'], [navNaam('club')]], inhoud: `
+  // CK-215: binnen Onze identiteit, tabblad Club (was Beheer → Club; Paul, 13-12-2026)
+  document.querySelector('#app').innerHTML = idShell('identiteit', `
         <div class="sectie" data-meldblok role="region" aria-labelledby="sectie-kop-6">
           <div class="sectie-kop">
-            <h1 id="sectie-kop-6">Club</h1>
+            <h2 id="sectie-kop-6">Club beheren</h2>
           </div>
           <div class="sectie-lijf">
             ${meldingenHTML('club-ok', 'club-fout')}
@@ -6342,7 +6403,7 @@ function renderClubBeheer(gebruiker, { succes = '' } = {}) {
             </div>
           </div>
         </div>
-` })
+`, true)
 
   bindAppShell(gebruiker)
   bindMeldblokken()
