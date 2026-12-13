@@ -1263,7 +1263,7 @@ Besluit Paul (13 december 2026): elk onderwerp één plek in het menu. Beheer is
 - [x] Ontwerpsysteem (Zijmenu) bij het live zetten
 
 ### CK-213 — Beheren binnen de pagina bij het Verenigingsmodel
-**Status:** gebouwd op test (13 december 2026), wacht op Paul · route klein (besluit Paul, 13-12-2026)
+**Status:** live in v0.46.0 (13 december 2026) · route klein (besluit Paul, 13-12-2026)
 
 Zelfde patroon als CK-212, nu voor het Verenigingsmodel. Geen nieuwe gegevens of regels; het beheer zelf is gelijk gebleven, alleen de schil (kop, tabbladen, knop, kruimelpad) verandert.
 
@@ -1274,5 +1274,5 @@ Besluiten Paul (13 december 2026):
 - [x] Menu Beheer (Domeinen, Commissies, Activiteiten) blijft voorlopig staan als tweede weg naar hetzelfde beheer (daar de gewone beheerpagina, kruimelpad Home › Beheer › …)
 - [x] Projecten in het Seizoensplan blijven onder Beheer → Projecten
 - [x] `.claude/huisstijl.md`
-- [ ] Paul test op tst
+- [x] Paul test op tst (live in v0.46.0)
 - [ ] Later (Paul): kunnen Domeinen, Commissies en Activiteiten uit het menu Beheer?

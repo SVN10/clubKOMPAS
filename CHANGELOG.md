@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet uitgebracht
+## [0.46.0] – 2026-12-13
 
 ### Gewijzigd (CK-213)
 - Verenigingsmodel: beheerders zien op elk tabblad rechtsboven de knop Beheren. Domeinen en Vermogens openen het domeinbeheer, Organogram de commissies en Seizoensplan de activiteiten. Het beheer staat binnen de pagina, met de knop Terug, net als bij Onze identiteit. De items in het menu Beheer blijven voorlopig ook werken.
