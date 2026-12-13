@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.45.1] – 2026-12-13
+
+### Hersteld
+- Onaf werk van CK-213 (Beheren op de tabbladen van het Verenigingsmodel) was per ongeluk meegegaan in 0.45.0. Dat is weer weggehaald; 0.45.1 bevat alleen CK-212.
+
 ## [0.45.0] – 2026-12-13
 
 ### Gewijzigd (CK-212)
