@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet uitgebracht
+## [0.47.0] – 2026-12-13
 
 ### Toegevoegd (CK-211c)
 - Onze identiteit → Afspraken: per soort (statuten, huishoudelijk reglement, beleidsstuk, gedragscode, protocol, afspraak) een tabel met de vastgestelde afspraken: titel, eigenaar (rol of commissie), vastgesteld op, herzien op (ruit met ! als herzien aan de beurt is) en Openen naar het document in de Bibliotheek.
