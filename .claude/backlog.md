@@ -1348,17 +1348,17 @@ Besluiten Paul (13 december 2026):
 - [x] Ontwerpsysteem Huisstijl HCA (Zijmenu) bijgewerkt bij het live zetten
 
 ### CK-218 — Clublogo 20px van boven en van rechts
-**Status:** gebouwd op test (14 december 2026), wacht op Paul · route klein
+**Status:** live in v0.49.0 (14 december 2026) · route klein
 
 Vraag van Paul (14-12-2026): het clublogo groter, zodat het een stukje over de lijn van het kruimelpad valt, met 20px ruimte boven en 20px rechts.
 
 - [x] Logo blijft 90px hoog (124px en 100px geprobeerd, Paul koos 90px), 20px van boven en van rechts (was 16px); onderkant op 110px. Max. breedte 184px, ruimte rechts in balk en kruimelpad 224px. Telefoon ongewijzigd.
 - [x] `.claude/huisstijl.md`
-- [ ] Paul test op tst
-- [ ] Ontwerpsysteem bij het live zetten
+- [x] Live gezet op verzoek van Paul (14-12-2026)
+- [x] Ontwerpsysteem bij het live zetten
 
 ### CK-219 — Kaders: documenten benoemen en versies van het echte stuk
-**Status:** gebouwd op test (14 december 2026), wacht op Paul · route groot (nieuwe gegevensopbouw en Firestore-regels)
+**Status:** live in v0.49.0 (14 december 2026) · route groot (nieuwe gegevensopbouw en Firestore-regels)
 
 Vraag van Paul (14 december 2026): het tabblad Afspraken op Onze identiteit wordt Kaders. Het gaat om de kaderstukken van de club: statuten, huishoudelijk reglement, beleidsstukken, gedragscode, protocollen.
 
@@ -1378,9 +1378,10 @@ Gebouwd (zie `.claude/docs/CK-219.md`):
 - [x] Regeltests (groep "CK-219 Kaders")
 - [x] Herstel na controles: oude collectie `afspraken` alleen nog lezen en verwijderen; `src/afspraken.js` weg; tabellen eerder stapelen; oude foutmelding in een hergebruikt venster gewist (`src/venster.js`)
 - [x] Gecontroleerd in de ontwikkelomgeving (toevoegen met concept, versievenster, linkcontrole, verwijderen, oud adres)
-- [ ] Regels eerst in test en productie (Paul), dan de app
-- [ ] Paul test op tst; bestaande afspraken opnieuw invoeren
-- [ ] Ontwerpsysteem bij het live zetten
+- [x] Regels eerst in test en productie (Paul, 14-12-2026), dan de app
+- [x] Live gezet op verzoek van Paul (14-12-2026)
+- [ ] Paul: bestaande afspraken opnieuw invoeren als kaders, daarna collectie `afspraken` leegmaken
+- [x] Ontwerpsysteem bij het live zetten
 
 Later:
 - Opruimen: collectie `afspraken` in test en productie leeg maken (de regels laten alleen nog lezen en verwijderen toe; `src/afspraken.js` is al weg), daarna het `match /afspraken`-blok en de functies uit `firestore.rules` en de test.

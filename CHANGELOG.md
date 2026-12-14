@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet uitgebracht
+## [0.49.0] – 2026-12-14
 
 ### Gewijzigd (CK-219)
 - Onze identiteit: het tabblad Afspraken heet nu **Kaders**. Het toont de vastgestelde kaderstukken van de club per soort (Statuten, Huishoudelijk reglement, Beleidsstukken, Gedragscodes, Protocollen, Overige documenten), met eigenaar, versienummer, vastgesteld op, herzien op en een knop Openen naar het stuk zelf.
