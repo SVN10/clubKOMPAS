@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-218; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-220; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1346,3 +1346,47 @@ Besluiten Paul (13 december 2026):
 - [x] `.claude/huisstijl.md`, CLAUDE.md, CHANGELOG
 - [x] Paul test op tst (live in v0.48.0)
 - [x] Ontwerpsysteem Huisstijl HCA (Zijmenu) bijgewerkt bij het live zetten
+
+### CK-218 — Clublogo 20px van boven en van rechts
+**Status:** gebouwd op test (14 december 2026), wacht op Paul · route klein
+
+Vraag van Paul (14-12-2026): het clublogo groter, zodat het een stukje over de lijn van het kruimelpad valt, met 20px ruimte boven en 20px rechts.
+
+- [x] Logo blijft 90px hoog (124px en 100px geprobeerd, Paul koos 90px), 20px van boven en van rechts (was 16px); onderkant op 110px. Max. breedte 184px, ruimte rechts in balk en kruimelpad 224px. Telefoon ongewijzigd.
+- [x] `.claude/huisstijl.md`
+- [ ] Paul test op tst
+- [ ] Ontwerpsysteem bij het live zetten
+
+### CK-219 — Kaders: documenten benoemen en versies van het echte stuk
+**Status:** gebouwd op test (14 december 2026), wacht op Paul · route groot (nieuwe gegevensopbouw en Firestore-regels)
+
+Vraag van Paul (14 december 2026): het tabblad Afspraken op Onze identiteit wordt Kaders. Het gaat om de kaderstukken van de club: statuten, huishoudelijk reglement, beleidsstukken, gedragscode, protocollen.
+
+Besluiten van Paul (14 december 2026):
+- Naam van het tabblad: **Kaders**. Knop **Document toevoegen**, beheer **Onze documenten beheren**.
+- Twee lagen: 1) **identificatie** van het document (één keer: titel, soort, eigenaar als rol of commissie, openbaar); 2) **versiebeheer van het echte stuk** (per versie: nummer, status concept/vastgesteld/vervallen, vastgesteld op en door, herzien op, link naar het stuk). Een nieuwe vastgestelde versie laat de vorige vervallen.
+- De soort "Afspraak" vervalt; het gaat om documenten. Soorten: Statuten, Huishoudelijk reglement, Beleidsstuk, Gedragscode, Protocol, Overig.
+- De **Bibliotheek** wordt later het totaalplaatje van alle stukken, documenten, beschrijvingen, platen enz.; Kaders is daar één onderdeel van. Nu niets uit de Bibliotheek halen; de Bibliotheek kan de collectie `kaders` later tonen.
+- **Per versie een eigen link**, bij voorkeur naar een vaste PDF van die versie (bevestigd 14-12-2026).
+- Bestaande afspraken **opnieuw invoeren**, geen script (14-12-2026).
+- Route groot, **zuinig**: intake en ontwerp in de hoofdsessie, zelf bouwen, daarna beveiliging, één controle-agent en de beoordelaar (14-12-2026).
+- Geen upload van bestanden (bewust uitgesteld).
+
+Gebouwd (zie `.claude/docs/CK-219.md`):
+- [x] Collectie `kaders` met subcollectie `versies` (id = nummer); regels met op elkaar volgende nummers, hoogstens één concept en één vastgestelde versie
+- [x] `src/kaders.js`, tabblad Kaders en "Onze documenten beheren" in `src/main.js`; oude adressen leiden naar Kaders
+- [x] Regeltests (groep "CK-219 Kaders")
+- [x] Herstel na controles: oude collectie `afspraken` alleen nog lezen en verwijderen; `src/afspraken.js` weg; tabellen eerder stapelen; oude foutmelding in een hergebruikt venster gewist (`src/venster.js`)
+- [x] Gecontroleerd in de ontwikkelomgeving (toevoegen met concept, versievenster, linkcontrole, verwijderen, oud adres)
+- [ ] Regels eerst in test en productie (Paul), dan de app
+- [ ] Paul test op tst; bestaande afspraken opnieuw invoeren
+- [ ] Ontwerpsysteem bij het live zetten
+
+Later:
+- Opruimen: collectie `afspraken` in test en productie leeg maken (de regels laten alleen nog lezen en verwijderen toe; `src/afspraken.js` is al weg), daarna het `match /afspraken`-blok en de functies uit `firestore.rules` en de test.
+- Link alleen naar de SharePoint-omgeving van de club (domein in het clubprofiel, past bij CK-019).
+- Bij P4 (openbaar): concepten en vervallen versies in de regels tegenhouden.
+- Bibliotheek als totaalplaatje: kaders daar tonen.
+- Leden een eerdere versie laten zien (nu alleen in het beheer).
+- Een rol of commissie verwijderen met de kaders meetellen (nu een streep bij de eigenaar).
+- "Herzien op" als termijn in het Seizoensplan.

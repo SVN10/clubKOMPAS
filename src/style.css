@@ -600,7 +600,7 @@ input:is([type="checkbox"], [type="radio"]):disabled { opacity: 0.5; cursor: def
 
 #app:has(> .app-shell) { flex: 1; display: flex; flex-direction: column; }
 .app-shell { flex: 1; display: flex; flex-direction: column; position: relative; --logo-ruimte: 16px; }
-.app-shell.heeft-logo { --logo-ruimte: 216px; }      /* max-width logo 184 + rechts 16 + lucht 16 */
+.app-shell.heeft-logo { --logo-ruimte: 224px; }      /* max-width logo 184 + rechts 20 + lucht 20 */
 
 /* Overslaglink */
 .overslaan {
@@ -631,9 +631,10 @@ input:is([type="checkbox"], [type="radio"]):disabled { opacity: 0.5; cursor: def
 }
 .menu-knop { display: none; }
 
-/* Clublogo: 90px, 16px van boven en van rechts (Paul, 23-11-2026); hangt daardoor 26px over het kruimelpad */
+/* Clublogo: 90px hoog, 20px van boven en van rechts (Paul, 14-12-2026, was 16px);
+   de onderkant ligt op 110px, boven de lijn van het kruimelpad (balk 80 + kruimelpad 44 = 124) */
 .club-logo {
-  position: absolute; top: 16px; right: 16px; z-index: 3;
+  position: absolute; top: 20px; right: 20px; z-index: 3;
   height: 90px; width: auto; max-width: 184px; object-fit: contain;
 }
 

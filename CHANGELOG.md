@@ -1,5 +1,18 @@
 # Changelog
 
+## Nog niet uitgebracht
+
+### Gewijzigd (CK-219)
+- Onze identiteit: het tabblad Afspraken heet nu **Kaders**. Het toont de vastgestelde kaderstukken van de club per soort (Statuten, Huishoudelijk reglement, Beleidsstukken, Gedragscodes, Protocollen, Overige documenten), met eigenaar, versienummer, vastgesteld op, herzien op en een knop Openen naar het stuk zelf.
+- Beheren op Kaders opent "Onze documenten beheren". Een document benoem je één keer (titel, soort, eigenaar als rol of commissie, openbaar). Daaronder staan de versies van het echte stuk: nummer (vanzelf 1, 2, 3), concept, vastgesteld of vervallen, vastgesteld op en door, herzien op en een eigen link per versie (SharePoint of OneDrive van de club, het liefst een vaste PDF). Zodra een nieuwe versie is vastgesteld, vervalt de vorige vanzelf; die blijft bewaard.
+- De soort "Afspraak" is vervallen. Bestaande afspraken gaan niet vanzelf over: voer ze opnieuw in als document (besluit Paul, 14-12-2026).
+- Het oude adres van het tabblad Afspraken opent Kaders. De Bibliotheek is (nog) niet gekoppeld aan Kaders.
+- Nieuwe Firestore-regels (collectie `kaders` met `versies`); de oude collectie `afspraken` kan alleen nog gelezen en verwijderd worden. Eerst de regels in test en productie publiceren, dan pas de app.
+- Vensters: een foutmelding uit een eerder venster blijft niet meer staan als je meteen een ander venster opent.
+
+### Gewijzigd (CK-218)
+- Het clublogo rechtsboven staat 20px van boven en van rechts (was 16px).
+
 ## [0.48.0] – 2026-12-13
 
 ### Gewijzigd (CK-217)
