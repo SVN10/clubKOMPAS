@@ -158,6 +158,48 @@ service cloud.firestore {
       return !('bevat' in d) || d.bevat in ['projecten', 'samenwerkingen'];
     }
 
+    // ── Soortlijsten (CK-221): soorten activiteit en soorten document als keuzelijst van de club ──
+    // Eén document per lijst: keuzelijsten/{lijst} met sleutels (de volgorde) en namen (sleutel → naam). Zolang het
+    // document er niet is, geldt de standaardlijst (de vroegere vaste lijst, met dezelfde sleutels). Hernoemen houdt de
+    // sleutel. Een soort in gebruik weghalen blokkeert de app (vers geteld); de regels kunnen dat niet tellen.
+    // Namen en sleutels zonder lus: samengevoegd met | (komt in geen van beide voor) en in één patroon getoetst.
+    function soortlijstPad(clubId, lijst) {
+      return /databases/$(database)/documents/clubs/$(clubId)/keuzelijsten/$(lijst);
+    }
+    // Elke waarde is tekst (max. 50 soorten; de regels kennen geen lus). join() maakt van een getal ook tekst.
+    function alleTekst(v) {
+      return (v.size() <= 0 || v[0] is string) && (v.size() <= 1 || v[1] is string) && (v.size() <= 2 || v[2] is string) && (v.size() <= 3 || v[3] is string) && (v.size() <= 4 || v[4] is string)
+        && (v.size() <= 5 || v[5] is string) && (v.size() <= 6 || v[6] is string) && (v.size() <= 7 || v[7] is string) && (v.size() <= 8 || v[8] is string) && (v.size() <= 9 || v[9] is string)
+        && (v.size() <= 10 || v[10] is string) && (v.size() <= 11 || v[11] is string) && (v.size() <= 12 || v[12] is string) && (v.size() <= 13 || v[13] is string) && (v.size() <= 14 || v[14] is string)
+        && (v.size() <= 15 || v[15] is string) && (v.size() <= 16 || v[16] is string) && (v.size() <= 17 || v[17] is string) && (v.size() <= 18 || v[18] is string) && (v.size() <= 19 || v[19] is string)
+        && (v.size() <= 20 || v[20] is string) && (v.size() <= 21 || v[21] is string) && (v.size() <= 22 || v[22] is string) && (v.size() <= 23 || v[23] is string) && (v.size() <= 24 || v[24] is string)
+        && (v.size() <= 25 || v[25] is string) && (v.size() <= 26 || v[26] is string) && (v.size() <= 27 || v[27] is string) && (v.size() <= 28 || v[28] is string) && (v.size() <= 29 || v[29] is string)
+        && (v.size() <= 30 || v[30] is string) && (v.size() <= 31 || v[31] is string) && (v.size() <= 32 || v[32] is string) && (v.size() <= 33 || v[33] is string) && (v.size() <= 34 || v[34] is string)
+        && (v.size() <= 35 || v[35] is string) && (v.size() <= 36 || v[36] is string) && (v.size() <= 37 || v[37] is string) && (v.size() <= 38 || v[38] is string) && (v.size() <= 39 || v[39] is string)
+        && (v.size() <= 40 || v[40] is string) && (v.size() <= 41 || v[41] is string) && (v.size() <= 42 || v[42] is string) && (v.size() <= 43 || v[43] is string) && (v.size() <= 44 || v[44] is string)
+        && (v.size() <= 45 || v[45] is string) && (v.size() <= 46 || v[46] is string) && (v.size() <= 47 || v[47] is string) && (v.size() <= 48 || v[48] is string) && (v.size() <= 49 || v[49] is string);
+    }
+    function geldigeSoortlijst(d) {
+      return d.keys().hasOnly(['sleutels', 'namen']) && d.keys().hasAll(['sleutels', 'namen'])
+        && d.sleutels is list && d.sleutels.size() >= 1 && d.sleutels.size() <= 50
+        && d.sleutels.toSet().size() == d.sleutels.size()
+        // geen | in een sleutel of naam: anders telt het samengevoegde patroon er twee
+        && d.sleutels.join('|').split('[|]').size() == d.sleutels.size()
+        && d.namen.values().join('|').split('[|]').size() == d.sleutels.size()
+        && d.sleutels.join('|').matches('[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?([|][a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?)*')
+        && d.namen is map && d.namen.size() == d.sleutels.size() && d.namen.keys().hasAll(d.sleutels)
+        && alleTekst(d.namen.values())
+        // elke naam zoals geldigeOnderdeelnaam: 2-100 tekens, begint met letter of cijfer, getrimd, geen dubbele spaties
+        && d.namen.values().join('|').matches("[a-zA-Z0-9À-ÖØ-öø-ÿ][a-zA-Z0-9À-ÖØ-öø-ÿ &'.,()+/-]{1,99}([|][a-zA-Z0-9À-ÖØ-öø-ÿ][a-zA-Z0-9À-ÖØ-öø-ÿ &'.,()+/-]{1,99})*")
+        && !d.namen.values().join('|').matches('.*( [|]| $|  ).*');
+    }
+    // De soort staat in de lijst van de club, of (zolang er geen lijst is) in de standaardlijst
+    function soortInLijst(clubId, lijst, soort, standaard) {
+      return soort is string
+        && ((exists(soortlijstPad(clubId, lijst)) && soort in get(soortlijstPad(clubId, lijst)).data.namen)
+          || (!exists(soortlijstPad(clubId, lijst)) && soort in standaard));
+    }
+
     // ── Activiteiten en uitvoeringen (CK-170, CK-172) ──
     // Precies één vermogen (lijst, zodat later meer kan zonder migratie) en eventueel één commissie; beide
     // moeten bestaan bij het schrijven. Een vermogen of commissie met activiteiten weghalen blokkeert de app.
@@ -172,7 +214,7 @@ service cloud.firestore {
       return d.keys().hasOnly(['naam', 'soort', 'vermogenIds', 'commissieId'])
         && d.keys().hasAll(['naam', 'soort', 'vermogenIds', 'commissieId'])
         && geldigeOnderdeelnaam(d.naam)
-        && d.soort in ['toernooi', 'clinic', 'evenement', 'bijeenkomst', 'opleiding', 'actie', 'overig']
+        && soortInLijst(clubId, 'activiteitsoorten', d.soort, ['toernooi', 'clinic', 'evenement', 'bijeenkomst', 'opleiding', 'actie', 'overig'])
         && d.vermogenIds is list && d.vermogenIds.size() == 1
         && d.vermogenIds[0] is string && d.vermogenIds[0].size() > 0 && d.vermogenIds[0].size() <= 100
         && exists(vermogenPad(clubId, d.vermogenIds[0]))
@@ -311,7 +353,7 @@ service cloud.firestore {
     }
 
     // ── Bibliotheek (CK-211b) ──
-    // Een document is een link: titel (1-80, één regel, getrimd), soort uit de vaste lijst, één bestaand domein, link
+    // Een document is een link: titel (1-80, één regel, getrimd), soort uit de keuzelijst van de club (CK-221), één bestaand domein, link
     // leeg of https naar *.sharepoint.com (SharePoint/OneDrive van de club; geen poort, geen gebruikersnaam, geen spaties)
     // en openbaar (nog zonder effect, P4). Geen omschrijving en geen persoonsgegevens.
     function geldigeLink(v) {
@@ -322,7 +364,7 @@ service cloud.firestore {
       return d.keys().hasOnly(['titel', 'soort', 'domeinId', 'link', 'openbaar'])
         && d.keys().hasAll(['titel', 'soort', 'domeinId', 'link', 'openbaar'])
         && identiteitTekst(d.titel, 1, 80)
-        && d.soort in ['statuten', 'huishoudelijk-reglement', 'beleidsstuk', 'gedragscode', 'protocol', 'jaarverslag', 'handleiding', 'overig']
+        && soortInLijst(clubId, 'documentsoorten', d.soort, ['statuten', 'huishoudelijk-reglement', 'beleidsstuk', 'gedragscode', 'protocol', 'jaarverslag', 'handleiding', 'overig'])
         && d.domeinId is string && d.domeinId.size() > 0 && d.domeinId.size() <= 100
         && exists(domeinPad(clubId, d.domeinId))
         && geldigeLink(d.link)
@@ -579,6 +621,15 @@ service cloud.firestore {
         allow read: if isLid(clubId);
         allow delete: if isBeheerder(clubId);
         allow create, update: if isBeheerder(clubId) && geldigeCommissie(request.resource.data);
+      }
+
+      // Keuzelijsten (CK-221): alleen de soortlijsten; lezen elk lid, wijzigen alleen een beheerder, nooit weghalen
+      match /keuzelijsten/{lijst} {
+        allow read: if isLid(clubId);
+        allow create, update: if isBeheerder(clubId)
+          && lijst in ['activiteitsoorten', 'documentsoorten']
+          && geldigeSoortlijst(request.resource.data);
+        allow delete: if false;
       }
 
       // Commissierollen (CK-182, CK-183): de lijst met alle rollen van de club, ook de bestuursfuncties. Geeft geen rechten in de app.

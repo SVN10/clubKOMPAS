@@ -1587,6 +1587,12 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .keuze-functie .soort-optie { min-height: 32px; }                            /* vinkje recht onder de kolomtitel, midden in de regel */
 @media (max-width: 700px) { .keuze-functie .soort-optie { min-height: 44px; } }
 
+/* CK-221: soorten activiteit en document in het venster van de keuzelijst: nummer, naam en de knoppen */
+.venster-lijf .rol-blok.soort-blok :is(.uv-kop, .uv-regel) { grid-template-columns: 24px minmax(0, 1fr) 114px; }
+@container uv-blok (max-width: 679px) {
+  .venster-lijf .rol-blok.soort-blok .uv-regel { grid-template-areas: "nr rol" ". acties"; }
+}
+
 /* CK-191: blok Mijlpalen in het formulier van een project, bovenop het blok Rollen (rol-blok). Datum, soort, beschrijving, verwijderen */
 .venster-lijf .rol-blok.mijlpaal-blok :is(.uv-kop, .uv-regel) { grid-template-columns: 24px 10.5rem 9.5rem minmax(0, 1fr) 32px; column-gap: 20px; }
 .mijlpaal-blok > .vermogens-hint:not(.uv-weg-hint) { margin: 0; }

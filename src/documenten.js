@@ -1,25 +1,17 @@
 // Bibliotheek: documenten van de club als link (CK-211b), modellaag. Elk document staat in clubs/{clubId}/documenten met
-// titel, soort (vaste lijst), domeinId (één domein), link (leeg of https naar SharePoint/OneDrive van de club) en openbaar.
+// titel, soort (keuzelijst van de club, CK-221), domeinId (één domein), link (leeg of https naar SharePoint/OneDrive van de club) en openbaar.
 // Geen omschrijving en geen persoonsgegevens; uploaden kan (nog) niet. Pure functies met db en clubId als parameter, zonder DOM.
 
 import { collection, doc, getDoc, getDocsFromServer, setDoc, deleteDoc } from 'firebase/firestore'
+import { STANDAARD_DOCUMENTSOORTEN, kentSoort, soortNaam } from './soortlijsten.js'
 
 export const MAX_TITEL = 80
 export const MAX_LINK = 1000
 
-// Vaste lijst (besluit Paul, 13-12-2026). De eerste vijf zijn ook soorten afspraken (CK-211c). Geen notulen: daar staan namen in.
-export const DOCUMENT_SOORTEN = [
-  ['statuten', 'Statuten'],
-  ['huishoudelijk-reglement', 'Huishoudelijk reglement'],
-  ['beleidsstuk', 'Beleidsstuk'],
-  ['gedragscode', 'Gedragscode'],
-  ['protocol', 'Protocol'],
-  ['jaarverslag', 'Jaarverslag'],
-  ['handleiding', 'Handleiding'],
-  ['overig', 'Overig'],
-]
+// Soorten document: keuzelijst van de club (CK-221). DOCUMENT_SOORTEN is de standaardlijst (beginvulling).
+export const DOCUMENT_SOORTEN = STANDAARD_DOCUMENTSOORTEN
 export const DOCUMENT_SOORT_LABEL = Object.fromEntries(DOCUMENT_SOORTEN)
-export const soortLabel = s => DOCUMENT_SOORT_LABEL[s] || ''
+export const soortLabel = s => soortNaam('documentsoorten', s) || 'Onbekende soort'
 
 const VELDEN = ['titel', 'soort', 'domeinId', 'link', 'openbaar']
 
@@ -45,7 +37,7 @@ const precies = d => {
 export function geldigDocument(d) {
   return !!d && typeof d === 'object' && precies(d)
     && schoneTitel(d.titel)
-    && Object.hasOwn(DOCUMENT_SOORT_LABEL, d.soort)
+    && kentSoort('documentsoorten', d.soort)
     && typeof d.domeinId === 'string' && d.domeinId.length > 0 && d.domeinId.length <= 100
     && geldigeLink(d.link)
     && typeof d.openbaar === 'boolean'
@@ -62,7 +54,7 @@ export function documentFouten(v, domeinIds) {
   const f = {}
   if (!v.titel) f.titel = 'Vul een titel in.'
   else if (v.titel.length > MAX_TITEL) f.titel = `Gebruik maximaal ${MAX_TITEL} tekens (nu ${v.titel.length}).`
-  if (!Object.hasOwn(DOCUMENT_SOORT_LABEL, v.soort)) f.soort = 'Kies een soort.'
+  if (!kentSoort('documentsoorten', v.soort)) f.soort = 'Kies een soort.'
   if (!v.domeinId) f.domeinId = 'Kies een domein.'
   else if (domeinIds && !domeinIds.has(v.domeinId)) f.domeinId = 'Dit domein bestaat niet meer. Kies een ander domein.'
   if (v.link.length > MAX_LINK) f.link = `Deze link is te lang (max. ${MAX_LINK} tekens).`

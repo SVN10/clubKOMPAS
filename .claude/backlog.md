@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-221; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-222; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1401,3 +1401,19 @@ Vraag van Paul (14-12-2026): bij Instellingen een tabblad Beheer met een lijst v
 - [x] Tabel in de stijl van Keuzelijsten: #, Onderdeel (link), Te vinden op, pijl; elke regel opent het beheer binnen de pagina
 - [x] Gecontroleerd in dev (tabbladen, Commissies → Commissies beheren, geen consolefouten)
 - [x] Live gezet op verzoek van Paul (14-12-2026)
+
+### CK-221 — Soorten activiteit en Soorten document als keuzelijst
+**Status:** gebouwd op test (14 december 2026), regels in test; wacht op Paul · route groot (nieuwe collectie en Firestore-regels)
+
+Vraag van Paul (14-12-2026): de kandidaat-keuzelijsten opnemen in Instellingen.
+
+Besluiten van Paul (14-12-2026):
+- Beide lijsten door de club te beheren; de soorten bij Kaders blijven vast.
+- Ontwerp met standaardlijst akkoord: zonder opgeslagen lijst gelden de oude soorten met dezelfde sleutels; geen omzetscript.
+- Hernoemen houdt de sleutel; er blijft minstens één soort.
+
+- [x] Collectie `keuzelijsten` (één document per lijst), regels + tests (295/295), doc `.claude/docs/CK-221.md`
+- [x] Regels gepubliceerd in test (14-12-2026)
+- [ ] Paul: testlijst op tst (14 stappen, in de doc)
+- [ ] Paul: regels in productie, daarna live
+- Later: de standaardlijsten in de regels kunnen weg zodra test en productie een eigen lijst hebben opgeslagen (eerst regels, dan app).

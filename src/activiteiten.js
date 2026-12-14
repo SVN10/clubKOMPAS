@@ -6,21 +6,15 @@ import {
   collection, doc, getDoc, getDocs, deleteField, query, where, getCountFromServer, writeBatch,
 } from 'firebase/firestore'
 import { geldigeOnderdeelnaam, geldigeDatum, naamBezet } from './onderdelen.js'
+import { STANDAARD_ACTIVITEITSOORTEN, kentSoort, soortNaam } from './soortlijsten.js'
 
-export const ACTIVITEIT_SOORTEN = [
-  ['toernooi', 'Toernooi'],
-  ['clinic', 'Clinic of training'],
-  ['evenement', 'Evenement'],
-  ['bijeenkomst', 'Bijeenkomst'],
-  ['opleiding', 'Opleiding'],
-  ['actie', 'Actie'],
-  ['overig', 'Overig'],
-]
+// Soorten activiteit: keuzelijst van de club (CK-221). ACTIVITEIT_SOORTEN is de standaardlijst (beginvulling).
+export const ACTIVITEIT_SOORTEN = STANDAARD_ACTIVITEITSOORTEN
 export const ACTIVITEIT_SOORT_LABEL = Object.fromEntries(ACTIVITEIT_SOORTEN)
 
-// Een onbekende soort (oude data) telt als Overig, ook in het filter
-export const activiteitSoort = x => (Object.hasOwn(ACTIVITEIT_SOORT_LABEL, x?.soort) ? x.soort : 'overig')
-export const activiteitSoortLabel = x => ACTIVITEIT_SOORT_LABEL[activiteitSoort(x)]
+// De soort volgens de huidige lijst van de club; een onbekende soort geeft '' (in het formulier: opnieuw kiezen)
+export const activiteitSoort = x => (kentSoort('activiteitsoorten', x?.soort) ? x.soort : '')
+export const activiteitSoortLabel = x => soortNaam('activiteitsoorten', x?.soort) || 'Onbekende soort'
 
 const VELDEN = ['naam', 'soort', 'vermogenIds', 'commissieId']
 const UITVOERING_VELDEN = ['activiteitId', 'begindatum', 'einddatum']
@@ -45,7 +39,7 @@ export function geldigeActiviteit(d) {
   if (!d || typeof d !== 'object') return false
   return precies(d, VELDEN)
     && geldigeOnderdeelnaam(d.naam)
-    && Object.hasOwn(ACTIVITEIT_SOORT_LABEL, d.soort)
+    && kentSoort('activiteitsoorten', d.soort)
     && Array.isArray(d.vermogenIds) && d.vermogenIds.length === 1 && kortId(d.vermogenIds[0])
     && typeof d.commissieId === 'string' && d.commissieId.length <= 100
 }

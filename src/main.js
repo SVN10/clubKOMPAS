@@ -21,7 +21,7 @@ import {
   laadRolkoppelingen, telRollenVanCommissie, bewaarCommissie, verwijderCommissie,
 } from './commissierollen.js'
 import {
-  ACTIVITEIT_SOORTEN, ACTIVITEIT_SOORT_LABEL, activiteitSoort, activiteitSoortLabel, datumTekst,
+  activiteitSoort, activiteitSoortLabel, datumTekst,
   sorteerActiviteiten, activiteitBezet, laadActiviteiten, telActiviteitenVanCommissie,
   verwijderActiviteit, bewaarActiviteit,
   vandaagTekst, uitvoeringStand, sorteerUitvoeringen, uitvoeringenPerActiviteit, eerstvolgendeUitvoering,
@@ -29,9 +29,10 @@ import {
   uitvoeringRegelFouten, uitvoeringWijzigingen, uitvoeringWijzigingTekst,
 } from './activiteiten.js'
 import {
-  DOCUMENT_SOORTEN, MAX_TITEL, MAX_LINK, soortLabel, geldigeLink, normaliseerTitel, documentVelden, documentFouten,
+  MAX_TITEL, MAX_LINK, soortLabel, geldigeLink, normaliseerTitel, documentVelden, documentFouten,
   documentenPerDomein, zoekDocumenten, laadDocumenten, bewaarDocument, verwijderDocument,
 } from './documenten.js'
+import { SOORTLIJSTEN, MAX_SOORTEN, soorten, kentSoort, soortNaam, laadSoortlijst, telSoortGebruik, bewaarSoortlijst } from './soortlijsten.js'
 import { seizoenVan, seizoen, seizoenMaanden, plek, plekVandaag, lijstMaand, plannerGroepen, regelNaam } from './planner.js'
 import {
   MAX_THEMAS_MEE, themasTekst, themasPerSamenwerking, THEMA_DUBBEL, THEMA_ROL_WEG, themaRegelFouten, themaWijzigingen,
@@ -216,6 +217,10 @@ async function laadStructuurelementen() {
 // Een bestuursfunctie is een rol met het vinkje; domeinen, commissies, projecten en samenwerkingen verwijzen ernaar met
 // `bestuursfunctieId`. Geeft alle rollen, zodat een gemaakte keuze altijd een naam houdt; de keuzelijst filtert zelf.
 const laadBestuursfuncties = () => laadCommissierollen(db, huidigClubId)
+// CK-221: de soortlijst van de club laden (soorten activiteit of document). Lukt dat niet, dan blijft de laatst geladen
+// lijst (of de standaardlijst) staan; de regels controleren bij opslaan toch de lijst van de club.
+const laadSoorten = lijstId => laadSoortlijst(db, huidigClubId, lijstId).catch(e => { console.error('Soortlijst laden mislukt:', e?.code); return null })
+const soortOptiesHTML = (lijstId, gekozen) => soorten(lijstId).map(([k, label]) => `<option value="${esc(k)}"${k === gekozen ? ' selected' : ''}>${esc(label)}</option>`).join('')
 
 // Hernummer 1 t/m n in één batch: alles of niets, nooit een half geschreven volgorde
 async function schrijfVolgorde(subcollectie, items, clubId = huidigClubId) {
@@ -395,6 +400,8 @@ const FOUTTEKSTEN = {
   'rol-dubbel-vers': `Er is niets opgeslagen. Iemand anders heeft intussen een rol met dezelfde naam toegevoegd. Kijk bij de regel met de melding.${STAART_INVOER}`,
   'rol-functie-in-gebruik': `Er is niets opgeslagen. Kijk bij de regel met de melding.${STAART_INVOER}`,
   'rol-weg-in-gebruik': 'Er is niets opgeslagen. Een rol die je weghaalde, is intussen in gebruik genomen en kan niet weg. Klik op Annuleren en open de lijst opnieuw.',
+  'soort-weg-in-gebruik': 'Er is niets opgeslagen. Een soort die je weghaalde, is intussen in gebruik genomen en kan niet weg. Klik op Annuleren en open de lijst opnieuw.',
+  'lijst-intussen-gewijzigd': 'Er is niets opgeslagen. Iemand anders heeft deze lijst intussen gewijzigd. Klik op Annuleren en open de lijst opnieuw.',
   'te-veel-rollen': `Er is niets opgeslagen. Dit zijn te veel wijzigingen aan de rollen om in één keer op te slaan. Sla ze in delen op.${STAART_INVOER}`,
   'commissierol-intussen-weg': `Er is niets opgeslagen. Een rol is intussen door iemand anders uit de lijst verwijderd. Kijk bij de regel met de melding.${STAART_INVOER}`,
   'rolkoppeling-intussen-weg': `Er is niets opgeslagen. Een rol is intussen door iemand anders weggehaald. Kijk bij de regel met de melding.${STAART_INVOER}`,
@@ -1368,7 +1375,7 @@ async function renderBibliotheek(gebruiker) {
 
   async function laad() {
     try {
-      ;[lijst, domeinen] = await Promise.all([laadDocumenten(db, huidigClubId), laadStructuurelementen()])
+      ;[lijst, domeinen] = await Promise.all([laadDocumenten(db, huidigClubId), laadStructuurelementen(), laadSoorten('documentsoorten')])
     } catch (e) {
       console.error('Bibliotheek laden mislukt:', e?.code)
       if (lijstEl.isConnected) lijstEl.innerHTML = laadfoutHTML('De documenten konden niet worden geladen.', 'bib-herlaad', e, 'de documenten')
@@ -2033,8 +2040,9 @@ async function renderSeizoensplanner(gebruiker) {
     try {
       // Projecten en mijlpalen (CK-204) zijn een aanvulling: lukt het laden niet, dan blijven de activiteiten zichtbaar
       const nietFataal = (wat, belofte) => belofte.catch(e => { console.error(`${wat} laden mislukt:`, e?.code); return null })
-      const [activiteiten, uitvoeringen, vermogens, domeinen, commissies, projecten, mijlpalen, functies] = await Promise.all([
+      const [activiteiten, uitvoeringen, vermogens, domeinen, , commissies, projecten, mijlpalen, functies] = await Promise.all([
         laadActiviteiten(db, clubId), laadUitvoeringen(db, clubId), laadVermogens(db, clubId), laadStructuurelementen(),
+        laadSoorten('activiteitsoorten'),
         nietFataal('Commissies', laadOnderdelen(db, clubId, 'commissies')),
         nietFataal('Projecten', laadOnderdelen(db, clubId, 'projecten')),
         nietFataal('Mijlpalen', laadMijlpalen(db, clubId)),
@@ -3187,8 +3195,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
               <div class="filter-keuze" id="activiteit-filter-keuze">
                 <label class="sr-only" for="activiteit-filter">Toon</label>
                 <select class="form-input" id="activiteit-filter">
-                  <option value="alle">Alle activiteiten</option>
-                  ${ACTIVITEIT_SOORTEN.map(([k, label]) => `<option value="${k}">${esc(label)}</option>`).join('')}
+                  <option value="alle">Alle activiteiten</option>${soortOptiesHTML('activiteitsoorten', '')}
                 </select>
               </div>
             </div>
@@ -3266,7 +3273,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
               </div>
               <div class="form-groep">
                 <label class="form-label" for="${esc(ids.soort)}">Soort</label>
-                <select class="form-input" id="${esc(ids.soort)}" aria-describedby="${esc(ids.soort)}-fout"><option value=""${w.soort ? '' : ' selected'}>Kies een soort</option>${ACTIVITEIT_SOORTEN.map(([k, label]) => `<option value="${k}"${k === w.soort ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select>
+                <select class="form-input" id="${esc(ids.soort)}" aria-describedby="${esc(ids.soort)}-fout"><option value=""${w.soort ? '' : ' selected'}>Kies een soort</option>${soortOptiesHTML('activiteitsoorten', w.soort)}</select>
                 <span class="form-fout" id="${esc(ids.soort)}-fout"></span>
               </div>
               <div class="form-groep">
@@ -3469,7 +3476,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
     const fouten = uitvoeringRegelFouten(regels)
     const ok = valideerVelden([
       [ids.naam, `${ids.naam}-fout`, onderdeelnaamFout(naam)],
-      [ids.soort, `${ids.soort}-fout`, Object.hasOwn(ACTIVITEIT_SOORT_LABEL, soort) ? '' : 'Kies een soort.'],
+      [ids.soort, `${ids.soort}-fout`, kentSoort('activiteitsoorten', soort) ? '' : 'Kies een soort.'],
       [ids.vermogen, `${ids.vermogen}-fout`, vermogenOk ? '' : 'Kies een vermogen.'],
       ...regels.flatMap((r, i) => [
         [r.beginId, `${r.beginId}-fout`, fouten[i].begin || ''],
@@ -3533,7 +3540,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
     filterEl.value = actiefFilter
     const lijst = getoond()
     if (!lijst.length) {
-      lijstEl.innerHTML = `<p class="lijst-leeg">Geen activiteiten van de soort ${esc(ACTIVITEIT_SOORT_LABEL[actiefFilter])}.</p>`
+      lijstEl.innerHTML = `<p class="lijst-leeg">Geen activiteiten van de soort ${esc(soortNaam('activiteitsoorten', actiefFilter))}.</p>`
       return
     }
     lijstEl.innerHTML = `
@@ -3566,7 +3573,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
   }
 
   async function laadEnRender() {
-    const bijzaken = Promise.allSettled([laadVermogens(db, clubId), laadStructuurelementen(), laadOnderdelen(db, clubId, 'commissies'), laadUitvoeringen(db, clubId)])
+    const bijzaken = Promise.allSettled([laadVermogens(db, clubId), laadStructuurelementen(), laadOnderdelen(db, clubId, 'commissies'), laadUitvoeringen(db, clubId), laadSoorten('activiteitsoorten')])
     try {
       activiteiten = await laadActiviteiten(db, clubId)
     } catch (e) {
@@ -3583,6 +3590,9 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
     domeinen = d.status === 'fulfilled' ? d.value : null
     commissies = c.status === 'fulfilled' ? c.value : null
     perActiviteit = u.status === 'fulfilled' ? uitvoeringenPerActiviteit(u.value) : null
+    // De filterlijst volgt de soorten van de club (CK-221); een filter op een verdwenen soort valt terug op alle
+    if (actiefFilter !== 'alle' && !kentSoort('activiteitsoorten', actiefFilter)) actiefFilter = 'alle'
+    filterEl.innerHTML = `<option value="alle">Alle activiteiten</option>${soortOptiesHTML('activiteitsoorten', actiefFilter)}`
     toonHint()
     tekenLijst()
     return true
@@ -3592,7 +3602,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
     const n = getoond().length
     zetStatus(filterStatus, n || actiefFilter === 'alle'
       ? `${activiteitenTekst(n)} getoond.`
-      : `Geen activiteiten van de soort ${ACTIVITEIT_SOORT_LABEL[actiefFilter]}.`)
+      : `Geen activiteiten van de soort ${soortNaam('activiteitsoorten', actiefFilter)}.`)
   }
 
   function openBewerk(id) {
@@ -3738,7 +3748,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
   // ── Toevoegen ──
   toevoegKnop.addEventListener('click', () => {
     if (!vermogens?.length) return
-    const soort = Object.hasOwn(ACTIVITEIT_SOORT_LABEL, actiefFilter) ? actiefFilter : ''
+    const soort = kentSoort('activiteitsoorten', actiefFilter) ? actiefFilter : ''
     uvStaat.set(UV_NIEUW, { oud: [], weg: new Set() })
     venster.open({
       titel: 'Activiteit toevoegen',
@@ -5934,7 +5944,7 @@ async function renderBibliotheekBeheer(gebruiker) {
 
   async function laadEnRender() {
     try {
-      ;[lijst, domeinen] = await Promise.all([laadDocumenten(db, clubId), laadStructuurelementen()])
+      ;[lijst, domeinen] = await Promise.all([laadDocumenten(db, clubId), laadStructuurelementen(), laadSoorten('documentsoorten')])
     } catch (e) {
       console.error('Bibliotheek laden mislukt:', e?.code)
       if (lijstEl.isConnected) {
@@ -5969,7 +5979,7 @@ async function renderBibliotheekBeheer(gebruiker) {
               </div>
               <div class="form-groep">
                 <label class="form-label" for="bib-soort">Soort</label>
-                <select class="form-input" id="bib-soort" aria-describedby="bib-soort-fout"><option value="">Kies een soort</option>${DOCUMENT_SOORTEN.map(([k, label]) => `<option value="${k}"${k === w.soort ? ' selected' : ''}>${label}</option>`).join('')}</select>
+                <select class="form-input" id="bib-soort" aria-describedby="bib-soort-fout"><option value="">Kies een soort</option>${soortOptiesHTML('documentsoorten', w.soort)}</select>
                 <span class="form-fout" id="bib-soort-fout"></span>
               </div>
               <div class="form-groep">
@@ -6072,7 +6082,7 @@ async function renderBibliotheekBeheer(gebruiker) {
 // ── Instellingen → Keuzelijsten (CK-193; daarvoor het tabblad Keuzelijsten onder Club, CK-186) ─────────────────────
 // Een tabel met de keuzelijsten van de club, één regel per lijst. Welke lijsten er zijn, ligt vast in de app: een lijst
 // toevoegen of weghalen kan niet. De opties van een lijst beheer je in het venster van die lijst, en Opslaan bewaart alles
-// in één keer. Nu één lijst: Rollen (commissierollen, CK-183). Met het vinkje is een rol ook een bestuursfunctie:
+// in één keer. Rollen (commissierollen, CK-183), Soorten activiteit en Soorten document (CK-221). Met het vinkje is een rol ook een bestuursfunctie:
 // eindverantwoordelijke van een domein of eerste aanspreekpunt van een commissie, project of samenwerking.
 // Een rol in gebruik kan niet weg, en het vinkje kan niet uit zolang de rol ergens als bestuursfunctie gekozen is.
 
@@ -6099,6 +6109,27 @@ const UITLEG_KEUZELIJST_ROLLEN = uitlegTekst(
   'Met het vinkje bestuursfunctie kun je de rol ook kiezen als eindverantwoordelijke van een domein of als eerste aanspreekpunt van een commissie, project of samenwerking.',
   'Een rol die in gebruik is, kan niet weg.',
   'Opslaan bewaart alle wijzigingen in één keer.')
+
+// CK-221: de soortlijsten. Per lijst de naam in de tabel, de uitleg, het voorbeeld en het woord voor het gebruik.
+const SOORTLIJST_INFO = {
+  activiteitsoorten: {
+    titel: 'Soorten activiteit', voorbeeld: 'Toernooi', gebruik: ['activiteit', 'activiteiten'],
+    uitleg: uitlegTekst(
+      'Met de soort deel je activiteiten in, zoals toernooi of bijeenkomst. Je kiest de soort bij een activiteit op het Seizoensplan.',
+      'Een nieuwe naam geldt meteen voor alle activiteiten van die soort.',
+      'Een soort die in gebruik is, kan niet weg. Er blijft altijd minstens één soort.',
+      'Opslaan bewaart alle wijzigingen in één keer.'),
+  },
+  documentsoorten: {
+    titel: 'Soorten document', voorbeeld: 'Beleidsstuk', gebruik: ['document', 'documenten'],
+    uitleg: uitlegTekst(
+      'Met de soort deel je documenten in de Bibliotheek in, zoals beleidsstuk of jaarverslag.',
+      'Een nieuwe naam geldt meteen voor alle documenten van die soort. De soorten bij Kaders liggen vast en staan hier niet.',
+      'Een soort die in gebruik is, kan niet weg. Er blijft altijd minstens één soort.',
+      'Opslaan bewaart alle wijzigingen in één keer.'),
+  },
+}
+const soortenTekst = n => (n === 1 ? '1 soort' : `${n} soorten`)
 
 const ROL_FOUT_REGEL = {
   'rol-intussen-weg': 'Deze rol is intussen door iemand anders verwijderd. Klik op Opslaan om hem opnieuw toe te voegen, of haal deze regel weg.',
@@ -6185,7 +6216,7 @@ async function renderInstellingen(gebruiker) {
   const sectieOk = el('keuzelijst-ok')
   const sectieFout = el('keuzelijst-fout')
   const hint = el('keuzelijst-hint')
-  const bewerkKnop = () => lijstEl.querySelector('[data-actie="bewerk"][data-id="rollen"]')
+  const bewerkKnop = (id = 'rollen') => lijstEl.querySelector(`[data-actie="bewerk"][data-id="${id}"]`)
 
   let rollen = []
   let gebruik = null   // Map uit telRolGebruik; null = niet geteld
@@ -6195,13 +6226,13 @@ async function renderInstellingen(gebruiker) {
   async function laadEnRender() {
     const telling = telRolGebruik(db, clubId).catch(e => { console.error('Gebruik van rollen tellen mislukt:', e?.code); return null })
     try {
-      rollen = await laadCommissierollen(db, clubId)
+      ;[rollen] = await Promise.all([laadCommissierollen(db, clubId), ...Object.keys(SOORTLIJSTEN).map(id => laadSoortlijst(db, clubId, id))])
     } catch (e) {
-      console.error('Rollen laden mislukt:', e?.code)
+      console.error('Keuzelijsten laden mislukt:', e?.code)
       if (!lijstEl.isConnected) return false
       venster.sluit()
       hint.textContent = ''
-      lijstEl.innerHTML = laadfoutHTML('De keuzelijsten konden niet worden geladen.', 'keuzelijst-herlaad', e, 'rollen')
+      lijstEl.innerHTML = laadfoutHTML('De keuzelijsten konden niet worden geladen.', 'keuzelijst-herlaad', e, 'de keuzelijsten')
       return false
     }
     gebruik = await telling
@@ -6215,7 +6246,13 @@ async function renderInstellingen(gebruiker) {
               <span class="cel-naam" role="cell">Rollen</span>
               <span class="cel-aantal" role="cell">${rollen.length ? rollenTekst(rollen.length) : '<span class="geen">Nog geen rollen</span>'}</span>
               <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', 'rollen', 'bewerk', 'Rollen')}</div>
-            </div>
+            </div>${Object.keys(SOORTLIJSTEN).map((id, i) => `
+            <div class="structuur-rij beheer-rij keuzelijst-rij" role="row" data-id="${id}">
+              <span class="cel-nr" role="cell">${i + 2}</span>
+              <span class="cel-naam" role="cell">${SOORTLIJST_INFO[id].titel}</span>
+              <span class="cel-aantal" role="cell">${soortenTekst(soorten(id).length)}</span>
+              <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', id, 'bewerk', SOORTLIJST_INFO[id].titel)}</div>
+            </div>`).join('')}
           </div>`
     return true
   }
@@ -6426,6 +6463,206 @@ async function renderInstellingen(gebruiker) {
     meldingInBeeld(sectieOk)
   }
 
+  // ── CK-221: het venster van een soortlijst (soorten activiteit of document): per soort naam, ↑/↓ en weghalen ──
+  // Een bestaande soort houdt zijn sleutel (data-sleutel); hernoemen verandert alleen de naam. Een nieuwe regel heeft geen
+  // sleutel: die maakt bewaarSoortlijst uit de naam.
+  let soortId = ''          // welke lijst open is
+  let soortOud = []         // [[sleutel, naam]] bij het openen
+  let soortGebruik = null   // Map sleutel → aantal; null = niet geteld
+  const SOORT_ACTIES = { omhoog: 'Omhoog', omlaag: 'Omlaag', weg: 'Verwijderen' }
+  const soortKnopLabel = (actie, nr, naam) => `${SOORT_ACTIES[actie]}: soort ${nr}${naam ? ` (${naam})` : ''}`
+  const gebruikTekst = n => `${n} ${SOORTLIJST_INFO[soortId].gebruik[n === 1 ? 0 : 1]}`
+
+  function soortRegelHTML(p, { regel, sleutel = '', naam = '' }, nr, n) {
+    const r = esc(`${p}-${regel}`)
+    const pijl = (actie, uit) => `<button class="btn-kaart-actie btn-volgorde" type="button" data-soort-actie="${actie}" aria-label="${esc(soortKnopLabel(actie, nr, naam))}"${uit ? ' disabled' : ''}>${menuIcoon(`pijl-${actie}`)}</button>`
+    return `
+                <li class="uv-regel" data-regel="${esc(regel)}" data-sleutel="${esc(sleutel)}">
+                  <span class="uv-nr" aria-hidden="true">${nr}</span>
+                  <div class="uv-veld keuze-naam">
+                    <label class="uv-label" for="${r}-naam">Soort<span class="sr-only"> ${nr}</span></label>
+                    <input class="form-input" id="${r}-naam" type="text" value="${esc(naam)}" placeholder="Bijv. ${esc(SOORTLIJST_INFO[soortId].voorbeeld)}" ${NAAM_VELD_ATTR} aria-describedby="${r}-naam-fout">
+                    <span class="form-fout" id="${r}-naam-fout"></span>
+                  </div>
+                  <div class="rol-acties">
+                    ${pijl('omhoog', nr === 1)}${pijl('omlaag', nr === n)}
+                    <button class="btn-kaart-actie btn-icoon gevaar uv-weg" type="button" data-soort-actie="weg" aria-label="${esc(soortKnopLabel('weg', nr, naam))}">${menuIcoon('prullenbak')}<span class="tip" aria-hidden="true">Verwijderen</span></button>
+                  </div>
+                </li>`
+  }
+
+  function soortBlokHTML(p) {
+    const n = soortOud.length
+    const niet = soortGebruik ? '' : `
+                <p class="vermogens-hint">Waar de soorten gebruikt worden, kon niet worden geteld. Een soort verwijderen wordt bij Opslaan alsnog gecontroleerd.</p>`
+    return `
+              <fieldset class="uv-blok rol-blok keuze-blok soort-blok" id="${esc(p)}" data-soort-blok>
+                <legend class="form-label">${SOORTLIJST_INFO[soortId].titel} <span class="uv-aantal">(${n})</span></legend>${niet}
+                <div class="uv-tabel">
+                  <div class="uv-kop" aria-hidden="true"><span>#</span><span>Soort</span></div>
+                  <ol class="uv-regels" id="${esc(p)}-regels">${soortOud.map(([sleutel, naam], i) => soortRegelHTML(p, { regel: `s-${sleutel}`, sleutel, naam }, i + 1, n)).join('')}
+                  </ol>
+                  <div class="uv-toevoeg-regel"><button class="btn-kaart-actie btn-icoon btn-plus" type="button" data-soort-actie="toevoegen" aria-label="Soort toevoegen"${n >= MAX_SOORTEN ? ' disabled' : ''}>${menuIcoon('plus')}<span class="tip" aria-hidden="true">Toevoegen</span></button></div>
+                </div>
+                <p class="vermogens-hint uv-weg-hint" id="${esc(p)}-weg" hidden></p>
+                <div class="sr-only" id="${esc(p)}-status" role="status"></div>
+              </fieldset>`
+  }
+
+  function leesSoortRegels(p) {
+    return [...(el(`${p}-regels`)?.children || [])].map(li => {
+      const naamId = `${p}-${li.dataset.regel}-naam`
+      return { li, naamId, sleutel: li.dataset.sleutel, naam: normaliseerNaam(el(naamId)?.value) }
+    })
+  }
+
+  function werkSoortBlokBij(p) {
+    const blok = el(p)
+    const regels = leesSoortRegels(p)
+    const n = regels.length
+    regels.forEach((r, i) => {
+      const nr = i + 1
+      r.li.querySelector('.uv-nr').textContent = String(nr)
+      r.li.querySelector('.uv-label .sr-only').textContent = ` ${nr}`
+      r.li.querySelectorAll('[data-soort-actie]').forEach(k => k.setAttribute('aria-label', soortKnopLabel(k.dataset.soortActie, nr, r.naam)))
+      r.li.querySelector('[data-soort-actie="omhoog"]').disabled = i === 0
+      r.li.querySelector('[data-soort-actie="omlaag"]').disabled = i === n - 1
+    })
+    blok.querySelector('.uv-aantal').textContent = `(${n})`
+    blok.querySelector('[data-soort-actie="toevoegen"]').disabled = n >= MAX_SOORTEN
+    const w = soortOud.filter(([k]) => !regels.some(r => r.sleutel === k)).length
+    const wegHint = el(`${p}-weg`)
+    wegHint.textContent = w ? `Bij Opslaan ${w === 1 ? 'wordt 1 soort' : `worden ${w} soorten`} verwijderd.` : ''
+    wegHint.hidden = !w
+    return regels
+  }
+
+  function soortBlokKlik(e) {
+    const knop = e.target.closest?.('[data-soort-actie]')
+    const blok = knop?.closest('[data-soort-blok]')
+    if (!blok || knop.disabled) return
+    if (venster.opslaanKnop.getAttribute('aria-disabled') === 'true') return
+    const p = blok.id
+    const status = el(`${p}-status`)
+    const actie = knop.dataset.soortActie
+
+    if (actie === 'toevoegen') {
+      const ol = el(`${p}-regels`)
+      if (ol.children.length >= MAX_SOORTEN) return
+      const regel = `nieuw-${++teller}`
+      const nr = ol.children.length + 1
+      ol.insertAdjacentHTML('beforeend', soortRegelHTML(p, { regel }, nr, nr))
+      werkSoortBlokBij(p)
+      queueMicrotask(() => el(`${p}-${regel}-naam`)?.focus())
+      zetStatus(status, `Soort ${nr} toegevoegd.`)
+      return
+    }
+
+    const li = knop.closest('.uv-regel')
+    const voor = leesSoortRegels(p)
+    const i = voor.findIndex(r => r.li === li)
+    if (i < 0) return
+
+    if (actie === 'weg') {
+      const r = voor[i]
+      const naamOud = soortOud.find(([k]) => k === r.sleutel)?.[1]
+      const naam = naamOud || r.naam
+      const aantal = r.sleutel && soortGebruik ? soortGebruik.get(r.sleutel) || 0 : 0
+      if (aantal) {
+        zetVeldFout(r.naamId, `${r.naamId}-fout`, `Soort ${naam} is in gebruik bij ${gebruikTekst(aantal)} en kan niet weg. Kies daar eerst een andere soort.`)
+        zetStatus(status, `Soort ${naam} is in gebruik en kan niet weg.`)
+        return
+      }
+      if (voor.length === 1) {
+        zetVeldFout(r.naamId, `${r.naamId}-fout`, 'Er blijft altijd minstens één soort. Pas de naam aan, of voeg eerst een andere soort toe.')
+        zetStatus(status, 'De laatste soort kan niet weg.')
+        return
+      }
+      li.remove()
+      const rest = werkSoortBlokBij(p)
+      ;(rest[i] ? el(rest[i].naamId) : blok.querySelector('[data-soort-actie="toevoegen"]'))?.focus()
+      const bijOpslaan = naamOud ? ' Die wordt verwijderd bij Opslaan.' : ''
+      zetStatus(status, `Soort ${i + 1}${naam ? ` (${naam})` : ''} weggehaald.${bijOpslaan} Nog ${soortenTekst(rest.length)}.`)
+      return
+    }
+
+    const j = actie === 'omhoog' ? i - 1 : i + 1
+    if (!voor[j]) return
+    if (actie === 'omhoog') li.after(voor[j].li)
+    else li.before(voor[j].li)
+    werkSoortBlokBij(p)
+    ;(knop.disabled ? li.querySelector('.btn-volgorde:not(:disabled)') : knop)?.focus()
+    zetStatus(status, `${voor[i].naam || 'De soort zonder naam'} staat nu op plaats ${j + 1} van ${voor.length}.`)
+  }
+
+  function soortBlokInvoer(e) {
+    const p = e.target.closest?.('.keuze-naam')?.closest('[data-soort-blok]')?.id
+    if (p) werkSoortBlokBij(p)
+  }
+
+  async function openSoortVenster(id) {
+    soortId = id
+    soortOud = soorten(id).map(([k, n]) => [k, n])
+    soortGebruik = await telSoortGebruik(db, clubId, id, soortOud.map(([k]) => k))
+      .catch(e => { console.error('Gebruik van soorten tellen mislukt:', e?.code); return null })
+    if (!lijstEl.isConnected) return
+    const p = `keuze-${id}`
+    venster.open({
+      titel: `Keuzelijst bewerken: ${SOORTLIJST_INFO[id].titel}`,
+      klasse: 'pijler-bewerk-form',
+      inhoud: `${soortBlokHTML(p)}
+              ${meldingenHTML(null, 'keuze-soorten-fout')}`,
+      opslaan: knop => bewaarSoorten(knop, p), uitleg: SOORTLIJST_INFO[id].uitleg,
+      terug: () => bewerkKnop(id) || lijstEl,
+    })
+  }
+
+  const soortWijzigingTekst = ({ toegevoegd, gewijzigd, verwijderd, opties }) => {
+    const titel = SOORTLIJST_INFO[soortId].titel
+    const delen = [toegevoegd ? `${soortenTekst(toegevoegd)} toegevoegd` : '', gewijzigd ? `${soortenTekst(gewijzigd)} gewijzigd` : '', verwijderd ? `${soortenTekst(verwijderd)} verwijderd` : ''].filter(Boolean)
+    if (delen.length) return `Keuzelijst ${titel} opgeslagen: ${enLijst(delen)}.`
+    const zelfde = opties.length === soortOud.length && opties.every(([k], i) => soortOud[i][0] === k)
+    return zelfde ? `Keuzelijst ${titel} opgeslagen. Er was niets gewijzigd.` : `Keuzelijst ${titel} opgeslagen: de volgorde is aangepast.`
+  }
+
+  async function bewaarSoorten(knop, p) {
+    const regels = leesSoortRegels(p)
+    const velden = regels.map((r, i) => [r.naamId, `${r.naamId}-fout`,
+      onderdeelnaamFout(r.naam) || (naamBezet(regels.slice(0, i).map((q, j) => ({ id: `r${j}`, naam: q.naam })), r.naam) ? 'Deze soort staat er al. Kies een andere naam, of haal deze regel weg.' : '')])
+    if (!valideerVelden(velden)) return
+    if (!regels.length) return
+    const weg = soortOud.filter(([k]) => !regels.some(r => r.sleutel === k))
+    if (weg.length) {
+      const namen = weg.map(([, n]) => n)
+      const ok = await bevestig(namen.length === 1
+        ? `Soort ${namen[0]} verwijderen? Dit kan niet ongedaan worden gemaakt.`
+        : `${namen.length} soorten verwijderen (${namen.join(', ')})? Dit kan niet ongedaan worden gemaakt.`)
+      if (!ok) return
+    }
+    let uitslag = null
+    const uitkomst = await metOpslaan(knop, async () => {
+      try {
+        uitslag = await bewaarSoortlijst(db, clubId, soortId, { oud: soortOud, regels: regels.map(({ sleutel, naam }) => ({ sleutel, naam })) })
+      } catch (e) {
+        if (e?.code === 'soort-weg-in-gebruik') {
+          const namen = e.sleutels.map(k => soortOud.find(([s]) => s === k)?.[1]).filter(Boolean)
+          const lijst = el(`${p}-weg`)
+          if (namen.length && lijst) { lijst.textContent = `Niet opgeslagen: ${namen.length === 1 ? `soort ${namen[0]} is` : `de soorten ${enLijst(namen)} zijn`} intussen in gebruik genomen.`; lijst.hidden = false }
+        }
+        throw e
+      }
+    }, { soort: 'formulier-lijst', fout: el('keuze-soorten-fout'), weg: el('keuze-soorten-fout') })
+    if (uitkomst !== 'ok' || !lijstEl.isConnected) return
+    const id = soortId
+    venster.sluit()
+    await laadEnRender()
+    stilFocus(bewerkKnop(id) || lijstEl)
+    toonOk(sectieOk, soortWijzigingTekst(uitslag))
+    meldingInBeeld(sectieOk)
+  }
+
+  venster.el.addEventListener('click', soortBlokKlik)
+  venster.el.addEventListener('input', soortBlokInvoer)
   venster.el.addEventListener('click', blokKlik)
   venster.el.addEventListener('input', blokInvoer)
   bindHerlaad(lijstEl, 'keuzelijst-herlaad', laadEnRender, () => bewerkKnop() || lijstEl)
@@ -6438,7 +6675,10 @@ async function renderInstellingen(gebruiker) {
     sectieOk.textContent = ''
     sectieFout.textContent = ''
     try {
-      if (await laadEnRender() && lijstEl.isConnected) openVenster()
+      if (await laadEnRender() && lijstEl.isConnected) {
+        if (knop.dataset.id === 'rollen') openVenster()
+        else if (Object.hasOwn(SOORTLIJSTEN, knop.dataset.id)) await openSoortVenster(knop.dataset.id)
+      }
     } finally {
       opent = false
     }

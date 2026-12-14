@@ -56,6 +56,10 @@ import {
   eerstvolgendeUitvoering, uitvoeringBezet, laadUitvoeringen, laadUitvoeringenVanActiviteit, telUitvoeringenVanActiviteit,
   uitvoeringRegelFouten, uitvoeringWijzigingen, controleerUitvoeringEindstand, uitvoeringWijzigingTekst, bewaarActiviteit,
 } from '../src/activiteiten.js'
+import {
+  SOORTLIJSTEN, STANDAARD_ACTIVITEITSOORTEN, STANDAARD_DOCUMENTSOORTEN, geldigeSoortlijst, optiesVan, soortlijstVelden, nieuweSleutel,
+  soorten, zetSoorten, kentSoort, laadSoortlijst, telSoortGebruik, bewaarSoortlijst,
+} from '../src/soortlijsten.js'
 import { planOmzetting, BLOKKEREND } from '../scripts/lib/uitvoeringen-omzetten.mjs'
 import { planRollen, voerRollenUit } from '../scripts/lib/rollen-omzetten.mjs'
 import { planOpruimen } from '../scripts/lib/omschrijvingen-opruimen.mjs'
@@ -1537,7 +1541,7 @@ describe('CK-170 activiteiten: app-functies', () => {
   test('soorten en labels', () => {
     assert.deepEqual(ACTIVITEIT_SOORTEN.map(([k]) => k), ['toernooi', 'clinic', 'evenement', 'bijeenkomst', 'opleiding', 'actie', 'overig'])
     assert.equal(ACTIVITEIT_SOORT_LABEL.clinic, 'Clinic of training')
-    assert.equal(activiteitSoortLabel({ soort: 'feest' }), 'Overig')
+    assert.equal(activiteitSoortLabel({ soort: 'feest' }), 'Onbekende soort')   // CK-221: was Overig
   })
   test('datumTekst volgens het ontwerp', () => {
     assert.equal(datumTekst('2027-03-12', ''), '12 mrt 2027')
@@ -3709,5 +3713,153 @@ describe('CK-219 Kaders', () => {
     assert.equal(await lees('kaders', 'k2', 'versies', '1'), null)
     await assertSucceeds(verwijderKader(db, CLUB, 'k4'))
     assert.equal((await fout(verwijderKader(db, CLUB, 'k4'))).code, 'not-found')
+  })
+})
+
+describe('CK-221 soortlijsten: soorten activiteit en document als keuzelijst', () => {
+  let kees
+  const lijstRef = (fs, id) => doc(fs, ...pad('keuzelijsten', id))
+  const act = (fs, id = 'a1') => doc(fs, ...pad('activiteiten', id))
+  const dok = (fs, id = 'd1') => doc(fs, ...pad('documenten', id))
+  const DOC = { titel: 'Statuten HCA', soort: 'statuten', domeinId: 'leden', link: '', openbaar: false }
+  const LIJST = { sleutels: ['toernooi', 'feest'], namen: { toernooi: 'Wedstrijd', feest: 'Feest' } }
+  const herstel = () => { for (const [id, l] of Object.entries(SOORTLIJSTEN)) zetSoorten(id, l.standaard) }
+  beforeEach(async () => { kees = await gemeenschappelijk(); herstel() })
+  after(herstel)
+
+  test('pure functies: standaardlijsten, geldigeSoortlijst, optiesVan en nieuweSleutel', () => {
+    assert.deepEqual(STANDAARD_ACTIVITEITSOORTEN.map(([k]) => k), ['toernooi', 'clinic', 'evenement', 'bijeenkomst', 'opleiding', 'actie', 'overig'])
+    assert.equal(STANDAARD_DOCUMENTSOORTEN.length, 8)
+    assert.ok(geldigeSoortlijst(LIJST))
+    assert.ok(geldigeSoortlijst(soortlijstVelden(STANDAARD_DOCUMENTSOORTEN)))
+    for (const d of [
+      { sleutels: [], namen: {} }, { sleutels: ['a', 'a'], namen: { a: 'Aa' } }, { sleutels: ['A'], namen: { A: 'Aa' } },
+      { sleutels: ['a'], namen: { a: 'Aa', b: 'Bb' } }, { sleutels: ['a'], namen: { a: ' Aa' } }, { sleutels: ['a'], namen: { a: 'A' } },
+      { sleutels: ['a'], namen: { a: 'Aa' }, extra: 1 }, { sleutels: ['a-'], namen: { 'a-': 'Aa' } }, { sleutels: ['a'], namen: { a: 'A|b' } },
+      { sleutels: Array.from({ length: 51 }, (_, i) => `s${i}`), namen: Object.fromEntries(Array.from({ length: 51 }, (_, i) => [`s${i}`, `Soort ${i}`])) },
+    ]) assert.ok(!geldigeSoortlijst(d), JSON.stringify(d).slice(0, 80))
+    assert.deepEqual(optiesVan('activiteitsoorten', null), STANDAARD_ACTIVITEITSOORTEN)
+    assert.deepEqual(optiesVan('activiteitsoorten', { sleutels: [] }), STANDAARD_ACTIVITEITSOORTEN)
+    assert.deepEqual(optiesVan('activiteitsoorten', LIJST), [['toernooi', 'Wedstrijd'], ['feest', 'Feest']])
+    assert.equal(nieuweSleutel('Één dag Clinic!', new Set()), 'een-dag-clinic')
+    assert.equal(nieuweSleutel('Toernooi', new Set(['toernooi', 'toernooi-2'])), 'toernooi-3')
+    assert.equal(nieuweSleutel('&&', new Set()), 'soort')
+    assert.ok(/^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$/.test(nieuweSleutel('x'.repeat(80) + '-', new Set())))
+  })
+
+  test('de standaardlijsten in firestore.rules zijn gelijk aan die in de app', () => {
+    const regels = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8')
+    const lijst = naam => JSON.parse(regels.match(new RegExp(`soortInLijst\\(clubId, '${naam}', d\\.soort, (\\[[^\\]]*\\])\\)`))[1].replaceAll("'", '"'))
+    assert.deepEqual(lijst('activiteitsoorten'), STANDAARD_ACTIVITEITSOORTEN.map(([k]) => k))
+    assert.deepEqual(lijst('documentsoorten'), STANDAARD_DOCUMENTSOORTEN.map(([k]) => k))
+  })
+
+  test('de huidige lijst bepaalt labels en de spiegel van de regels', () => {
+    zetSoorten('activiteitsoorten', optiesVan('activiteitsoorten', LIJST))
+    assert.equal(activiteitSoortLabel({ soort: 'toernooi' }), 'Wedstrijd')
+    assert.equal(activiteitSoortLabel({ soort: 'overig' }), 'Onbekende soort')
+    assert.ok(geldigeActiviteit({ ...ACTIVITEIT, soort: 'feest' }))
+    assert.ok(!geldigeActiviteit(ACTIVITEIT))   // evenement staat niet meer in de lijst
+    assert.ok(kentSoort('documentsoorten', 'jaarverslag'))
+    assert.ok(!geldigDocument({ ...DOC, soort: 'notulen' }))
+  })
+
+  test('zonder lijst gelden de standaardsoorten (bestaande gegevens blijven geldig)', async () => {
+    await assertSucceeds(setDoc(act(db), ACTIVITEIT))
+    await assertFails(setDoc(act(db), { ...ACTIVITEIT, soort: 'feest' }))
+    await assertSucceeds(setDoc(dok(db), DOC))
+    await assertFails(setDoc(dok(db), { ...DOC, soort: 'notulen' }))
+    assert.deepEqual(await laadSoortlijst(kees, CLUB, 'activiteitsoorten'), STANDAARD_ACTIVITEITSOORTEN)
+  })
+
+  test('met een lijst: alleen soorten uit de lijst van de club; hernoemen houdt de sleutel', async () => {
+    await admin(async a => { await setDoc(act(a), { ...ACTIVITEIT, soort: 'toernooi' }) })
+    await assertSucceeds(setDoc(lijstRef(db, 'activiteitsoorten'), LIJST))
+    await assertSucceeds(setDoc(act(db), { ...ACTIVITEIT, soort: 'toernooi', naam: 'Clubdag 2028' }))
+    await assertSucceeds(setDoc(act(db, 'a2'), { ...ACTIVITEIT, soort: 'feest' }))
+    await assertFails(setDoc(act(db, 'a3'), ACTIVITEIT))   // evenement is uit de lijst
+    // documenten volgen hun eigen lijst
+    await assertSucceeds(setDoc(dok(db), DOC))
+    await assertSucceeds(setDoc(lijstRef(db, 'documentsoorten'), { sleutels: ['notulen-vrij'], namen: { 'notulen-vrij': 'Verslag' } }))
+    await assertFails(setDoc(dok(db, 'd2'), DOC))
+    await assertSucceeds(setDoc(dok(db, 'd2'), { ...DOC, soort: 'notulen-vrij' }))
+  })
+
+  test('alleen een beheerder wijzigt de lijst; leden lezen; geen andere lijsten; nooit weghalen', async () => {
+    await assertFails(setDoc(lijstRef(kees, 'activiteitsoorten'), LIJST))
+    await assertFails(setDoc(lijstRef(buiten, 'activiteitsoorten'), LIJST))
+    await assertSucceeds(setDoc(lijstRef(db, 'activiteitsoorten'), LIJST))
+    await assertSucceeds(getDoc(lijstRef(kees, 'activiteitsoorten')))
+    await assertFails(getDoc(lijstRef(buiten, 'activiteitsoorten')))
+    await assertFails(setDoc(lijstRef(db, 'kadersoorten'), LIJST))
+    await assertFails(deleteDoc(lijstRef(db, 'activiteitsoorten')))
+    await assertFails(updateDoc(lijstRef(kees, 'activiteitsoorten'), { namen: { toernooi: 'X x', feest: 'Feest' } }))
+  })
+
+  test('regels weigeren een ongeldige lijst', async () => {
+    const r = lijstRef(db, 'documentsoorten')
+    for (const d of [
+      { sleutels: [], namen: {} },
+      { sleutels: ['a', 'a'], namen: { a: 'Aa', b: 'Bb' } },
+      { sleutels: ['A'], namen: { A: 'Aa' } },
+      { sleutels: ['a|b'], namen: { 'a|b': 'Aa' } },
+      { sleutels: ['a'], namen: { a: 'Aa|Bb' } },
+      { sleutels: ['a'], namen: { b: 'Aa' } },
+      { sleutels: ['a'], namen: { a: 'Aa', b: 'Bb' } },
+      { sleutels: ['a'], namen: { a: ' Aa' } },
+      { sleutels: ['a'], namen: { a: 'Aa ' } },
+      { sleutels: ['a', 'b'], namen: { a: 'Aa ', b: 'Bb' } },
+      { sleutels: ['a'], namen: { a: 'A  a' } },
+      { sleutels: ['a'], namen: { a: 'A' } },
+      { sleutels: ['a'], namen: { a: 'x'.repeat(101) } },
+      { sleutels: ['a'], namen: { a: 'A<script>' } },
+      { sleutels: ['a'], namen: { a: 12 } },
+      { sleutels: ['a', 'b'], namen: { a: 'Aa', b: 12 } },
+      { sleutels: [12], namen: { 12: 'Aa' } },
+      { sleutels: ['a'], namen: { a: ['Aa'] } },
+      { sleutels: ['a'], namen: { a: 'Aa' }, extra: true },
+      { sleutels: 'a', namen: { a: 'Aa' } },
+      soortlijstVelden(Array.from({ length: 51 }, (_, i) => [`s${i}`, `Soort ${i}`])),
+    ]) await assertFails(setDoc(r, d)).catch(e => { throw new Error(`niet geweigerd: ${JSON.stringify(d).slice(0, 80)}`, { cause: e }) })
+    await assertSucceeds(setDoc(r, soortlijstVelden(Array.from({ length: 50 }, (_, i) => [`s${i}`, `Soort ${i} ${'x'.repeat(80)}`]))))
+    await assertSucceeds(setDoc(r, { sleutels: ['a', 'b'], namen: { a: "Één & (twee)", b: 'Bb' } }))
+  })
+
+  test('bewaarSoortlijst: toevoegen, hernoemen, volgorde en verwijderen in één keer', async () => {
+    const oud = await laadSoortlijst(db, CLUB, 'activiteitsoorten')
+    const regels = [
+      { sleutel: 'clinic', naam: 'Training' },
+      { sleutel: 'toernooi', naam: 'Toernooi' },
+      ...oud.filter(([k]) => !['clinic', 'toernooi', 'overig'].includes(k)).map(([sleutel, naam]) => ({ sleutel, naam })),
+      { sleutel: '', naam: 'Feest' },
+      { sleutel: '', naam: 'Toernooi jeugd' },
+    ]
+    const uit = await bewaarSoortlijst(db, CLUB, 'activiteitsoorten', { oud, regels })
+    assert.deepEqual({ ...uit, opties: undefined }, { toegevoegd: 2, gewijzigd: 1, verwijderd: 1, opties: undefined })
+    const na = await lees('keuzelijsten', 'activiteitsoorten')
+    assert.deepEqual(na.sleutels, ['clinic', 'toernooi', 'evenement', 'bijeenkomst', 'opleiding', 'actie', 'feest', 'toernooi-jeugd'])
+    assert.equal(na.namen.clinic, 'Training')
+    assert.ok(kentSoort('activiteitsoorten', 'feest'))
+    assert.deepEqual(soorten('activiteitsoorten'), uit.opties)
+    await assertSucceeds(setDoc(act(db), { ...ACTIVITEIT, soort: 'toernooi-jeugd' }))
+  })
+
+  test('een soort in gebruik kan niet weg; een lijst die intussen wijzigde wordt niet overschreven', async () => {
+    await admin(async a => { await setDoc(act(a), { ...ACTIVITEIT, soort: 'actie' }) })
+    const oud = await laadSoortlijst(db, CLUB, 'activiteitsoorten')
+    const gebruik = await telSoortGebruik(kees, CLUB, 'activiteitsoorten', oud.map(([k]) => k))
+    assert.equal(gebruik.get('actie'), 1)
+    assert.equal(gebruik.get('toernooi'), 0)
+    const zonder = k => oud.filter(([s]) => s !== k).map(([sleutel, naam]) => ({ sleutel, naam }))
+    const e = await fout(bewaarSoortlijst(db, CLUB, 'activiteitsoorten', { oud, regels: zonder('actie') }))
+    assert.deepEqual(e, { code: 'soort-weg-in-gebruik', sleutels: ['actie'] })
+    assert.equal(await lees('keuzelijsten', 'activiteitsoorten'), null)
+    // een ander slaat intussen op
+    await bewaarSoortlijst(db, CLUB, 'activiteitsoorten', { oud, regels: zonder('overig') })
+    assert.equal((await fout(bewaarSoortlijst(db, CLUB, 'activiteitsoorten', { oud, regels: zonder('toernooi') }))).code, 'lijst-intussen-gewijzigd')
+    assert.ok((await lees('keuzelijsten', 'activiteitsoorten')).sleutels.includes('toernooi'))
+    // een lid kan niet opslaan
+    const nu = await laadSoortlijst(kees, CLUB, 'activiteitsoorten')
+    await assertFails(bewaarSoortlijst(kees, CLUB, 'activiteitsoorten', { oud: nu, regels: nu.map(([sleutel, naam]) => ({ sleutel, naam: `${naam} x` })) }))
   })
 })
