@@ -8,7 +8,7 @@ import { STANDAARD_DOCUMENTSOORTEN, kentSoort, soortNaam } from './soortlijsten.
 export const MAX_TITEL = 80
 export const MAX_LINK = 1000
 
-// Soorten document: keuzelijst van de club (CK-221). DOCUMENT_SOORTEN is de standaardlijst (beginvulling).
+// Soorten documenten: keuzelijst van de club (CK-221). DOCUMENT_SOORTEN is de standaardlijst (beginvulling).
 export const DOCUMENT_SOORTEN = STANDAARD_DOCUMENTSOORTEN
 export const DOCUMENT_SOORT_LABEL = Object.fromEntries(DOCUMENT_SOORTEN)
 export const soortLabel = s => soortNaam('documentsoorten', s) || 'Onbekende soort'

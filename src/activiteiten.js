@@ -8,7 +8,7 @@ import {
 import { geldigeOnderdeelnaam, geldigeDatum, naamBezet } from './onderdelen.js'
 import { STANDAARD_ACTIVITEITSOORTEN, kentSoort, soortNaam } from './soortlijsten.js'
 
-// Soorten activiteit: keuzelijst van de club (CK-221). ACTIVITEIT_SOORTEN is de standaardlijst (beginvulling).
+// Soorten activiteiten: keuzelijst van de club (CK-221). ACTIVITEIT_SOORTEN is de standaardlijst (beginvulling).
 export const ACTIVITEIT_SOORTEN = STANDAARD_ACTIVITEITSOORTEN
 export const ACTIVITEIT_SOORT_LABEL = Object.fromEntries(ACTIVITEIT_SOORTEN)
 

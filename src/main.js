@@ -6082,7 +6082,7 @@ async function renderBibliotheekBeheer(gebruiker) {
 // ── Instellingen → Keuzelijsten (CK-193; daarvoor het tabblad Keuzelijsten onder Club, CK-186) ─────────────────────
 // Een tabel met de keuzelijsten van de club, één regel per lijst. Welke lijsten er zijn, ligt vast in de app: een lijst
 // toevoegen of weghalen kan niet. De opties van een lijst beheer je in het venster van die lijst, en Opslaan bewaart alles
-// in één keer. Rollen (commissierollen, CK-183), Soorten activiteit en Soorten document (CK-221). Met het vinkje is een rol ook een bestuursfunctie:
+// in één keer. Clubrollen (commissierollen, CK-183), Soorten activiteiten en Soorten documenten (CK-221). Met het vinkje is een rol ook een bestuursfunctie:
 // eindverantwoordelijke van een domein of eerste aanspreekpunt van een commissie, project of samenwerking.
 // Een rol in gebruik kan niet weg, en het vinkje kan niet uit zolang de rol ergens als bestuursfunctie gekozen is.
 
@@ -6113,7 +6113,7 @@ const UITLEG_KEUZELIJST_ROLLEN = uitlegTekst(
 // CK-221: de soortlijsten. Per lijst de naam in de tabel, de uitleg, het voorbeeld en het woord voor het gebruik.
 const SOORTLIJST_INFO = {
   activiteitsoorten: {
-    titel: 'Soorten activiteit', voorbeeld: 'Toernooi', gebruik: ['activiteit', 'activiteiten'],
+    titel: 'Soorten activiteiten', voorbeeld: 'Toernooi', gebruik: ['activiteit', 'activiteiten'],
     uitleg: uitlegTekst(
       'Met de soort deel je activiteiten in, zoals toernooi of bijeenkomst. Je kiest de soort bij een activiteit op het Seizoensplan.',
       'Een nieuwe naam geldt meteen voor alle activiteiten van die soort.',
@@ -6121,7 +6121,7 @@ const SOORTLIJST_INFO = {
       'Opslaan bewaart alle wijzigingen in één keer.'),
   },
   documentsoorten: {
-    titel: 'Soorten document', voorbeeld: 'Beleidsstuk', gebruik: ['document', 'documenten'],
+    titel: 'Soorten documenten', voorbeeld: 'Beleidsstuk', gebruik: ['document', 'documenten'],
     uitleg: uitlegTekst(
       'Met de soort deel je documenten in de Bibliotheek in, zoals beleidsstuk of jaarverslag.',
       'Een nieuwe naam geldt meteen voor alle documenten van die soort. De soorten bij Kaders liggen vast en staan hier niet.',
@@ -6183,7 +6183,7 @@ function renderInstellingenBeheer(gebruiker) {
                   <span class="cel-nr" role="cell">${i + 1}</span>
                   <span class="cel-naam" role="cell"><a href="#" class="beheer-link" data-nav="${doel}">${naam}</a></span>
                   <span class="cel-aantal" role="cell">${waar}</span>
-                  <div class="kaart-acties cel-acties" role="cell"><a href="#" class="btn-kaart-actie" data-nav="${doel}" aria-label="${naam} beheren">${menuIcoon('chevron')}</a></div>
+                  <div class="kaart-acties cel-acties" role="cell"><a href="#" class="btn-kaart-actie btn-icoon${ACTIEKNOP.bewerk[2]}" data-nav="${doel}" aria-label="Beheren: ${naam}">${menuIcoon('chevron')}<span class="tip" aria-hidden="true">Beheren</span></a></div>
                 </div>`).join('')}
               </div>
             </div>
@@ -6243,9 +6243,9 @@ async function renderInstellingen(gebruiker) {
             <div class="beheer-rij beheer-kop keuzelijst-rij" role="row"><span role="columnheader">#</span><span role="columnheader">Keuzelijst</span><span role="columnheader">Opties</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>
             <div class="structuur-rij beheer-rij keuzelijst-rij" role="row" data-id="rollen">
               <span class="cel-nr" role="cell">1</span>
-              <span class="cel-naam" role="cell">Rollen</span>
+              <span class="cel-naam" role="cell">Clubrollen</span>
               <span class="cel-aantal" role="cell">${rollen.length ? rollenTekst(rollen.length) : '<span class="geen">Nog geen rollen</span>'}</span>
-              <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', 'rollen', 'bewerk', 'Rollen')}</div>
+              <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', 'rollen', 'bewerk', 'Clubrollen')}</div>
             </div>${Object.keys(SOORTLIJSTEN).map((id, i) => `
             <div class="structuur-rij beheer-rij keuzelijst-rij" role="row" data-id="${id}">
               <span class="cel-nr" role="cell">${i + 2}</span>
@@ -6288,7 +6288,7 @@ async function renderInstellingen(gebruiker) {
     const n = rolOud.length
     return `
               <fieldset class="uv-blok rol-blok keuze-blok" id="${esc(p)}" data-keuze-blok>
-                <legend class="form-label">Rollen <span class="uv-aantal">(${n})</span></legend>
+                <legend class="form-label">Clubrollen <span class="uv-aantal">(${n})</span></legend>
                 <div class="uv-tabel">
                   <div class="uv-kop" aria-hidden="true"${n ? '' : ' hidden'}><span>#</span><span>Rol</span><span>Bestuursfunctie</span></div>
                   <ol class="uv-regels" id="${esc(p)}-regels">${rolOud.map((x, i) => regelHTML(p, { ...x, bestuursfunctie: x.bestuursfunctie === true, sleutel: x.id }, i + 1, n)).join('')}
@@ -6397,7 +6397,7 @@ async function renderInstellingen(gebruiker) {
     rolOud = rollen.map(x => ({ id: x.id, naam: x.naam, bestuursfunctie: x.bestuursfunctie === true }))
     const p = 'keuze-rollen'
     venster.open({
-      titel: 'Keuzelijst bewerken: Rollen',
+      titel: 'Keuzelijst bewerken: Clubrollen',
       klasse: 'pijler-bewerk-form',
       inhoud: `${blokHTML(p)}
               ${meldingenHTML(null, 'keuze-rollen-fout')}`,
@@ -6408,7 +6408,7 @@ async function renderInstellingen(gebruiker) {
 
   const wijzigingTekst = ({ toegevoegd, gewijzigd, verwijderd }) => {
     const delen = [toegevoegd ? `${rollenTekst(toegevoegd)} toegevoegd` : '', gewijzigd ? `${rollenTekst(gewijzigd)} gewijzigd` : '', verwijderd ? `${rollenTekst(verwijderd)} verwijderd` : ''].filter(Boolean)
-    return delen.length ? `Keuzelijst Rollen opgeslagen: ${enLijst(delen)}.` : 'Keuzelijst Rollen opgeslagen. Er was niets gewijzigd.'
+    return delen.length ? `Keuzelijst Clubrollen opgeslagen: ${enLijst(delen)}.` : 'Keuzelijst Clubrollen opgeslagen. Er was niets gewijzigd.'
   }
 
   // Fouten van bewaarRollen bij de juiste regel zetten

@@ -3,11 +3,13 @@
 ## Nog niet uitgebracht
 
 ### Toegevoegd (CK-221)
-- Soorten activiteit en Soorten document zijn keuzelijsten van de club (Instellingen → Keuzelijsten): toevoegen, hernoemen, volgorde en verwijderen (alleen als niet in gebruik), alles in één keer opslaan. Bestaande activiteiten en documenten houden hun soort. De soorten bij Kaders liggen vast.
+- Soorten activiteiten en Soorten documenten zijn keuzelijsten van de club (Instellingen → Keuzelijsten): toevoegen, hernoemen, volgorde en verwijderen (alleen als niet in gebruik), alles in één keer opslaan. Bestaande activiteiten en documenten houden hun soort. De soorten bij Kaders liggen vast.
 - Nieuwe Firestore-regels (collectie `keuzelijsten`): eerst publiceren in test en productie, dan pas de app.
 
 ### Gewijzigd (CK-221)
 - Een activiteit of document met een soort die niet (meer) in de lijst staat, toont "Onbekende soort" (was: Overig).
+- Instellingen → Beheer: de pijl > staat nu in dezelfde knop als de overige actieknoppen (zelfde maat en rand, tip "Beheren").
+- De keuzelijsten heten nu **Clubrollen** (was Rollen), **Soorten activiteiten** en **Soorten documenten** (Paul, 14-12-2026).
 
 ## [0.50.0] – 2026-12-14
 

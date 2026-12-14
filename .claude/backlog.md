@@ -1402,7 +1402,7 @@ Vraag van Paul (14-12-2026): bij Instellingen een tabblad Beheer met een lijst v
 - [x] Gecontroleerd in dev (tabbladen, Commissies → Commissies beheren, geen consolefouten)
 - [x] Live gezet op verzoek van Paul (14-12-2026)
 
-### CK-221 — Soorten activiteit en Soorten document als keuzelijst
+### CK-221 — Soorten activiteiten en Soorten documenten als keuzelijst
 **Status:** gebouwd op test (14 december 2026), regels in test; wacht op Paul · route groot (nieuwe collectie en Firestore-regels)
 
 Vraag van Paul (14-12-2026): de kandidaat-keuzelijsten opnemen in Instellingen.
@@ -1411,6 +1411,7 @@ Besluiten van Paul (14-12-2026):
 - Beide lijsten door de club te beheren; de soorten bij Kaders blijven vast.
 - Ontwerp met standaardlijst akkoord: zonder opgeslagen lijst gelden de oude soorten met dezelfde sleutels; geen omzetscript.
 - Hernoemen houdt de sleutel; er blijft minstens één soort.
+- Namen van de keuzelijsten: Clubrollen (was Rollen; in de lijst staan de rollen zelf, geen soorten), Soorten activiteiten en Soorten documenten (meervoud na "soorten"). Alleen de naam in Instellingen; elders blijft het "rol"/"Rollen".
 
 - [x] Collectie `keuzelijsten` (één document per lijst), regels + tests (295/295), doc `.claude/docs/CK-221.md`
 - [x] Regels gepubliceerd in test (14-12-2026)
