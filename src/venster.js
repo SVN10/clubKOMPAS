@@ -63,7 +63,7 @@ function verzamelVeldfouten(lijf) {
   new MutationObserver(lijst => {
     if (gepland || lijst.every(m => vlak.contains(m.target) || m.target === vlak)) return
     gepland = true
-    queueMicrotask(() => { gepland = false; if (!lijf.contains(vlak) || !vlak.isConnected) vorige = ''; werkBij() })
+    queueMicrotask(() => { gepland = false; if (!lijf.contains(vlak) || !vlak.isConnected) { vorige = ''; vlak.replaceChildren() } werkBij() })   // nieuwe inhoud: oude meldingen weg (CK-219)
   }).observe(lijf, { subtree: true, childList: true, characterData: true })
 }
 

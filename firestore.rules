@@ -380,6 +380,52 @@ service cloud.firestore {
           && nieuw.diff(oud).affectedKeys().hasOnly(['status', 'openbaar']));
     }
 
+    // ── Kaders (CK-219) ──
+    // Twee lagen. Een kader is de identificatie van een stuk (titel, soort, eigenaar als rol of commissie, openbaar), één
+    // keer. Elke versie van het echte stuk staat in kaders/{kaderId}/versies/{nummer}: nummer (1, 2, 3 ...; gelijk aan
+    // het id), status, vastgesteld op en door, herzien op en een link (leeg of SharePoint/OneDrive van de club).
+    // Geen omschrijving, geen persoonsgegevens, geen bestanden. Volgt een nieuwe versie altijd op de vorige en is er
+    // daardoor hoogstens één concept (de nieuwste) en hoogstens één vastgestelde versie.
+    function geldigKader(d) {
+      return d.keys().hasOnly(['titel', 'soort', 'eigenaar', 'openbaar'])
+        && d.keys().hasAll(['titel', 'soort', 'eigenaar', 'openbaar'])
+        && identiteitTekst(d.titel, 1, 80)
+        && d.soort in ['statuten', 'huishoudelijk-reglement', 'beleidsstuk', 'gedragscode', 'protocol', 'overig']
+        && d.eigenaar is map && d.eigenaar.keys().hasOnly(['soort', 'id']) && d.eigenaar.keys().hasAll(['soort', 'id'])
+        && d.eigenaar.soort in ['rol', 'commissie']
+        && d.eigenaar.id is string && d.eigenaar.id.matches('[A-Za-z0-9_-]{1,100}')
+        && d.openbaar is bool;
+    }
+    function kaderversiePad(clubId, kaderId, nummer) {
+      return /databases/$(database)/documents/clubs/$(clubId)/kaders/$(kaderId)/versies/$(string(nummer));
+    }
+    function geldigeKaderversie(d) {
+      return d.keys().hasOnly(['nummer', 'status', 'vastgesteldOp', 'vastgesteldDoor', 'herzienOp', 'link'])
+        && d.keys().hasAll(['nummer', 'status', 'vastgesteldOp', 'vastgesteldDoor', 'herzienOp', 'link'])
+        && d.nummer is int && d.nummer >= 1 && d.nummer <= 999
+        && d.status in ['concept', 'vastgesteld', 'vervallen']
+        && geldigeDatum(d.vastgesteldOp) && geldigeDatum(d.herzienOp)
+        && d.vastgesteldDoor in ['', 'alv', 'bestuur', 'commissie']
+        && geldigeLink(d.link)
+        && (d.status == 'concept'
+          || (d.vastgesteldOp != '' && d.vastgesteldDoor != '' && (d.herzienOp == '' || d.herzienOp > d.vastgesteldOp)));
+    }
+    // Versie 1, of de vorige versie bestaat en is geen concept. Wordt deze versie vastgesteld, dan is de vorige na deze
+    // schrijfactie niet meer vastgesteld: de app laat die in dezelfde batch vervallen.
+    function vorigeKaderversieKlopt(clubId, kaderId, d) {
+      return d.nummer == 1
+        || (existsAfter(kaderversiePad(clubId, kaderId, d.nummer - 1))
+          && getAfter(kaderversiePad(clubId, kaderId, d.nummer - 1)).data.status != 'concept'
+          && (d.status != 'vastgesteld' || getAfter(kaderversiePad(clubId, kaderId, d.nummer - 1)).data.status != 'vastgesteld'));
+    }
+    // Een concept mag alles (blijft concept of wordt vastgesteld). Een vastgestelde versie: alleen herzien op en de link
+    // (een verplaatst bestand), of laten vervallen (alleen de status). Een vervallen versie ligt vast.
+    function toegestaneVersiewijziging(oud, nieuw) {
+      return (oud.status == 'concept' && nieuw.status in ['concept', 'vastgesteld'])
+        || (oud.status == 'vastgesteld' && nieuw.status == 'vastgesteld' && nieuw.diff(oud).affectedKeys().hasOnly(['herzienOp', 'link']))
+        || (oud.status == 'vastgesteld' && nieuw.status == 'vervallen' && nieuw.diff(oud).affectedKeys().hasOnly(['status']));
+    }
+
     // ── Veldcontrole masterdata (P0d) ──
     // Velden die ontbreken mogen (oudere documenten, schrijven met merge); wat er staat, moet kloppen.
     function nietLeeg(v, max) {
@@ -587,18 +633,37 @@ service cloud.firestore {
       }
 
       // Afspraken (CK-211c): versies; alleen een concept kan weg, een vervallen versie ligt vast
+      // Sinds CK-219 gebruikt de app deze collectie niet meer (vervangen door kaders); opruimen staat op de backlog.
       match /afspraken/{id} {
         allow read: if isLid(clubId);
-        allow create: if isBeheerder(clubId) && geldigeAfspraak(request.resource.data)
-          && request.resource.data.status in ['concept', 'vastgesteld']
-          && eigenaarBestaat(clubId, request.resource.data.eigenaar)
-          && documentBestaat(clubId, request.resource.data.documentId)
-          && vorigeVersieKlopt(clubId, request.resource.data);
-        allow update: if isBeheerder(clubId) && geldigeAfspraak(request.resource.data)
-          && toegestaneAfspraakwijziging(resource.data, request.resource.data)
-          && (request.resource.data.eigenaar == resource.data.eigenaar || eigenaarBestaat(clubId, request.resource.data.eigenaar))
-          && (request.resource.data.documentId == resource.data.documentId || documentBestaat(clubId, request.resource.data.documentId));
-        allow delete: if isBeheerder(clubId) && resource.data.status == 'concept';
+        // Alleen nog lezen en (voor het opruimen) verwijderen door een beheerder (CK-219)
+        allow create, update: if false;
+        allow delete: if isBeheerder(clubId);
+      }
+
+      // Kaders (CK-219): document (laag 1) met versies van het echte stuk (laag 2). Een kader kan alleen weg zolang er
+      // geen versie is (of alleen een concept van versie 1, dat in dezelfde batch weggaat): de geschiedenis blijft.
+      match /kaders/{kaderId} {
+        allow read: if isLid(clubId);
+        allow create: if isBeheerder(clubId) && geldigKader(request.resource.data)
+          && eigenaarBestaat(clubId, request.resource.data.eigenaar);
+        allow update: if isBeheerder(clubId) && geldigKader(request.resource.data)
+          && (request.resource.data.eigenaar == resource.data.eigenaar || eigenaarBestaat(clubId, request.resource.data.eigenaar));
+        allow delete: if isBeheerder(clubId) && !existsAfter(kaderversiePad(clubId, kaderId, 1));
+
+        match /versies/{nummer} {
+          allow read: if isLid(clubId);
+          allow create: if isBeheerder(clubId) && geldigeKaderversie(request.resource.data)
+            && nummer == string(request.resource.data.nummer)
+            && request.resource.data.status in ['concept', 'vastgesteld']
+            && existsAfter(/databases/$(database)/documents/clubs/$(clubId)/kaders/$(kaderId))
+            && vorigeKaderversieKlopt(clubId, kaderId, request.resource.data);
+          allow update: if isBeheerder(clubId) && geldigeKaderversie(request.resource.data)
+            && request.resource.data.nummer == resource.data.nummer
+            && toegestaneVersiewijziging(resource.data, request.resource.data)
+            && (resource.data.status != 'concept' || vorigeKaderversieKlopt(clubId, kaderId, request.resource.data));
+          allow delete: if isBeheerder(clubId) && resource.data.status == 'concept';
+        }
       }
 
       // Activiteiten (CK-170): naam, soort, één vermogen en eventueel een commissie
