@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet uitgebracht
+## [0.52.1] – 2026-12-14
 
 ### Gewijzigd
 - KOERS2030: het tabblad Visie en strategie staat nu vóór Projecten en het menu-item KOERS2030 opent Visie en strategie. Projecten heeft een eigen adres (`koers-projecten`); in Instellingen → Beheer staat Visie en strategie vóór Projecten (Paul, 14-12-2026).
