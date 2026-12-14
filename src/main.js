@@ -2227,9 +2227,9 @@ const zichtbaar = x => x.zichtbaar ? x.zichtbaar() : true
 // Instellingen (CK-193) staat onderaan het menu, bij Mijn account; 'rollen' is de oude naam en leidt daarheen
 // CK-212: beheerders komen in het beheer via de knop Beheren op de pagina; de oude adressen van het menu Beheer
 // (beheer, domeinen, commissies, activiteiten) leiden naar hetzelfde beheer binnen de pagina (CK-217)
-const BEHEER_PAGINAS = new Set(['beheer', 'domeinen', 'commissies', 'activiteiten', 'rollen', 'instellingen', 'clubbeheer', 'projectenbeheer', 'identiteitbeheer', 'identiteit-waardenbeheer', 'identiteit-kadersbeheer', 'identiteit-afsprakenbeheer', 'bibliotheekbeheer', ...Object.values(VM_BEHEER)])
+const BEHEER_PAGINAS = new Set(['beheer', 'domeinen', 'commissies', 'activiteiten', 'rollen', 'instellingen', 'instellingen-beheer', 'clubbeheer', 'projectenbeheer', 'identiteitbeheer', 'identiteit-waardenbeheer', 'identiteit-kadersbeheer', 'identiteit-afsprakenbeheer', 'bibliotheekbeheer', ...Object.values(VM_BEHEER)])
 const magNaar = id => !BEHEER_PAGINAS.has(id) || isBeheerder()
-const PAGINA_NAAM = { domeinen: 'Domeinen beheren', commissies: 'Commissies beheren', activiteiten: 'Activiteiten beheren', projecten: 'Projecten', samenwerkingen: 'Samenwerkingen', 'koers-visie': 'Visie en strategie', projectenbeheer: 'Projecten beheren', samenwerkingenbeheer: 'Samenwerkingen beheren', club: 'Club', clubbeheer: 'Club beheren', 'identiteit-missie': 'Missie', domeinenoverzicht: 'Domeinoverzicht', vermogens: 'Domeinoverzicht', organogram: 'Organogram', seizoensplanner: 'Seizoensplan', 'identiteit-waarden': 'Waarden', 'identiteit-kaders': 'Kaders', 'identiteit-afspraken': 'Kaders', beheer: 'Domeinen beheren', identiteitbeheer: 'Missie beheren', 'identiteit-waardenbeheer': 'Waarden beheren', 'identiteit-kadersbeheer': 'Documenten beheren', 'identiteit-afsprakenbeheer': 'Documenten beheren', bibliotheekbeheer: 'Bibliotheek beheren', domeinenoverzichtbeheer: 'Domeinen beheren', organogrambeheer: 'Commissies beheren', seizoensplannerbeheer: 'Activiteiten beheren', account: 'Mijn account', instellingen: 'Instellingen', rollen: 'Instellingen' }
+const PAGINA_NAAM = { domeinen: 'Domeinen beheren', commissies: 'Commissies beheren', activiteiten: 'Activiteiten beheren', projecten: 'Projecten', samenwerkingen: 'Samenwerkingen', 'koers-visie': 'Visie en strategie', projectenbeheer: 'Projecten beheren', samenwerkingenbeheer: 'Samenwerkingen beheren', club: 'Club', clubbeheer: 'Club beheren', 'identiteit-missie': 'Missie', domeinenoverzicht: 'Domeinoverzicht', vermogens: 'Domeinoverzicht', organogram: 'Organogram', seizoensplanner: 'Seizoensplan', 'identiteit-waarden': 'Waarden', 'identiteit-kaders': 'Kaders', 'identiteit-afspraken': 'Kaders', beheer: 'Domeinen beheren', identiteitbeheer: 'Missie beheren', 'identiteit-waardenbeheer': 'Waarden beheren', 'identiteit-kadersbeheer': 'Documenten beheren', 'identiteit-afsprakenbeheer': 'Documenten beheren', bibliotheekbeheer: 'Bibliotheek beheren', domeinenoverzichtbeheer: 'Domeinen beheren', organogrambeheer: 'Commissies beheren', seizoensplannerbeheer: 'Activiteiten beheren', account: 'Mijn account', instellingen: 'Instellingen', 'instellingen-beheer': 'Beheer', rollen: 'Instellingen' }
 
 const navNaam = id => ZIJMENU.flatMap(g => g.items).find(i => i.id === id)?.naam || PAGINA_NAAM[id] || id
 
@@ -2267,6 +2267,7 @@ const NAV_DOEL = new Map([
   ['bibliotheekbeheer', renderBibliotheekBeheer],
   ['rollen', renderInstellingen],
   ['instellingen', renderInstellingen],
+  ['instellingen-beheer', renderInstellingenBeheer],
   ['club', g => renderIdentiteit(g, 'identiteit')],   // oude adres van Beheer → Club (CK-215)
   ['clubbeheer', renderClubBeheer],
   ['account', renderMijnAccount],
@@ -6104,19 +6105,76 @@ const ROL_FOUT_REGEL = {
   'rol-dubbel-vers': 'Er is al een rol met deze naam. Kies een andere naam, of haal deze regel weg.',
 }
 
+// Instellingen met tabbladen Keuzelijsten en Beheer (Paul, 14-12-2026). Beheer is een lijst van alle onderdelen die je
+// kunt beheren, zoals vroeger het menu Beheer; elke regel leidt naar het beheer binnen de pagina (CK-212, CK-217).
+const INST_TABBLADEN = [['instellingen', 'Keuzelijsten'], ['instellingen-beheer', 'Beheer']]
+const instShell = (tab, inhoud) => {
+  const naam = INST_TABBLADEN.find(([id]) => id === tab)[1]
+  return appShellHTML({
+    actief: 'instellingen',
+    kruimels: [['Home', 'home'], ['Instellingen', 'instellingen'], [naam]],
+    inhoud: `
+        <div class="pagina-kop">
+          <h1 class="pagina-titel">Instellingen</h1>
+        </div>
+        <nav class="tabbladen" aria-label="Instellingen">${INST_TABBLADEN.map(([id, t]) =>
+          `<a href="#" class="tabblad" data-nav="${id}"${id === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
+${inhoud}`,
+  })
+}
+
+// Onderdeel, waar je het vindt, en het adres van het beheer binnen die pagina
+const BEHEER_ONDERDELEN = [
+  ['Club', 'Onze identiteit → Club', 'clubbeheer'],
+  ['Missie', 'Onze identiteit → Missie', 'identiteitbeheer'],
+  ['Waarden', 'Onze identiteit → Waarden', 'identiteit-waardenbeheer'],
+  ['Kaders', 'Onze identiteit → Kaders', 'identiteit-kadersbeheer'],
+  ['Projecten', 'KOERS2030 → Projecten', 'projectenbeheer'],
+  ['Domeinen en vermogens', 'Verenigingsmodel → Domeinoverzicht', 'domeinenoverzichtbeheer'],
+  ['Commissies', 'Verenigingsmodel → Organogram', 'organogrambeheer'],
+  ['Activiteiten', 'Verenigingsmodel → Seizoensplan', 'seizoensplannerbeheer'],
+  ['Samenwerkingen', 'Verenigingsmodel → Samenwerkingen', 'samenwerkingenbeheer'],
+  ['Documenten', 'Bibliotheek', 'bibliotheekbeheer'],
+]
+
+function renderInstellingenBeheer(gebruiker) {
+  if (geenBeheer(gebruiker)) return
+  document.querySelector('#app').innerHTML = instShell('instellingen-beheer', `
+        <div class="sectie" role="region" aria-labelledby="inst-beheer-kop">
+          <div class="sectie-kop">
+            <h2 id="inst-beheer-kop">Beheer</h2>
+          </div>
+          <div class="sectie-lijf">
+            <div id="beheer-lijst">
+              <div role="table" aria-label="Beheer">
+                <div class="beheer-rij beheer-kop keuzelijst-rij" role="row"><span role="columnheader">#</span><span role="columnheader">Onderdeel</span><span role="columnheader">Te vinden op</span><span role="columnheader"><span class="sr-only">Openen</span></span></div>${BEHEER_ONDERDELEN.map(([naam, waar, doel], i) => `
+                <div class="structuur-rij beheer-rij keuzelijst-rij" role="row">
+                  <span class="cel-nr" role="cell">${i + 1}</span>
+                  <span class="cel-naam" role="cell"><a href="#" class="beheer-link" data-nav="${doel}">${naam}</a></span>
+                  <span class="cel-aantal" role="cell">${waar}</span>
+                  <div class="kaart-acties cel-acties" role="cell"><a href="#" class="btn-kaart-actie" data-nav="${doel}" aria-label="${naam} beheren">${menuIcoon('chevron')}</a></div>
+                </div>`).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+`)
+  bindAppShell(gebruiker)
+}
+
 async function renderInstellingen(gebruiker) {
   if (geenBeheer(gebruiker)) return
-  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'instellingen', kruimels: [['Home', 'home'], [navNaam('instellingen')]], inhoud: `
+  document.querySelector('#app').innerHTML = instShell('instellingen', `
         <div class="sectie" data-meldblok role="region" aria-labelledby="sectie-kop-12">
           <div class="sectie-kop">
-            <h1 id="sectie-kop-12">Keuzelijsten</h1>
+            <h2 id="sectie-kop-12">Keuzelijsten</h2>
           </div>
           <div class="sectie-lijf">
             ${meldingenHTML('keuzelijst-ok', 'keuzelijst-fout', meldingHTML('keuzelijst-hint', 'letop'))}
             <div id="keuzelijst-lijst"><p class="lijst-laden">Keuzelijsten worden geladen...</p></div>
           </div>
         </div>
-` })
+`)
   bindAppShell(gebruiker)
   bindMeldblokken()
 

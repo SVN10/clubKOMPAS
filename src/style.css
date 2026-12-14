@@ -1571,13 +1571,15 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 }
 
 /* CK-193: Instellingen → Keuzelijsten: één regel per lijst, en in het venster per optie het vinkje */
-#keuzelijst-lijst { container-type: inline-size; }
-#keuzelijst-lijst > [role="table"] { display: grid; column-gap: 30px; row-gap: 0; grid-template-columns: 28px auto minmax(0, 1fr) auto; }
-#keuzelijst-lijst > [role="table"] > * { grid-column: 1 / -1; }
-#keuzelijst-lijst .beheer-rij.keuzelijst-rij { grid-template-columns: subgrid; column-gap: 30px; }
+#keuzelijst-lijst, #beheer-lijst { container-type: inline-size; }
+:is(#keuzelijst-lijst, #beheer-lijst) > [role="table"] { display: grid; column-gap: 30px; row-gap: 0; grid-template-columns: 28px auto minmax(0, 1fr) auto; }
+:is(#keuzelijst-lijst, #beheer-lijst) > [role="table"] > * { grid-column: 1 / -1; }
+:is(#keuzelijst-lijst, #beheer-lijst) .beheer-rij.keuzelijst-rij { grid-template-columns: subgrid; column-gap: 30px; }
+.beheer-link { color: var(--petrol); text-decoration: none; }   /* Instellingen → Beheer: naam leidt naar het beheer */
+.beheer-link:hover { text-decoration: underline; }
 .cel-aantal .geen { color: var(--muted); font-style: italic; }
 @container (max-width: 520px) {
-  #keuzelijst-lijst > [role="table"], #keuzelijst-lijst .beheer-rij.keuzelijst-rij { column-gap: 12px; }
+  :is(#keuzelijst-lijst, #beheer-lijst) > [role="table"], :is(#keuzelijst-lijst, #beheer-lijst) .beheer-rij.keuzelijst-rij { column-gap: 12px; }
   .keuzelijst-rij .cel-naam, .keuzelijst-rij .cel-aantal { min-width: 0; overflow-wrap: anywhere; }
 }
 .keuze-functie { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; row-gap: 2px; min-width: 0; }

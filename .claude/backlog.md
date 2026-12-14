@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-220; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-221; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1391,3 +1391,13 @@ Later:
 - Leden een eerdere versie laten zien (nu alleen in het beheer).
 - Een rol of commissie verwijderen met de kaders meetellen (nu een streep bij de eigenaar).
 - "Herzien op" als termijn in het Seizoensplan.
+
+### CK-220 — Instellingen: tabblad Beheer met alle beheeronderdelen
+**Status:** live in v0.50.0 (14 december 2026) · route klein (geen gegevens, geen regels)
+
+Vraag van Paul (14-12-2026): bij Instellingen een tabblad Beheer met een lijst van alle items die je kunt beheren, zoals vroeger onder het menu Beheer; vanuit de tabel naar het juiste beheeronderdeel.
+
+- [x] Instellingen krijgt een paginakop met tabbladen Keuzelijsten en Beheer (`instShell`, adres `instellingen-beheer`)
+- [x] Tabel in de stijl van Keuzelijsten: #, Onderdeel (link), Te vinden op, pijl; elke regel opent het beheer binnen de pagina
+- [x] Gecontroleerd in dev (tabbladen, Commissies → Commissies beheren, geen consolefouten)
+- [x] Live gezet op verzoek van Paul (14-12-2026)

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.50.0] – 2026-12-14
+
+### Toegevoegd (CK-220)
+- Instellingen heeft nu de tabbladen **Keuzelijsten** en **Beheer**. Beheer is een tabel met alle onderdelen die je kunt beheren (Club, Missie, Waarden, Kaders, Projecten, Domeinen en vermogens, Commissies, Activiteiten, Samenwerkingen, Documenten), met waar je ze vindt. Een regel opent het beheer binnen die pagina.
+
 ## [0.49.0] – 2026-12-14
 
 ### Gewijzigd (CK-219)
