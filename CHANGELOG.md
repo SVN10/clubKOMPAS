@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet uitgebracht
+## [0.52.0] – 2026-12-14
 
 ### Toegevoegd (CK-222a)
 - KOERS2030 → Visie en strategie toont de ambities, strategische doelen en tactieken van de club als boom, met eigenaar, periode, domeinen en meetbaar resultaat, en wanneer en door wie de visie is vastgesteld (met eerdere versies). Beheerders beheren de onderdelen binnen de pagina en stellen de visie in één keer vast (ALV of bestuur); vastgestelde versies blijven bewaard. Ook bereikbaar via Instellingen → Beheer.

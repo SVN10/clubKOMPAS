@@ -1419,7 +1419,7 @@ Besluiten van Paul (14-12-2026):
 - Later: de standaardlijsten in de regels kunnen weg zodra test en productie een eigen lijst hebben opgeslagen (eerst regels, dan app).
 
 ### CK-222 — Visie, strategie en tactiek op KOERS2030 (epic)
-**Status:** CK-222a gebouwd op test (14 december 2026), regels in test; wacht op Paul · route groot (nieuwe gegevens en Firestore-regels) · elke stap een eigen sessie
+**Status:** CK-222a live in v0.52.0 (14 december 2026); CK-222b en CK-222c nog te doen · route groot (nieuwe gegevens en Firestore-regels) · elke stap een eigen sessie
 
 Vraag van Paul (14-12-2026): visie, strategie en tactiek itemwijs vastleggen (titel, korte beschrijving, metadata), zodat een generator er later een visie- en strategiedocument van kan maken.
 
@@ -1431,7 +1431,7 @@ Besluiten van Paul (14-12-2026):
 3. Namen: Ambitie, Strategisch doel, Tactiek.
 
 - [x] **CK-222a** de drie lagen vastleggen en tonen (koppeling aan domeinen en eigenaar): gebouwd 14-12-2026, collecties `koers` en `visie`, regels in test, doc `.claude/docs/CK-222a.md`. Besluit Paul 14-12-2026: de visie (de set ambities) in één keer vaststellen; versies liggen vast; een gewijzigde vastgestelde ambitie wordt weer concept. Paul accepteert (14-12-2026): regels toetsen niet of een visieversie gelijk is aan de ambities; "De visie is nog niet vastgesteld" blijft tekst in de pagina (geen melding).
-  - [ ] Paul: testlijst op tst (15 stappen), regels in productie, daarna live
+  - [x] Regels in productie (Paul), live gezet op verzoek van Paul (14-12-2026)
 - Later (klein): rol, commissie of domein verwijderen houdt nog geen rekening met onderdelen van de koers.
 - [ ] **CK-222b** tactieken koppelen aan projecten
 - [ ] **CK-222c** generator voor een visie- en strategiedocument
