@@ -1433,5 +1433,6 @@ Besluiten van Paul (14-12-2026):
 - [x] **CK-222a** de drie lagen vastleggen en tonen (koppeling aan domeinen en eigenaar): gebouwd 14-12-2026, collecties `koers` en `visie`, regels in test, doc `.claude/docs/CK-222a.md`. Besluit Paul 14-12-2026: de visie (de set ambities) in één keer vaststellen; versies liggen vast; een gewijzigde vastgestelde ambitie wordt weer concept. Paul accepteert (14-12-2026): regels toetsen niet of een visieversie gelijk is aan de ambities; "De visie is nog niet vastgesteld" blijft tekst in de pagina (geen melding).
   - [x] Regels in productie (Paul), live gezet op verzoek van Paul (14-12-2026)
 - Later (klein): rol, commissie of domein verwijderen houdt nog geen rekening met onderdelen van de koers.
+- [x] Besluit Paul (14-12-2026): op KOERS2030 staat Visie en strategie vóór Projecten; het menu opent Visie en strategie.
 - [ ] **CK-222b** tactieken koppelen aan projecten
 - [ ] **CK-222c** generator voor een visie- en strategiedocument

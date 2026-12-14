@@ -1408,9 +1408,10 @@ const VM_BEHEER_TITEL = { domeinenoverzicht: 'Domeinen beheren', organogram: 'Co
 
 // CK-216: KOERS2030 met tabbladen. Projecten (was Beheer → Projecten) op het adres 'koers2030'; het oude adres 'projecten'
 // opent dat tabblad. CK-222a: Visie en strategie met ambities, strategische doelen en tactieken (Paul, 14-12-2026).
-const KOERS_TABBLADEN = [['koers2030', 'Projecten'], ['koers-visie', 'Visie en strategie']]
-const KOERS_BEHEER = { koers2030: 'projectenbeheer', 'koers-visie': 'koers-visiebeheer' }
-const KOERS_BEHEER_TITEL = { koers2030: 'Projecten beheren', 'koers-visie': 'Visie en strategie beheren' }
+// Visie en strategie eerst (Paul, 14-12-2026); het menu-item KOERS2030 opent dat tabblad, Projecten heeft een eigen adres
+const KOERS_TABBLADEN = [['koers-visie', 'Visie en strategie'], ['koers-projecten', 'Projecten']]
+const KOERS_BEHEER = { 'koers-projecten': 'projectenbeheer', 'koers-visie': 'koers-visiebeheer' }
+const KOERS_BEHEER_TITEL = { 'koers-projecten': 'Projecten beheren', 'koers-visie': 'Visie en strategie beheren' }
 const koersShell = (tab, inhoud, beheer = false) => {
   const naam = KOERS_TABBLADEN.find(([id]) => id === tab)[1]
   const knop = beheer ? terugKnop(tab, naam) : KOERS_BEHEER[tab] ? beherenKnop(KOERS_BEHEER[tab], naam) : ''
@@ -1696,7 +1697,7 @@ async function renderDomeinen(gebruiker, opties = {}) {
 async function renderOnderdeelOverzicht(gebruiker, soort) {
   const clubId = huidigClubId
   const project = soort === 'projecten'
-  const schil = project ? inh => koersShell('koers2030', inh) : inh => vmShell('samenwerkingen', inh)
+  const schil = project ? inh => koersShell('koers-projecten', inh) : inh => vmShell('samenwerkingen', inh)
   document.querySelector('#app').innerHTML = schil(`
         <div id="ov-lijst"><p class="lijst-laden">De ${project ? 'projecten worden' : 'samenwerkingen worden'} geladen...</p></div>
 `)
@@ -2355,7 +2356,7 @@ const zichtbaar = x => x.zichtbaar ? x.zichtbaar() : true
 // (beheer, domeinen, commissies, activiteiten) leiden naar hetzelfde beheer binnen de pagina (CK-217)
 const BEHEER_PAGINAS = new Set(['beheer', 'domeinen', 'commissies', 'activiteiten', 'rollen', 'instellingen', 'instellingen-beheer', 'clubbeheer', 'projectenbeheer', 'identiteitbeheer', 'identiteit-waardenbeheer', 'identiteit-kadersbeheer', 'identiteit-afsprakenbeheer', 'bibliotheekbeheer', 'koers-visiebeheer', ...Object.values(VM_BEHEER)])
 const magNaar = id => !BEHEER_PAGINAS.has(id) || isBeheerder()
-const PAGINA_NAAM = { domeinen: 'Domeinen beheren', commissies: 'Commissies beheren', activiteiten: 'Activiteiten beheren', projecten: 'Projecten', samenwerkingen: 'Samenwerkingen', 'koers-visie': 'Visie en strategie', 'koers-visiebeheer': 'Visie en strategie beheren', projectenbeheer: 'Projecten beheren', samenwerkingenbeheer: 'Samenwerkingen beheren', club: 'Club', clubbeheer: 'Club beheren', 'identiteit-missie': 'Missie', domeinenoverzicht: 'Domeinoverzicht', vermogens: 'Domeinoverzicht', organogram: 'Organogram', seizoensplanner: 'Seizoensplan', 'identiteit-waarden': 'Waarden', 'identiteit-kaders': 'Kaders', 'identiteit-afspraken': 'Kaders', beheer: 'Domeinen beheren', identiteitbeheer: 'Missie beheren', 'identiteit-waardenbeheer': 'Waarden beheren', 'identiteit-kadersbeheer': 'Documenten beheren', 'identiteit-afsprakenbeheer': 'Documenten beheren', bibliotheekbeheer: 'Bibliotheek beheren', domeinenoverzichtbeheer: 'Domeinen beheren', organogrambeheer: 'Commissies beheren', seizoensplannerbeheer: 'Activiteiten beheren', account: 'Mijn account', instellingen: 'Instellingen', 'instellingen-beheer': 'Beheer', rollen: 'Instellingen' }
+const PAGINA_NAAM = { 'koers-projecten': 'Projecten', domeinen: 'Domeinen beheren', commissies: 'Commissies beheren', activiteiten: 'Activiteiten beheren', projecten: 'Projecten', samenwerkingen: 'Samenwerkingen', 'koers-visie': 'Visie en strategie', 'koers-visiebeheer': 'Visie en strategie beheren', projectenbeheer: 'Projecten beheren', samenwerkingenbeheer: 'Samenwerkingen beheren', club: 'Club', clubbeheer: 'Club beheren', 'identiteit-missie': 'Missie', domeinenoverzicht: 'Domeinoverzicht', vermogens: 'Domeinoverzicht', organogram: 'Organogram', seizoensplanner: 'Seizoensplan', 'identiteit-waarden': 'Waarden', 'identiteit-kaders': 'Kaders', 'identiteit-afspraken': 'Kaders', beheer: 'Domeinen beheren', identiteitbeheer: 'Missie beheren', 'identiteit-waardenbeheer': 'Waarden beheren', 'identiteit-kadersbeheer': 'Documenten beheren', 'identiteit-afsprakenbeheer': 'Documenten beheren', bibliotheekbeheer: 'Bibliotheek beheren', domeinenoverzichtbeheer: 'Domeinen beheren', organogrambeheer: 'Commissies beheren', seizoensplannerbeheer: 'Activiteiten beheren', account: 'Mijn account', instellingen: 'Instellingen', 'instellingen-beheer': 'Beheer', rollen: 'Instellingen' }
 
 const navNaam = id => ZIJMENU.flatMap(g => g.items).find(i => i.id === id)?.naam || PAGINA_NAAM[id] || id
 
@@ -2366,10 +2367,11 @@ const NAV_DOEL = new Map([
   ['identiteit-waarden', g => renderIdentiteit(g, 'identiteit-waarden')],
   ['identiteit-kaders', g => renderIdentiteit(g, 'identiteit-kaders')],
   ['identiteit-afspraken', g => renderIdentiteit(g, 'identiteit-kaders')],   // oude adres van het tabblad Afspraken (CK-219)
-  ['koers2030', g => renderOnderdeelOverzicht(g, 'projecten')],
+  ['koers2030', renderKoersVisie],
+  ['koers-projecten', g => renderOnderdeelOverzicht(g, 'projecten')],
   ['koers-visie', renderKoersVisie],
   ['koers-visiebeheer', renderKoersVisieBeheer],
-  ['projectenbeheer', g => renderOnderdeelBeheer(g, 'projecten', { vm: 'koers2030' })],
+  ['projectenbeheer', g => renderOnderdeelBeheer(g, 'projecten', { vm: 'koers-projecten' })],
   ['samenwerkingenbeheer', g => renderOnderdeelBeheer(g, 'samenwerkingen', { vm: 'samenwerkingen' })],
   ['bibliotheek', renderBibliotheek],
   ['verenigingsmodel', renderDomeinen],
@@ -6649,8 +6651,8 @@ const BEHEER_ONDERDELEN = [
   ['Missie', 'Onze identiteit → Missie', 'identiteitbeheer'],
   ['Waarden', 'Onze identiteit → Waarden', 'identiteit-waardenbeheer'],
   ['Kaders', 'Onze identiteit → Kaders', 'identiteit-kadersbeheer'],
-  ['Projecten', 'KOERS2030 → Projecten', 'projectenbeheer'],
   ['Visie en strategie', 'KOERS2030 → Visie en strategie', 'koers-visiebeheer'],
+  ['Projecten', 'KOERS2030 → Projecten', 'projectenbeheer'],
   ['Domeinen en vermogens', 'Verenigingsmodel → Domeinoverzicht', 'domeinenoverzichtbeheer'],
   ['Commissies', 'Verenigingsmodel → Organogram', 'organogrambeheer'],
   ['Activiteiten', 'Verenigingsmodel → Seizoensplan', 'seizoensplannerbeheer'],
