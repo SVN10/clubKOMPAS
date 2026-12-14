@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet uitgebracht
+## [0.51.0] – 2026-12-14
 
 ### Toegevoegd (CK-221)
 - Soorten activiteiten en Soorten documenten zijn keuzelijsten van de club (Instellingen → Keuzelijsten): toevoegen, hernoemen, volgorde en verwijderen (alleen als niet in gebruik), alles in één keer opslaan. Bestaande activiteiten en documenten houden hun soort. De soorten bij Kaders liggen vast.

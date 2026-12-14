@@ -1403,7 +1403,7 @@ Vraag van Paul (14-12-2026): bij Instellingen een tabblad Beheer met een lijst v
 - [x] Live gezet op verzoek van Paul (14-12-2026)
 
 ### CK-221 — Soorten activiteiten en Soorten documenten als keuzelijst
-**Status:** gebouwd op test (14 december 2026), regels in test; wacht op Paul · route groot (nieuwe collectie en Firestore-regels)
+**Status:** live in v0.51.0 (14 december 2026) · route groot (nieuwe collectie en Firestore-regels)
 
 Vraag van Paul (14-12-2026): de kandidaat-keuzelijsten opnemen in Instellingen.
 
@@ -1415,6 +1415,5 @@ Besluiten van Paul (14-12-2026):
 
 - [x] Collectie `keuzelijsten` (één document per lijst), regels + tests (295/295), doc `.claude/docs/CK-221.md`
 - [x] Regels gepubliceerd in test (14-12-2026)
-- [ ] Paul: testlijst op tst (14 stappen, in de doc)
-- [ ] Paul: regels in productie, daarna live
+- [x] Regels in productie (Paul, 14-12-2026), daarna live gezet op verzoek van Paul
 - Later: de standaardlijsten in de regels kunnen weg zodra test en productie een eigen lijst hebben opgeslagen (eerst regels, dan app).
