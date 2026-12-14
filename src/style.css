@@ -1938,3 +1938,69 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
   .bibliotheek-rij .cel-acties { grid-column: 2; grid-row: 1 / span 5; align-self: start; }
   .bibliotheek-rij .cel-label { display: inline; }
 }
+
+/* CK-222a Visie en strategie (KOERS2030): de boom op het tabblad. Elke ambitie een wit vlak met de titel als vaktitel
+   (petrol hoofdletters, lijn eronder, zoals de waarden); doelen eronder met dunne lijnen, tactieken ingesprongen. */
+.koers-boom, .koers-lijst { list-style: none; margin: 0; padding: 0; }
+.koers-boom { display: grid; gap: 8px; margin-top: 20px; }
+.koers-ambitie { background: var(--card); min-width: 0; padding-bottom: 12px; }
+.koers-kop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 20px; }
+.koers-titel { margin: 0; font-size: var(--fs-lopend); line-height: 22px; font-weight: 400; color: var(--text); overflow-wrap: anywhere; min-width: 0; }
+.koers-laag { display: block; font-size: var(--fs-toelichting); color: var(--muted); }
+.koers-ambitie > .koers-kop { box-sizing: border-box; min-height: 46px; padding: 6px 12px; border-bottom: 1px solid var(--petrol); }
+.koers-ambitie > .koers-kop .koers-titel { letter-spacing: .06em; text-transform: uppercase; color: var(--petrol); }
+.koers-ambitie > .koers-kop .koers-laag { letter-spacing: normal; text-transform: none; }
+.koers-tekst, .koers-resultaat, .koers-meta { margin: 8px 0 0; line-height: 22px; overflow-wrap: anywhere; }
+.koers-ambitie > :is(.koers-tekst, .koers-resultaat, .koers-meta) { padding: 0 12px; }
+.koers-meta { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: var(--fs-toelichting); color: var(--muted); }
+.koers-meta-label { font-style: italic; }
+.koers-ambitie > .koers-lijst { margin-top: 12px; }
+.koers-doel { border-top: 1px solid var(--border); padding: 12px 12px 0; }
+.koers-doel > .koers-lijst { margin-top: 8px; }
+.koers-tactiek { margin-left: 20px; padding: 8px 0 8px 12px; border-left: 2px solid var(--border); }
+.koers-tactiek + .koers-tactiek { margin-top: 4px; }
+@media (max-width: 700px) { .koers-tactiek { margin-left: 8px; } }
+
+/* Beheer: onderdelen in boomvolgorde (zeven kolommen, ingesprongen per laag) en de vastgestelde versies van de visie */
+#koers-lijst, #visie-lijst { container-type: inline-size; }
+#koers-lijst [role="table"] { display: grid; column-gap: 30px; grid-template-columns: auto minmax(0, 1fr) auto auto auto auto auto; }
+#visie-lijst [role="table"] { display: grid; column-gap: 30px; grid-template-columns: auto minmax(0, 1fr) auto auto auto; margin-top: 20px; }
+:is(#koers-lijst, #visie-lijst) [role="table"] > * { grid-column: 1 / -1; }
+.beheer-kop.koers-rij > span:nth-child(2), .beheer-kop.visie-rij > span:nth-child(2) { text-align: left; }
+.koers-diepte-1 { padding-left: 20px; }
+.koers-diepte-2 { padding-left: 40px; }
+.visie-stand { margin: 0; }
+@container (min-width: 761px) {
+  #koers-lijst .beheer-rij.koers-rij { grid-template-columns: subgrid; column-gap: 30px; }
+}
+@container (min-width: 521px) {
+  #visie-lijst .beheer-rij.visie-rij { grid-template-columns: subgrid; column-gap: 30px; }
+}
+@container (max-width: 760px) {
+  #koers-lijst [role="table"] { grid-template-columns: minmax(0, 1fr); }
+  .beheer-rij.beheer-kop.koers-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } /* alleen voor de schermlezer */
+  #koers-lijst .beheer-rij.koers-rij { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px; }
+  .koers-rij > :not(.cel-acties, .cel-nr) { grid-column: 2; }
+  .koers-rij .cel-nr { grid-column: 1; grid-row: 1; }
+  .koers-rij .cel-acties { grid-column: 3; grid-row: 1 / span 6; align-self: start; }
+  .koers-rij .cel-label { display: inline; }
+  .koers-diepte-1, .koers-diepte-2 { padding-left: 0; }
+}
+@container (max-width: 520px) {
+  #visie-lijst [role="table"] { grid-template-columns: minmax(0, 1fr); }
+  .beheer-rij.beheer-kop.visie-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  #visie-lijst .beheer-rij.visie-rij { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px; }
+  .visie-rij > :not(.cel-acties, .cel-nr) { grid-column: 2; }
+  .visie-rij .cel-nr { grid-column: 1; grid-row: 1; }
+  .visie-rij .cel-acties { grid-column: 3; grid-row: 1 / span 4; align-self: start; }
+  .visie-rij .cel-label { display: inline; }
+}
+/* Venster: tekstvakken en de domeinen als vinkjes in kolommen */
+textarea.form-input.koers-tekst-veld { min-height: 72px; resize: vertical; line-height: 24px; }
+fieldset.koers-domeinen { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.koers-domeinen legend { padding: 0; }
+.koers-vinken { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 4px 20px; }
+.koers-vinken .soort-optie { min-height: 32px; gap: 10px; }
+@media (max-width: 700px) { .koers-vinken .soort-optie { min-height: 44px; } }
+.koers-rij .geen { color: var(--muted); font-style: italic; }
+.venster-lijf.pijler-bewerk-form > fieldset.koers-domeinen { grid-column: 1 / -1; }

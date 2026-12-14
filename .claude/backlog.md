@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-222; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-223; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1417,3 +1417,21 @@ Besluiten van Paul (14-12-2026):
 - [x] Regels gepubliceerd in test (14-12-2026)
 - [x] Regels in productie (Paul, 14-12-2026), daarna live gezet op verzoek van Paul
 - Later: de standaardlijsten in de regels kunnen weg zodra test en productie een eigen lijst hebben opgeslagen (eerst regels, dan app).
+
+### CK-222 — Visie, strategie en tactiek op KOERS2030 (epic)
+**Status:** CK-222a gebouwd op test (14 december 2026), regels in test; wacht op Paul · route groot (nieuwe gegevens en Firestore-regels) · elke stap een eigen sessie
+
+Vraag van Paul (14-12-2026): visie, strategie en tactiek itemwijs vastleggen (titel, korte beschrijving, metadata), zodat een generator er later een visie- en strategiedocument van kan maken.
+
+Opbouw (voorstel, akkoord Paul 14-12-2026): drie lagen die aan elkaar hangen. **Ambitie** (visie: waar staan we in 2030) → **Strategisch doel** (hoort bij één ambitie) → **Tactiek** (hoort bij één doel). Per onderdeel: titel, korte beschrijving (geen namen), bovenliggend onderdeel en volgorde, eigenaar (rol of commissie), domeinen die het raakt, status (concept, vastgesteld, vervallen), periode (vanaf, tot). Strategisch doel en tactiek ook een meetbaar resultaat. Op KOERS2030 → Visie en strategie als boom; beheren binnen de pagina.
+
+Besluiten van Paul (14-12-2026):
+1. De visie krijgt vaststellen met historie (wanneer en door wie, ALV of bestuur, oude versies bewaard), zoals missie en waarden. Strategie en tactiek niet.
+2. Meetbaar resultaat eerst alleen als tekst (geen streefwaarde of stand).
+3. Namen: Ambitie, Strategisch doel, Tactiek.
+
+- [x] **CK-222a** de drie lagen vastleggen en tonen (koppeling aan domeinen en eigenaar): gebouwd 14-12-2026, collecties `koers` en `visie`, regels in test, doc `.claude/docs/CK-222a.md`. Besluit Paul 14-12-2026: de visie (de set ambities) in één keer vaststellen; versies liggen vast; een gewijzigde vastgestelde ambitie wordt weer concept. Paul accepteert (14-12-2026): regels toetsen niet of een visieversie gelijk is aan de ambities; "De visie is nog niet vastgesteld" blijft tekst in de pagina (geen melding).
+  - [ ] Paul: testlijst op tst (15 stappen), regels in productie, daarna live
+- Later (klein): rol, commissie of domein verwijderen houdt nog geen rekening met onderdelen van de koers.
+- [ ] **CK-222b** tactieken koppelen aan projecten
+- [ ] **CK-222c** generator voor een visie- en strategiedocument

@@ -128,3 +128,4 @@ Tijden met dubbele punt (15:30 uur), datum voluit (zaterdag 9 januari 2027), jeu
 ## Toegankelijkheid
 
 Contrast tekst minimaal 4,5:1, `lang="nl"`, alles met het toetsenbord bereikbaar.
+- Visie en strategie (CK-222a, Paul 14-12-2026): kerncijfers Ambities, Strategische doelen, Tactieken, Concepten. Daaronder één lichtgroen blok met de besluitregel (cursief grijs) en de boom: elke ambitie een wit vlak met de titel als vaktitel (petrol hoofdletters, lijn eronder), daarboven klein "Ambitie 1"; doelen eronder met dunne lijnen, tactieken ingesprongen met een lijn links. Label Concept cursief grijs. Meta (eigenaar, periode, domeinen) klein grijs.

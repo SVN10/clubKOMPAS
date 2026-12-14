@@ -468,6 +468,89 @@ service cloud.firestore {
         || (oud.status == 'vastgesteld' && nieuw.status == 'vervallen' && nieuw.diff(oud).affectedKeys().hasOnly(['status']));
     }
 
+    // ── Visie, strategie en tactiek (CK-222a) ──
+    // Eén collectie koers met drie lagen: ambitie → strategisch doel (bovenId = een ambitie) → tactiek (bovenId = een doel).
+    // Elk onderdeel dezelfde vaste velden (voor de generator, CK-222c): titel (1-80) en beschrijving en meetbaar resultaat
+    // (0-300; bij een ambitie geen resultaat), één regel, getrimd, zonder stuurtekens en zonder namen (alleen in de app te
+    // zeggen); eigenaar een rol of commissie (nooit een persoon), domeinen als lijst van ids (max. 20, uniek; dat ze
+    // bestaan controleert de app), status, periode vanaf/tot. Een ambitie begint altijd als concept: vastgesteld wordt
+    // hij met de visie (app). Alleen een concept kan weg; dat er niets onder hangt, telt de app.
+    function koersPad(clubId, id) {
+      return /databases/$(database)/documents/clubs/$(clubId)/koers/$(id);
+    }
+    function geldigeEigenaarVorm(e) {
+      return e is map && e.keys().hasOnly(['soort', 'id']) && e.keys().hasAll(['soort', 'id'])
+        && e.soort in ['rol', 'commissie']
+        && e.id is string && e.id.matches('[A-Za-z0-9_-]{1,100}');
+    }
+    // Elk element tekst (alleTekst), uniek, en samengevoegd één patroon van ids (| komt in een id niet voor)
+    function geldigeDomeinlijst(l) {
+      return l is list && l.size() <= 20 && alleTekst(l) && l.toSet().size() == l.size()
+        && (l.size() == 0 || (l.join('|').split('[|]').size() == l.size()
+          && l.join('|').matches('[A-Za-z0-9_-]{1,100}([|][A-Za-z0-9_-]{1,100})*')));
+    }
+    // Zoals geldigAmbitiebeeld: geen (harde) spatie aan begin of eind, geen stuurtekens; zo past elke titel ook in een visieversie
+    function koersTekst(v, verplicht, max) {
+      return v is string && v.size() <= max
+        && ((!verplicht && v == '') || v.matches('[^\\p{Z}\\p{Cc}\\p{Cf}]([^\\p{Zl}\\p{Zp}\\p{Cc}\\p{Cf}]*[^\\p{Z}\\p{Cc}\\p{Cf}])?'));
+    }
+    function geldigKoersonderdeel(d) {
+      return d.keys().hasOnly(['laag', 'bovenId', 'volgorde', 'titel', 'beschrijving', 'resultaat', 'eigenaar', 'domeinen', 'status', 'vanaf', 'tot'])
+        && d.keys().hasAll(['laag', 'bovenId', 'volgorde', 'titel', 'beschrijving', 'resultaat', 'eigenaar', 'domeinen', 'status', 'vanaf', 'tot'])
+        && d.laag in ['ambitie', 'doel', 'tactiek']
+        && d.bovenId is string
+        && ((d.laag == 'ambitie' && d.bovenId == '' && d.resultaat == '')
+          || (d.laag != 'ambitie' && d.bovenId.matches('[A-Za-z0-9_-]{1,100}')))
+        && d.volgorde is int && d.volgorde >= 1 && d.volgorde <= 999
+        && koersTekst(d.titel, true, 80) && koersTekst(d.beschrijving, false, 300) && koersTekst(d.resultaat, false, 300)
+        && geldigeEigenaarVorm(d.eigenaar)
+        && geldigeDomeinlijst(d.domeinen)
+        && d.status in ['concept', 'vastgesteld', 'vervallen']
+        && geldigeDatum(d.vanaf) && geldigeDatum(d.tot)
+        && (d.vanaf == '' || d.tot == '' || d.tot >= d.vanaf);
+    }
+    // Het bovenliggende onderdeel bestaat (na de schrijfactie) en hoort bij de laag erboven
+    function bovenKlopt(clubId, d) {
+      return d.laag == 'ambitie'
+        || (existsAfter(koersPad(clubId, d.bovenId))
+          && getAfter(koersPad(clubId, d.bovenId)).data.laag == (d.laag == 'doel' ? 'ambitie' : 'doel'));
+    }
+    // De visie vaststellen: visie/{nummer} met nummer (= id, 1, 2, 3 ...), vastgesteld op, door (ALV of bestuur) en een
+    // kopie van de ambities (1-10, elk titel en beschrijving zoals bij koers). Een versie volgt op de vorige, niet eerder
+    // vastgesteld, en ligt daarna vast: wijzigen en verwijderen kan niet.
+    function visiePad(clubId, nummer) {
+      return /databases/$(database)/documents/clubs/$(clubId)/visie/$(string(nummer));
+    }
+    function geldigAmbitiebeeld(a) {
+      return a is map && a.size() == 2 && 'titel' in a && 'beschrijving' in a
+        && a.titel is string && a.titel.matches('[^\\p{Z}\\p{Cc}\\p{Cf}]([^\\p{Zl}\\p{Zp}\\p{Cc}\\p{Cf}]{0,78}[^\\p{Z}\\p{Cc}\\p{Cf}])?')
+        && a.beschrijving is string && a.beschrijving.matches('([^\\p{Z}\\p{Cc}\\p{Cf}]([^\\p{Zl}\\p{Zp}\\p{Cc}\\p{Cf}]{0,298}[^\\p{Z}\\p{Cc}\\p{Cf}])?)?');
+    }
+    function geldigeAmbitiebeelden(l) {
+      return l is list && l.size() >= 1 && l.size() <= 10
+        && geldigAmbitiebeeld(l[0])
+        && (l.size() <= 1 || geldigAmbitiebeeld(l[1]))
+        && (l.size() <= 2 || geldigAmbitiebeeld(l[2]))
+        && (l.size() <= 3 || geldigAmbitiebeeld(l[3]))
+        && (l.size() <= 4 || geldigAmbitiebeeld(l[4]))
+        && (l.size() <= 5 || geldigAmbitiebeeld(l[5]))
+        && (l.size() <= 6 || geldigAmbitiebeeld(l[6]))
+        && (l.size() <= 7 || geldigAmbitiebeeld(l[7]))
+        && (l.size() <= 8 || geldigAmbitiebeeld(l[8]))
+        && (l.size() <= 9 || geldigAmbitiebeeld(l[9]));
+    }
+    function geldigeVisieversie(clubId, d) {
+      return d.keys().hasOnly(['nummer', 'vastgesteldOp', 'vastgesteldDoor', 'ambities'])
+        && d.keys().hasAll(['nummer', 'vastgesteldOp', 'vastgesteldDoor', 'ambities'])
+        && d.nummer is int && d.nummer >= 1 && d.nummer <= 999
+        && geldigeDatum(d.vastgesteldOp) && d.vastgesteldOp != ''
+        && d.vastgesteldDoor in ['alv', 'bestuur']
+        && geldigeAmbitiebeelden(d.ambities)
+        && (d.nummer == 1
+          || (exists(visiePad(clubId, d.nummer - 1))
+            && get(visiePad(clubId, d.nummer - 1)).data.vastgesteldOp <= d.vastgesteldOp));
+    }
+
     // ── Veldcontrole masterdata (P0d) ──
     // Velden die ontbreken mogen (oudere documenten, schrijven met merge); wat er staat, moet kloppen.
     function nietLeeg(v, max) {
@@ -715,6 +798,30 @@ service cloud.firestore {
             && (resource.data.status != 'concept' || vorigeKaderversieKlopt(clubId, kaderId, request.resource.data));
           allow delete: if isBeheerder(clubId) && resource.data.status == 'concept';
         }
+      }
+
+      // Visie, strategie en tactiek (CK-222a): onderdelen in drie lagen. De laag wijzigt nooit; een ander bovenliggend
+      // onderdeel of een andere eigenaar moet bestaan. Alleen een concept kan weg.
+      match /koers/{id} {
+        allow read: if isLid(clubId);
+        allow create: if isBeheerder(clubId) && geldigKoersonderdeel(request.resource.data)
+          && (request.resource.data.laag != 'ambitie' || request.resource.data.status == 'concept')
+          && request.resource.data.status != 'vervallen'
+          && eigenaarBestaat(clubId, request.resource.data.eigenaar)
+          && bovenKlopt(clubId, request.resource.data);
+        allow update: if isBeheerder(clubId) && geldigKoersonderdeel(request.resource.data)
+          && request.resource.data.laag == resource.data.laag
+          && (request.resource.data.eigenaar == resource.data.eigenaar || eigenaarBestaat(clubId, request.resource.data.eigenaar))
+          && (request.resource.data.bovenId == resource.data.bovenId || bovenKlopt(clubId, request.resource.data));
+        allow delete: if isBeheerder(clubId) && resource.data.status == 'concept';
+      }
+
+      // Visie (CK-222a): vastgestelde versies van de set ambities; alleen toevoegen, daarna vast
+      match /visie/{nummer} {
+        allow read: if isLid(clubId);
+        allow create: if isBeheerder(clubId) && geldigeVisieversie(clubId, request.resource.data)
+          && nummer == string(request.resource.data.nummer);
+        allow update, delete: if false;
       }
 
       // Activiteiten (CK-170): naam, soort, één vermogen en eventueel een commissie
