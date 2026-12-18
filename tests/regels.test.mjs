@@ -59,7 +59,7 @@ import {
 } from '../src/activiteiten.js'
 import {
   PERIODES, VAKANTIES, seizoenOp, aantalIngevuld, peildagen, peildagenVan, peildagNaam, leegSeizoen, telSeizoenGebruik, verwijderSeizoen, seizoenFouten, geldigeKoppeling, deelVan, hoeWaarde, vanHoe, hoeOpties, koppelingTekst,
-  seizoenenBereik, seizoenVanUitvoering, buitenSeizoenFout, wekenBinnenSeizoen, datumsUitKoppeling, binnenPeriode, seizoenGevolgen, laadSeizoenen, bewaarSeizoen,
+  seizoenenBereik, seizoenVanUitvoering, buitenSeizoenFout, wekenBinnenSeizoen, datumsUitKoppeling, binnenPeriode, ankerDatums, seizoenTijdvak, seizoenInPlan, overlapFout, seizoenGaten, seizoenGevolgen, valtBuitenSeizoen, laadSeizoenen, bewaarSeizoen,
 } from '../src/seizoenen.js'
 import { seizoen as planSeizoen, seizoenMaanden } from '../src/planner.js'
 import {
@@ -4179,6 +4179,7 @@ describe('CK-225 seizoenen', () => {
     assert.equal(hoeOpties('begin').length, 25)
     assert.deepEqual(hoeOpties('periode').map(([w]) => w), ['heel', 'dag'])
     assert.deepEqual(peildagen(S).slice(0, 4), [[NAJAAR, 'begin'], [NAJAAR, 'eind'], ['zaalseizoen', 'begin'], ['zaalseizoen', 'eind']])
+    assert.deepEqual(peildagenVan({ jaar: 2026, periodes: {} }, 'naseizoen'), [])
     assert.deepEqual(peildagen(null), [])
     assert.ok(!peildagen(S).some(([s]) => s === 'meivakantie'))   // een vakantie alleen als periode
     // Aansluitende periodes delen één peildag met een eigen naam (Paul, 18-12-2026)
@@ -4193,12 +4194,12 @@ describe('CK-225 seizoenen', () => {
     const u = (begindatum, einddatum = '', koppeling = null) => ({ begindatum, einddatum, koppeling })
     const fout = (zs, x) => Object.keys(buitenSeizoenFout(zs, x)).join()
     const volgend = { jaar: 2027, periodes: { seizoen: p('2027-08-01', '2028-07-31') } }
-    assert.deepEqual([fout([vol], u('2026-07-01', '2027-06-30')), fout([vol], u('2027-06-30', '2027-07-01')), fout([vol], u('2027-07-01')), fout([vol], u('2026-06-30'))], ['', 'eind', 'begin', 'begin'])
-    assert.deepEqual([fout([], u('2031-06-01')), fout([], u('2031-06-01', '2031-07-01'))], ['', 'eind'])   // geen seizoenen: juli t/m juni
+    assert.deepEqual([fout([vol], u('2026-07-01', '2027-06-30')), fout([vol], u('2027-06-30', '2027-07-31')), fout([vol], u('2027-06-30', '2027-08-01')), fout([vol], u('2027-07-01')), fout([vol], u('2026-06-30'))], ['', '', 'eind', 'begin', 'begin'])
+    assert.deepEqual([fout([], u('2031-06-01')), fout([], u('2031-06-01', '2031-08-01'))], ['', 'eind'])   // geen seizoenen: juli t/m juni
     assert.deepEqual([fout([vol, volgend], u('2028-07-15')), fout([vol, volgend], u('2027-07-15')), fout([vol, volgend], u('2027-08-01', '2028-07-31'))], ['', 'begin', ''])
     assert.deepEqual([fout([{ jaar: 2026, periodes: {} }], u('2026-07-01')), fout([{ jaar: 2026, periodes: {} }], u('2027-07-01'))], ['', 'begin'])
     assert.deepEqual([fout([vol], u('2026-06-24', '', k('seizoen', 'begin', -1))), fout([vol], u('2026-07-08', '', k('seizoen', 'begin', 1)))], ['begin', ''])
-    assert.deepEqual([seizoenenBereik([]), seizoenenBereik([vol, volgend])], [null, p('2026-07-01', '2028-07-31')])
+    assert.deepEqual([seizoenenBereik([]), seizoenenBereik([vol, volgend])], [null, p('2026-07-01', '2028-08-31')])
     assert.equal(seizoenVanUitvoering([vol, volgend], u('2027-09-01')).jaar, 2027)
     assert.deepEqual([-5, -4, 0, 12].map(w => wekenBinnenSeizoen([vol], 2026, 'voorseizoen', 'begin', w)), [false, true, true, true])
     // De peildagen van één periode: het einde is de start van de periode die aansluit
@@ -4207,7 +4208,7 @@ describe('CK-225 seizoenen', () => {
     assert.deepEqual(peildagenVan(vol, 'tweede-competitiehelft'), [['Veldstart', '2027-03-01'], ['Seizoenseinde', '2027-06-30']])
     assert.deepEqual(peildagenVan(S, NAJAAR).map(([naam]) => naam), ['Competitiestart', 'Einde najaarscompetitie'])
     assert.deepEqual([peildagenVan(S, 'meivakantie'), peildagenVan(S, 'zomerstop'), peildagenVan(null, NAJAAR)], [[], [], []])
-    assert.deepEqual(leegSeizoen(2027).periodes, { seizoen: { begin: '2027-07-01', eind: '2028-06-30' } })
+    assert.deepEqual(leegSeizoen(2027).periodes, { seizoen: { begin: '2027-07-01', eind: '2028-06-30' }, naseizoen: { begin: '2028-07-01', eind: '2028-07-31' } })
     for (const x of [k('zomerstop', 'begin', -3), k('zomerstop', 'eind'), k('zomerstop'), k('zomerstop', 'dag')]) assert.deepEqual({ seizoen: 2026, ...vanHoe(x.sleutel, deelVan(x), hoeWaarde(x)) }, x)
     assert.equal(koppelingTekst(k(NAJAAR, 'begin', -1)), '1 week voor competitiestart')
     assert.equal(koppelingTekst(k('tweede-competitiehelft', 'eind', 2)), '2 weken na einde lentecompetitie')
@@ -4234,7 +4235,7 @@ describe('CK-225 seizoenen', () => {
 
   test('Seizoensplan: de maanden volgen de datums van het seizoen', () => {
     const toon = (jaar, d) => { const s = planSeizoen(jaar, d); const m = seizoenMaanden(s); return [s.begin, s.eind, m.length, m[0].sleutel, m.at(-1).sleutel] }
-    assert.deepEqual(toon(2026), ['2026-07-01', '2027-06-30', 12, '2026-07', '2027-06'])
+    assert.deepEqual(toon(2026, seizoenTijdvak(null, 2026)), ['2026-07-01', '2027-07-31', 13, '2026-07', '2027-07'])
     assert.deepEqual(toon(2026, { begin: '2026-08-01', eind: '2027-07-31' }), ['2026-08-01', '2027-07-31', 12, '2026-08', '2027-07'])
     assert.deepEqual(toon(2026, { begin: '2026-08-15', eind: '2027-06-10' }), ['2026-08-01', '2027-06-30', 11, '2026-08', '2027-06'])
     assert.deepEqual(toon(2027, { begin: '2027-01-01', eind: '2028-02-03' }), ['2027-01-01', '2028-02-29', 14, '2027-01', '2028-02'])
@@ -4243,6 +4244,39 @@ describe('CK-225 seizoenen', () => {
     assert.ok(Math.abs(m.at(-1).links + m.at(-1).breedte - 1) < 1e-9)
   })
 
+  test('naseizoen: juli na het seizoen, in precies één plan', () => {
+    const p = (begin, eind) => ({ begin, eind })
+    const A = { jaar: 2026, periodes: { seizoen: p('2026-07-01', '2027-06-30') } }
+    const B = { jaar: 2027, periodes: { seizoen: p('2027-07-01', '2028-06-30') } }
+    const u = (begindatum, einddatum = '', koppeling) => ({ id: begindatum, begindatum, einddatum, koppeling })
+    const na = k('naseizoen', 'dag')
+    // datums: standaard de maand erna, of eigen datums
+    assert.deepEqual([ankerDatums(A, 'naseizoen'), ankerDatums(null, 'naseizoen')], [p('2027-07-01', '2027-07-31'), null])
+    assert.deepEqual(ankerDatums({ jaar: 2026, periodes: { seizoen: p('2026-08-01', '2027-07-31') } }, 'naseizoen'), p('2027-08-01', '2027-08-31'))
+    const kort = { jaar: 2026, periodes: { ...A.periodes, naseizoen: p('2027-07-01', '2027-07-10') } }
+    assert.deepEqual(seizoenTijdvak([kort], 2026), p('2026-07-01', '2027-07-10'))
+    assert.ok(!peildagen(A).some(([s]) => s === 'naseizoen'))
+    assert.deepEqual(peildagenVan(A, 'naseizoen'), [['Seizoenseinde', '2027-06-30']])
+    // het familietoernooi hoort bij het aflopende seizoen, een eigen datum in juli bij het nieuwe
+    const familie = u('2027-07-10', '', na)
+    assert.deepEqual(buitenSeizoenFout([A, B], familie), {})
+    assert.match(buitenSeizoenFout([A], u('2027-07-10')).begin, /naseizoen van 2026–2027/)
+    assert.deepEqual([familie, u('2027-07-10'), u('2027-06-28', '2027-07-04'), u('2027-08-05', '', na), u('2026-07-05')].map(x => seizoenInPlan([A, B], x)), [2026, 2027, 2026, 2027, 2026])
+    assert.equal(seizoenInPlan(null, u('2027-07-10')), 2027)
+    // fouten bij het invullen
+    const f = (n, s = A.periodes.seizoen) => Object.keys(seizoenFouten(2026, { periodes: { seizoen: s, naseizoen: n } }).naseizoen || {}).join()
+    assert.deepEqual([f(p('2027-07-01', '2027-07-31')), f(p('2027-06-30', '2027-07-31')), f(p('2027-07-01', '2027-10-31'))], ['', 'begin', 'eind'])
+    // overlap alleen in het naseizoen; een gat geeft een melding
+    assert.deepEqual(overlapFout([A], 2027, B), {})
+    assert.deepEqual(Object.keys(overlapFout([A], 2027, { periodes: { seizoen: p('2027-06-01', '2028-06-30') } })), ['begin'])
+    assert.deepEqual(Object.keys(overlapFout([A, B], 2026, { periodes: { seizoen: p('2026-07-01', '2027-07-31') } })), ['eind'])
+    assert.deepEqual(seizoenGaten([A, B], 2027), [])
+    assert.deepEqual(seizoenGaten([A, { jaar: 2027, periodes: { seizoen: p('2027-08-01', '2028-06-30') } }], 2026), [p('2027-07-01', '2027-07-31')])
+    // een korter seizoen of naseizoen laat geen uitvoering los
+    const later = { jaar: 2026, periodes: { seizoen: p('2026-08-01', '2027-06-30') } }
+    assert.deepEqual(valtBuitenSeizoen([u('2026-07-05'), u('2026-09-01'), u('2025-07-05'), familie], [A], later).map(x => x.id), ['2026-07-05'])
+    assert.deepEqual(valtBuitenSeizoen([familie, u('2027-07-12', '', na)], [A], kort).map(x => x.id), ['2027-07-12'])
+  })
   test('seizoenOp: volgens de eigen datums, anders juli t/m juni', () => {
     const z = [{ jaar: 2026, periodes: { seizoen: { begin: '2026-08-01', eind: '2027-07-31' } } }]
     assert.equal(seizoenOp(z, '2027-07-15'), 2026)
@@ -4273,7 +4307,7 @@ describe('CK-225 seizoenen', () => {
   })
   test('regels uitvoering: geldige en ongeldige koppeling', async () => {
     const U = { activiteitId: 'a1', begindatum: '2026-12-05', einddatum: '' }
-    for (const koppeling of [k('zaalseizoen'), k('zaalseizoen', 'dag'), k('zaalseizoen', 'begin', -12), k('seizoen', 'eind', 12)]) {
+    for (const koppeling of [k('zaalseizoen'), k('naseizoen', 'dag'), k('zaalseizoen', 'dag'), k('zaalseizoen', 'begin', -12), k('seizoen', 'eind', 12)]) {
       assert.ok(geldigeUitvoering({ ...U, koppeling }))
       await assertSucceeds(setDoc(ru(db), { ...U, koppeling }))
     }
@@ -4350,6 +4384,14 @@ describe('CK-225 seizoenen', () => {
     await admin(a => deleteDoc(ru(a)))
     await assertSucceeds(verwijderSeizoen(db, CLUB, 2026))
     assert.deepEqual(await laadSeizoenen(db, CLUB), [])
+    // een uitvoering met een eigen datum houdt het seizoen ook vast, en blijft er niet buiten achter
+    await admin(async a => { await setDoc(rs(a), DATA); await setDoc(ru(a), { activiteitId: 'a1', begindatum: '2026-07-05', einddatum: '' }) })
+    assert.deepEqual([await telSeizoenGebruik(db, CLUB, 2026), (await fout(verwijderSeizoen(db, CLUB, 2026))).code], [1, 'seizoen-in-gebruik'])
+    const laat = { periodes: { ...DATA.periodes, seizoen: { begin: '2026-08-01', eind: '2027-06-30' } } }
+    const los = await fout(bewaarSeizoen(db, CLUB, 2026, { oud: DATA, velden: laat, vandaag: VANDAAG }))
+    assert.deepEqual([los.code, los.uitvoeringen.length], ['uitvoeringen-buiten-seizoen', 1])
+    assert.deepEqual(await lees('seizoenen', '2026'), DATA)
+    await admin(async a => { await deleteDoc(ru(a)); await deleteDoc(rs(a)) })
     // intussen verwijderd: een oud venster maakt het niet opnieuw aan
     assert.equal((await fout(bewaarSeizoen(db, CLUB, 2026, { oud: DATA, velden: DATA, vandaag: VANDAAG }))).code, 'seizoen-intussen-gewijzigd')
   })

@@ -1,6 +1,6 @@
 // Seizoensplanner (CK-197): rekenwerk zonder Firestore, zodat het los te testen is.
-// Een seizoen loopt van 1 juli tot en met 30 juni (Paul, 11-12-2026), tenzij het bij Instellingen → Seizoenen andere
-// datums heeft (Paul, 18-12-2026). Datums zijn tekst JJJJ-MM-DD.
+// Het tijdvak van een seizoen (standaard juli tot en met juli, met het naseizoen erbij; Paul, 18-12-2026) komt uit
+// seizoenTijdvak in seizoenen.js. Datums zijn tekst JJJJ-MM-DD.
 import { geldigeDatum } from './onderdelen.js'
 
 const MAAND_KORT = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec']
@@ -10,20 +10,12 @@ const dag = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) /
 const bruikbaar = u => typeof u?.begindatum === 'string' && geldigeDatum(u.begindatum)
 const einde = u => (u.einddatum && geldigeDatum(u.einddatum) && u.einddatum > u.begindatum ? u.einddatum : u.begindatum)
 
-// Startjaar van het seizoen waarin een datum valt: juli 2026 t/m juni 2027 = 2026
-export function seizoenVan(datum) {
-  const jaar = +datum.slice(0, 4)
-  return +datum.slice(5, 7) >= 7 ? jaar : jaar - 1
-}
-
-// Het seizoen als tijdlijn van hele maanden. datums: { begin, eind } uit het seizoensbeheer, of null voor juli t/m juni.
+// Het seizoen als tijdlijn van hele maanden. datums: { begin, eind } van het hele tijdvak.
 // Begint of eindigt het seizoen midden in een maand, dan staat die maand er helemaal op.
-export function seizoen(jaar, datums = null) {
-  const begin = datums ? `${datums.begin.slice(0, 7)}-01` : `${String(jaar).padStart(4, '0')}-07-01`
-  const eind = datums
-    ? new Date(Date.UTC(+datums.eind.slice(0, 4), +datums.eind.slice(5, 7), 0)).toISOString().slice(0, 10)
-    : `${String(jaar + 1).padStart(4, '0')}-06-30`
-  return { jaar, begin, eind, naam: `${jaar}–${jaar + 1}`, dagen: dag(eind) - dag(begin) + 1 }
+export function seizoen(jaar, datums) {
+  const begin = `${datums.begin.slice(0, 7)}-01`
+  const eind = new Date(Date.UTC(+datums.eind.slice(0, 4), +datums.eind.slice(5, 7), 0)).toISOString().slice(0, 10)
+  return { jaar, begin, eind, dagen: dag(eind) - dag(begin) + 1 }
 }
 
 // De maanden van het seizoen, met hun plek op de balk (begin en breedte als deel van 1)

@@ -8,7 +8,7 @@ import { getAuth, signInWithEmailAndPassword } from 'firebase/auth'
 import { getFirestore, collection, getDocs, getDoc, doc, writeBatch } from 'firebase/firestore'
 import { startScript, vraag, inloggen, zoekClubId, geweigerd, gelukt, waarschuw } from './lib/omgeving.mjs'
 
-const PROFIEL = { naam: 'Testclub clubKOMPAS', afkorting: 'TST', seizoen: '2026–2027' }
+const PROFIEL = { naam: 'Testclub clubKOMPAS', afkorting: 'TST' }
 
 const FUNCTIES = ['Voorzitter', 'Secretaris', 'Penningmeester', 'Bestuurslid Hockey', 'Bestuurslid Accommodatie', 'Bestuurslid Hospitality']
 
@@ -80,7 +80,7 @@ for (const [volgorde, type, naam, functie, icoon] of DOMEINEN) {
 const toegevoegd = plan.filter(p => p.nieuw).length
 const bijgewerkt = plan.length - toegevoegd
 
-console.log(`Clubprofiel: ${PROFIEL.naam} (${PROFIEL.afkorting}, seizoen ${PROFIEL.seizoen}) — ${profiel ? 'bijwerken' : 'nieuw'}`)
+console.log(`Clubprofiel: ${PROFIEL.naam} (${PROFIEL.afkorting}) — ${profiel ? 'bijwerken' : 'nieuw'}`)
 for (const soort of ['Bestuursfunctie', 'Domein']) {
   const rijen = plan.filter(p => p.soort === soort)
   console.log(`\n${soort === 'Domein' ? 'Domeinen' : 'Bestuursfuncties'}: ${rijen.filter(p => p.nieuw).length} nieuw, ${rijen.filter(p => !p.nieuw).length} bijwerken`)

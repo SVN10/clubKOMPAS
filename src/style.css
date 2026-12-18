@@ -1775,7 +1775,8 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .pl-seizoen { margin-left: auto; }   /* seizoenskeuze rechts (Paul, 11-12-2026) */
 
 .pl-scroll { overflow-x: auto; overflow-y: hidden; background: var(--card); }   /* geen rand, zoals de tabellen (Paul, 11-12-2026); alleen een horizontale schuifbalk, en alleen als het plan niet past (Paul, 18-12-2026) */
-.pl-jaar { --naam: 200px; position: relative; min-width: calc(var(--naam) + 640px); overflow-x: clip; }   /* clip: aanraakvlakken aan de rand geven geen schuifbalk */
+.pl-sectie { --naseizoen: color-mix(in srgb, var(--petrol) 16%, var(--card)); }   /* iets dieper dan het blok eromheen, zodat het opvalt (Paul, 18-12-2026) */
+.pl-jaar { --naam: 200px; position: relative; isolation: isolate; min-width: calc(var(--naam) + 640px); overflow-x: clip; }   /* clip: aanraakvlakken aan de rand geven geen schuifbalk */
 .pl-raster, .pl-regel { display: grid; grid-template-columns: var(--naam) minmax(640px, 1fr); }
 .pl-raster { border-bottom: 1px solid var(--petrol); }   /* donkergroen onder de kopregel (Paul, 12-12-2026) */
 .pl-naamkop, .pl-maand { font-size: var(--fs-label); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; line-height: 46px; }   /* alle regels 46px, zoals in de tabellen (Paul, 11-12-2026) */
@@ -1835,6 +1836,10 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 }
 /* Lichte lijn op het begin van elke maand, achter de balken (Paul, 18-12-2026) */
 .pl-maandlijn { position: absolute; top: 46px; bottom: 0; width: 0; border-left: 1px solid var(--border); pointer-events: none; left: calc(var(--naam) + (100% - var(--naam)) * var(--l)); }
+/* Naseizoen: een groen vlak achter de laatste maand, want juli is ook de start van het volgende seizoen (Paul, 18-12-2026) */
+.pl-naseizoen { position: absolute; top: 0; bottom: 0; z-index: -1; pointer-events: none; background: var(--naseizoen); left: calc(var(--naam) + (100% - var(--naam)) * var(--l)); width: calc((100% - var(--naam)) * var(--b)); }
+.pl-vb-naseizoen { width: 32px; height: 12px; background: var(--naseizoen); border: 1px solid var(--border); }
+.pl-maand.na { color: var(--text); }   /* grijs haalt op dit vlak het contrast van 4,5:1 niet */
 /* Vinkje Periodes en peildagen (Paul, 18-12-2026): een periode is een lijn met een streepje op het begin en het einde
    (de peildagen), geen eigen lijnen door het plan */
 .pl-periode { position: absolute; top: 15px; height: 16px; left: min(calc(var(--l) * 100%), calc(100% - 6px)); width: max(6px, calc(var(--b) * 100%)); padding: 0; margin: 0; box-sizing: border-box; background: none; border: solid var(--petrol); border-width: 0 2px; cursor: pointer; }

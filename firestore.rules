@@ -201,7 +201,7 @@ service cloud.firestore {
     }
 
     // ── Activiteiten en uitvoeringen (CK-170, CK-172) ──
-    // CK-224, CK-225: titel en koppeling (moment of periode in het seizoen) van een uitvoering mogen ontbreken, en
+    // CK-224, CK-225: titel en koppeling (peildag of periode in het seizoen) van een uitvoering mogen ontbreken, en
     // commissieId mag leeg zijn: oudere documenten en de vorige versie van de app. De app dwingt de commissie af.
     // Precies één vermogen (lijst, zodat later meer kan zonder migratie) en eventueel één commissie; beide
     // moeten bestaan bij het schrijven. Een vermogen of commissie met activiteiten weghalen blokkeert de app.
@@ -226,7 +226,7 @@ service cloud.firestore {
     // ── Seizoenen (CK-225): periodes en schoolvakanties met hun datums; de lijst ligt vast ──
     // Spiegel van PERIODES en VAKANTIES in src/seizoenen.js
     function periodeSleutels() {
-      return ['seizoen', 'voorseizoen', 'eerste-competitiehelft', 'zaalseizoen', 'tweede-competitiehelft', 'zomerstop',
+      return ['seizoen', 'voorseizoen', 'eerste-competitiehelft', 'zaalseizoen', 'tweede-competitiehelft', 'naseizoen', 'zomerstop',
         'herfstvakantie', 'kerstvakantie', 'voorjaarsvakantie', 'meivakantie', 'zomervakantie'];
     }
     // Datums samengevoegd en in één patroon getoetst: per veld toetsen gaat over de grens van 1000 uitdrukkingen per verzoek
@@ -240,6 +240,7 @@ service cloud.firestore {
         && periodeOk(d.periodes, 'seizoen')
         && periodeOk(d.periodes, 'voorseizoen') && periodeOk(d.periodes, 'eerste-competitiehelft')
         && periodeOk(d.periodes, 'zaalseizoen') && periodeOk(d.periodes, 'tweede-competitiehelft')
+        && periodeOk(d.periodes, 'naseizoen')
         && periodeOk(d.periodes, 'zomerstop') && periodeOk(d.periodes, 'herfstvakantie')
         && periodeOk(d.periodes, 'kerstvakantie') && periodeOk(d.periodes, 'voorjaarsvakantie')
         && periodeOk(d.periodes, 'meivakantie') && periodeOk(d.periodes, 'zomervakantie');
@@ -610,6 +611,7 @@ service cloud.firestore {
     function geldigeVolgorde(d) {
       return !('volgorde' in d) || (d.volgorde is int && d.volgorde >= 1 && d.volgorde <= 100000);
     }
+    // seizoen gebruikt de app niet meer (Paul, 18-12-2026): pas uit deze lijst als de oude waarde overal weg is
     // Clubprofiel: naam, afkorting, seizoen, logo en maildomein; elk veld mag ontbreken (merge), maar niet leeg zijn
     // Maildomein (CK-184): leeg of een domein in kleine letters, zoals het deel na de @ in geldigEmail
     function geldigMaildomein(d) {
@@ -882,7 +884,7 @@ service cloud.firestore {
             || existsAfter(activiteitPad(clubId, request.resource.data.activiteitId)));
       }
 
-      // Seizoenen (CK-225): document-id = startjaar; nooit weghalen, want uitvoeringen verwijzen ernaar
+      // Seizoenen (CK-225): document-id = startjaar
       match /seizoenen/{jaar} {
         allow read: if isLid(clubId);
         allow create, update: if isBeheerder(clubId) && jaar.matches('20[0-9]{2}') && geldigSeizoen(request.resource.data);

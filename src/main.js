@@ -33,7 +33,7 @@ import {
 import {
   ANKERGROEPEN, PERIODES, VAKANTIES, AANTAL_ANKERS, ankerNaam, isPeildag, peildagNaam, peildagen, peildagenVan, deelVan, seizoenNaam, seizoenOp, leegSeizoen, ankerDatums, aantalIngevuld, seizoenFouten,
   geldigeKoppeling, hoeWaarde, vanHoe, hoeOpties, koppelingTekst, datumsUitKoppeling, binnenPeriode, koppelingGelijk,
-  seizoenenBereik, seizoenVanUitvoering, buitenSeizoenFout, wekenBinnenSeizoen,
+  seizoenenBereik, seizoenVanUitvoering, buitenSeizoenFout, wekenBinnenSeizoen, seizoenTijdvak, seizoenInPlan, overlapFout, seizoenGaten, PAD_SEIZOENEN,
   laadSeizoenen, bewaarSeizoen, telSeizoenGebruik, verwijderSeizoen,
 } from './seizoenen.js'
 import {
@@ -41,7 +41,7 @@ import {
   documentenPerDomein, zoekDocumenten, laadDocumenten, bewaarDocument, verwijderDocument,
 } from './documenten.js'
 import { SOORTLIJSTEN, MAX_SOORTEN, soorten, kentSoort, soortNaam, laadSoortlijst, telSoortGebruik, bewaarSoortlijst } from './soortlijsten.js'
-import { inSeizoen, seizoenVan, seizoen, seizoenMaanden, plek, plekVandaag, lijstMaand, plannerGroepen, regelNaam } from './planner.js'
+import { inSeizoen, seizoen, seizoenMaanden, plek, plekVandaag, lijstMaand, plannerGroepen, regelNaam } from './planner.js'
 import {
   MAX_THEMAS_MEE, themasTekst, themasPerSamenwerking, THEMA_DUBBEL, THEMA_ROL_WEG, themaRegelFouten, themaWijzigingen,
   heeftThemaWijzigingen, themaWijzigingTekst, laadThemas, telThemasVanSamenwerking, bewaarSamenwerking, verwijderSamenwerking,
@@ -426,7 +426,8 @@ const FOUTTEKSTEN = {
   'uitvoering-intussen-gewijzigd': 'Er is niets opgeslagen. Een uitvoering is intussen gewijzigd.',
   'seizoen-intussen-gewijzigd': 'Er is niets opgeslagen. Iemand anders heeft dit seizoen intussen gewijzigd. Klik op Annuleren en open het seizoen opnieuw.',
   'seizoen-bestaat': 'Er is niets opgeslagen. Iemand anders heeft dit seizoen intussen toegevoegd. Klik op Annuleren en open het seizoen in de lijst.',
-  'seizoen-in-gebruik': 'Er is niets verwijderd. Er zijn intussen uitvoeringen aan dit seizoen gekoppeld.',
+  'seizoen-in-gebruik': 'Er is niets verwijderd. Er horen nog uitvoeringen bij dit seizoen.',
+  'uitvoeringen-buiten-seizoen': 'Er is niets opgeslagen. Met deze datums vallen uitvoeringen buiten het seizoen.',
   'periode-in-gebruik': 'Er is niets opgeslagen. Er zijn nog komende uitvoeringen gekoppeld aan een periode zonder datums. Vul de datum weer in, of koppel die uitvoeringen eerst los.',
   'lijst-intussen-gewijzigd': 'Er is niets opgeslagen. Iemand anders heeft deze lijst intussen gewijzigd. Klik op Annuleren en open de lijst opnieuw.',
   'te-veel-rollen': `Er is niets opgeslagen. Dit zijn te veel wijzigingen aan de rollen om in één keer op te slaan. Sla ze in delen op.${STAART_INVOER}`,
@@ -1941,7 +1942,7 @@ function organogramKolommen(functies, domeinen, commissies) {
 
 // ── Seizoensplanner (CK-197) ──────────────────────────────────────────────
 // Tabblad van Verenigingsmodel: "Wat wij doen en wanneer". Alleen lezen, per domein. De maanden volgen de datums van het
-// seizoen bij Instellingen → Seizoenen; zonder datums juli t/m juni (Paul, 18-12-2026).
+// seizoen met het naseizoen erachter; zonder eigen datums juli t/m juli (Paul, 18-12-2026).
 // Weergave Jaar (balken op de maanden) of Lijst (per maand); op de telefoon standaard de lijst.
 // Lopende projecten staan onder het domein Projecten: balk voor de looptijd, ruit per mijlpaal (CK-204).
 // Plekken van balken gaan via CSSOM (style.setProperty), want de CSP staat geen inline stijlen toe.
@@ -1959,7 +1960,7 @@ async function renderSeizoensplanner(gebruiker) {
   const el = document.getElementById('planner')
   const vandaag = vandaagTekst()
   const staat = {
-    jaar: seizoenVan(vandaag),
+    jaar: seizoenOp(null, vandaag),
     weergave: window.matchMedia('(max-width: 700px)').matches ? 'lijst' : 'jaar',
     domein: '',
     periodes: false,
@@ -2006,8 +2007,11 @@ async function renderSeizoensplanner(gebruiker) {
 
   function teken() {
     const z = gegevens.seizoenen?.find(x => x.jaar === staat.jaar)
-    const s = seizoen(staat.jaar, ankerDatums(z, 'seizoen'))
-    const alle = plannerGroepen(gegevens, s)
+    const s = seizoen(staat.jaar, seizoenTijdvak(gegevens.seizoenen, staat.jaar))
+    // Juli staat in twee seizoenen (het naseizoen en de start van het nieuwe): een uitvoering hoort bij precies één
+    const uitvoeringen = gegevens.uitvoeringen.filter(u => seizoenInPlan(gegevens.seizoenen, u) === staat.jaar)
+    const alle = plannerGroepen({ ...gegevens, uitvoeringen }, s)
+    const naseizoen = ankerDatums(z || { jaar: staat.jaar, periodes: {} }, 'naseizoen')
     const groepen = staat.domein ? alle.filter(g => (g.domein?.id || 'zonder') === staat.domein) : alle
     const maanden = seizoenMaanden(s)
     op = new Map()
@@ -2048,7 +2052,7 @@ async function renderSeizoensplanner(gebruiker) {
           <label class="soort-optie"><input type="checkbox" id="pl-periodes"${staat.periodes ? ' checked' : ''}> Periodes en peildagen</label>
           <div class="pl-seizoen">
             <button type="button" class="btn-kaart-actie" data-seizoen="-1" aria-label="Vorig seizoen">${menuIcoon('chevron')}</button>
-            <h2 class="pl-seizoen-naam">Seizoen ${esc(s.naam)}</h2>
+            <h2 class="pl-seizoen-naam">Seizoen ${seizoenNaam(staat.jaar)}</h2>
             <button type="button" class="btn-kaart-actie pl-volgend" data-seizoen="1" aria-label="Volgend seizoen">${menuIcoon('chevron')}</button>
           </div>
         </div>`
@@ -2060,9 +2064,9 @@ async function renderSeizoensplanner(gebruiker) {
           </div>
         </div>`
     const seizoenNoot = !gegevens.seizoenen
-      ? '<p class="lijst-voetnoot">De datums van het seizoen konden niet worden geladen; het plan toont juli tot en met juni. Herlaad de pagina om het opnieuw te proberen.</p>'
+      ? '<p class="lijst-voetnoot">De datums van het seizoen konden niet worden geladen; het plan toont juli tot en met juli. Herlaad de pagina om het opnieuw te proberen.</p>'
       : staat.periodes && !metSeizoen
-        ? `<p class="lijst-voetnoot">Seizoen ${esc(s.naam)} heeft nog geen periodes. ${isBeheerder() ? 'Je vult ze in bij Instellingen → Seizoenen.' : 'Een beheerder vult ze in.'}</p>` : ''
+        ? `<p class="lijst-voetnoot">Seizoen ${seizoenNaam(staat.jaar)} heeft nog geen periodes. ${isBeheerder() ? `Je vult ze in bij ${PAD_SEIZOENEN}.` : 'Een beheerder vult ze in.'}</p>` : ''
     if (!groepen.length && !metSeizoen) {
       el.innerHTML = cijfers + blok(`
         <div class="leeg-blok">
@@ -2111,7 +2115,8 @@ async function renderSeizoensplanner(gebruiker) {
         <div class="pl-scroll"><div class="pl-jaar">
           <div class="pl-raster" aria-hidden="true">
             <span class="pl-naamkop">Naam</span>
-            <span class="pl-maanden">${maanden.map((m, i) => `<span class="pl-maand" data-m="${i}">${m.kort}</span>`).join('')}</span>
+            <span class="pl-maanden">${maanden.map((m, i) => `<span class="pl-maand${m.sleutel >= naseizoen.begin.slice(0, 7) ? ' na' : ''}" data-m="${i}">${m.kort}</span>`).join('')}</span>
+            <span class="pl-naseizoen"></span>
             ${maanden.map((m, i) => `<span class="pl-maandlijn" data-m="${i}"></span>`).join('')}
           </div>${seizoenHTML}
           ${groepen.map(g => `
@@ -2128,6 +2133,7 @@ async function renderSeizoensplanner(gebruiker) {
           <li><span class="pl-voorbeeld pl-vb-door" aria-hidden="true"></span>Loopt door in een ander seizoen</li>
           <li><span class="pl-voorbeeld pl-vb-ruit" aria-hidden="true"></span>Tussenresultaat</li>
           <li><span class="pl-voorbeeld pl-vb-ruit eind" aria-hidden="true"></span>Eindresultaat</li>${metSeizoen ? '\n          <li><span class="pl-voorbeeld pl-vb-periode" aria-hidden="true"></span>Periode met peildagen</li>' : ''}
+          <li><span class="pl-voorbeeld pl-vb-naseizoen" aria-hidden="true"></span>Naseizoen</li>
           <li><span class="pl-voorbeeld pl-vb-vandaag" aria-hidden="true"></span>Vandaag</li>
         </ul>`
     } else {
@@ -2146,15 +2152,15 @@ async function renderSeizoensplanner(gebruiker) {
           zet(u, r, uitvoeringNaam(r.activiteit, u))
         }
       }
-      // Peildagen op hun eigen datum, een schoolvakantie als één regel
+      // Peildagen op hun eigen datum; een schoolvakantie en het naseizoen (zonder eigen peildag) als één regel
       const zetSeizoen = (u, naam, soort) => { if (inSeizoen(u, s)) perMaand.get(lijstMaand(u, s))?.push({ u, r: null, naam, soort }) }
       if (staat.periodes) peildagen(z).forEach(([k, vorm]) => zetSeizoen({ begindatum: ankerDatums(z, k)[vorm] }, peildagNaam(k, vorm), 'Peildag'))
-      vakanties.forEach(x => zetSeizoen(x.u, x.naam, x.soort))
+      ;[...periodes.filter(x => x.k === 'naseizoen'), ...vakanties].forEach(x => zetSeizoen(x.u, x.naam, x.soort))
       inhoud = maanden.filter(m => perMaand.get(m.sleutel).length).map(m => {
         const rijen = perMaand.get(m.sleutel).sort((x, y) => x.u.begindatum.localeCompare(y.u.begindatum) || x.naam.localeCompare(y.naam, 'nl'))
         return `
         <section class="pl-maandblok" aria-labelledby="pl-m-${m.sleutel}">
-          <h3 class="pl-maandkop" id="pl-m-${m.sleutel}">${m.lang}</h3>
+          <h3 class="pl-maandkop" id="pl-m-${m.sleutel}">${m.lang}${m.sleutel >= naseizoen.begin.slice(0, 7) ? ' (naseizoen)' : ''}</h3>
           <ul class="pl-lijst" role="list">${rijen.map(({ u, r, naam, soort }) => {
             const doms = soort ? [soort] : groepen.filter(g => g.regels.includes(r)).map(g => g.domein?.naam || 'Zonder domein')
             return `
@@ -2177,6 +2183,9 @@ async function renderSeizoensplanner(gebruiker) {
         const p = op.get(b.dataset.u).plaats
         b.style.setProperty('--l', p.links); b.style.setProperty('--b', p.breedte)
       })
+      const na = plek({ begindatum: naseizoen.begin, einddatum: naseizoen.eind }, s)
+      const vlak = el.querySelector('.pl-naseizoen')
+      vlak.style.setProperty('--l', na.links); vlak.style.setProperty('--b', na.breedte)
       const v = plekVandaag(vandaag, s)
       const lijn = el.querySelector('.pl-vandaag')
       if (v !== null && lijn) { lijn.style.setProperty('--l', v); lijn.hidden = false }
@@ -2189,7 +2198,7 @@ async function renderSeizoensplanner(gebruiker) {
     if (s) {
       staat.jaar += +s.dataset.seizoen; teken()
       el.querySelector(`[data-seizoen="${s.dataset.seizoen}"]`)?.focus()
-      meld(`Seizoen ${seizoen(staat.jaar).naam}`)
+      meld(`Seizoen ${seizoenNaam(staat.jaar)}`)
       return
     }
     const b = e.target.closest('[data-u]')
@@ -3342,17 +3351,19 @@ const UITLEG_CLUBPROFIEL = uitlegTekst('Maildomein: e-mailadressen bij commissie
 const UITLEG_DOMEIN = uitlegTekst('Met de pijl naar rechts verplaats je een vermogen naar een ander domein. Zijn activiteiten gaan mee.')
 const UITLEG_PEILDAGEN = 'Peildagen zijn de overgangen in het seizoen: Seizoensstart, Trainingsstart (begin voorseizoen), Competitiestart (begin najaarscompetitie), Zaalstart (begin zaalseizoen), Veldstart (begin lentecompetitie) en Seizoenseinde. Sluiten twee periodes niet op elkaar aan, dan is het einde van de eerste ook een peildag.'
 const UITLEG_ACTIVITEIT = uitlegTekst(
-  'Wanneer: kies per uitvoering een peildag (met hooguit 12 weken ervoor of erna) of een periode. De datum volgt dan uit Instellingen → Seizoenen en schuift mee als het seizoen verandert, zolang de uitvoering nog niet voorbij is. Bij Eigen datum, en bij een dag in een periode, kies je zelf.',
+  'Wanneer: kies per uitvoering een peildag (met hooguit 12 weken ervoor of erna) of een periode. De datum volgt dan uit Instellingen → Beheerpagina\'s → Seizoenen en schuift mee als het seizoen verandert, zolang de uitvoering nog niet voorbij is. Bij Eigen datum, en bij een dag in een periode, kies je zelf.',
   UITLEG_PEILDAGEN,
-  'Een uitvoering valt altijd binnen één seizoen. Plan je voor een volgend seizoen, voeg dat dan eerst toe bij Instellingen → Seizoenen.',
+  `Een uitvoering valt altijd binnen één seizoen. Plan je voor een volgend seizoen, voeg dat dan eerst toe bij ${PAD_SEIZOENEN}.`,
+  'Juli is het naseizoen van het ene seizoen en de start van het volgende. Een eigen datum in juli hoort bij het nieuwe seizoen. Hoort een toernooi nog bij het aflopende seizoen? Kies dan bij Wanneer Naseizoen en daarna Een dag erin.',
   'Staat een periode niet in de lijst? Dan heeft hij nog geen datums in dat seizoen.',
   `Titel van een uitvoering (optioneel): handig als een activiteit uit delen bestaat, zoals een voorronde en een finale. Zonder namen van personen, maximaal ${MAX_UITVOERING_TITEL} tekens. Laat je hem leeg, dan geldt de naam van de activiteit.`)
 const UITLEG_SEIZOEN = uitlegTekst(
   'Leg per seizoen de datums vast. Wat je nog niet weet, laat je leeg.',
   UITLEG_PEILDAGEN,
+  'Het naseizoen is de maand na het seizoen, meestal juli, voor wat nog bij het aflopende seizoen hoort. Laat je het leeg, dan geldt die maand. Alleen in het naseizoen overlappen twee seizoenen elkaar.',
   'Bij een uitvoering kies je bijvoorbeeld 2 weken voor veldstart. Een schoolvakantie kies je als periode.',
   'Uitvoeringen die een peildag of periode volgen, schuiven bij Opslaan mee. Wat al voorbij is, blijft staan. Een zelfgekozen dag in een periode verandert niet.',
-  'Datums die nog door komende uitvoeringen worden gebruikt, kun je wel wijzigen maar niet leegmaken.')
+  'Datums die nog door komende uitvoeringen worden gebruikt, kun je wel wijzigen maar niet leegmaken. Uitvoeringen moeten binnen het seizoen blijven vallen.')
 const UITLEG_MIJLPALEN = uitlegTekst(
   `Per mijlpaal één korte regel over wat er af moet zijn, zonder namen (maximaal ${MAX_BESCHRIJVING} tekens).`,
   'Een project heeft maximaal één Eindresultaat.',
@@ -3485,7 +3496,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
   // Keuzes: de seizoenen die nog niet voorbij zijn, met wat datums heeft; de huidige keuze van de regel hoort er altijd bij
   function wanneerOptiesHTML(k) {
     const nu = seizoenOp(seizoenen, vandaag)
-    const groepen = (seizoenen || []).filter(z => z.jaar >= nu || z.jaar === k?.seizoen).flatMap(z => [
+    const groepen = (seizoenen || []).filter(z => z.jaar >= nu || seizoenTijdvak(seizoenen, z.jaar).eind >= vandaag || z.jaar === k?.seizoen).flatMap(z => [
       [z.jaar, 'Peildagen', peildagen(z)],
       [z.jaar, 'Periodes', ANKERGROEPEN.flatMap(([, a]) => a).filter(([a]) => ankerDatums(z, a)).map(([a]) => [a, 'periode'])],
     ])
@@ -6969,7 +6980,7 @@ async function renderSeizoenenBeheer(gebruiker) {
 
   // s = null: een nieuw seizoen; dan kies je het jaar, vanaf het vorige seizoen tot vijf jaar vooruit
   function openVenster(s = null) {
-    const nu = seizoenVan(vandaagTekst())
+    const nu = seizoenOp(lijst, vandaagTekst())
     const vrij = Array.from({ length: 7 }, (_, i) => nu - 1 + i).filter(j => !lijst.some(x => x.jaar === j))
     if (!s && !vrij.length) {
       sectieOk.textContent = ''
@@ -6977,8 +6988,8 @@ async function renderSeizoenenBeheer(gebruiker) {
       return
     }
     let jaar = s ? s.jaar : vrij.find(j => j >= nu) ?? vrij[0]
-    // Een seizoen zonder begin en einde krijgt 1 juli en 30 juni als voorstel
-    const beeld = s ? { periodes: { ...leegSeizoen(jaar).periodes, ...s.periodes } } : leegSeizoen(jaar)
+    // Een seizoen zonder begin en einde krijgt 1 juli en 30 juni als voorstel, en het naseizoen de maand erna
+    const beeld = s ? { periodes: { ...leegSeizoen(jaar).periodes, naseizoen: ankerDatums(s, 'naseizoen'), ...s.periodes } } : leegSeizoen(jaar)
     venster.open({
       titel: s ? `Seizoen bewerken: ${seizoenNaam(jaar)}` : 'Seizoen toevoegen', klasse: 'pijler-bewerk-form',
       inhoud: `${s ? '' : `
@@ -6991,12 +7002,12 @@ async function renderSeizoenenBeheer(gebruiker) {
     })
     // Ander jaar gekozen: het voorstel voor begin en einde van het seizoen gaat mee, zolang je het niet zelf wijzigde
     el('seizoen-jaar')?.addEventListener('change', e => {
-      const oud = leegSeizoen(jaar).periodes.seizoen
+      const oud = leegSeizoen(jaar).periodes
       jaar = Number(e.target.value)
-      const nieuw = leegSeizoen(jaar).periodes.seizoen
-      for (const kant of ['begin', 'eind']) {
-        const veld = el(veldId('seizoen', kant))
-        if (veld.value === oud[kant]) veld.value = nieuw[kant]
+      const nieuw = leegSeizoen(jaar).periodes
+      for (const k of Object.keys(nieuw)) for (const kant of ['begin', 'eind']) {
+        const veld = el(veldId(k, kant))
+        if (veld.value === oud[k][kant]) veld.value = nieuw[k][kant]
       }
     })
   }
@@ -7013,6 +7024,7 @@ async function renderSeizoenenBeheer(gebruiker) {
     const sleutels = ANKERGROEPEN.flatMap(([, ankers]) => ankers.map(([k]) => k))
     for (const k of sleutels) velden.periodes[k] = { begin: lees(k, 'begin'), eind: lees(k, 'eind') }
     const fouten = seizoenFouten(jaar, velden)
+    if (!fouten.seizoen) fouten.seizoen = overlapFout(lijst, jaar, velden)
     for (const k of sleutels) for (const kant of ['begin', 'eind']) {
       const id = veldId(k, kant)
       regels.push([id, `${id}-fout`, half.has(id) ? 'Vul een hele datum in, of maak het veld leeg.' : fouten[k]?.[kant] || ''])
@@ -7020,14 +7032,26 @@ async function renderSeizoenenBeheer(gebruiker) {
     if (!valideerVelden(regels)) return
     let uit = null
     let conflict = []
+    let los = []
+    let namen = new Map()
     const uitkomst = await metOpslaan(knop, async () => {
       try {
         uit = await bewaarSeizoen(db, clubId, jaar, { oud: s, velden, vandaag: vandaagTekst() })
-      } catch (e) { conflict = e?.code === 'periode-in-gebruik' ? e.sleutels : []; throw e }
+      } catch (e) {
+        conflict = e?.code === 'periode-in-gebruik' ? e.sleutels : []
+        los = e?.code === 'uitvoeringen-buiten-seizoen' ? e.uitvoeringen : []
+        if (los.length) namen = new Map((await laadActiviteiten(db, clubId).catch(() => [])).map(a => [a.id, a]))
+        throw e
+      }
     }, { fout: el('seizoen-form-fout') })
     if (!lijstEl.isConnected) return
     if (uitkomst !== 'ok') {
       conflict.forEach((k, i) => zetVeldFout(veldId(k, 'begin'), `${veldId(k, 'begin')}-fout`, 'Nog in gebruik bij een komende uitvoering. Vul een datum in.', i === 0))
+      if (los.length) {
+        const een = u => { const a = namen.get(u.activiteitId); return `${a ? uitvoeringNaam(a, u) : 'uitvoering'} (${datumTekst(u.begindatum, u.einddatum)})` }
+        const rest = los.length > 5 ? ` en nog ${los.length - 5}` : ''
+        el('seizoen-form-fout').textContent = `Er is niets opgeslagen. Met deze datums ${los.length === 1 ? 'valt 1 uitvoering' : `vallen ${los.length} uitvoeringen`} buiten het seizoen: ${los.slice(0, 5).map(een).join(', ')}${rest}. Pas de datums aan, of wijzig eerst die ${los.length === 1 ? 'uitvoering' : 'uitvoeringen'}.`
+      }
       return
     }
     venster.sluit()
@@ -7035,11 +7059,12 @@ async function renderSeizoenenBeheer(gebruiker) {
     stilFocus(potlood(jaar) || plus)
     const schuif = uit.verschoven ? ` ${uitvoeringenTekst(uit.verschoven)} ${uit.verschoven === 1 ? 'is' : 'zijn'} meegeschoven.` : ''
     const buiten = uit.buiten ? ` Let op: ${uitvoeringenTekst(uit.buiten)} met een zelfgekozen dag ${uit.buiten === 1 ? 'valt' : 'vallen'} nu buiten de periode.` : ''
-    toonOk(sectieOk, `Seizoen ${seizoenNaam(jaar)} ${s ? 'opgeslagen' : 'toegevoegd'}.${schuif}${buiten}`)
+    const gat = seizoenGaten(lijst || [], jaar).map(g => ` Let op: ${datumTekst(g.begin, g.eind)} ${g.begin === g.eind ? 'hoort' : 'horen'} nu bij geen enkel seizoen.`).join('')
+    toonOk(sectieOk, `Seizoen ${seizoenNaam(jaar)} ${s ? 'opgeslagen' : 'toegevoegd'}.${schuif}${buiten}${gat}`)
     meldingInBeeld(sectieOk)
   }
 
-  // Eerst tellen: een seizoen waar uitvoeringen aan hangen, kan niet weg
+  // Eerst tellen: een seizoen waar nog uitvoeringen bij horen, kan niet weg
   async function verwijder(knop, s) {
     const naam = seizoenNaam(s.jaar)
     const meldFout = tekst => {
@@ -7048,7 +7073,7 @@ async function renderSeizoenenBeheer(gebruiker) {
       stilFocus(potlood(s.jaar)?.parentElement.querySelector('[data-actie="verwijder"]') || plus)
       meldingInBeeld(sectieFout)
     }
-    const inGebruik = n => `Seizoen ${naam} kan niet weg: er ${n === 1 ? 'is nog 1 uitvoering' : `zijn nog ${n} uitvoeringen`} aan gekoppeld. Kies bij die ${n === 1 ? 'uitvoering' : 'uitvoeringen'} eerst iets anders bij Wanneer.`
+    const inGebruik = n => `Seizoen ${naam} kan niet weg: er ${n === 1 ? 'hoort nog 1 uitvoering' : `horen nog ${n} uitvoeringen`} bij. Verwijder of verplaats die eerst.`
     knop.setAttribute('aria-disabled', 'true')
     let n
     try {
@@ -7776,7 +7801,7 @@ function renderClubBeheer(gebruiker, { succes = '' } = {}) {
       ['profiel-afkorting', 'profiel-afkorting-fout', minFout(afkorting, 2) || maxFout(afkorting, 20)],
       ['profiel-maildomein', 'profiel-maildomein-fout', maildomeinFout(maildomein)],
     ])) return
-    const velden = { naam, afkorting, maildomein }
+    const velden = { naam, afkorting, maildomein, seizoen: deleteField() }   // het oude veld seizoen gaat bij opslaan weg (Paul, 18-12-2026)
     const logoAnders = nieuwLogo !== undefined
     if (logoAnders) velden.logo = nieuwLogo || deleteField()
     const logo = nieuwLogo
