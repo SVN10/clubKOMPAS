@@ -1469,7 +1469,7 @@ Besluiten van Paul (18-12-2026):
   - **Schoolvakanties** (begin en eind): herfst, kerst, voorjaar, mei, zomer.
 - Nieuwjaarsreceptie, ALV en seizoensopening zijn activiteiten, geen momenten.
 - **Uitvoering:** per uitvoering kies je in een keuzelijst het gewenste moment of de gewenste periode; de datum volgt uit het seizoensbeheer.
-- **Activiteit:** hooguit een standaardkeuze die bij een nieuwe uitvoering vooraf is ingevuld. De maanden uit CK-224 vervallen, vóórdat die live gaan.
+- **Activiteit:** geen moment of periode; alleen de uitvoering verwijst ernaar (Paul, 18-12-2026; de standaardkeuze uit de eerste testversie is weggehaald). De maanden uit CK-224 vervallen, vóórdat die live gaan.
 
 Zo gebouwd, als voorstel aan Paul voorgelegd (nog te bevestigen bij het testen):
 - [x] Een uitvoering mag ook een eigen datum houden

@@ -7,7 +7,7 @@ import {
 } from 'firebase/firestore'
 import { geldigeOnderdeelnaam, geldigeDatum, naamBezet, geldigeRegel } from './onderdelen.js'
 import { STANDAARD_ACTIVITEITSOORTEN, kentSoort, soortNaam } from './soortlijsten.js'
-import { geldigeStandaard, geldigeKoppeling, koppelingGelijk } from './seizoenen.js'
+import { geldigeKoppeling, koppelingGelijk } from './seizoenen.js'
 
 // Soorten activiteiten: keuzelijst van de club (CK-221). ACTIVITEIT_SOORTEN is de standaardlijst (beginvulling).
 export const ACTIVITEIT_SOORTEN = STANDAARD_ACTIVITEITSOORTEN
@@ -19,20 +19,17 @@ export const activiteitSoortLabel = x => soortNaam('activiteitsoorten', x?.soort
 
 const VELDEN = ['naam', 'soort', 'vermogenIds', 'commissieId']
 const UITVOERING_VELDEN = ['activiteitId', 'begindatum', 'einddatum']
-// Sinds CK-224 en CK-225; ze ontbreken bij oudere documenten
-const VELDEN_NIEUW = ['standaard']
+// Sinds CK-224 (titel) en CK-225 (koppeling); ze ontbreken bij oudere documenten. Alleen de uitvoering verwijst naar een
+// moment of periode, de activiteit zelf niet (Paul, 18-12-2026)
 const UITVOERING_VELDEN_NIEUW = ['titel', 'koppeling']
-// Verdwenen velden: de datums (sinds CK-172 per uitvoering) en de maanden (CK-224, alleen op test geweest); opslaan ruimt ze op
-const VERVALLEN = ['begindatum', 'einddatum', 'maanden', 'maandenToelichting']
+// Verdwenen velden: de datums (sinds CK-172 per uitvoering) en de maanden en standaard (CK-224, CK-225, alleen op test geweest); opslaan ruimt ze op
+const VERVALLEN = ['begindatum', 'einddatum', 'maanden', 'maandenToelichting', 'standaard']
 export const heeftVervallenVelden = x => VERVALLEN.some(k => k in x)
 export const MAX_UITVOERING_TITEL = 60
 
-// Alle velden die de regels verwachten, ook als lege tekst; standaard (CK-225) alleen als die is meegegeven
-export function activiteitVelden({ naam, soort, vermogenIds, commissieId = '', standaard }) {
-  return {
-    naam, soort, vermogenIds: [...vermogenIds], commissieId: commissieId || '',
-    ...(standaard === undefined ? {} : { standaard: { sleutel: standaard.sleutel, vorm: standaard.vorm, weken: standaard.weken } }),
-  }
+// Alle velden die de regels verwachten, ook als lege tekst
+export function activiteitVelden({ naam, soort, vermogenIds, commissieId = '' }) {
+  return { naam, soort, vermogenIds: [...vermogenIds], commissieId: commissieId || '' }
 }
 
 // koppeling (CK-225): undefined of null = geen; bij een wijziging haalt bewaarActiviteit een oude koppeling dan weg
@@ -56,12 +53,11 @@ const precies = (d, velden, mag = []) => {
 // Spiegel van geldigeActiviteit in firestore.rules (zonder de exists()-controles)
 export function geldigeActiviteit(d) {
   if (!d || typeof d !== 'object') return false
-  return precies(d, VELDEN, VELDEN_NIEUW)
+  return precies(d, VELDEN)
     && geldigeOnderdeelnaam(d.naam)
     && kentSoort('activiteitsoorten', d.soort)
     && Array.isArray(d.vermogenIds) && d.vermogenIds.length === 1 && kortId(d.vermogenIds[0])
     && typeof d.commissieId === 'string' && d.commissieId.length <= 100
-    && (!('standaard' in d) || geldigeStandaard(d.standaard))
 }
 
 // Spiegel van geldigeUitvoering in firestore.rules (zonder existsAfter op de activiteit)
@@ -322,7 +318,6 @@ export function uitvoeringWijzigingTekst({ toegevoegd = 0, gewijzigd = 0, verwij
 
 const zelfdeVelden = (a, b) => a.naam === b.naam && a.soort === b.soort && a.commissieId === (b.commissieId ?? '')
   && Array.isArray(b.vermogenIds) && b.vermogenIds.length === a.vermogenIds.length && a.vermogenIds.every((v, i) => v === b.vermogenIds[i])
-  && (!('standaard' in a) || (!!b.standaard && ['sleutel', 'vorm', 'weken'].every(k => a.standaard[k] === b.standaard[k])))
 
 // De activiteit en alle wijzigingen aan haar uitvoeringen in één batch: alles of niets.
 // id = null: nieuwe activiteit. oud = null: de uitvoeringen waren niet geladen, alleen de activiteit opslaan.

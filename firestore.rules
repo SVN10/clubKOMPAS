@@ -201,8 +201,8 @@ service cloud.firestore {
     }
 
     // ── Activiteiten en uitvoeringen (CK-170, CK-172) ──
-    // CK-224, CK-225: standaard (het moment in het seizoen), en titel en koppeling van een uitvoering mogen ontbreken, en
-    // commissieId mag leeg zijn: oudere documenten en de vorige versie van de app. De app dwingt standaard en commissie af.
+    // CK-224, CK-225: titel en koppeling (moment of periode in het seizoen) van een uitvoering mogen ontbreken, en
+    // commissieId mag leeg zijn: oudere documenten en de vorige versie van de app. De app dwingt de commissie af.
     // Precies één vermogen (lijst, zodat later meer kan zonder migratie) en eventueel één commissie; beide
     // moeten bestaan bij het schrijven. Een vermogen of commissie met activiteiten weghalen blokkeert de app.
     // De datums staan per keer in uitvoeringen (CK-172), niet meer op de activiteit.
@@ -213,7 +213,7 @@ service cloud.firestore {
       return /databases/$(database)/documents/clubs/$(clubId)/activiteiten/$(id);
     }
     function geldigeActiviteit(clubId, d) {
-      return d.keys().hasOnly(['naam', 'soort', 'vermogenIds', 'commissieId', 'standaard'])
+      return d.keys().hasOnly(['naam', 'soort', 'vermogenIds', 'commissieId'])
         && d.keys().hasAll(['naam', 'soort', 'vermogenIds', 'commissieId'])
         && geldigeOnderdeelnaam(d.naam)
         && soortInLijst(clubId, 'activiteitsoorten', d.soort, ['toernooi', 'clinic', 'evenement', 'bijeenkomst', 'opleiding', 'actie', 'overig'])
@@ -221,8 +221,7 @@ service cloud.firestore {
         && d.vermogenIds[0] is string && d.vermogenIds[0].size() > 0 && d.vermogenIds[0].size() <= 100
         && exists(vermogenPad(clubId, d.vermogenIds[0]))
         && tekstTot(d.commissieId, 100)
-        && (d.commissieId == '' || exists(commissiePad(clubId, d.commissieId)))
-        && (!('standaard' in d) || geldigeStandaard(d.standaard));
+        && (d.commissieId == '' || exists(commissiePad(clubId, d.commissieId)));
     }
     // ── Seizoenen (CK-225): momenten, periodes en schoolvakanties met hun datums; de lijsten liggen vast ──
     // Spiegel van MOMENTEN, PERIODES en VAKANTIES in src/seizoenen.js
@@ -256,10 +255,6 @@ service cloud.firestore {
       return k.weken is int
         && ((k.sleutel in momentSleutels() && k.vorm == 'volgt' && k.weken >= -12 && k.weken <= 12)
           || (k.sleutel in periodeSleutels() && k.vorm in ['volgt', 'dag'] && k.weken == 0));
-    }
-    function geldigeStandaard(k) {
-      return k is map && k.keys().hasOnly(['sleutel', 'vorm', 'weken']) && k.keys().hasAll(['sleutel', 'vorm', 'weken'])
-        && (geldigeMomentkeuze(k) || (k.sleutel == 'geen' && k.vorm == 'dag' && k.weken is int && k.weken == 0));
     }
     function geldigeKoppeling(k) {
       return k is map && k.keys().hasOnly(['seizoen', 'sleutel', 'vorm', 'weken']) && k.keys().hasAll(['seizoen', 'sleutel', 'vorm', 'weken'])
@@ -872,7 +867,7 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
-      // Activiteiten (CK-170): naam, soort, één vermogen, een commissie en het standaardmoment in het seizoen (CK-225)
+      // Activiteiten (CK-170): naam, soort, één vermogen, en een commissie
       match /activiteiten/{id} {
         allow read: if isLid(clubId);
         allow delete: if isBeheerder(clubId);

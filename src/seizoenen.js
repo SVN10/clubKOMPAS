@@ -9,7 +9,6 @@
 //   vorm 'volgt': de datum volgt uit het seizoen (een moment, met weken ervoor of erna; of de hele periode)
 //   vorm 'dag':   een zelfgekozen dag binnen de periode
 // begindatum en einddatum blijven altijd op de uitvoering staan: het Seizoensplan en de sortering lezen alleen die.
-// Standaard op een activiteit: hetzelfde zonder seizoen, of sleutel 'geen' (geen vast moment).
 import { collection, doc, getDocsFromServer, getDocs, query, where, runTransaction } from 'firebase/firestore'
 import { geldigeDatum } from './onderdelen.js'
 
@@ -26,7 +25,6 @@ export const VAKANTIES = [
   ['meivakantie', 'Meivakantie'], ['zomervakantie', 'Zomervakantie'],
 ]
 export const ANKERGROEPEN = [['Momenten', MOMENTEN], ['Periodes', PERIODES], ['Schoolvakanties', VAKANTIES]]
-export const GEEN_MOMENT = 'geen'
 export const MAX_WEKEN = 12
 const NAAM = new Map(ANKERGROEPEN.flatMap(([, lijst]) => lijst))
 const MOMENT = new Set(MOMENTEN.map(([k]) => k))
@@ -100,18 +98,16 @@ export function seizoenFouten(jaar, { momenten = {}, periodes = {} }) {
   return fout
 }
 
-// ── Koppeling en standaard ──
+// ── Koppeling van een uitvoering ──
 const geldigeVorm = k => (isMoment(k.sleutel)
   ? k.vorm === 'volgt' && Number.isInteger(k.weken) && Math.abs(k.weken) <= MAX_WEKEN
   : kent(k.sleutel) && (k.vorm === 'volgt' || k.vorm === 'dag') && k.weken === 0)
 const sleutelsZijn = (d, lijst) => !!d && typeof d === 'object' && !Array.isArray(d)
   && Object.keys(d).length === lijst.length && lijst.every(k => k in d)
 
-// Spiegels van geldigeKoppeling en geldigeStandaard in firestore.rules
+// Spiegel van geldigeKoppeling in firestore.rules
 export const geldigeKoppeling = k => sleutelsZijn(k, ['seizoen', 'sleutel', 'vorm', 'weken'])
   && Number.isInteger(k.seizoen) && k.seizoen >= 2000 && k.seizoen <= 2100 && geldigeVorm(k)
-export const geldigeStandaard = k => sleutelsZijn(k, ['sleutel', 'vorm', 'weken'])
-  && (geldigeVorm(k) || (k.sleutel === GEEN_MOMENT && k.vorm === 'dag' && k.weken === 0))
 
 export const koppelingGelijk = (a, b) => (!a && !b) || (!!a && !!b
   && ['seizoen', 'sleutel', 'vorm', 'weken'].every(v => a[v] === b[v]))
@@ -120,7 +116,7 @@ export const koppelingGelijk = (a, b) => (!a && !b) || (!!a && !!b
 export const hoeWaarde = k => (isMoment(k?.sleutel) ? String(k.weken) : k?.vorm === 'dag' ? 'dag' : 'heel')
 export const vanHoe = (sleutel, hoe) => (isMoment(sleutel)
   ? { sleutel, vorm: 'volgt', weken: Number.isInteger(Number(hoe)) ? Number(hoe) : 0 }
-  : { sleutel, vorm: sleutel === GEEN_MOMENT || hoe === 'dag' ? 'dag' : 'volgt', weken: 0 })
+  : { sleutel, vorm: hoe === 'dag' ? 'dag' : 'volgt', weken: 0 })
 const wekenTekst = n => `${Math.abs(n)} ${Math.abs(n) === 1 ? 'week' : 'weken'} ${n < 0 ? 'ervoor' : 'erna'}`
 export function hoeOpties(sleutel) {
   if (!kent(sleutel)) return []
@@ -151,25 +147,6 @@ export function datumsUitKoppeling(k, seizoen, { begindatum = '', einddatum = ''
 export function binnenPeriode(k, seizoen, { begindatum, einddatum = '' }) {
   const d = ankerDatums(seizoen, k.sleutel)
   return !!d && begindatum >= d.begin && (einddatum || begindatum) <= d.eind
-}
-
-// Voorstel voor een nieuwe uitvoering uit de standaard van de activiteit: het eerste seizoen waarin het moment nog
-// komt (of de periode nog niet voorbij is) en dat nog niet bij een andere regel staat. null = geen voorstel.
-export function voorstelUitStandaard(standaard, seizoenen, vandaag, bezet = []) {
-  if (!geldigeStandaard(standaard) || standaard.sleutel === GEEN_MOMENT) return null
-  for (const s of [...(seizoenen || [])].sort((a, b) => a.jaar - b.jaar)) {
-    const d = ankerDatums(s, standaard.sleutel)
-    if (!d) continue
-    const koppeling = { seizoen: s.jaar, ...standaard }
-    if (bezet.some(k => k && k.seizoen === s.jaar && k.sleutel === standaard.sleutel)) continue
-    if (standaard.vorm === 'dag') {
-      if (d.eind >= vandaag) return { koppeling, begindatum: '', einddatum: '' }
-      continue
-    }
-    const datums = datumsUitKoppeling(koppeling, s)
-    if ((datums.einddatum || datums.begindatum) >= vandaag) return { koppeling, ...datums }
-  }
-  return null
 }
 
 // Wat er met de gekoppelde uitvoeringen gebeurt als het seizoen nieuwe datums krijgt. Alleen wat nog niet voorbij is,

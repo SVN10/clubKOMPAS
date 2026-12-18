@@ -5,7 +5,6 @@
 ### Toegevoegd (CK-225)
 - Instellingen → Seizoenen: per seizoen de datums van momenten, periodes en schoolvakanties.
 - Uitvoeringen: kies een moment of periode; de datum volgt uit het seizoen en schuift mee zolang de uitvoering niet voorbij is.
-- Activiteiten: Standaard in het seizoen, een moment of periode die bij een nieuwe uitvoering vast is ingevuld (verplicht).
 - Firestore-regels: nieuwe collectie `seizoenen`. Eerst de regels publiceren, dan de app.
 
 ### Toegevoegd (CK-224)

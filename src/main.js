@@ -31,9 +31,9 @@ import {
   MAX_UITVOERING_TITEL, uitvoeringNaam, heeftVervallenVelden,
 } from './activiteiten.js'
 import {
-  ANKERGROEPEN, GEEN_MOMENT, AANTAL_ANKERS, ankerNaam, isMoment, seizoenNaam, leegSeizoen, ankerDatums, aantalIngevuld, seizoenFouten,
-  geldigeKoppeling, geldigeStandaard, hoeWaarde, vanHoe, hoeOpties, koppelingTekst, datumsUitKoppeling, binnenPeriode,
-  voorstelUitStandaard, laadSeizoenen, bewaarSeizoen,
+  ANKERGROEPEN, AANTAL_ANKERS, ankerNaam, isMoment, seizoenNaam, leegSeizoen, ankerDatums, aantalIngevuld, seizoenFouten,
+  geldigeKoppeling, hoeWaarde, vanHoe, hoeOpties, koppelingTekst, datumsUitKoppeling, binnenPeriode,
+  laadSeizoenen, bewaarSeizoen,
 } from './seizoenen.js'
 import {
   MAX_TITEL, MAX_LINK, soortLabel, geldigeLink, normaliseerTitel, documentVelden, documentFouten,
@@ -3285,7 +3285,6 @@ const uitlegTekst = (...alineas) => alineas.map(a => `<p>${a}</p>`).join('')
 const UITLEG_CLUBPROFIEL = uitlegTekst('Maildomein: e-mailadressen bij commissies en rollen moeten hierop eindigen. Laat leeg om niet te controleren.')
 const UITLEG_DOMEIN = uitlegTekst('Met de pijl naar rechts verplaats je een vermogen naar een ander domein. Zijn activiteiten gaan mee.')
 const UITLEG_ACTIVITEIT = uitlegTekst(
-  'Standaard in het seizoen: het moment of de periode waarin de activiteit normaal plaatsvindt. Bij een nieuwe uitvoering is die keuze vast ingevuld.',
   'Wanneer: kies per uitvoering een moment of periode. De datum volgt dan uit Instellingen → Seizoenen en schuift mee als het seizoen verandert, zolang de uitvoering nog niet voorbij is. Bij Eigen datum, en bij een dag in een periode, kies je zelf.',
   'Staat een moment niet in de lijst? Dan heeft het nog geen datum in dat seizoen.',
   `Titel van een uitvoering (optioneel): handig als een activiteit uit delen bestaat, zoals een voorronde en een finale. Zonder namen van personen, maximaal ${MAX_UITVOERING_TITEL} tekens. Laat je hem leeg, dan geldt de naam van de activiteit.`)
@@ -3327,7 +3326,7 @@ const clubadresHint = domein => `Gebruik een adres van de club${domein ? ` dat e
 
 // ── Activiteiten (CK-170) en uitvoeringen (CK-172, CK-174) ────────────────────
 // Eerstvolgend, dan voorbij, dan zonder uitvoering; zonder ↑ en ↓. Eén vermogen, een commissie en de
-// standaardmoment in het seizoen zijn verplicht (CK-225); id-voorvoegsel activiteit-. De uitvoeringen staan in het formulier van de activiteit, in het blok
+// zijn verplicht (CK-224); het moment in het seizoen staat bij de uitvoering (CK-225); id-voorvoegsel activiteit-. De uitvoeringen staan in het formulier van de activiteit, in het blok
 // uv-{id} (bewerken) of uv-nieuw, en gaan met Opslaan samen met de activiteit in één batch.
 
 const VOLGORDE_SLEUTEL = 'clubkompas-uitvoering-volgorde'
@@ -3393,8 +3392,8 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
   const leeg = label => `<span class="leeg-streep"><span aria-hidden="true">—</span><span class="sr-only">${label}</span></span>`
   const weg = '<span class="leeg-streep">bestaat niet meer</span>'
   const vermogenVan = x => (Array.isArray(x.vermogenIds) ? x.vermogenIds[0] : '') || ''
-  const idsVoor = id => ({ naam: `an-${id}`, soort: `as-${id}`, vermogen: `av-${id}`, commissie: `ac-${id}`, standaard: `am-${id}`, hoe: `ah-${id}` })
-  const NIEUW = { naam: 'activiteit-naam', soort: 'activiteit-soort', vermogen: 'activiteit-vermogen', commissie: 'activiteit-commissie', standaard: 'activiteit-moment', hoe: 'activiteit-hoe' }
+  const idsVoor = id => ({ naam: `an-${id}`, soort: `as-${id}`, vermogen: `av-${id}`, commissie: `ac-${id}` })
+  const NIEUW = { naam: 'activiteit-naam', soort: 'activiteit-soort', vermogen: 'activiteit-vermogen', commissie: 'activiteit-commissie' }
   const UV_NIEUW = 'uv-nieuw'
   const VERMOGEN_WEG = 'Het vermogen van deze activiteit bestaat niet meer. Kies een ander vermogen.'
   const COMMISSIE_WEG = 'De commissie van deze activiteit bestaat niet meer. Kies een andere commissie.'
@@ -3413,30 +3412,10 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
     return `<select class="form-input" id="${esc(ids.commissie)}" aria-describedby="${esc(ids.commissie)}-fout"><option value=""${bestaat ? '' : ' selected'}>Kies een commissie</option>${opties}</select>`
   }
 
-  // Standaard in het seizoen (CK-225): moment of periode, en daarnaast hoe precies (weken, of hele periode/eigen dag)
+  // De keuze naast Wanneer: hoe precies (weken ervoor of erna, of de hele periode/een eigen dag)
   const hoeOptiesHTML = (sleutel, gekozen) => hoeOpties(sleutel).map(([w, t]) => `<option value="${w}"${w === gekozen ? ' selected' : ''}>${t}</option>`).join('')
   const hoeLabel = sleutel => (isMoment(sleutel) ? 'Weken ervoor of erna' : 'Deel van de periode')
   const standaardHoe = sleutel => (isMoment(sleutel) ? '0' : 'heel')
-  function standaardVeldHTML(ids, w) {
-    const st = geldigeStandaard(w.standaard) ? w.standaard : null
-    const k = st?.sleutel || ''
-    const heeftHoe = !!k && k !== GEEN_MOMENT
-    return `
-              <div class="form-groep">
-                <label class="form-label" for="${esc(ids.standaard)}">Standaard in het seizoen</label>
-                <select class="form-input" id="${esc(ids.standaard)}" data-standaard="${esc(ids.hoe)}" aria-describedby="${esc(ids.standaard)}-fout"><option value=""${k ? '' : ' selected'}>Kies een moment of periode</option><option value="${GEEN_MOMENT}"${k === GEEN_MOMENT ? ' selected' : ''}>Geen vast moment</option>${ANKERGROEPEN.map(([g, ankers]) => `<optgroup label="${g}">${ankers.map(([a, t]) => `<option value="${a}"${a === k ? ' selected' : ''}>${t}</option>`).join('')}</optgroup>`).join('')}</select>
-                <span class="form-fout" id="${esc(ids.standaard)}-fout"></span>
-              </div>
-              <div class="form-groep" id="${esc(ids.hoe)}-groep"${heeftHoe ? '' : ' hidden'}>
-                <label class="form-label" for="${esc(ids.hoe)}">${hoeLabel(k)}</label>
-                <select class="form-input" id="${esc(ids.hoe)}">${hoeOptiesHTML(k, st ? hoeWaarde(st) : '')}</select>
-              </div>`
-  }
-  const leesStandaard = ids => {
-    const sleutel = el(ids.standaard)?.value || ''
-    return sleutel ? vanHoe(sleutel, el(ids.hoe)?.value) : null
-  }
-
   // ── Wanneer per uitvoering (CK-225): Eigen datum, of een moment of periode van een seizoen ("2026:zaalseizoen") ──
   const seizoenVoor = jaar => seizoenen?.find(z => z.jaar === jaar) || null
   const wanneerWaarde = k => (k ? `${k.seizoen}:${k.sleutel}` : '')
@@ -3504,7 +3483,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
                 <label class="form-label" for="${esc(ids.commissie)}">Commissie</label>
                 ${commissieVeldHTML(ids, w)}
                 <span class="form-fout" id="${esc(ids.commissie)}-fout"></span>
-              </div>${standaardVeldHTML(ids, w)}${uvBlok}`
+              </div>${uvBlok}`
   }
 
   // ── Blok Uitvoeringen in het formulier (CK-174) ──
@@ -3579,22 +3558,12 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
               </fieldset>`
   }
 
-  // Nieuwe regel, vooraf ingevuld met de standaard van de activiteit als dat moment nog komt (CK-225)
-  const nieuweRegel = (standaard = null, bezet = []) => ({ k: `n${++uvTeller}`, ...(voorstelUitStandaard(standaard, seizoenen, vandaag, bezet) || {}) })
-  const idsVanBlok = p => (p === UV_NIEUW ? NIEUW : idsVoor(p.slice('uv-'.length)))
+  const nieuweRegel = () => ({ k: `n${++uvTeller}` })
 
-  // Standaard, Wanneer of de tweede keuze gewijzigd
+  // Wanneer of de keuze ernaast gewijzigd (CK-225)
   function bijWanneer(e) {
-    const { standaard, wanneer, hoe } = e.target.dataset || {}
-    if (standaard) {
-      const sleutel = e.target.value
-      const heeftHoe = !!sleutel && sleutel !== GEEN_MOMENT
-      el(`${standaard}-groep`).hidden = !heeftHoe
-      el(standaard).innerHTML = heeftHoe ? hoeOptiesHTML(sleutel, standaardHoe(sleutel)) : ''
-      document.querySelector(`label[for="${CSS.escape(standaard)}"]`).textContent = hoeLabel(sleutel)
-      vulLegeRegels()
-      return
-    }
+    const { wanneer, hoe } = e.target.dataset || {}
+    if (!wanneer && !hoe) return
     if (wanneer) {
       const sleutel = e.target.value.split(':')[1] || ''
       const groep = el(`${wanneer}-h-groep`)
@@ -3602,24 +3571,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
       groep.querySelector('[data-hoe-label]').textContent = hoeLabel(sleutel)
       el(`${wanneer}-h`).innerHTML = sleutel ? hoeOptiesHTML(sleutel, standaardHoe(sleutel)) : ''
     }
-    if (wanneer || hoe) pasRegelToe(wanneer || hoe)
-    else if (e.target.closest?.('.form-groep')?.id?.endsWith('-groep')) vulLegeRegels()
-  }
-
-  // Een nieuwe regel waar nog niets in staat, krijgt de standaard zodra die gekozen is
-  function vulLegeRegels() {
-    const blok = venster.el.querySelector('[data-uv-blok]')
-    if (!blok) return
-    const p = blok.id
-    const regels = leesRegels(p)
-    const doel = regels.find(r => !r.id && !r.begindatum && !r.beginHalf && !r.einddatum && !r.titel && !r.koppeling)
-    if (!doel) return
-    const v = voorstelUitStandaard(leesStandaard(idsVanBlok(p)), seizoenen, vandaag, regels.map(r => r.koppeling))
-    if (!v) return
-    const nr = regels.indexOf(doel) + 1
-    doel.li.outerHTML = uvRegelHTML(p, { k: doel.sleutel, ...v }, nr)
-    queueMicrotask(() => { pasRegelToe(`${p}-${doel.sleutel}`); hernummer(p) })
-    zetStatus(el(`${p}-status`), `Uitvoering ${nr} ingevuld met de standaard: ${koppelingTekst(v.koppeling)}.`)
+    pasRegelToe(wanneer || hoe)
   }
 
   // De regels van boven naar beneden, met hun huidige waarden
@@ -3690,12 +3642,12 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
 
     if (actie === 'toevoegen') {
       const ol = el(`${p}-regels`)
-      const r = nieuweRegel(leesStandaard(idsVanBlok(p)), leesRegels(p).map(x => x.koppeling))
+      const r = nieuweRegel()
       ol.insertAdjacentHTML('beforeend', uvRegelHTML(p, r, ol.children.length + 1))
       const n = hernummer(p).length
       // Na de eigen velden (MutationObserver, een microtaak): die sturen focus() en de datums door naar hun eigen veld
-      queueMicrotask(() => { pasRegelToe(`${p}-${r.k}`); el(`${p}-${r.k}-${seizoenen ? 'w' : 'b'}`)?.focus() })
-      zetStatus(status, `Uitvoering ${n} toegevoegd${r.koppeling ? `: ${koppelingTekst(r.koppeling)}` : ''}.`)
+      queueMicrotask(() => el(`${p}-${r.k}-${seizoenen ? 'w' : 'b'}`)?.focus())
+      zetStatus(status, `Uitvoering ${n} toegevoegd.`)
       return
     }
 
@@ -3745,7 +3697,6 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
     const soort = el(ids.soort)?.value || ''
     const vermogenId = el(ids.vermogen)?.value || ''
     const commissieId = commissies ? (el(ids.commissie)?.value || '') : (bestaand?.commissieId || '')
-    const standaard = leesStandaard(ids)
     const vermogenOk = vermogens?.some(v => v.id === vermogenId)
     const fouten = uitvoeringRegelFouten(regels)
     // Een zelfgekozen dag valt binnen de periode (CK-225); alleen te controleren als het seizoen geladen is
@@ -3760,13 +3711,12 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
       [ids.soort, `${ids.soort}-fout`, kentSoort('activiteitsoorten', soort) ? '' : 'Kies een soort.'],
       [ids.vermogen, `${ids.vermogen}-fout`, vermogenOk ? '' : 'Kies een vermogen.'],
       [ids.commissie, `${ids.commissie}-fout`, commissieId ? '' : commissies ? 'Kies een commissie.' : 'De commissies konden niet worden geladen. Herlaad de pagina om een commissie te kiezen.'],
-      [ids.standaard, `${ids.standaard}-fout`, standaard ? '' : 'Kies een moment of periode, of Geen vast moment.'],
       ...regels.flatMap((r, i) => [
         [r.beginId, `${r.beginId}-fout`, fouten[i].begin || ''],
         [r.eindId, `${r.eindId}-fout`, fouten[i].eind || ''],
       ]),
     ])
-    return ok ? { velden: { naam, soort, vermogenIds: [vermogenId], commissieId, standaard } } : null
+    return ok ? { velden: { naam, soort, vermogenIds: [vermogenId], commissieId } } : null
   }
 
   function verwijzingHTML(lijst, id, leegLabel) {
@@ -3961,8 +3911,8 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
     const wijzigingen = oud ? uitvoeringWijzigingen(oud, schoon) : { nieuw: [], gewijzigd: [], weg: [] }
 
     if (!nieuw) {
-      const was = { naam: x.naam, soort: x.soort, vermogenId: vermogenVan(x), commissieId: x.commissieId ?? '', standaard: geldigeStandaard(x.standaard) ? `${x.standaard.sleutel} ${hoeWaarde(x.standaard)}` : '' }
-      const wordt = { naam: velden.naam, soort: velden.soort, vermogenId: velden.vermogenIds[0], commissieId: velden.commissieId, standaard: `${velden.standaard.sleutel} ${hoeWaarde(velden.standaard)}` }
+      const was = { naam: x.naam, soort: x.soort, vermogenId: vermogenVan(x), commissieId: x.commissieId ?? '' }
+      const wordt = { naam: velden.naam, soort: velden.soort, vermogenId: velden.vermogenIds[0], commissieId: velden.commissieId }
       const oudeDatums = heeftVervallenVelden(x)
       const geenUitvoeringen = !wijzigingen.nieuw.length && !wijzigingen.gewijzigd.length && !wijzigingen.weg.length
       if (Object.keys(was).every(k => was[k] === wordt[k]) && x.vermogenIds?.length === 1 && !oudeDatums && geenUitvoeringen) {
