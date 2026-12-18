@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.53.3] – 2026-12-18
+
+### Gewijzigd
+- Projecten beheren: de tabel toont alleen project, status, doorlooptijd en eerstvolgende mijlpaal; het eerste aanspreekpunt staat in het bewerkvenster. Looptijd heet overal Doorlooptijd (Paul, 18-12-2026).
+- Instellingen: twee tabbladen, Beheerpagina's (was Beheer, nu vooraan) en Keuzelijsten. Seizoenen is geen eigen tabblad meer, maar staat in de lijst van Beheerpagina's (Paul, 18-12-2026).
+
 ## [0.53.2] – 2026-12-18
 
 ### Toegevoegd
