@@ -1,6 +1,6 @@
 import './style.css'
 import { startEigenVelden, werkDatumLabelBij } from './keuzelijst.js'
-import { beheerVenster, stilFocus, bevestig, infoVenster } from './venster.js'
+import { beheerVenster, stilFocus, bevestig, infoVenster, vraagOnopgeslagen, sluitVensters } from './venster.js'
 import { auth, db, maakAccount, stuurWachtwoordmail, projectId, configFout, SOORT, OMGEVING_LABEL, VERCEL_ENV } from './firebase.js'
 import { version } from '../package.json'
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile, verifyBeforeUpdateEmail, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from 'firebase/auth'
@@ -132,6 +132,7 @@ async function resizeAfbeelding(file, maxPx = 300) {
 }
 
 function uitloggen() {
+  history.replaceState(null, '', location.pathname + location.search)   // zelf uitgelogd: de volgende begint op Home
   signOut(auth).catch(e => console.error('Uitloggen mislukt:', e?.code))
 }
 
@@ -624,7 +625,7 @@ const wegKnopHTML = (kan, id, naam) => (kan ? actieKnopHTML('verwijder', id, 've
 const leegBlok = (tekst, { doel = '', link = '', ander = 'Een beheerder voegt ze toe.', extra = '' } = {}) => `
           <div class="leeg-blok">
             <p>${tekst}${doel && !magNaar(doel) ? ` ${ander}` : ''}</p>${doel && magNaar(doel) ? `
-            <a href="#" class="tussen-link" data-nav="${doel}">${link}</a>` : ''}${extra}
+            <a href="#/${doel}" class="tussen-link" data-nav="${doel}">${link}</a>` : ''}${extra}
           </div>`
 // Enter in een tekstveld van een formulier = op Opslaan klikken. Niet in een tekstvak, keuze of datumveld.
 function enterSlaatOp(container, opslaanKnop) {
@@ -1150,7 +1151,7 @@ function toonUitkomst(gebruiker, status) {
   if (status === 'ok') {
     foutPogingen = 0
     setFavicon(huidigProfiel?.logo)
-    renderHome(gebruiker)
+    navigeer(adresPagina(), gebruiker, {}, 'vervang')   // de pagina uit het adres (CK-231), anders Home
   } else if (status === 'geen-club') {
     foutPogingen = 0
     renderGeenClub(gebruiker)
@@ -1193,9 +1194,9 @@ const ID_BEHEER = { identiteit: 'clubbeheer', 'identiteit-missie': 'identiteitbe
 const ID_WAT = { missie: { de: 'de missie', Naam: 'Missie' }, waarden: { de: 'de waarden', Naam: 'Waarden' } }
 // CK-212: knop Beheren rechts in de paginakop, alleen voor wie dat onderdeel mag beheren (CK-226); opent het beheerscherm van deze pagina
 const beherenKnop = (doel, pagina) => magNaar(doel)
-  ? `<a href="#" class="btn pagina-actie" data-nav="${doel}" aria-label="Beheren: ${pagina}">Beheren</a>` : ''
+  ? `<a href="#/${doel}" class="btn pagina-actie" data-nav="${doel}" aria-label="Beheren: ${pagina}">Beheren</a>` : ''
 // In het beheerblok blijven titel en tabbladen staan; Terug gaat naar de gewone pagina (Paul, 13-12-2026)
-const terugKnop = (doel, pagina) => `<a href="#" class="btn pagina-actie" data-nav="${doel}" aria-label="Terug naar ${pagina}">Terug</a>`
+const terugKnop = (doel, pagina) => `<a href="#/${doel}" class="btn pagina-actie" data-nav="${doel}" aria-label="Terug naar ${pagina}">Terug</a>`
 
 // beheer: true = het beheerblok van dit tabblad; de tabbladen leiden dan naar het beheer van dat tabblad (als dat er is)
 const idShell = (tab, inhoud, beheer = false) => {
@@ -1209,7 +1210,7 @@ const idShell = (tab, inhoud, beheer = false) => {
           <h1 class="pagina-titel">Onze identiteit</h1>${knop}
         </div>
         <nav class="tabbladen" aria-label="Onze identiteit">${ID_TABBLADEN.map(([id, t]) =>
-          `<a href="#" class="tabblad" data-nav="${beheer && ID_BEHEER[id] ? ID_BEHEER[id] : id}"${id === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
+          `<a href="#/${beheer && ID_BEHEER[id] ? ID_BEHEER[id] : id}" class="tabblad" data-nav="${beheer && ID_BEHEER[id] ? ID_BEHEER[id] : id}"${id === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
 ${inhoud}`,
   })
 }
@@ -1500,7 +1501,7 @@ const koersShell = (tab, inhoud, beheer = false) => {
           <h1 class="pagina-titel">KOERS2030</h1>${knop}
         </div>
         <nav class="tabbladen" aria-label="KOERS2030">${KOERS_TABBLADEN.map(([id, t]) =>
-          `<a href="#" class="tabblad" data-nav="${beheer && KOERS_BEHEER[id] && magNaar(KOERS_BEHEER[id]) ? KOERS_BEHEER[id] : id}"${id === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
+          `<a href="#/${beheer && KOERS_BEHEER[id] && magNaar(KOERS_BEHEER[id]) ? KOERS_BEHEER[id] : id}" class="tabblad" data-nav="${beheer && KOERS_BEHEER[id] && magNaar(KOERS_BEHEER[id]) ? KOERS_BEHEER[id] : id}"${id === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
 ${inhoud}`,
   })
 }
@@ -1516,7 +1517,7 @@ const vmShell = (tab, inhoud, beheer = false) => {
           <h1 class="pagina-titel">Verenigingsmodel</h1>${knop}
         </div>
         <nav class="tabbladen" aria-label="Verenigingsmodel">${VM_TABBLADEN.map(([id, t]) =>
-          `<a href="#" class="tabblad" data-nav="${beheer && magNaar(VM_BEHEER[id]) ? VM_BEHEER[id] : id}"${id === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
+          `<a href="#/${beheer && magNaar(VM_BEHEER[id]) ? VM_BEHEER[id] : id}" class="tabblad" data-nav="${beheer && magNaar(VM_BEHEER[id]) ? VM_BEHEER[id] : id}"${id === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
 ${inhoud}`,
   })
 }
@@ -1546,6 +1547,9 @@ function leesWeergave() {
   } catch {}
   return { ...ALLES_AAN }
 }
+// Keuzes op een pagina onthouden (CK-231): op dit apparaat, of met plek = sessionStorage alleen in dit tabblad
+const leesKeuze = (sleutel, anders, plek = 'localStorage') => { try { return window[plek].getItem(sleutel) ?? anders } catch { return anders } }
+const bewaarKeuze = (sleutel, waarde, plek = 'localStorage') => { try { window[plek].setItem(sleutel, waarde) } catch {} }
 const bewaarWeergave = w => { try { localStorage.setItem(WEERGAVE_SLEUTEL, JSON.stringify(w)) } catch {} }
 
 // Groep binnen het ene blok Domeinen (CK-214): groepskop zoals in de Bibliotheek, daaronder de kaarten
@@ -2006,8 +2010,8 @@ async function renderSeizoensplanner(gebruiker) {
   const vandaag = vandaagTekst()
   const staat = {
     jaar: seizoenOp(null, vandaag),
-    weergave: window.matchMedia('(max-width: 700px)').matches ? 'lijst' : 'jaar',
-    domein: '',
+    weergave: leesKeuze('seizoensplan-weergave', window.matchMedia('(max-width: 700px)').matches ? 'lijst' : 'jaar') === 'lijst' ? 'lijst' : 'jaar',
+    domein: leesKeuze('seizoensplan-domein', '', 'sessionStorage'),
     periodes: false,
   }
   try { staat.periodes = localStorage.getItem(PLAN_PERIODES_SLEUTEL) === '1' } catch {}
@@ -2260,6 +2264,7 @@ async function renderSeizoensplanner(gebruiker) {
   el.addEventListener('change', e => {
     if (e.target.name === 'pl-weergave') {
       staat.weergave = e.target.value
+      bewaarKeuze('seizoensplan-weergave', staat.weergave)
       teken()
       el.querySelector(`input[name="pl-weergave"][value="${staat.weergave}"]`)?.focus()
       return
@@ -2273,6 +2278,7 @@ async function renderSeizoensplanner(gebruiker) {
     }
     if (e.target.id !== 'pl-domein') return
     staat.domein = e.target.value === 'alles' ? '' : e.target.value   // 'alles' zoals op Beheer: zwart, niet grijs als lege keuze
+    bewaarKeuze('seizoensplan-domein', staat.domein, 'sessionStorage')
     teken()
     document.getElementById('pl-domein')?.focus()
   })
@@ -2291,6 +2297,7 @@ async function renderSeizoensplanner(gebruiker) {
         nietFataal('Seizoenen', laadSeizoenen(db, clubId)),
       ])
       if (!el.isConnected) return false
+      if (staat.domein && staat.domein !== 'zonder' && !domeinen.some(d => d.id === staat.domein)) staat.domein = ''   // intussen weg
       if (!gegevens) staat.jaar = seizoenOp(seizoenen, vandaag)   // pas bij de eerste keer laden bekend
       const projectenFout = !projecten || !mijlpalen
       gegevens = {
@@ -2319,7 +2326,7 @@ async function renderOrganogram(gebruiker) {
 `)
   bindAppShell(gebruiker)
   const orgEl = document.getElementById('organogram')
-  let metCommissies = true    // Commissies of Domeinen, nooit samen (Paul, 9-12-2026); standaard Commissies (CK-223, Paul 18-12-2026)
+  let metCommissies = leesKeuze('organogram-tonen', 'commissies') !== 'domeinen'    // Commissies of Domeinen, nooit samen (Paul, 9-12-2026); standaard Commissies (CK-223, Paul 18-12-2026)
   let laatste = null          // gegevens van de laatste keer tekenen, om bij de schakelaar opnieuw te tekenen
 
   // Alleen de (korte, CK-224) naam van de commissie; de rollen staan niet in het organogram (Paul, 11-12-2026)
@@ -2412,6 +2419,7 @@ async function renderOrganogram(gebruiker) {
   orgEl.addEventListener('change', e => {
     if (e.target.name !== 'org-tonen') return
     metCommissies = e.target.value === '1'
+    bewaarKeuze('organogram-tonen', metCommissies ? 'commissies' : 'domeinen')
     if (laatste) teken(...laatste)
     orgEl.querySelector(`input[name="org-tonen"][value="${metCommissies ? '1' : '0'}"]`)?.focus()
   })
@@ -2536,10 +2544,45 @@ const NAV_DOEL = new Map([
 // opties gaan naar de render-functie, bijv. { filter: 'pijler' } voor Domeinen beheren.
 let navTeller = 0
 let huidigePagina = 'home'
-async function navigeer(id, gebruiker, opties = {}) {
-  if (!magNaar(id)) return navigeer('home', gebruiker)
+
+// Elke pagina een eigen adres achter # (CK-231), bijv. #/organogram: de knop Terug van de browser werkt, verversen
+// blijft op de pagina en een adres is te bewaren of te delen. stap telt de pagina's in dit tabblad, zodat een
+// geannuleerde Terug of Vooruit weer naar de juiste plek kan.
+const adresPagina = () => { const id = location.hash.replace(/^#\/?/, ''); return NAV_DOEL.has(id) ? id : 'home' }
+const paginaAdres = id => `${location.pathname}${location.search}${id === 'home' ? '' : `#/${id}`}`
+let stap = history.state?.stap || 0
+let terugZetten = false
+let vraagOpen = false
+let naar = 0
+function zetAdres(id, wijze) {
+  if (wijze === 'push' && id !== huidigePagina) history.pushState({ stap: ++stap }, '', paginaAdres(id))
+  else history.replaceState({ stap }, '', paginaAdres(id))
+}
+window.addEventListener('popstate', async e => {
+  if (terugZetten) { terugZetten = false; return }
+  if (!huidigGebruiker || !document.querySelector('.app-shell')) return   // inlogscherm of laadkaart
+  naar = e.state?.stap ?? stap + 1   // zonder stap: zelf een adres ingetypt
+  if (vraagOpen) return   // nog een keer Terug terwijl de vraag openstaat: het antwoord geldt voor de laatste plek
+  vraagOpen = true
+  const door = await vraagOnopgeslagen()
+  vraagOpen = false
+  if (!door) {
+    terugZetten = naar !== stap
+    if (terugZetten) history.go(stap - naar)
+    return
+  }
+  sluitVensters()
+  document.querySelectorAll('dialog[open]').forEach(d => d.close())
+  stap = naar
+  navigeer(adresPagina(), huidigGebruiker, {}, 'vervang')
+})
+
+// wijze: 'push' = nieuwe stap in de geschiedenis van de browser, 'vervang' = zelfde stap
+async function navigeer(id, gebruiker, opties = {}, wijze = 'push') {
+  if (!magNaar(id)) return navigeer('home', gebruiker, {}, wijze)
   const doel = NAV_DOEL.get(id)
   if (!doel) return
+  zetAdres(id, wijze)
   huidigePagina = id
   const deze = ++navTeller
   sluitPaneel({ focus: false })
@@ -2565,7 +2608,7 @@ function zijmenuHTML(actief) {
     const items = groep.items.filter(zichtbaar)
     if (!items.length) return ''
     const lijst = items.map(item => `
-            <li><a href="#" class="zijmenu-item" data-nav="${esc(item.id)}"${huidig(item.id, actief)}>${menuIcoon(item.ico)}<span class="naam">${esc(item.naam)}</span></a></li>`).join('')
+            <li><a href="#/${esc(item.id)}" class="zijmenu-item" data-nav="${esc(item.id)}"${huidig(item.id, actief)}>${menuIcoon(item.ico)}<span class="naam">${esc(item.naam)}</span></a></li>`).join('')
     return `
         <div class="zijmenu-groep" data-groep="${esc(groep.id)}">
           <span class="zijmenu-kop" id="zm-kop-${esc(groep.id)}">${esc(groep.kop)}</span>
@@ -2581,8 +2624,8 @@ function zijmenuHTML(actief) {
         </div>
 ${groepen}
         <div class="zijmenu-onder">
-          ${isBeheerder() ? `<a href="#" class="zijmenu-item zijmenu-instellingen" data-nav="instellingen"${huidig('instellingen', actief)}>${menuIcoon('tandwiel')}<span class="naam">Instellingen</span></a>` : ''}
-          <a href="#" class="zijmenu-item zijmenu-account" data-nav="account"${huidig('account', actief)}>
+          ${isBeheerder() ? `<a href="#/instellingen" class="zijmenu-item zijmenu-instellingen" data-nav="instellingen"${huidig('instellingen', actief)}>${menuIcoon('tandwiel')}<span class="naam">Instellingen</span></a>` : ''}
+          <a href="#/account" class="zijmenu-item zijmenu-account" data-nav="account"${huidig('account', actief)}>
             ${menuIcoon('account')}
             <span class="naam"><span class="naam-voor">Mijn account<span class="sr-only">, </span></span><span class="naam-sessie">${esc(sessieLabel())}</span></span>
           </a>
@@ -2611,7 +2654,7 @@ function kruimelpadHTML(delen) {
   const sep = '<span class="kruimel-sep" aria-hidden="true">›</span>'
   const html = delen.map(([naam, doel], i) => i === delen.length - 1
     ? `<span class="kruimel-huidig" aria-current="page">${esc(naam)}</span>`
-    : `<a href="#" class="kruimel" data-nav="${esc(doel)}">${esc(naam)}</a>`).join(sep)
+    : `<a href="#/${esc(doel)}" class="kruimel" data-nav="${esc(doel)}">${esc(naam)}</a>`).join(sep)
   return `<nav class="kruimelpad" aria-label="Kruimelpad">${html}</nav>`
 }
 
@@ -2714,7 +2757,7 @@ function bindAppShell(gebruiker) {
     if (!toegang || huidigClubId !== clubId || huidigGebruiker?.uid !== gebruiker.uid) return false
     huidigeToegang = toegang
     toegangMislukt = false
-    await navigeer(huidigePagina, gebruiker)
+    await navigeer(huidigePagina, gebruiker, {}, 'vervang')
     return true
   }, () => document.getElementById('inhoud'))
   shell.addEventListener('click', e => {
@@ -2733,6 +2776,7 @@ function bindAppShell(gebruiker) {
     }
     const link = t.closest('[data-nav]')
     if (link && NAV_DOEL.has(link.dataset.nav)) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return   // nieuw tabblad of venster: dat doet de browser
       e.preventDefault()
       navigeer(link.dataset.nav, gebruiker, link.dataset.filter ? { filter: link.dataset.filter } : {})
     }
@@ -2850,7 +2894,7 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles', vm } =
         const cfg = SOORT_ONDERDEEL[item.bevat]
         const n = aantalVan.get(item.bevat)
         const tekst = n === null || n === undefined ? cfg.Meer : n ? `${n} ${n === 1 ? cfg.enkel : cfg.meer}` : `Nog geen ${cfg.meer}`
-        bevat = `<a href="#" class="tussen-link cel-sub" data-nav="${esc(item.bevat)}beheer" aria-label="${esc(`${tekst} in ${item.naam}`)}">${esc(tekst)}</a>`
+        bevat = `<a href="#/${esc(item.bevat)}beheer" class="tussen-link cel-sub" data-nav="${esc(item.bevat)}beheer" aria-label="${esc(`${tekst} in ${item.naam}`)}">${esc(tekst)}</a>`
       }
       return `
         <div class="structuur-rij beheer-rij domein-rij" role="row" data-id="${esc(item.id)}">
@@ -3947,9 +3991,9 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
     hint.classList.toggle('melding-info', alleenUitleg)
     hint.classList.toggle('melding-letop', !alleenUitleg)
     if (!vermogens) hint.textContent = ['De vermogens konden niet worden geladen. Toevoegen en opslaan kan nu niet. Herlaad de pagina.', uitvoeringZin].filter(Boolean).join(' ')
-    else if (!vermogens.length) hint.innerHTML = `Maak eerst een vermogen aan in het formulier van een domein, via <a href="#" class="tussen-link" data-nav="domeinenoverzichtbeheer">Verenigingsmodel → Domeinoverzicht → Beheren</a>. Daarna kun je activiteiten toevoegen.${uitvoeringZin ? ` ${esc(uitvoeringZin)}` : ''}`
+    else if (!vermogens.length) hint.innerHTML = `Maak eerst een vermogen aan in het formulier van een domein, via <a href="#/domeinenoverzichtbeheer" class="tussen-link" data-nav="domeinenoverzichtbeheer">Verenigingsmodel → Domeinoverzicht → Beheren</a>. Daarna kun je activiteiten toevoegen.${uitvoeringZin ? ` ${esc(uitvoeringZin)}` : ''}`
     else if (!commissies) hint.textContent = ['De commissies konden niet worden geladen. Toevoegen kan nu niet. Herlaad de pagina.', uitvoeringZin].filter(Boolean).join(' ')
-    else if (!commissies.length) hint.innerHTML = `Maak eerst een commissie aan via <a href="#" class="tussen-link" data-nav="organogrambeheer">Verenigingsmodel → Organogram → Beheren</a>. Daarna kun je activiteiten toevoegen.${uitvoeringZin ? ` ${esc(uitvoeringZin)}` : ''}`
+    else if (!commissies.length) hint.innerHTML = `Maak eerst een commissie aan via <a href="#/organogrambeheer" class="tussen-link" data-nav="organogrambeheer">Verenigingsmodel → Organogram → Beheren</a>. Daarna kun je activiteiten toevoegen.${uitvoeringZin ? ` ${esc(uitvoeringZin)}` : ''}`
     else if (perCommissie && !eigen.length) hint.textContent = 'Je commissies bestaan niet meer. Vraag een beheerder om je toegang aan te passen.'
     else if (!domeinen) hint.textContent = ['De domeinen konden niet worden geladen. De vermogens staan daarom op naam, zonder domein.', uitvoeringZin].filter(Boolean).join(' ')
     else hint.textContent = uitvoeringZin || (perCommissie ? `Je kunt activiteiten aanpassen van: ${eigen.map(c => c.naam).join(', ')}.` : '')
@@ -6545,7 +6589,7 @@ const instShell = (tab, inhoud, onderdeel = '') => {
           <h1 class="pagina-titel">Instellingen</h1>${onderdeel ? terugKnop(tab, naam) : ''}
         </div>
         <nav class="tabbladen" aria-label="Instellingen">${INST_TABBLADEN.map(([id, t]) =>
-          `<a href="#" class="tabblad" data-nav="${id}"${id === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
+          `<a href="#/${id}" class="tabblad" data-nav="${id}"${id === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
 ${inhoud}`,
   })
 }
@@ -7155,9 +7199,9 @@ function renderBeheerpaginas(gebruiker) {
                 <div class="beheer-rij beheer-kop keuzelijst-rij" role="row"><span role="columnheader">#</span><span role="columnheader">Onderdeel</span><span role="columnheader">Te vinden op</span><span role="columnheader"><span class="sr-only">Openen</span></span></div>${BEHEER_ONDERDELEN.map(([naam, waar, doel], i) => `
                 <div class="structuur-rij beheer-rij keuzelijst-rij" role="row">
                   <span class="cel-nr" role="cell">${i + 1}</span>
-                  <span class="cel-naam" role="cell"><a href="#" class="beheer-link" data-nav="${doel}">${naam}</a></span>
+                  <span class="cel-naam" role="cell"><a href="#/${doel}" class="beheer-link" data-nav="${doel}">${naam}</a></span>
                   <span class="cel-aantal" role="cell">${waar}</span>
-                  <div class="kaart-acties cel-acties" role="cell"><a href="#" class="btn-kaart-actie btn-icoon${ACTIEKNOP.bewerk[2]}" data-nav="${doel}" aria-label="Beheren: ${naam}">${menuIcoon('chevron')}<span class="tip" aria-hidden="true">Beheren</span></a></div>
+                  <div class="kaart-acties cel-acties" role="cell"><a href="#/${doel}" class="btn-kaart-actie btn-icoon${ACTIEKNOP.bewerk[2]}" data-nav="${doel}" aria-label="Beheren: ${naam}">${menuIcoon('chevron')}<span class="tip" aria-hidden="true">Beheren</span></a></div>
                 </div>`).join('')}
               </div>
             </div>
