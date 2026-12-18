@@ -216,8 +216,10 @@ export function visieFouten(v, vorige, aantalAmbities) {
 const kolom = (db, clubId) => collection(db, 'clubs', clubId, 'koers')
 const visieKolom = (db, clubId) => collection(db, 'clubs', clubId, 'visie')
 
-export async function laadKoers(db, clubId) {
-  return (await getDocsFromServer(kolom(db, clubId))).docs.map(d => ({ id: d.id, ...d.data() }))
+// alleenVast: alleen vastgestelde onderdelen; anders dan een beheerder mag een lid geen concepten lezen (CK-233)
+export async function laadKoers(db, clubId, { alleenVast = false } = {}) {
+  const k = kolom(db, clubId)
+  return (await getDocsFromServer(alleenVast ? query(k, where('status', '==', 'vastgesteld')) : k)).docs.map(d => ({ id: d.id, ...d.data() }))
 }
 
 // Alle vastgestelde versies, nieuwste eerst

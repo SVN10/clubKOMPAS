@@ -3,7 +3,7 @@
 // wijzigen en te verwijderen; na vaststellen mogen alleen tekst of naam/uitleg (aantal gelijk) en openbaar veranderen.
 // Welke versie geldt, bepaalt alleen de app. Pure functies met db en clubId als parameter, zonder DOM.
 
-import { collection, doc, getDoc, getDocsFromServer, setDoc, deleteDoc } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocsFromServer, setDoc, deleteDoc, query, where } from 'firebase/firestore'
 import { geldigeDatum } from './onderdelen.js'
 
 export const MAX_TEKST = 500
@@ -171,8 +171,10 @@ export const heeftIdentiteitFouten = f => Object.keys(f).some(k => k !== 'regels
 
 const kolom = (db, clubId) => collection(db, 'clubs', clubId, 'identiteit')
 
-export async function laadIdentiteit(db, clubId) {
-  return (await getDocsFromServer(kolom(db, clubId))).docs.map(d => ({ id: d.id, ...d.data() }))
+// alleenVast: alleen vastgestelde versies; anders dan een beheerder mag een lid geen concepten lezen (CK-233)
+export async function laadIdentiteit(db, clubId, { alleenVast = false } = {}) {
+  const k = kolom(db, clubId)
+  return (await getDocsFromServer(alleenVast ? query(k, where('status', '==', 'vastgesteld')) : k)).docs.map(d => ({ id: d.id, ...d.data() }))
 }
 
 // id = null: nieuwe versie (concept of meteen vastgesteld); er mag per soort maar één concept zijn (alleen de app).

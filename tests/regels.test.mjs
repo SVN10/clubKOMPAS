@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing'
 import {
-  doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, writeBatch, setLogLevel, deleteField,
+  doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, writeBatch, setLogLevel, deleteField, query, where,
 } from 'firebase/firestore'
 import {
   voegVermogenToe, laadVermogens, normaliseerVermogensnaam, vermogensnaamFout, naamSleutel,
@@ -858,7 +858,7 @@ describe('CK-046 app-functies', () => {
     assert.equal(periodeTekst(undefined, undefined), '')
   })
   test('datumFout: einde vóór begin bij de einddatum, half ingevulde datum', () => {
-    assert.deepEqual(datumFout('2027-06-01', '2027-05-31'), { eind: 'De einddatum ligt vóór de startdatum.' })
+    assert.deepEqual(datumFout('2027-06-01', '2027-05-31'), { eind: 'De einddatum ligt vóór de begindatum.' })
     assert.deepEqual(datumFout('2027-06-01', '2027-06-01'), {})
     assert.deepEqual(datumFout('', '2027-01-01'), {})
     assert.deepEqual(datumFout('2027-6-1', ''), { begin: 'Vul een hele datum in, of maak het veld leeg.' })
@@ -3328,7 +3328,7 @@ describe('CK-211a missie en waarden', () => {
 
   test('1-2: lid leest, niet-lid niet; alleen een beheerder schrijft', async () => {
     const anoniem = env.unauthenticatedContext().firestore()
-    await assertSucceeds(getDocs(collection(kees, ...pad('identiteit'))))
+    await assertSucceeds(getDocs(query(collection(kees, ...pad('identiteit')), where('status', '==', 'vastgesteld'))))
     await assertSucceeds(getDoc(ref(kees, 'mv')))
     for (const fs of [buiten, anoniem]) await assertFails(getDoc(ref(fs, 'mv')))
     for (const fs of [kees, buiten, anoniem]) {
@@ -3336,6 +3336,17 @@ describe('CK-211a missie en waarden', () => {
       await assertFails(updateDoc(ref(fs, 'mc'), { tekst: 'Anders.' }))
       await assertFails(deleteDoc(ref(fs, 'mc')))
     }
+  })
+
+  test('CK-233: een concept leest alleen een beheerder', async () => {
+    await assertFails(getDoc(ref(kees, 'mc')))
+    await assertFails(getDocs(collection(kees, ...pad('identiteit'))))
+    await assertFails(getDocs(query(collection(kees, ...pad('identiteit')), where('status', '==', 'concept'))))
+    await assertFails(getDocs(query(collection(buiten, ...pad('identiteit')), where('status', '==', 'vastgesteld'))))
+    assert.deepEqual((await laadIdentiteit(kees, CLUB, { alleenVast: true })).map(x => x.id).sort(), ['mv', 'wv'])
+    assert.equal((await fout(laadIdentiteit(kees, CLUB))).code, 'permission-denied')
+    await assertSucceeds(getDoc(ref(db, 'mc')))
+    assert.equal((await laadIdentiteit(db, CLUB)).length, 4)
   })
 
   test('3: beheerder maakt een missie- en een waarden-concept', async () => {
@@ -3606,7 +3617,7 @@ describe('CK-219 Kaders', () => {
   test('1-2: lid leest, niet-lid niet; alleen een beheerder schrijft', async () => {
     const anoniem = env.unauthenticatedContext().firestore()
     await assertSucceeds(getDocs(collection(kees, ...pad('kaders'))))
-    await assertSucceeds(getDocs(collection(kees, ...pad('kaders', 'k1', 'versies'))))
+    await assertSucceeds(getDocs(query(collection(kees, ...pad('kaders', 'k1', 'versies')), where('status', '==', 'vastgesteld'))))
     for (const fs of [buiten, anoniem]) {
       await assertFails(getDoc(kref(fs, 'k1')))
       await assertFails(getDoc(vref(fs, 'k1', 1)))
@@ -3619,6 +3630,17 @@ describe('CK-219 Kaders', () => {
       await assertFails(updateDoc(vref(fs, 'k2', 1), { link: LINK }))
       await assertFails(deleteDoc(vref(fs, 'k2', 1)))
     }
+  })
+
+  test('CK-233: concept en vervallen versie leest alleen een beheerder', async () => {
+    await assertFails(getDoc(vref(kees, 'k2', 1)))
+    await assertFails(getDoc(vref(kees, 'k3', 1)))
+    await assertSucceeds(getDoc(vref(kees, 'k3', 2)))
+    await assertFails(getDocs(collection(kees, ...pad('kaders', 'k3', 'versies'))))
+    await assertFails(getDocs(query(collection(buiten, ...pad('kaders', 'k1', 'versies')), where('status', '==', 'vastgesteld'))))
+    const versies = async (fs, o) => Object.fromEntries((await laadKaders(fs, CLUB, o)).map(k => [k.id, k.versies.map(v => v.nummer)]))
+    assert.deepEqual(await versies(kees, { alleenVast: true }), { k1: [1], k2: [], k3: [2], k4: [] })
+    assert.deepEqual(await versies(db), { k1: [1], k2: [1], k3: [2, 1], k4: [] })
   })
 
   test('3: document (laag 1): vorm, eigenaar bestaat, verwijderen alleen zonder geschiedenis', async () => {
@@ -3712,9 +3734,9 @@ describe('CK-219 Kaders', () => {
     await assertSucceeds(laatVersieVervallen(db, CLUB, id, 3))
     assert.equal((await fout(laatVersieVervallen(db, CLUB, id, 3))).code, 'niet-vastgesteld')
     assert.equal((await fout(verwijderKader(db, CLUB, id))).code, 'heeft-versies')
-    const geladen = (await laadKaders(kees, CLUB)).find(k => k.id === id)
+    const geladen = (await laadKaders(db, CLUB)).find(k => k.id === id)
     assert.deepEqual(geladen.versies.map(v => v.nummer), [3, 2, 1])
-    assert.equal((await laadKaders(kees, CLUB)).length, 5)
+    assert.equal((await laadKaders(db, CLUB)).length, 5)
     await assertSucceeds(bewaarKader(db, CLUB, { id: 'k1', velden: { ...KADER, titel: 'Gedragscode HCA' } }))
     assert.equal((await fout(bewaarKader(db, CLUB, { id: 'weg', velden: KADER }))).code, 'not-found')
     assert.equal((await fout(bewaarVersie(db, CLUB, 'weg', { velden: CONCEPT }))).code, 'not-found')
@@ -3951,7 +3973,7 @@ describe('CK-222a Visie en strategie', () => {
 
   test('lezen: lid wel, niet-lid niet; schrijven alleen een beheerder', async () => {
     const anoniem = env.unauthenticatedContext().firestore()
-    await assertSucceeds(getDocs(collection(kees, ...pad('koers'))))
+    await assertSucceeds(getDocs(query(collection(kees, ...pad('koers')), where('status', '==', 'vastgesteld'))))
     await assertSucceeds(getDocs(collection(kees, ...pad('visie'))))
     for (const fs of [buiten, anoniem]) {
       await assertFails(getDoc(kref(fs, 'a1')))
@@ -3996,6 +4018,17 @@ describe('CK-222a Visie en strategie', () => {
     await assertSucceeds(deleteDoc(kref(db, 't1')))
   })
 
+  test('CK-233: een concept leest alleen een beheerder, ook geen coördinator', async () => {
+    await admin(x => setDoc(doc(x, ...pad('leden', 'co233')), { rol: 'coordinator', email: 'co@voorbeeld.nl', onderdelen: ['projecten', 'bibliotheek'] }))
+    const co = env.authenticatedContext('co233').firestore()
+    for (const fs of [kees, co]) {
+      await assertFails(getDoc(kref(fs, 'a2')))
+      await assertFails(getDocs(collection(fs, ...pad('koers'))))
+      assert.deepEqual((await laadKoers(fs, CLUB, { alleenVast: true })).map(x => x.id), ['a1'])
+    }
+    assert.equal((await laadKoers(db, CLUB)).length, 4)
+  })
+
   test('visie: versies volgen op elkaar, niet eerder vastgesteld, en liggen vast', async () => {
     await assertSucceeds(setDoc(vref(db, 2), { ...VISIE, nummer: 2, vastgesteldOp: '2026-06-12', vastgesteldDoor: 'bestuur' }))
     await assertFails(setDoc(vref(db, 4), { ...VISIE, nummer: 4 }))                       // 3 ontbreekt
@@ -4031,7 +4064,7 @@ describe('CK-222a Visie en strategie', () => {
     assert.deepEqual(v, { nummer: 2, vastgesteldOp: '2026-12-14', vastgesteldDoor: 'bestuur',
       ambities: [{ titel: AMBITIE.titel, beschrijving: AMBITIE.beschrijving }, { titel: 'Gezond financieel', beschrijving: AMBITIE.beschrijving }] })
     assert.equal((await lees('koers', 'a2')).status, 'vastgesteld')
-    assert.equal((await laadKoers(kees, CLUB)).length, 4)
+    assert.equal((await laadKoers(db, CLUB)).length, 4)
     // een lid kan niet vaststellen
     await assertFails(stelVisieVast(kees, CLUB, { vastgesteldOp: '2026-12-15', vastgesteldDoor: 'alv' }))
   })

@@ -21,6 +21,12 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/clubs/$(clubId)/leden/$(request.auth.uid)).data.get('rol', '') == 'beheerder';
     }
 
+    // Concepten (CK-233): alleen een beheerder leest een concept of een vervallen stuk; elk ander lid alleen wat is vastgesteld.
+    // Een lijst opvragen kan voor een ander lid dus alleen met het filter status == 'vastgesteld'.
+    function magStatusLezen(clubId) {
+      return isBeheerder(clubId) || (isLid(clubId) && resource.data.status == 'vastgesteld');
+    }
+
     // Coördinator (CK-226): mag alleen de onderdelen aanpassen die een beheerder aanvinkte. Een beheerder mag alles.
     function magOnderdeel(clubId, onderdeel) {
       let lid = get(/databases/$(database)/documents/clubs/$(clubId)/leden/$(request.auth.uid)).data;
@@ -851,7 +857,7 @@ service cloud.firestore {
 
       // Missie en waarden (CK-211a): versies; alleen een concept kan weg, de soort wijzigt nooit
       match /identiteit/{id} {
-        allow read: if isLid(clubId);
+        allow read: if magStatusLezen(clubId);
         allow create: if isBeheerder(clubId) && geldigeIdentiteit(request.resource.data);
         allow update: if isBeheerder(clubId) && geldigeIdentiteit(request.resource.data)
           && request.resource.data.soort == resource.data.soort
@@ -886,7 +892,7 @@ service cloud.firestore {
         allow delete: if isBeheerder(clubId) && !existsAfter(kaderversiePad(clubId, kaderId, 1));
 
         match /versies/{nummer} {
-          allow read: if isLid(clubId);
+          allow read: if magStatusLezen(clubId);
           allow create: if isBeheerder(clubId) && geldigeKaderversie(request.resource.data)
             && nummer == string(request.resource.data.nummer)
             && request.resource.data.status in ['concept', 'vastgesteld']
@@ -903,7 +909,7 @@ service cloud.firestore {
       // Visie, strategie en tactiek (CK-222a): onderdelen in drie lagen. De laag wijzigt nooit; een ander bovenliggend
       // onderdeel of een andere eigenaar moet bestaan. Alleen een concept kan weg.
       match /koers/{id} {
-        allow read: if isLid(clubId);
+        allow read: if magStatusLezen(clubId);
         allow create: if isBeheerder(clubId) && geldigKoersonderdeel(request.resource.data)
           && (request.resource.data.laag != 'ambitie' || request.resource.data.status == 'concept')
           && request.resource.data.status != 'vervallen'

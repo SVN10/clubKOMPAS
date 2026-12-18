@@ -8,7 +8,7 @@
 // Geen omschrijving, geen persoonsgegevens, geen bestanden. Later toont ook de Bibliotheek deze kaders.
 // Pure functies met db en clubId als parameter, zonder DOM.
 
-import { collection, doc, getDoc, getDocsFromServer, setDoc, deleteDoc, writeBatch, runTransaction } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocsFromServer, setDoc, deleteDoc, writeBatch, runTransaction, query, where } from 'firebase/firestore'
 import { geldigeDatum } from './onderdelen.js'
 import { geldigeLink, normaliseerLink, MAX_LINK } from './documenten.js'
 
@@ -167,14 +167,16 @@ const versieKolom = (db, clubId, kaderId) => collection(db, 'clubs', clubId, 'ka
 const versieRef = (db, clubId, kaderId, nummer) => doc(versieKolom(db, clubId, kaderId), String(nummer))
 const perNummer = (a, b) => b.nummer - a.nummer
 
-async function laadVersies(db, clubId, kaderId) {
-  return (await getDocsFromServer(versieKolom(db, clubId, kaderId))).docs.map(d => d.data()).sort(perNummer)
+async function laadVersies(db, clubId, kaderId, alleenVast = false) {
+  const k = versieKolom(db, clubId, kaderId)
+  return (await getDocsFromServer(alleenVast ? query(k, where('status', '==', 'vastgesteld')) : k)).docs.map(d => d.data()).sort(perNummer)
 }
 
-// Alle kaders, elk met versies (nieuwste eerst)
-export async function laadKaders(db, clubId) {
+// Alle kaders, elk met versies (nieuwste eerst). alleenVast: alleen de vastgestelde versie; anders dan een beheerder mag een
+// lid geen concepten en vervallen versies lezen (CK-233)
+export async function laadKaders(db, clubId, { alleenVast = false } = {}) {
   const kaders = (await getDocsFromServer(kolom(db, clubId))).docs.map(d => ({ id: d.id, ...d.data() }))
-  const versies = await Promise.all(kaders.map(k => laadVersies(db, clubId, k.id)))
+  const versies = await Promise.all(kaders.map(k => laadVersies(db, clubId, k.id, alleenVast)))
   return kaders.map((k, i) => ({ ...k, versies: versies[i] }))
 }
 

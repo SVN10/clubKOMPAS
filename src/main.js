@@ -337,6 +337,8 @@ async function laadToegang(gebruiker) {
 }
 
 const isBeheerder = () => huidigeToegang?.rol === 'beheerder'
+// Wie geen beheerder is, mag geen concepten lezen (CK-233, firestore.rules): dan alleen vragen om wat is vastgesteld
+const leesbaar = () => ({ alleenVast: !isBeheerder() })
 
 // Guard bovenaan elke beheer-render (P0d): geen beheerder, dan Home in plaats van de beheerpagina.
 // onderdeel: een coördinator met dat onderdeel mag er ook in (CK-226)
@@ -1449,7 +1451,7 @@ async function renderIdentiteit(gebruiker, tab = 'identiteit') {
   async function laad() {
     let lijst
     try {
-      lijst = await laadIdentiteit(db, huidigClubId)
+      lijst = await laadIdentiteit(db, huidigClubId, leesbaar())
     } catch (e) {
       console.error('Identiteit laden mislukt:', e?.code)
       if (lijf.isConnected) lijf.innerHTML = laadfoutHTML(`${soort === 'missie' ? 'De missie kon' : 'De waarden konden'} niet worden geladen.`, 'id-herlaad', e, 'de identiteit')
@@ -1558,7 +1560,7 @@ async function renderKaders(gebruiker) {
     let data
     try {
       const [kaders, rollen, commissies] = await Promise.all([
-        laadKaders(db, huidigClubId), laadCommissierollen(db, huidigClubId), laadOnderdelen(db, huidigClubId, 'commissies')])
+        laadKaders(db, huidigClubId, leesbaar()), laadCommissierollen(db, huidigClubId), laadOnderdelen(db, huidigClubId, 'commissies')])
       data = { kaders, rollen, commissies }
     } catch (e) {
       console.error('Kaders laden mislukt:', e?.code)
@@ -2098,9 +2100,10 @@ async function renderKoersVisie(gebruiker) {
   let eerdere = []
 
   function teken({ onderdelen, versies, ...ctx }) {
-    const t = koersTelling(onderdelen)
+    // Voor wie geen concepten mag lezen telt alleen wat in de boom staat: een doel onder een concept-ambitie niet
+    const t = koersTelling(isBeheerder() ? onderdelen : koersPlat(koersBoom(onderdelen, { zonderVervallen: true })))
     const cijfers = kerncijferHTML(t.ambitie, 'Ambitie', 'Ambities') + kerncijferHTML(t.doel, 'Strategisch doel', 'Strategische doelen')
-      + kerncijferHTML(t.tactiek, 'Tactiek', 'Tactieken') + kerncijferHTML(t.concept, 'Concept', 'Concepten')
+      + kerncijferHTML(t.tactiek, 'Tactiek', 'Tactieken') + (isBeheerder() ? kerncijferHTML(t.concept, 'Concept', 'Concepten') : '')
     const { ambities } = koersBoom(onderdelen, { zonderVervallen: true })
     const laatste = laatsteVisie(versies)
     // Zonder ambities (alle vervallen) staat ook de laatste versie achter de knop
@@ -2113,7 +2116,7 @@ async function renderKoersVisie(gebruiker) {
             <div class="id-besluit"><p class="id-besluit-tekst">${esc(stand)}</p>${knop}</div>
             <ol class="koers-boom" role="list">${ambities.map(a => koersItemHTML(a, ctx, 'h3')).join('')}
             </ol>` : `
-${leegBlok('Er zijn nog geen ambities.', { doel: 'koers-visiebeheer', link: 'Ambitie toevoegen', extra: knop })}`
+${leegBlok(isBeheerder() ? 'Er zijn nog geen ambities.' : 'Er zijn nu geen vastgestelde ambities.', { ander: '', doel: 'koers-visiebeheer', link: 'Ambitie toevoegen', extra: knop })}`
     el.innerHTML = `
         <div class="cijfers" aria-label="Kerncijfers">${cijfers}</div>
         <div class="sectie" role="region" aria-labelledby="kv-kop">
@@ -2126,7 +2129,7 @@ ${leegBlok('Er zijn nog geen ambities.', { doel: 'koers-visiebeheer', link: 'Amb
   async function laad() {
     let data
     try {
-      const [onderdelen, versies, rollen, commissies, domeinen] = await Promise.all([laadKoers(db, huidigClubId), laadVisie(db, huidigClubId),
+      const [onderdelen, versies, rollen, commissies, domeinen] = await Promise.all([laadKoers(db, huidigClubId, leesbaar()), laadVisie(db, huidigClubId),
         laadCommissierollen(db, huidigClubId), laadOnderdelen(db, huidigClubId, 'commissies'), laadStructuurelementen()])
       data = { onderdelen, versies, rollen, commissies, domeinen }
     } catch (e) {
