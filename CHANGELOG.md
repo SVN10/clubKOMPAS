@@ -2,10 +2,14 @@
 
 ## Nog niet uitgebracht
 
+### Gewijzigd
+- Het inhoudsdeel is op alle pagina's maximaal 1280px breed (was 1100px), de bewerkvensters 960px (was 760px).
+
 ### Toegevoegd (CK-225)
 - Instellingen → Seizoenen: seizoenen toevoegen en verwijderen, met per seizoen de datums van periodes en schoolvakanties.
-- Uitvoeringen: kies een peildag (begin of einde van een periode, tot 12 weken ervoor of erna) of een hele periode; de datum volgt uit het seizoen en schuift mee zolang de uitvoering niet voorbij is.
+- Uitvoeringen: kies een peildag (een overgang in het seizoen, zoals Competitiestart of Zaalstart, tot 12 weken ervoor of erna) of een hele periode; de datum volgt uit het seizoen en schuift mee zolang de uitvoering niet voorbij is.
 - Seizoensplan: met het vinkje Periodes en peildagen zie je de periodes, schoolvakanties en peildagen van het seizoen.
+- Seizoensplan: de maanden volgen de begin- en einddatum van het seizoen bij Instellingen → Seizoenen (zonder datums juli tot en met juni), met een lichte lijn op elke maand. Eén dag is een rondje in plaats van een vierkantje.
 - Firestore-regels: nieuwe collectie `seizoenen`. Eerst de regels publiceren, dan de app.
 
 ### Toegevoegd (CK-224)

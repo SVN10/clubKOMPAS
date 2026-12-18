@@ -1,5 +1,6 @@
 // Seizoensplanner (CK-197): rekenwerk zonder Firestore, zodat het los te testen is.
-// Een seizoen loopt van 1 juli tot en met 30 juni (Paul, 11-12-2026). Datums zijn tekst JJJJ-MM-DD.
+// Een seizoen loopt van 1 juli tot en met 30 juni (Paul, 11-12-2026), tenzij het bij Instellingen → Seizoenen andere
+// datums heeft (Paul, 18-12-2026). Datums zijn tekst JJJJ-MM-DD.
 import { geldigeDatum } from './onderdelen.js'
 
 const MAAND_KORT = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec']
@@ -15,17 +16,23 @@ export function seizoenVan(datum) {
   return +datum.slice(5, 7) >= 7 ? jaar : jaar - 1
 }
 
-export function seizoen(jaar) {
-  const begin = `${String(jaar).padStart(4, '0')}-07-01`
-  const eind = `${String(jaar + 1).padStart(4, '0')}-06-30`
+// Het seizoen als tijdlijn van hele maanden. datums: { begin, eind } uit het seizoensbeheer, of null voor juli t/m juni.
+// Begint of eindigt het seizoen midden in een maand, dan staat die maand er helemaal op.
+export function seizoen(jaar, datums = null) {
+  const begin = datums ? `${datums.begin.slice(0, 7)}-01` : `${String(jaar).padStart(4, '0')}-07-01`
+  const eind = datums
+    ? new Date(Date.UTC(+datums.eind.slice(0, 4), +datums.eind.slice(5, 7), 0)).toISOString().slice(0, 10)
+    : `${String(jaar + 1).padStart(4, '0')}-06-30`
   return { jaar, begin, eind, naam: `${jaar}–${jaar + 1}`, dagen: dag(eind) - dag(begin) + 1 }
 }
 
-// De twaalf maanden van juli tot en met juni, met hun plek op de balk (begin en breedte als deel van 1)
+// De maanden van het seizoen, met hun plek op de balk (begin en breedte als deel van 1)
 export function seizoenMaanden(s) {
-  return Array.from({ length: 12 }, (_, i) => {
-    const m = (6 + i) % 12
-    const jaar = s.jaar + (i >= 6 ? 1 : 0)
+  const nr = d => +d.slice(0, 4) * 12 + +d.slice(5, 7) - 1
+  const eerste = nr(s.begin)
+  return Array.from({ length: nr(s.eind) - eerste + 1 }, (_, i) => {
+    const m = (eerste + i) % 12
+    const jaar = Math.floor((eerste + i) / 12)
     const begin = `${jaar}-${String(m + 1).padStart(2, '0')}-01`
     const dagen = new Date(Date.UTC(jaar, m + 1, 0)).getUTCDate()
     return { kort: MAAND_KORT[m], lang: `${MAAND_LANG[m]} ${jaar}`, sleutel: begin.slice(0, 7), links: (dag(begin) - dag(s.begin)) / s.dagen, breedte: dagen / s.dagen }
@@ -55,7 +62,7 @@ export function plekVandaag(vandaag, s) {
   return (dag(vandaag) - dag(s.begin) + 0.5) / s.dagen
 }
 
-// Maand (JJJJ-MM) waaronder een uitvoering in de lijst staat: de beginmaand, of juli als hij eerder begon
+// Maand (JJJJ-MM) waaronder een uitvoering in de lijst staat: de beginmaand, of de eerste maand van het seizoen als hij eerder begon
 export function lijstMaand(u, s) {
   return (u.begindatum < s.begin ? s.begin : u.begindatum).slice(0, 7)
 }

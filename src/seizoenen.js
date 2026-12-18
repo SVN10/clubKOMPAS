@@ -4,7 +4,7 @@
 //
 // seizoenen/{jaar} (jaar = startjaar als tekst, "2026" = seizoen 2026–2027): { periodes: { sleutel: { begin, eind } } }
 //   Een periode zonder datums staat er niet in. Schoolvakanties staan er ook bij.
-// Het begin en het eind van elke periode zijn de peildagen van het seizoen (Paul, 18-12-2026).
+// Het begin en het eind van de periodes zijn de peildagen van het seizoen; overgangen hebben een eigen naam (Paul, 18-12-2026).
 // Koppeling op een uitvoering: { seizoen, sleutel, vorm, weken }
 //   vorm 'begin' of 'eind': een peildag, met 0 tot 12 weken ervoor (negatief) of erna
 //   vorm 'volgt': de hele periode
@@ -28,8 +28,12 @@ const NAAM = new Map(ANKERGROEPEN.flatMap(([, lijst]) => lijst))
 export const AANTAL_ANKERS = NAAM.size
 export const ankerNaam = sleutel => NAAM.get(sleutel) || ''
 export const isPeildag = vorm => vorm === 'begin' || vorm === 'eind'
-// "Begin najaarscompetitie", "Einde zaalseizoen"
-export const peildagNaam = (sleutel, vorm) => (kent(sleutel) ? `${vorm === 'begin' ? 'Begin' : 'Einde'} ${ankerNaam(sleutel).toLowerCase()}` : '')
+// Eigen namen voor de overgangen in het seizoen (Paul, 18-12-2026); de rest heet "Begin zomerstop", "Einde zaalseizoen"
+const PEILDAGNAAM = {
+  'seizoen:begin': 'Seizoensstart', 'seizoen:eind': 'Seizoenseinde', 'voorseizoen:begin': 'Trainingsstart',
+  'eerste-competitiehelft:begin': 'Competitiestart', 'zaalseizoen:begin': 'Zaalstart', 'tweede-competitiehelft:begin': 'Veldstart',
+}
+export const peildagNaam = (sleutel, vorm) => PEILDAGNAAM[`${sleutel}:${vorm}`] || (kent(sleutel) ? `${vorm === 'begin' ? 'Begin' : 'Einde'} ${ankerNaam(sleutel).toLowerCase()}` : '')
 const kent = sleutel => NAAM.has(sleutel)
 
 export const seizoenNaam = jaar => `${jaar}–${jaar + 1}`
@@ -52,11 +56,25 @@ export function ankerDatums(seizoen, sleutel) {
   const p = seizoen.periodes?.[sleutel]
   return p && echteDatum(p.begin) && echteDatum(p.eind) && p.eind >= p.begin ? { begin: p.begin, eind: p.eind } : null
 }
-// De peildagen van een seizoen op datum: [[sleutel, vorm]]
-export const peildagen = seizoen => [...NAAM.keys()].flatMap(k => {
-  const d = ankerDatums(seizoen, k)
-  return d ? [[k, 'begin', d.begin], [k, 'eind', d.eind]] : []
-}).sort((a, b) => (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0)).map(([k, vorm]) => [k, vorm])
+// De peildagen van een seizoen op datum: [[sleutel, vorm]]. Alleen van de periodes; een schoolvakantie kies je als periode.
+// Sluiten periodes op elkaar aan (of beginnen of eindigen ze tegelijk), dan is die overgang één peildag: die van het
+// seizoen zelf, anders het begin van de nieuwe periode (Paul, 18-12-2026).
+export function peildagen(seizoen) {
+  const per = new Map()
+  for (const vorm of ['begin', 'eind']) for (const [k] of PERIODES) {
+    const d = ankerDatums(seizoen, k)
+    if (!d) continue
+    const overgang = vorm === 'begin' ? d.begin : plusDagen(d.eind, 1)
+    if (!per.has(overgang) || (k === 'seizoen' && per.get(overgang)[0] !== 'seizoen')) per.set(overgang, [k, vorm])
+  }
+  return [...per].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, p]) => p)
+}
+// Het startjaar van het seizoen waarin een datum valt, volgens de eigen datums van de seizoenen; anders juli t/m juni
+export function seizoenOp(seizoenen, datum) {
+  const gewoon = +datum.slice(0, 4) - (+datum.slice(5, 7) >= 7 ? 0 : 1)
+  const past = (seizoenen || []).filter(z => { const d = ankerDatums(z, 'seizoen'); return d && d.begin <= datum && datum <= d.eind }).map(z => z.jaar)
+  return past.includes(gewoon) || !past.length ? gewoon : past[0]
+}
 export const aantalIngevuld = seizoen => [...NAAM.keys()].filter(k => ankerDatums(seizoen, k)).length
 
 // Alleen ingevulde onderdelen, in vaste volgorde
@@ -73,8 +91,10 @@ export function seizoenVelden({ periodes = {} }) {
 export function seizoenFouten(jaar, { periodes = {} }) {
   const fout = {}
   const zet = (k, veld, tekst) => { (fout[k] ||= {})[veld] ||= tekst }
-  const van = seizoenBegin(jaar)
-  const tot = seizoenEind(jaar)
+  // Het seizoen mag eigen datums hebben (Paul, 18-12-2026); de andere periodes mogen daar ook in vallen
+  const eigen = ankerDatums({ periodes }, 'seizoen')
+  const van = eigen && eigen.begin < seizoenBegin(jaar) ? eigen.begin : seizoenBegin(jaar)
+  const tot = eigen && eigen.eind > seizoenEind(jaar) ? eigen.eind : seizoenEind(jaar)
   for (const [k] of [...PERIODES, ...VAKANTIES]) {
     const { begin = '', eind = '' } = periodes[k] || {}
     if (!begin && !eind) continue
@@ -84,7 +104,11 @@ export function seizoenFouten(jaar, { periodes = {} }) {
     else if (!echteDatum(eind)) zet(k, 'eind', 'Vul een hele datum in, of maak het veld leeg.')
     if (fout[k]) continue
     if (eind < begin) zet(k, 'eind', 'De einddatum ligt vóór de begindatum.')
-    else if (eind < van || begin > tot) zet(k, 'begin', `Deze periode valt buiten het seizoen ${seizoenNaam(jaar)}.`)
+    else if (k === 'seizoen') {
+      // Ruim genoeg voor een andere maandverdeling, maar een typfout in het jaartal valt op
+      if (begin < `${jaar}-01-01` || begin > `${jaar}-12-31`) zet(k, 'begin', `Het seizoen ${seizoenNaam(jaar)} begint in ${jaar}.`)
+      if (eind < `${jaar + 1}-01-01` || eind > `${jaar + 1}-12-31`) zet(k, 'eind', `Het seizoen ${seizoenNaam(jaar)} eindigt in ${jaar + 1}.`)
+    } else if (eind < van || begin > tot) zet(k, 'begin', `Deze periode valt buiten het seizoen ${seizoenNaam(jaar)}.`)
   }
   return fout
 }
@@ -111,11 +135,11 @@ export const vanHoe = (sleutel, deel, hoe) => (isPeildag(deel)
   : { sleutel, vorm: hoe === 'dag' ? 'dag' : 'volgt', weken: 0 })
 const wekenTekst = n => `${Math.abs(n)} ${Math.abs(n) === 1 ? 'week' : 'weken'} ${n < 0 ? 'ervoor' : 'erna'}`
 export function hoeOpties(deel) {
-  if (!isPeildag(deel)) return [['heel', 'De hele periode'], ['dag', 'Een dag in deze periode']]
+  if (!isPeildag(deel)) return [['heel', 'De hele periode'], ['dag', 'Een dag erin']]
   return Array.from({ length: MAX_WEKEN * 2 + 1 }, (_, i) => i - MAX_WEKEN).map(n => [String(n), n ? wekenTekst(n) : 'Op de dag zelf'])
 }
 
-// "2 weken voor begin lentecompetitie" · "Einde zaalseizoen" · "Zaalseizoen" · "Een dag in: Meivakantie"
+// "2 weken voor veldstart" · "Einde zaalseizoen" · "Zaalseizoen" · "Een dag in: Meivakantie"
 export function koppelingTekst(k) {
   if (!geldigeKoppeling(k)) return ''
   if (isPeildag(k.vorm)) {

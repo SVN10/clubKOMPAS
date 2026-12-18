@@ -1480,7 +1480,12 @@ Zo gebouwd, als voorstel aan Paul voorgelegd (nog te bevestigen bij het testen):
 - [x] Het scherm staat bij Instellingen → Seizoenen
 - [x] Peildagen in plaats van momenten: elk begin en einde van een periode (Paul, 18-12-2026)
 - [x] Seizoen toevoegen en verwijderen; competitiehelften heten Najaarscompetitie en Lentecompetitie (Paul, 18-12-2026)
-- [x] Seizoensplan: vinkje Periodes en peildagen, aan en uit (Paul, 18-12-2026)
+- [x] Seizoensplan: vinkje Periodes en peildagen, aan en uit (Paul, 18-12-2026); peildagen alleen als streepje bij de periode, geen verticale lijn op een dag; wel een lichte lijn op elke maand
+- [x] Seizoensplan: geen regel voor het hele seizoen; de maanden volgen de datums van "Seizoen" bij Instellingen → Seizoenen, zonder datums juli t/m juni (Paul, 18-12-2026; vult het besluit van 11-12-2026 aan)
+- [x] Seizoensplan: één dag is een rondje in plaats van een vierkantje (Paul, 18-12-2026)
+- [x] Schoolvakanties niet als peildag, alleen als periode; aansluitende periodes delen één peildag met een eigen naam: Seizoensstart, Trainingsstart, Competitiestart, Zaalstart, Veldstart, Seizoenseinde (Paul, 18-12-2026; namen voorgesteld door Claude)
+- [x] Inhoudsdeel op alle pagina's 1280px breed, was 1100px; bewerkvensters 960px, was 760px (Paul, 18-12-2026; gaat mee met CK-225)
+- [x] Uitvoeringen in het venster op één regel met een kopregel: titel, wanneer, ervoor of erna, begin, eind (Paul, 18-12-2026)
 - [ ] Later, als Paul het mist: zelf extra peildagen toevoegen
 - [x] Regels in test, dan de app op test (18-12-2026)
 - [ ] Testlijst door Paul; daarna regels in productie en live, samen met CK-223 en CK-224
