@@ -1438,12 +1438,12 @@ Besluiten van Paul (14-12-2026):
 - [ ] **CK-222c** generator voor een visie- en strategiedocument
 
 ### CK-223 — Organogram standaard op Commissies
-**Status:** gebouwd (18 december 2026), wacht op Paul · route klein
+**Status:** live in v0.53.0 (18 december 2026)
 
 - [x] Vraag van Paul (18-12-2026): het organogram opent op Commissies, Domeinen is de keuze ernaast (Commissies staat nu vooraan)
 
 ### CK-224 — Commissies, activiteiten en uitvoeringen: nieuwe en verplichte velden
-**Status:** op test (18 december 2026, commit b21d28d), regels in test; wacht op Paul · route groot · **de maanden ("Standaard in het seizoen") niet live zetten: CK-225 vervangt ze**
+**Status:** live in v0.53.0 (18 december 2026), regels in test en productie · route groot · de maanden ("Standaard in het seizoen") zijn vervallen met CK-225
 
 Besluiten van Paul (18-12-2026, akkoord op het voorstel):
 - **Commissie:** volledige naam (verplicht; de huidige naam) en korte naam (niet verplicht; gebruikt waar weinig ruimte is, anders de volledige naam). "Eerste aanspreekpunt" heet bij commissies **Bestuursfunctie** en is verplicht; bij projecten en samenwerkingen verandert niets. Algemeen e-mailadres verplicht.
@@ -1453,12 +1453,12 @@ Besluiten van Paul (18-12-2026, akkoord op het voorstel):
 
 - [x] Ontwerp, bouw, controles en beoordelaar (doc: `.claude/docs/CK-224.md`)
 - [x] Regels en app op test (18-12-2026)
-- [ ] Regels in productie, dan de app (samen met CK-225)
+- [x] Regels in productie, dan de app (samen met CK-225; 18-12-2026)
 - [ ] Vóór een tweede beheerder: gelijktijdig bewerken van een activiteit (nu wint de laatste), samen met CK-019
 - [ ] Later: regels aanscherpen als alle gegevens compleet zijn; tonen welke uitvoeringen nog niet gepland zijn
 
 ### CK-225 — Seizoensbeheer: momenten, periodes en vakanties, en uitvoeringen daaraan koppelen
-**Status:** op test (18 december 2026), regels in test; wacht op de testlijst van Paul · doc: `.claude/docs/CK-225.md` · route groot (nieuwe gegevens en Firestore-regels)
+**Status:** live in v0.53.0 (18 december 2026), regels in test en productie · doc: `.claude/docs/CK-225.md` · route groot (nieuwe gegevens en Firestore-regels)
 
 Vraag van Paul (18-12-2026): maanden zeggen niet zoveel. Leg per seizoen de momenten en periodes met hun datums vast en koppel de uitvoeringen daaraan.
 
@@ -1488,5 +1488,6 @@ Zo gebouwd, als voorstel aan Paul voorgelegd (nog te bevestigen bij het testen):
 - [x] Uitvoeringen in het venster op één regel met een kopregel: titel, wanneer, ervoor of erna, begin, eind (Paul, 18-12-2026)
 - [ ] Later, als Paul het mist: zelf extra peildagen toevoegen
 - [x] Regels in test, dan de app op test (18-12-2026)
-- [ ] Testlijst door Paul; daarna regels in productie en live, samen met CK-223 en CK-224
-- Hangt samen met CK-161 (seizoensdatums instelbaar).
+- [x] Regels in productie en live in v0.53.0, samen met CK-223 en CK-224 (Paul, 18-12-2026)
+- [ ] Seizoen 2026–2027 in productie invullen (Paul)
+- Vervult CK-161 (seizoensdatums instelbaar).

@@ -1,8 +1,9 @@
 # Changelog
 
-## Nog niet uitgebracht
+## [0.53.0] – 2026-12-18
 
 ### Gewijzigd
+- Uitvoeringen staan in het bewerkvenster op één regel: titel, wanneer, ervoor of erna, begin, eind.
 - Het inhoudsdeel is op alle pagina's maximaal 1280px breed (was 1100px), de bewerkvensters 960px (was 760px).
 
 ### Toegevoegd (CK-225)
