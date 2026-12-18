@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.53.2] – 2026-12-18
+
+### Toegevoegd
+- Seizoensplan: klik je op een periode, dan toont het venster ook de peildagen van die periode met hun datum (Paul, 18-12-2026).
+
+### Opgelost
+- Uitvoeringen: het jaartal in Begin en Eind viel deels weg.
+
+### Verwijderd
+- Club: het veld Huidig seizoen. De seizoenen staan bij Instellingen → Seizoenen (Paul, 18-12-2026).
+
+### Gewijzigd
+- Activiteiten: een uitvoering valt binnen één seizoen; de datumkiezer en de weken voor of na een peildag gaan niet verder dan het seizoen. Projecten mogen over seizoenen heen lopen (Paul, 18-12-2026).
+- Seizoenen: Zomerstop staat tussen Seizoen en Voorseizoen, ook in het Seizoensplan en bij het kiezen van een periode (Paul, 18-12-2026).
+
 ## [0.53.1] – 2026-12-18
 
 ### Opgelost

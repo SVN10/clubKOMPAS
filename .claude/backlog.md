@@ -1491,4 +1491,8 @@ Zo gebouwd, als voorstel aan Paul voorgelegd (nog te bevestigen bij het testen):
 - [x] Regels in productie en live in v0.53.0, samen met CK-223 en CK-224 (Paul, 18-12-2026)
 - [ ] Seizoen 2026–2027 in productie invullen (Paul)
 - [x] Seizoensplan zonder schuifbalken; alleen een horizontale als het plan niet past (Paul, 18-12-2026; live in v0.53.1)
+- [x] Zomerstop tussen Seizoen en Voorseizoen (Paul, 18-12-2026; live in v0.53.2)
+- [x] Seizoensplan: het venster van een periode toont ook de peildagen van die periode (Paul, 18-12-2026; live in v0.53.2)
+- [x] Veld Huidig seizoen weg bij Club: het Seizoensplan volgt Instellingen → Seizoenen (Paul, 18-12-2026; live in v0.53.2). Een oude waarde in `instellingen/profiel` blijft ongebruikt staan; `seizoen` later uit de regels
+- [x] Uitvoeringen vallen binnen één seizoen; projecten mogen over seizoenen heen (Paul, 18-12-2026; live in v0.53.2). Alleen de app controleert dit; bestaande uitvoeringen met dezelfde datums houden het opslaan niet tegen
 - Vervult CK-161 (seizoensdatums instelbaar).
