@@ -13,6 +13,7 @@ import {
   SOORT_ONDERDEEL, PLAAT_SOORTEN, STATUSSEN, STATUS_LABEL, OP_PLAAT, normaliseerNaam, onderdeelnaamFout,
   periodeTekst, datumFout, geldigeDatum, naamBezet, laadOnderdelen, sorteerOnderdelen,
   verwijderOnderdeel, normaliseerEmail, emailFout, normaliseerMaildomein, maildomeinFout,
+  MAX_KORTE_NAAM, korteNaamFout, naamKort, normaliseerRegel,
 } from './onderdelen.js'
 import {
   ROL_WEG, ROL_DUBBEL, koppelingenPerCommissie, telRolGebruik, rolRegelFouten, koppelingWijzigingen, heeftKoppelingWijzigingen,
@@ -27,6 +28,7 @@ import {
   vandaagTekst, uitvoeringStand, sorteerUitvoeringen, uitvoeringenPerActiviteit, eerstvolgendeUitvoering,
   laadUitvoeringen, telUitvoeringenVanActiviteit,
   uitvoeringRegelFouten, uitvoeringWijzigingen, uitvoeringWijzigingTekst,
+  SEIZOENSMAANDEN, MAX_MAANDEN_TOELICHTING, MAX_UITVOERING_TITEL, sorteerMaanden, uitvoeringNaam,
 } from './activiteiten.js'
 import {
   MAX_TITEL, MAX_LINK, soortLabel, geldigeLink, normaliseerTitel, documentVelden, documentFouten,
@@ -254,6 +256,14 @@ const activiteitenTekst = n => (n === 1 ? '1 activiteit' : `${n} activiteiten`)
 const uitvoeringenTekst = n => (n === 1 ? '1 uitvoering' : `${n} uitvoeringen`)
 const rollenTekst = n => (n === 1 ? '1 rol' : `${n} rollen`)
 const commissiesTekst = n => (n === 1 ? '1 commissie' : `${n} commissies`)
+
+// Naam van een commissie waar weinig ruimte is (CK-224): de korte naam in beeld, de volledige naam voor de schermlezer en
+// bij muisover. Zonder korte naam gewoon de volledige. smal = true: de korte naam alleen op de telefoon.
+function korteNaamHTML(x, { smal = false } = {}) {
+  const kort = naamKort(x)
+  if (kort === x.naam) return esc(x.naam)
+  return `<span class="kort-naam${smal ? ' smal' : ''}"><span class="kort" aria-hidden="true">${esc(kort)}</span><span class="vol">${esc(x.naam)}</span><span class="tip" aria-hidden="true">${esc(x.naam)}</span></span>`
+}
 
 function bestuursfunctieKeuzeHTML(id, huidig, functies, leeg = 'Kies een bestuursfunctie') {
   const opties = functies.filter(f => f.bestuursfunctie === true || f.id === huidig).map(f =>
@@ -1946,12 +1956,12 @@ async function renderSeizoensplanner(gebruiker) {
   function toonDetails(u) {
     const a = gegevens.activiteitVan.get(u.activiteitId)
     const vermogens = (a.vermogenIds || []).map(id => gegevens.vermogenNaam.get(id)).filter(Boolean)
-    const commissie = a.commissieId ? gegevens.commissieNaam?.get(a.commissieId) : ''
-    infoVenster(a.naam, [
+    const commissie = a.commissieId ? gegevens.commissieVan?.get(a.commissieId) : null
+    infoVenster(uitvoeringNaam(a, u), [
       ['Datum', datumTekst(u.begindatum, u.einddatum)],
       ['Soort', activiteitSoortLabel(a)],
       vermogens.length ? [vermogens.length === 1 ? 'Vermogen' : 'Vermogens', vermogens.join(', ')] : null,
-      commissie ? ['Commissie', commissie] : null,
+      commissie ? ['Commissie', naamKort(commissie), commissie.naam] : null,
     ].filter(x => x && x[1]))
   }
 
@@ -2047,7 +2057,7 @@ async function renderSeizoensplanner(gebruiker) {
         ? (r.periode ? tijdvak(r.periode, { soort: 'p', r }, `${r.project.naam}, project`) : '')
           + r.mijlpalen.map(m => knop({ soort: 'm', r, m }, plek({ begindatum: m.datum }, s), `pl-ruit${m.soort === 'eindresultaat' ? ' eind' : ''}`,
             `${r.project.naam}, ${mijlpaalSoortLabel(m.soort)}, ${datumTekst(m.datum)}`)).join('')
-        : r.uitvoeringen.map(u => tijdvak(u, { soort: 'u', u }, r.activiteit.naam)).join('')
+        : r.uitvoeringen.map(u => tijdvak(u, { soort: 'u', u }, uitvoeringNaam(r.activiteit, u))).join('')
       const regelHTML = r => `
             <li class="pl-regel">
               <span class="pl-naam">${esc(regelNaam(r))}</span>
@@ -2088,7 +2098,7 @@ async function renderSeizoensplanner(gebruiker) {
         for (const u of r.uitvoeringen) {
           if (gezien.has(u.id)) continue   // een activiteit met vermogens in twee domeinen maar één keer in de lijst
           gezien.add(u.id)
-          zet(u, r, r.activiteit.naam)
+          zet(u, r, uitvoeringNaam(r.activiteit, u))
         }
       }
       inhoud = maanden.filter(m => perMaand.get(m.sleutel).length).map(m => {
@@ -2174,7 +2184,7 @@ async function renderSeizoensplanner(gebruiker) {
         projecten: projectenFout ? [] : projecten, mijlpalen: projectenFout ? [] : mijlpalen, projectenFout,
         functieNaam: functies ? naamVan(functies) : null,
         activiteitVan: new Map(activiteiten.map(a => [a.id, a])),
-        vermogenNaam: naamVan(vermogens), commissieNaam: commissies ? naamVan(commissies) : null,
+        vermogenNaam: naamVan(vermogens), commissieVan: commissies ? new Map(commissies.map(c => [c.id, c])) : null,
       }
       teken()
     } catch (e) {
@@ -2192,12 +2202,12 @@ async function renderOrganogram(gebruiker) {
 `)
   bindAppShell(gebruiker)
   const orgEl = document.getElementById('organogram')
-  let metCommissies = false   // schakelaar Tonen tot: Domeinen of Commissies, nooit samen (Paul, 9-12-2026)
+  let metCommissies = true    // Commissies of Domeinen, nooit samen (Paul, 9-12-2026); standaard Commissies (CK-223, Paul 18-12-2026)
   let laatste = null          // gegevens van de laatste keer tekenen, om bij de schakelaar opnieuw te tekenen
 
-  // Alleen de naam van de commissie; de rollen staan niet in het organogram (Paul, 11-12-2026)
+  // Alleen de (korte, CK-224) naam van de commissie; de rollen staan niet in het organogram (Paul, 11-12-2026)
   function commissieHTML(c) {
-    return `<li class="org-commissie"><div class="org-commissie-kop"><span>${esc(c.naam)}</span></div></li>`
+    return `<li class="org-commissie"><div class="org-commissie-kop"><span>${korteNaamHTML(c)}</span></div></li>`
   }
 
   // koppelingen: de rollen in commissies; null = laden mislukt (dan een streepje bij Rollen)
@@ -2251,7 +2261,7 @@ async function renderOrganogram(gebruiker) {
           <div class="sectie-lijf">
             <fieldset class="org-tonen">
               <legend class="sr-only">Tonen</legend>
-              ${knop(false, 'Domeinen')}${knop(true, 'Commissies')}
+              ${knop(true, 'Commissies')}${knop(false, 'Domeinen')}
             </fieldset>
             <div class="org-boom">
               <div class="org-top">Leden</div>
@@ -3264,6 +3274,10 @@ const EMAIL_VELD_ATTR = 'type="text" inputmode="email" autocomplete="off" autoca
 const uitlegTekst = (...alineas) => alineas.map(a => `<p>${a}</p>`).join('')
 const UITLEG_CLUBPROFIEL = uitlegTekst('Maildomein: e-mailadressen bij commissies en rollen moeten hierop eindigen. Laat leeg om niet te controleren.')
 const UITLEG_DOMEIN = uitlegTekst('Met de pijl naar rechts verplaats je een vermogen naar een ander domein. Zijn activiteiten gaan mee.')
+const UITLEG_ACTIVITEIT = uitlegTekst(
+  'Standaard in het seizoen: de maand of maanden waarin de activiteit normaal plaatsvindt. De echte datums vul je in bij Uitvoeringen.',
+  `Toelichting (optioneel): kort wanneer precies, zonder namen van personen (maximaal ${MAX_MAANDEN_TOELICHTING} tekens).`,
+  `Titel van een uitvoering (optioneel): handig als een activiteit uit delen bestaat, zoals een voorronde en een finale. Zonder namen van personen, maximaal ${MAX_UITVOERING_TITEL} tekens. Laat je hem leeg, dan geldt de naam van de activiteit.`)
 const UITLEG_MIJLPALEN = uitlegTekst(
   `Per mijlpaal één korte regel over wat er af moet zijn, zonder namen (maximaal ${MAX_BESCHRIJVING} tekens).`,
   'Een project heeft maximaal één Eindresultaat.',
@@ -3297,8 +3311,8 @@ const UITLEG_KADERVERSIE_VERVALLEN = uitlegTekst('Deze versie is vervallen. Hij 
 const clubadresHint = domein => `Gebruik een adres van de club${domein ? ` dat eindigt op @${domein}` : ''}, geen privéadres of adres met een persoonsnaam.`
 
 // ── Activiteiten (CK-170) en uitvoeringen (CK-172, CK-174) ────────────────────
-// Eerstvolgend, dan voorbij, dan zonder uitvoering; zonder ↑ en ↓. Eén vermogen (verplicht) en eventueel een
-// commissie; id-voorvoegsel activiteit-. De uitvoeringen staan in het formulier van de activiteit, in het blok
+// Eerstvolgend, dan voorbij, dan zonder uitvoering; zonder ↑ en ↓. Eén vermogen, een commissie en de
+// maanden in het seizoen zijn verplicht (CK-224); id-voorvoegsel activiteit-. De uitvoeringen staan in het formulier van de activiteit, in het blok
 // uv-{id} (bewerken) of uv-nieuw, en gaan met Opslaan samen met de activiteit in één batch.
 
 const VOLGORDE_SLEUTEL = 'clubkompas-uitvoering-volgorde'
@@ -3363,23 +3377,40 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
   const leeg = label => `<span class="leeg-streep"><span aria-hidden="true">—</span><span class="sr-only">${label}</span></span>`
   const weg = '<span class="leeg-streep">bestaat niet meer</span>'
   const vermogenVan = x => (Array.isArray(x.vermogenIds) ? x.vermogenIds[0] : '') || ''
-  const idsVoor = id => ({ naam: `an-${id}`, soort: `as-${id}`, vermogen: `av-${id}`, commissie: `ac-${id}` })
-  const NIEUW = { naam: 'activiteit-naam', soort: 'activiteit-soort', vermogen: 'activiteit-vermogen', commissie: 'activiteit-commissie' }
+  const idsVoor = id => ({ naam: `an-${id}`, soort: `as-${id}`, vermogen: `av-${id}`, commissie: `ac-${id}`, maanden: `aj-${id}`, toelichting: `at-${id}` })
+  const NIEUW = { naam: 'activiteit-naam', soort: 'activiteit-soort', vermogen: 'activiteit-vermogen', commissie: 'activiteit-commissie', maanden: 'activiteit-maanden', toelichting: 'activiteit-toelichting' }
   const UV_NIEUW = 'uv-nieuw'
   const VERMOGEN_WEG = 'Het vermogen van deze activiteit bestaat niet meer. Kies een ander vermogen.'
+  const COMMISSIE_WEG = 'De commissie van deze activiteit bestaat niet meer. Kies een andere commissie.'
   const uvDatum = u => datumTekst(u.begindatum, u.einddatum)
+  // "Voorronde op 12 mrt 2027"; zonder titel alleen de datum (CK-224)
+  const uvMetTitel = u => (u.titel ? `${u.titel} op ${uvDatum(u)}` : uvDatum(u))
 
   function commissieVeldHTML(ids, w) {
     if (!commissies) {
-      const tekst = w.commissieId ? 'Huidige commissie (niet geladen)' : 'Geen commissie'
-      return `<select class="form-input" id="${esc(ids.commissie)}" disabled aria-describedby="${esc(ids.commissie)}-hint"><option value="${esc(w.commissieId)}" selected>${tekst}</option></select>
-                <p class="vermogens-hint" id="${esc(ids.commissie)}-hint">De commissies konden niet worden geladen. De commissie blijft zoals hij was.</p>`
+      const tekst = w.commissieId ? 'Huidige commissie (niet geladen)' : 'Kies een commissie'
+      return `<select class="form-input" id="${esc(ids.commissie)}" disabled aria-describedby="${esc(ids.commissie)}-fout${w.commissieId ? ` ${esc(ids.commissie)}-hint` : ''}"><option value="${esc(w.commissieId)}" selected>${tekst}</option></select>${w.commissieId ? `
+                <p class="vermogens-hint" id="${esc(ids.commissie)}-hint">De commissies konden niet worden geladen. De commissie blijft zoals hij was.</p>` : ''}`
     }
     const bestaat = commissies.some(c => c.id === w.commissieId)
     const opties = commissies.map(c => `<option value="${esc(c.id)}"${bestaat && c.id === w.commissieId ? ' selected' : ''}>${esc(c.naam)}</option>`).join('')
-    const wegHint = w.commissieId && !bestaat
-      ? `<p class="vermogens-hint" id="${esc(ids.commissie)}-hint">De commissie van deze activiteit bestaat niet meer. Bij opslaan wordt dit Geen commissie.</p>` : ''
-    return `<select class="form-input" id="${esc(ids.commissie)}"${wegHint ? ` aria-describedby="${esc(ids.commissie)}-hint"` : ''}><option value=""${bestaat ? '' : ' selected'}>Geen commissie</option>${opties}</select>${wegHint}`
+    return `<select class="form-input" id="${esc(ids.commissie)}" aria-describedby="${esc(ids.commissie)}-fout"><option value=""${bestaat ? '' : ' selected'}>Kies een commissie</option>${opties}</select>`
+  }
+
+  // Standaard in het seizoen (CK-224): de maanden als vinkjes, juli t/m juni, met een korte toelichting
+  function maandenVeldHTML(ids, w) {
+    const gekozen = Array.isArray(w.maanden) ? w.maanden : []
+    const m = esc(ids.maanden)
+    return `
+              <fieldset class="form-groep maanden-veld" id="${m}" aria-describedby="${m}-fout">
+                <legend class="form-label">Standaard in het seizoen</legend>
+                <div class="maanden-vinken">${SEIZOENSMAANDEN.map(([nr, naam]) => `<label class="soort-optie"><input type="checkbox" id="${m}-${nr}" value="${nr}" data-maand${gekozen.includes(nr) ? ' checked' : ''}> ${naam}</label>`).join('')}</div>
+                <span class="form-fout" id="${m}-fout"></span>
+              </fieldset>
+              <div class="form-groep maanden-toelichting">
+                <label class="form-label" for="${esc(ids.toelichting)}">Toelichting (optioneel)</label>
+                <input class="form-input" id="${esc(ids.toelichting)}" type="text" value="${esc(w.maandenToelichting || '')}" maxlength="${MAX_MAANDEN_TOELICHTING}" placeholder="Bijv. Eerste zaterdag van september" autocomplete="off">
+              </div>`
   }
 
   function veldenHTML(ids, w, uvBlok = '') {
@@ -3403,14 +3434,15 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
                 <span class="form-fout" id="${esc(ids.vermogen)}-fout"></span>
               </div>
               <div class="form-groep">
-                <label class="form-label" for="${esc(ids.commissie)}">Commissie (optioneel)</label>
+                <label class="form-label" for="${esc(ids.commissie)}">Commissie</label>
                 ${commissieVeldHTML(ids, w)}
-              </div>${uvBlok}`
+                <span class="form-fout" id="${esc(ids.commissie)}-fout"></span>
+              </div>${maandenVeldHTML(ids, w)}${uvBlok}`
   }
 
   // ── Blok Uitvoeringen in het formulier (CK-174) ──
   const VOLGORDE_KEUZES = [['nieuw', 'Nieuwste eerst'], ['oud', 'Oudste eerst']]
-  const uvWegLabel = (nr, b, e) => { const d = datumTekst(b, e); return `Verwijderen: uitvoering ${nr}${d ? ` (${d})` : ''}` }
+  const uvWegLabel = (nr, b, e, titel = '') => { const d = [titel, datumTekst(b, e)].filter(Boolean).join(', '); return `Verwijderen: uitvoering ${nr}${d ? ` (${d})` : ''}` }
 
   // Label voorbij of bezig; leeg als de datums (nog) niet kloppen of de uitvoering nog komt
   function uvStandHTML(b, e) {
@@ -3420,7 +3452,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
       : stand === 'bezig' ? '<span class="uv-stand">bezig</span>' : ''
   }
 
-  function uvRegelHTML(p, { k, uid = '', begindatum = '', einddatum = '' }, nr) {
+  function uvRegelHTML(p, { k, uid = '', begindatum = '', einddatum = '', titel = '' }, nr) {
     const r = esc(`${p}-${k}`)
     return `
                 <li class="uv-regel" data-sleutel="${esc(k)}" data-uid="${esc(uid)}">
@@ -3435,8 +3467,12 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
                     <input class="form-input" id="${r}-e" type="date" value="${esc(einddatum)}"${begindatum ? ` min="${esc(begindatum)}"` : ''} aria-describedby="${r}-e-fout">
                     <span class="form-fout" id="${r}-e-fout"></span>
                   </div>
+                  <div class="uv-veld uv-titel">
+                    <label class="uv-label" for="${r}-t">Titel (optioneel)<span class="sr-only"> uitvoering ${nr}</span></label>
+                    <input class="form-input" id="${r}-t" type="text" value="${esc(titel)}" maxlength="${MAX_UITVOERING_TITEL}" placeholder="Bijv. Voorronde" autocomplete="off">
+                  </div>
                   <span class="uv-stand">${uvStandHTML(begindatum, einddatum)}</span>
-                  <button class="btn-kaart-actie btn-icoon gevaar uv-weg" type="button" data-uv-actie="weg" aria-label="${esc(uvWegLabel(nr, begindatum, einddatum))}">${menuIcoon('prullenbak')}<span class="tip" aria-hidden="true">Verwijderen</span></button>
+                  <button class="btn-kaart-actie btn-icoon gevaar uv-weg" type="button" data-uv-actie="weg" aria-label="${esc(uvWegLabel(nr, begindatum, einddatum, titel))}">${menuIcoon('prullenbak')}<span class="tip" aria-hidden="true">Verwijderen</span></button>
                 </li>`
   }
 
@@ -3451,13 +3487,13 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
     }
     const n = regels.length
     return `
-              <fieldset class="uv-blok" id="${esc(p)}" data-uv-blok>
+              <fieldset class="uv-blok uitvoering-blok" id="${esc(p)}" data-uv-blok>
                 <legend class="form-label">Uitvoeringen <span class="uv-aantal">(${n})</span></legend>
                 <div class="form-rij soort-keuze uv-balk" role="radiogroup" aria-label="Volgorde van de uitvoeringen"${n < 2 ? ' hidden' : ''}>${VOLGORDE_KEUZES.map(([k, label]) => `
                   <label class="soort-optie"><input type="radio" name="${esc(p)}-volgorde" value="${k}" data-uv-volgorde${k === volgorde ? ' checked' : ''}> ${label}</label>`).join('')}
                 </div>
                 <div class="uv-tabel">
-                  <div class="uv-kop" aria-hidden="true"${n ? '' : ' hidden'}><span>#</span><span>Begindatum</span><span>Einddatum (optioneel)</span></div>
+                  <div class="uv-kop" aria-hidden="true"${n ? '' : ' hidden'}><span>#</span><span>Begindatum</span><span>Einddatum (optioneel)</span><span>Titel (optioneel)</span></div>
                   <ol class="uv-regels" id="${esc(p)}-regels">${regels.map((r, i) => uvRegelHTML(p, r, i + 1)).join('')}
                   </ol>
                   <p class="lijst-leeg uv-leeg" id="${esc(p)}-leeg"${n ? ' hidden' : ''}>Geen uitvoeringen.</p>
@@ -3480,7 +3516,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
       const eindEl = el(eindId)
       return {
         li, sleutel, id: li.dataset.uid || '', beginId, eindId,
-        begindatum: beginEl?.value || '', einddatum: eindEl?.value || '',
+        begindatum: beginEl?.value || '', einddatum: eindEl?.value || '', titel: normaliseerRegel(el(`${p}-${sleutel}-t`)?.value),
         beginHalf: !!beginEl?.validity?.badInput, eindHalf: !!eindEl?.validity?.badInput,
       }
     })
@@ -3495,7 +3531,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
       const nr = i + 1
       r.li.querySelector('.uv-nr').textContent = String(nr)
       r.li.querySelectorAll('.uv-label .sr-only').forEach(s => { s.textContent = ` uitvoering ${nr}` })
-      r.li.querySelector('.uv-weg')?.setAttribute('aria-label', uvWegLabel(nr, r.beginHalf ? '' : r.begindatum, r.einddatum))
+      r.li.querySelector('.uv-weg')?.setAttribute('aria-label', uvWegLabel(nr, r.beginHalf ? '' : r.begindatum, r.einddatum, r.titel))
       werkDatumLabelBij(el(r.beginId))
       werkDatumLabelBij(el(r.eindId))
     })
@@ -3511,7 +3547,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
     return regels
   }
 
-  // Een datum van een regel gewijzigd: het label en de naam van de prullenbak volgen (de volgorde blijft staan)
+  // Een datum of titel van een regel gewijzigd: het label en de naam van de prullenbak volgen (de volgorde blijft staan)
   function uvWijzig(e) {
     if (e.target.matches?.('[data-uv-volgorde]')) { uvVolgorde(e.target); return }
     const li = e.target.closest?.('.uv-regel')
@@ -3522,7 +3558,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
     const begin = r.beginHalf ? '' : r.begindatum
     li.querySelector('.uv-stand').innerHTML = r.eindHalf ? '' : uvStandHTML(begin, r.einddatum)
     const nr = [...li.parentElement.children].indexOf(li) + 1
-    li.querySelector('.uv-weg')?.setAttribute('aria-label', uvWegLabel(nr, begin, r.einddatum))
+    li.querySelector('.uv-weg')?.setAttribute('aria-label', uvWegLabel(nr, begin, r.einddatum, r.titel))
   }
 
   // De knoppen in het blok (data-uv-actie): toevoegen en weghalen. Er wordt nog niets opgeslagen.
@@ -3560,7 +3596,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
       ;(rest[i] ? el(rest[i].beginId) : blok.querySelector('.uv-toevoegen'))?.focus()
       const nog = rest.length ? ` Nog ${uitvoeringenTekst(rest.length)}.` : ' Geen uitvoeringen meer.'
       zetStatus(status, opgeslagen
-        ? `Uitvoering ${i + 1} (${uvDatum(opgeslagen)}) weggehaald. Die wordt verwijderd bij Opslaan.${nog}`
+        ? `Uitvoering ${i + 1} (${uvMetTitel(opgeslagen)}) weggehaald. Die wordt verwijderd bij Opslaan.${nog}`
         : `Uitvoering ${i + 1} weggehaald.${nog}`)
     }
   }
@@ -3593,34 +3629,40 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
     const soort = el(ids.soort)?.value || ''
     const vermogenId = el(ids.vermogen)?.value || ''
     const commissieId = commissies ? (el(ids.commissie)?.value || '') : (bestaand?.commissieId || '')
+    const maanden = sorteerMaanden([...(el(ids.maanden)?.querySelectorAll('[data-maand]:checked') || [])].map(i => Number(i.value)))
+    const maandenToelichting = normaliseerRegel(el(ids.toelichting)?.value)
     const vermogenOk = vermogens?.some(v => v.id === vermogenId)
     const fouten = uitvoeringRegelFouten(regels)
     const ok = valideerVelden([
       [ids.naam, `${ids.naam}-fout`, onderdeelnaamFout(naam)],
       [ids.soort, `${ids.soort}-fout`, kentSoort('activiteitsoorten', soort) ? '' : 'Kies een soort.'],
       [ids.vermogen, `${ids.vermogen}-fout`, vermogenOk ? '' : 'Kies een vermogen.'],
+      [ids.commissie, `${ids.commissie}-fout`, commissieId ? '' : commissies ? 'Kies een commissie.' : 'De commissies konden niet worden geladen. Herlaad de pagina om een commissie te kiezen.'],
+      [`${ids.maanden}-${SEIZOENSMAANDEN[0][0]}`, `${ids.maanden}-fout`, maanden.length ? '' : 'Kies minimaal één maand.'],
       ...regels.flatMap((r, i) => [
         [r.beginId, `${r.beginId}-fout`, fouten[i].begin || ''],
         [r.eindId, `${r.eindId}-fout`, fouten[i].eind || ''],
       ]),
     ])
-    return ok ? { velden: { naam, soort, vermogenIds: [vermogenId], commissieId } } : null
+    return ok ? { velden: { naam, soort, vermogenIds: [vermogenId], commissieId, maanden, maandenToelichting } } : null
   }
 
   function verwijzingHTML(lijst, id, leegLabel) {
     if (!id) return leeg(leegLabel)
     if (!lijst) return leeg('niet geladen')
-    const naam = lijst.find(o => o.id === id)?.naam
-    return naam ? esc(naam) : weg
+    const x = lijst.find(o => o.id === id)
+    return x?.naam ? korteNaamHTML(x, { smal: true }) : weg
   }
 
   function periodeHTML(x) {
     if (!perActiviteit) return ''
     const { stand, uitvoering } = eerstvolgendeUitvoering(uitvoeringenVan(x.id), vandaag)
     if (stand === 'geen') return ''
-    const datum = esc(uvDatum(uitvoering))
-    if (stand === 'komend') return `<span class="cel-periode komend"><span class="sr-only">, eerstvolgende </span>${datum}</span>`
-    return `<span class="cel-periode ${stand}"><span class="sr-only">, </span>${stand === 'bezig' ? 'bezig' : 'laatst'}: ${datum}</span>`
+    const titel = uitvoering.titel ? `${esc(uitvoering.titel)}, ` : ''
+    const datum = `${titel}${esc(uvDatum(uitvoering))}`
+    const breekt = titel ? ' met-titel' : ''   // een titel mag afbreken, een losse datum niet
+    if (stand === 'komend') return `<span class="cel-periode komend${breekt}"><span class="sr-only">, eerstvolgende </span>${datum}</span>`
+    return `<span class="cel-periode ${stand}${breekt}"><span class="sr-only">, </span>${stand === 'bezig' ? 'bezig' : 'laatst'}: ${datum}</span>`
   }
 
   function aantalHTML(x) {
@@ -3654,7 +3696,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
       lijstEl.innerHTML = `
         <div class="leeg-blok">
           <h3>Nog geen activiteiten</h3>
-          <p>Een activiteit is iets wat de club organiseert, zoals een toernooi, een clinic of de ALV. Elke activiteit hoort bij een vermogen en kan vaker plaatsvinden. Elke keer is een uitvoering.</p>
+          <p>Een activiteit is iets wat de club organiseert, zoals een toernooi, een clinic of de ALV. Elke activiteit hoort bij een vermogen en een commissie en kan vaker plaatsvinden. Elke keer is een uitvoering.</p>
         </div>`
       return
     }
@@ -3672,15 +3714,17 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
   }
 
   function toonHint() {
-    toevoegKnop.disabled = !vermogens?.length
+    toevoegKnop.disabled = !vermogens?.length || !commissies?.length
     if (toevoegKnop.disabled) toevoegKnop.setAttribute('aria-describedby', 'activiteit-hint')
     else toevoegKnop.removeAttribute('aria-describedby')
     const uitvoeringZin = perActiviteit ? '' : 'De uitvoeringen konden niet worden geladen. De activiteiten staan daarom op naam, zonder datums. Herlaad de pagina.'
-    const alleenUitleg = !!vermogens && !vermogens.length
+    const alleenUitleg = !!vermogens && (!vermogens.length || (!!commissies && !commissies.length))
     hint.classList.toggle('melding-info', alleenUitleg)
     hint.classList.toggle('melding-letop', !alleenUitleg)
     if (!vermogens) hint.textContent = ['De vermogens konden niet worden geladen. Toevoegen en opslaan kan nu niet. Herlaad de pagina.', uitvoeringZin].filter(Boolean).join(' ')
     else if (!vermogens.length) hint.innerHTML = `Maak eerst een vermogen aan in het formulier van een domein, via <a href="#" class="tussen-link" data-nav="domeinenoverzichtbeheer">Verenigingsmodel → Domeinoverzicht → Beheren</a>. Daarna kun je activiteiten toevoegen.${uitvoeringZin ? ` ${esc(uitvoeringZin)}` : ''}`
+    else if (!commissies) hint.textContent = ['De commissies konden niet worden geladen. Toevoegen kan nu niet. Herlaad de pagina.', uitvoeringZin].filter(Boolean).join(' ')
+    else if (!commissies.length) hint.innerHTML = `Maak eerst een commissie aan via <a href="#" class="tussen-link" data-nav="organogrambeheer">Verenigingsmodel → Organogram → Beheren</a>. Daarna kun je activiteiten toevoegen.${uitvoeringZin ? ` ${esc(uitvoeringZin)}` : ''}`
     else if (!domeinen) hint.textContent = ['De domeinen konden niet worden geladen. De vermogens staan daarom op naam, zonder domein.', uitvoeringZin].filter(Boolean).join(' ')
     else hint.textContent = uitvoeringZin
   }
@@ -3733,15 +3777,19 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
     const p = `uv-${id}`
     const oud = perActiviteit ? sorteerUitvoeringen([...uitvoeringenVan(id)], volgorde) : null
     uvStaat.set(p, { oud, weg: new Set() })
-    const regels = oud ? oud.map(u => ({ k: u.id, uid: u.id, begindatum: u.begindatum || '', einddatum: u.einddatum || '' })) : null
+    const regels = oud ? oud.map(u => ({ k: u.id, uid: u.id, begindatum: u.begindatum || '', einddatum: u.einddatum || '', titel: u.titel || '' })) : null
     const lijf = venster.open({
       titel: `Activiteit bewerken: ${x.naam}`, klasse: 'pijler-bewerk-form',
       inhoud: `${veldenHTML(ids, { ...x, soort: activiteitSoort(x), commissieId: x.commissieId || '' }, uitvoeringBlokHTML(p, regels))}
           ${meldingenHTML(null, `am-fout-${id}`)}`,
       opslaan: k => bewaarFormulier(k, x), terug: () => potlood(id) || terugval(), opSluiten: () => uvStaat.delete(p), opslaanUit: !vermogens,
+      uitleg: UITLEG_ACTIVITEIT,
     })
     if (vermogens && vermogenVan(x) && !vermogens.some(v => v.id === vermogenVan(x))) {
       zetVeldFout(ids.vermogen, `${ids.vermogen}-fout`, VERMOGEN_WEG, false)
+    }
+    if (commissies && x.commissieId && !commissies.some(c => c.id === x.commissieId)) {
+      zetVeldFout(ids.commissie, `${ids.commissie}-fout`, COMMISSIE_WEG, false)
     }
     return lijf
   }
@@ -3761,8 +3809,8 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
 
   async function bevestigUitvoeringenWeg(naam, lijst) {
     if (!lijst.length) return true
-    if (lijst.length === 1) return await bevestig(`Uitvoering ${uvDatum(lijst[0])} van ${naam} verwijderen? Dit kan niet ongedaan worden gemaakt.`)
-    const datums = lijst.slice(0, 5).map(uvDatum).join(', ')
+    if (lijst.length === 1) return await bevestig(`Uitvoering ${uvMetTitel(lijst[0])} van ${naam} verwijderen? Dit kan niet ongedaan worden gemaakt.`)
+    const datums = lijst.slice(0, 5).map(uvMetTitel).join(', ')
     const meer = lijst.length > 5 ? ` en nog ${lijst.length - 5}` : ''
     return await bevestig(`${lijst.length} uitvoeringen van ${naam} verwijderen (${datums}${meer})? Dit kan niet ongedaan worden gemaakt.`)
   }
@@ -3784,12 +3832,12 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
     if (!invoer) return
     const { velden } = invoer
     const oud = metBlok ? staat.oud : (nieuw ? [] : null)
-    const schoon = regels.map(({ sleutel, id, begindatum, einddatum }) => ({ sleutel, id, begindatum, einddatum }))
+    const schoon = regels.map(({ sleutel, id, begindatum, einddatum, titel }) => ({ sleutel, id, begindatum, einddatum, titel }))
     const wijzigingen = oud ? uitvoeringWijzigingen(oud, schoon) : { nieuw: [], gewijzigd: [], weg: [] }
 
     if (!nieuw) {
-      const was = { naam: x.naam, soort: x.soort, vermogenId: vermogenVan(x), commissieId: x.commissieId ?? '' }
-      const wordt = { naam: velden.naam, soort: velden.soort, vermogenId: velden.vermogenIds[0], commissieId: velden.commissieId }
+      const was = { naam: x.naam, soort: x.soort, vermogenId: vermogenVan(x), commissieId: x.commissieId ?? '', maanden: String(x.maanden ?? ''), toelichting: x.maandenToelichting ?? '' }
+      const wordt = { naam: velden.naam, soort: velden.soort, vermogenId: velden.vermogenIds[0], commissieId: velden.commissieId, maanden: String(velden.maanden), toelichting: velden.maandenToelichting }
       const oudeDatums = 'begindatum' in x || 'einddatum' in x
       const geenUitvoeringen = !wijzigingen.nieuw.length && !wijzigingen.gewijzigd.length && !wijzigingen.weg.length
       if (Object.keys(was).every(k => was[k] === wordt[k]) && x.vermogenIds?.length === 1 && !oudeDatums && geenUitvoeringen) {
@@ -3868,14 +3916,14 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
 
   // ── Toevoegen ──
   toevoegKnop.addEventListener('click', () => {
-    if (!vermogens?.length) return
+    if (!vermogens?.length || !commissies?.length) return
     const soort = kentSoort('activiteitsoorten', actiefFilter) ? actiefFilter : ''
     uvStaat.set(UV_NIEUW, { oud: [], weg: new Set() })
     venster.open({
       titel: 'Activiteit toevoegen',
       inhoud: `${veldenHTML(NIEUW, { naam: '', soort, vermogenIds: [], commissieId: '' }, uitvoeringBlokHTML(UV_NIEUW, [nieuweRegel()]))}
               ${meldingenHTML(null, 'activiteit-form-fout')}`,
-      opslaan: k => bewaarFormulier(k, null), terug: () => toevoegKnop, opSluiten: () => uvStaat.delete(UV_NIEUW),
+      opslaan: k => bewaarFormulier(k, null), terug: () => toevoegKnop, opSluiten: () => uvStaat.delete(UV_NIEUW), uitleg: UITLEG_ACTIVITEIT,
     })
   })
   venster.el.addEventListener('click', uvBlokKlik)
@@ -4041,6 +4089,8 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
   let mijlpaalTeller = 0
   let vandaag = vandaagTekst()
 
+  // Bij een commissie is de bestuursfunctie verplicht en heet die ook zo (CK-224); elders een eerste aanspreekpunt
+  const functieLabel = cfg.functieVerplicht ? 'Bestuursfunctie' : 'Eerste aanspreekpunt'
   const rijKlasse = cfg.status ? 'project-rij' : cfg.rollen ? 'commissie-rij' : 'samenwerking-rij'
   const aantalTekst = n => `${n} ${n === 1 ? cfg.enkel : cfg.meer}`
   const getoond = () => (actiefFilter === 'alle' ? onderdelen : onderdelen.filter(x => x.status === actiefFilter))
@@ -4048,14 +4098,16 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
   const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"][data-id="${CSS.escape(id)}"]`)
   const functieNaam = id => functies?.find(f => f.id === id)?.naam || ''
   const leeg = label => `<span class="leeg-streep"><span aria-hidden="true">—</span><span class="sr-only">${label}</span></span>`
-  const idsVoor = id => ({ naam: `on-${id}`, status: `os-${id}`, begin: `ob-${id}`, eind: `oe-${id}`, eigenaar: `ow-${id}`, email: `om-email-${id}`, rollen: `rol-${id}`, themas: `th-${id}`, mijlpalen: `mp-${id}` })
-  const NIEUW = { naam: 'onderdeel-naam', status: 'onderdeel-status', begin: 'onderdeel-begin', eind: 'onderdeel-eind', eigenaar: 'onderdeel-eigenaar', email: 'onderdeel-email', rollen: 'rol-nieuw', themas: 'th-nieuw', mijlpalen: 'mp-nieuw' }
+  const idsVoor = id => ({ naam: `on-${id}`, kort: `ok-${id}`, status: `os-${id}`, begin: `ob-${id}`, eind: `oe-${id}`, eigenaar: `ow-${id}`, email: `om-email-${id}`, rollen: `rol-${id}`, themas: `th-${id}`, mijlpalen: `mp-${id}` })
+  const NIEUW = { naam: 'onderdeel-naam', kort: 'onderdeel-kort', status: 'onderdeel-status', begin: 'onderdeel-begin', eind: 'onderdeel-eind', eigenaar: 'onderdeel-eigenaar', email: 'onderdeel-email', rollen: 'rol-nieuw', themas: 'th-nieuw', mijlpalen: 'mp-nieuw' }
   // Uitleg achter de knop "?" (CK-192): alleen waar het blok er is (de lijst geladen)
   const uitlegVoor = () => {
     if (cfg.mijlpalen) return mijlpaalOud ? UITLEG_MIJLPALEN : ''
     if (!cfg.email) return ''
     const adres = esc(clubadresHint(maildomein))
-    return uitlegTekst(`E-mailadressen: ${adres.charAt(0).toLowerCase()}${adres.slice(1)}`,
+    return uitlegTekst(`Korte naam (optioneel): voor plekken met weinig ruimte, zoals het organogram, het Seizoensplan en de telefoon (maximaal ${MAX_KORTE_NAAM} tekens). Laat je hem leeg, dan staat daar de volledige naam.`,
+      'Bestuursfunctie: de functie in het bestuur waar de commissie onder valt.',
+      `E-mailadressen: ${adres.charAt(0).toLowerCase()}${adres.slice(1)}`,
       ...(cfg.rollen && rolOud && commissierollen.length ? ['Laat het eigen e-mailadres van een rol leeg als mail voor die rol naar het algemene adres van de commissie mag.'] : []))
   }
   const blokHTML = ids => (cfg.rollen ? rolBlokHTML(ids.rollen) : cfg.themas ? themaBlokHTML(ids.themas) : cfg.mijlpalen ? mijlpaalBlokHTML(ids.mijlpalen) : '')
@@ -4063,7 +4115,7 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
   function veldenHTML(ids, w, rolBlok = '') {
     const email = cfg.email ? `
               <div class="form-groep">
-                <label class="form-label" for="${esc(ids.email)}">Algemeen e-mailadres (optioneel)</label>
+                <label class="form-label" for="${esc(ids.email)}">Algemeen e-mailadres</label>
                 <input class="form-input" id="${esc(ids.email)}" ${EMAIL_VELD_ATTR} value="${esc(w.email ?? '')}" placeholder="Bijv. kascommissie@voorbeeld.nl" aria-describedby="${esc(ids.email)}-fout">
                 <span class="form-fout" id="${esc(ids.email)}-fout"></span>
               </div>` : ''
@@ -4083,15 +4135,22 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
                 <span class="form-fout" id="${esc(ids.eind)}-fout"></span>
               </div>` : ''
     const eigenaar = functies?.some(f => f.id === w.bestuursfunctieId) ? w.bestuursfunctieId : ''
+    const kort = cfg.korteNaam ? `
+              <div class="form-groep">
+                <label class="form-label" for="${esc(ids.kort)}">Korte naam (optioneel)</label>
+                <input class="form-input" id="${esc(ids.kort)}" type="text" value="${esc(w.korteNaam ?? '')}" placeholder="Bijv. Kasco" ${NAAM_VELD_ATTR} aria-describedby="${esc(ids.kort)}-fout">
+                <span class="form-fout" id="${esc(ids.kort)}-fout"></span>
+              </div>` : ''
     return `
               <div class="form-groep">
-                <label class="form-label" for="${esc(ids.naam)}">Naam</label>
+                <label class="form-label" for="${esc(ids.naam)}">${cfg.korteNaam ? 'Volledige naam' : 'Naam'}</label>
                 <input class="form-input" id="${esc(ids.naam)}" type="text" value="${esc(w.naam)}" placeholder="${esc(cfg.voorbeeld)}" ${NAAM_VELD_ATTR} aria-describedby="${esc(ids.naam)}-fout">
                 <span class="form-fout" id="${esc(ids.naam)}-fout"></span>
-              </div>${status}
+              </div>${kort}${status}
               <div class="form-groep">
-                <label class="form-label" for="${esc(ids.eigenaar)}">Eerste aanspreekpunt (optioneel)</label>
-                ${bestuursfunctieKeuzeHTML(ids.eigenaar, eigenaar, functies || [], 'Geen eerste aanspreekpunt')}
+                <label class="form-label" for="${esc(ids.eigenaar)}">${functieLabel}${cfg.functieVerplicht ? '' : ' (optioneel)'}</label>
+                ${bestuursfunctieKeuzeHTML(ids.eigenaar, eigenaar, functies || [], cfg.functieVerplicht ? undefined : 'Geen eerste aanspreekpunt')}${cfg.functieVerplicht ? `
+                <span class="form-fout" id="${esc(ids.eigenaar)}-fout"></span>` : ''}
               </div>${email}${rolBlok}`
   }
 
@@ -4650,6 +4709,16 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
     const behoud = bestaand && !gekozen && !functies?.some(f => f.id === bestaand.bestuursfunctieId)
     const velden = { naam, bestuursfunctieId: behoud ? (bestaand.bestuursfunctieId || '') : gekozen }
     const regels = [[ids.naam, `${ids.naam}-fout`, onderdeelnaamFout(naam)]]
+    if (cfg.korteNaam) {
+      velden.korteNaam = normaliseerNaam(el(ids.kort)?.value)
+      regels.push([ids.kort, `${ids.kort}-fout`, korteNaamFout(velden.korteNaam)])
+    }
+    if (cfg.functieVerplicht) {
+      // Een functie die niet meer bestaat, telt niet als ingevuld; zijn de functies niet geladen, dan blijft de keuze staan
+      const ok = functies ? functies.some(f => f.id === velden.bestuursfunctieId) : velden.bestuursfunctieId
+      regels.push([ids.eigenaar, `${ids.eigenaar}-fout`, ok ? '' : functies?.some(f => f.bestuursfunctie === true) ? KIES_FUNCTIE
+        : functies ? 'Er zijn nog geen bestuursfuncties. Zet eerst bij Instellingen → Keuzelijsten het vinkje Bestuursfunctie aan bij een rol.' : 'De bestuursfuncties konden niet worden geladen. Herlaad de pagina om er een te kiezen.'])
+    }
     if (cfg.status) {
       const beginEl = el(ids.begin)
       const eindEl = el(ids.eind)
@@ -4662,7 +4731,7 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
     if (cfg.email) {
       velden.email = normaliseerEmail(el(ids.email)?.value)
       // Een adres dat al zo was opgeslagen, blijft toegestaan (CK-184)
-      regels.push([ids.email, `${ids.email}-fout`, emailFout(velden.email, velden.email === (bestaand?.email ?? '') ? '' : maildomein)])
+      regels.push([ids.email, `${ids.email}-fout`, !velden.email ? 'Vul een e-mailadres in.' : emailFout(velden.email, velden.email === (bestaand?.email ?? '') ? '' : maildomein)])
     }
     if (rolRegels.length) {
       const oud = new Map((rolOud || []).map(k => [k.id, k.email ?? '']))
@@ -4724,8 +4793,8 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
     return `
         <div class="structuur-rij beheer-rij ${rijKlasse}" role="row" data-id="${esc(x.id)}">
           <span class="cel-nr" role="cell">${plaats}</span>
-          <span class="cel-project" role="cell"><span class="cel-naam">${esc(x.naam)}</span>${periode ? `<span class="cel-periode"><span class="sr-only">, periode </span>${esc(periode)}</span>` : ''}</span>${statusCel}${mijlpaalCel}${mailCel}${rollenCel}
-          <span class="cel-eigenaar" role="cell"><span class="cel-label" aria-hidden="true">Eerste aanspreekpunt: </span>${eigenaar ? esc(eigenaar) : leeg('nog niet gekozen')}</span>
+          <span class="cel-project" role="cell"><span class="cel-naam">${korteNaamHTML(x, { smal: true })}</span>${periode ? `<span class="cel-periode"><span class="sr-only">, periode </span>${esc(periode)}</span>` : ''}</span>${statusCel}${mijlpaalCel}${mailCel}${rollenCel}
+          <span class="cel-eigenaar" role="cell"><span class="cel-label" aria-hidden="true">${functieLabel}: </span>${eigenaar ? esc(eigenaar) : leeg('nog niet gekozen')}</span>
           <div class="kaart-acties cel-acties" role="cell">${pijlen}
             ${actieKnopHTML('bewerk', x.id, 'bewerk', x.naam)}${actieKnopHTML('verwijder', x.id, 'verwijder', x.naam)}
           </div>
@@ -4752,7 +4821,7 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
     }
     const kop = cfg.status
       ? '<span role="columnheader">#</span><span role="columnheader">Project</span><span role="columnheader">Status</span><span role="columnheader">Eerstvolgende mijlpaal</span><span role="columnheader">Eerste aanspreekpunt</span>'
-      : `<span role="columnheader">#</span><span role="columnheader">${cfg.Enkel}</span>${cfg.email ? '<span role="columnheader">E-mailadres</span>' : ''}${cfg.rollen ? '<span role="columnheader">Rollen</span>' : ''}${cfg.themas ? '<span role="columnheader">Thema\'s</span>' : ''}<span role="columnheader">Eerste aanspreekpunt</span>`
+      : `<span role="columnheader">#</span><span role="columnheader">${cfg.Enkel}</span>${cfg.email ? '<span role="columnheader">E-mailadres</span>' : ''}${cfg.rollen ? '<span role="columnheader">Rollen</span>' : ''}${cfg.themas ? '<span role="columnheader">Thema\'s</span>' : ''}<span role="columnheader">${functieLabel}</span>`
     lijstEl.innerHTML = `
           <div role="table" aria-label="${cfg.Meer}">
             <div class="beheer-rij beheer-kop ${rijKlasse}" role="row">${kop}<span role="columnheader"><span class="sr-only">Acties</span></span></div>
@@ -4802,7 +4871,7 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
     }
     if (f.status === 'rejected') console.error('Bestuursfuncties laden mislukt:', f.reason?.code)
     functies = f.status === 'fulfilled' ? f.value : null
-    functiesHint.textContent = functies ? '' : 'De bestuursfuncties konden niet worden geladen. Herlaad de pagina om een eerste aanspreekpunt te kiezen.'
+    functiesHint.textContent = functies ? '' : `De bestuursfuncties konden niet worden geladen. Herlaad de pagina om een ${functieLabel.toLowerCase()} te kiezen.`
     const opPlaat = !cfg.opPlaat || d.status !== 'fulfilled' || d.value.some(x => x.type === 'overkoepelend' && x.bevat === soort)
     plaatHint.textContent = opPlaat ? '' : `Deze ${cfg.meer} staan nog niet op de plaat: geen overkoepelend domein toont ${cfg.meer}.`
     tekenLijst()
@@ -5116,7 +5185,7 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
         if (!lijstEl.isConnected) return
         if (n > 0) {
           sectieOk.textContent = ''
-          sectieFout.textContent = `Commissie ${x.naam} hoort nog bij ${activiteitenTekst(n)}. Koppel die eerst aan een andere commissie, of kies daar Geen commissie, via Verenigingsmodel → Seizoensplan → Beheren.`
+          sectieFout.textContent = `Commissie ${x.naam} hoort nog bij ${activiteitenTekst(n)}. Koppel die eerst aan een andere commissie via Verenigingsmodel → Seizoensplan → Beheren.`
           meldingInBeeld(sectieFout)
           return
         }
@@ -6204,16 +6273,18 @@ async function renderBibliotheekBeheer(gebruiker) {
 // Een tabel met de keuzelijsten van de club, één regel per lijst. Welke lijsten er zijn, ligt vast in de app: een lijst
 // toevoegen of weghalen kan niet. De opties van een lijst beheer je in het venster van die lijst, en Opslaan bewaart alles
 // in één keer. Clubrollen (commissierollen, CK-183), Soorten activiteiten en Soorten documenten (CK-221). Met het vinkje is een rol ook een bestuursfunctie:
-// eindverantwoordelijke van een domein of eerste aanspreekpunt van een commissie, project of samenwerking.
+// eindverantwoordelijke van een domein, bestuursfunctie van een commissie of eerste aanspreekpunt van een project of samenwerking.
 // Een rol in gebruik kan niet weg, en het vinkje kan niet uit zolang de rol ergens als bestuursfunctie gekozen is.
 
 const BRON_WOORD = { domeinen: ['domein', 'domeinen'], ...Object.fromEntries(Object.entries(SOORT_ONDERDEEL).map(([k, c]) => [k, [c.enkel, c.meer]])) }
 const functieDelen = g => FUNCTIE_BRONNEN.filter(k => g[k]).map(k => `${g[k]} ${BRON_WOORD[k][g[k] === 1 ? 0 : 1]}`)
 const enLijst = delen => (delen.length < 2 ? delen.join('') : `${delen.slice(0, -1).join(', ')} en ${delen[delen.length - 1]}`)
-// 'eindverantwoordelijke van 2 domeinen' of 'eindverantwoordelijke of eerste aanspreekpunt van 1 domein en 3 projecten'
+// 'eindverantwoordelijke van 2 domeinen', 'bestuursfunctie van 1 commissie en eerste aanspreekpunt van 3 projecten'
+const FUNCTIE_WOORD = { domeinen: 'eindverantwoordelijke', commissies: 'bestuursfunctie' }
 function functieGebruikTekst(g) {
-  const anders = alsBestuursfunctie(g) - g.domeinen
-  return `${g.domeinen && anders ? 'eindverantwoordelijke of eerste aanspreekpunt' : g.domeinen ? 'eindverantwoordelijke' : 'eerste aanspreekpunt'} van ${enLijst(functieDelen(g))}`
+  const los = ['domeinen', 'commissies'].filter(k => g[k]).map(k => `${FUNCTIE_WOORD[k]} van ${functieDelen({ [k]: g[k] })[0]}`)
+  const rest = functieDelen({ ...g, domeinen: 0, commissies: 0 })
+  return enLijst([...los, ...(rest.length ? [`eerste aanspreekpunt van ${enLijst(rest)}`] : [])])
 }
 // Korte tekst in de melding als een rol in gebruik is: 'bestuursfunctie bij 2 domeinen; rol bij 3 commissies'. Leeg = niet in gebruik.
 function rolGebruikKort(g) {
@@ -6227,7 +6298,7 @@ const rolInGebruik = g => !!(alsBestuursfunctie(g) || g.rolBij || g.themas)
 
 const UITLEG_KEUZELIJST_ROLLEN = uitlegTekst(
   'Een rol is een taak in het bestuur of in een commissie, zoals voorzitter of secretaris. Je kiest de rollen bij een commissie.',
-  'Met het vinkje bestuursfunctie kun je de rol ook kiezen als eindverantwoordelijke van een domein of als eerste aanspreekpunt van een commissie, project of samenwerking.',
+  'Met het vinkje bestuursfunctie kun je de rol ook kiezen als eindverantwoordelijke van een domein, als bestuursfunctie van een commissie of als eerste aanspreekpunt van een project of samenwerking.',
   'Een rol die in gebruik is, kan niet weg.',
   'Opslaan bewaart alle wijzigingen in één keer.')
 

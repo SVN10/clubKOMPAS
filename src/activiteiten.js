@@ -5,7 +5,7 @@
 import {
   collection, doc, getDoc, getDocs, deleteField, query, where, getCountFromServer, writeBatch,
 } from 'firebase/firestore'
-import { geldigeOnderdeelnaam, geldigeDatum, naamBezet } from './onderdelen.js'
+import { geldigeOnderdeelnaam, geldigeDatum, naamBezet, geldigeRegel } from './onderdelen.js'
 import { STANDAARD_ACTIVITEITSOORTEN, kentSoort, soortNaam } from './soortlijsten.js'
 
 // Soorten activiteiten: keuzelijst van de club (CK-221). ACTIVITEIT_SOORTEN is de standaardlijst (beginvulling).
@@ -18,40 +18,63 @@ export const activiteitSoortLabel = x => soortNaam('activiteitsoorten', x?.soort
 
 const VELDEN = ['naam', 'soort', 'vermogenIds', 'commissieId']
 const UITVOERING_VELDEN = ['activiteitId', 'begindatum', 'einddatum']
+// Sinds CK-224; ze ontbreken bij oudere documenten. maanden: 1 t/m 12 in seizoensvolgorde (Standaard in het seizoen).
+const VELDEN_NIEUW = ['maanden', 'maandenToelichting']
+const UITVOERING_VELDEN_NIEUW = ['titel']
+export const MAX_MAANDEN_TOELICHTING = 80
+export const MAX_UITVOERING_TITEL = 60
 
-// Alle velden die de regels verwachten, ook als lege tekst
-export function activiteitVelden({ naam, soort, vermogenIds, commissieId = '' }) {
-  return { naam, soort, vermogenIds: [...vermogenIds], commissieId: commissieId || '' }
+// De maanden van het seizoen, juli t/m juni: [[7, 'Juli'], …, [6, 'Juni']]
+const MAAND_NAAM = ['Januari', 'Februari', 'Maart', 'April', 'Mei', 'Juni', 'Juli', 'Augustus', 'September', 'Oktober', 'November', 'December']
+export const SEIZOENSMAANDEN = Array.from({ length: 12 }, (_, i) => { const m = (6 + i) % 12; return [m + 1, MAAND_NAAM[m]] })
+export const sorteerMaanden = lijst => SEIZOENSMAANDEN.map(([m]) => m).filter(m => lijst.includes(m))
+export const geldigeMaanden = l => Array.isArray(l) && l.length >= 1 && new Set(l).size === l.length
+  && l.every(m => Number.isInteger(m) && m >= 1 && m <= 12)
+
+// Alle velden die de regels verwachten, ook als lege tekst; de velden van CK-224 alleen als ze zijn meegegeven
+export function activiteitVelden({ naam, soort, vermogenIds, commissieId = '', maanden, maandenToelichting }) {
+  return {
+    naam, soort, vermogenIds: [...vermogenIds], commissieId: commissieId || '',
+    ...(maanden === undefined ? {} : { maanden: sorteerMaanden(maanden) }),
+    ...(maandenToelichting === undefined ? {} : { maandenToelichting }),
+  }
 }
 
-export function uitvoeringVelden({ activiteitId, begindatum, einddatum = '' }) {
-  return { activiteitId, begindatum, einddatum: einddatum || '' }
+export function uitvoeringVelden({ activiteitId, begindatum, einddatum = '', titel }) {
+  return { activiteitId, begindatum, einddatum: einddatum || '', ...(titel === undefined ? {} : { titel }) }
 }
+
+// Naam van een uitvoering: met een titel "Clubtoernooi – Voorronde", zonder titel de naam van de activiteit (CK-224)
+export const uitvoeringNaam = (activiteit, u) => (u?.titel ? `${activiteit.naam} – ${u.titel}` : activiteit.naam)
 
 const kortId = v => typeof v === 'string' && v.length > 0 && v.length <= 100
-const precies = (d, velden) => {
-  const eigen = Object.keys(d).filter(k => k !== 'id')
+// Precies deze velden; mag = velden die ook mogen ontbreken
+const precies = (d, velden, mag = []) => {
+  const eigen = Object.keys(d).filter(k => k !== 'id' && !mag.includes(k))
   return eigen.length === velden.length && velden.every(k => eigen.includes(k))
 }
 
 // Spiegel van geldigeActiviteit in firestore.rules (zonder de exists()-controles)
 export function geldigeActiviteit(d) {
   if (!d || typeof d !== 'object') return false
-  return precies(d, VELDEN)
+  return precies(d, VELDEN, VELDEN_NIEUW)
     && geldigeOnderdeelnaam(d.naam)
     && kentSoort('activiteitsoorten', d.soort)
     && Array.isArray(d.vermogenIds) && d.vermogenIds.length === 1 && kortId(d.vermogenIds[0])
     && typeof d.commissieId === 'string' && d.commissieId.length <= 100
+    && (!('maanden' in d) || geldigeMaanden(d.maanden))
+    && (!('maandenToelichting' in d) || geldigeRegel(d.maandenToelichting, MAX_MAANDEN_TOELICHTING))
 }
 
 // Spiegel van geldigeUitvoering in firestore.rules (zonder existsAfter op de activiteit)
 export function geldigeUitvoering(d) {
   if (!d || typeof d !== 'object') return false
-  return precies(d, UITVOERING_VELDEN)
+  return precies(d, UITVOERING_VELDEN, UITVOERING_VELDEN_NIEUW)
     && kortId(d.activiteitId)
     && geldigeDatum(d.begindatum) && d.begindatum !== ''
     && geldigeDatum(d.einddatum)
     && (d.einddatum === '' || d.einddatum >= d.begindatum)
+    && (!('titel' in d) || geldigeRegel(d.titel, MAX_UITVOERING_TITEL))
 }
 
 // Veldfouten voor de datum: { begin?, eind? }. Een onvolledige datum in de kiezer (badInput) controleert de app zelf.
@@ -253,8 +276,9 @@ export function uitvoeringRegelFouten(regels) {
   })
 }
 
-// Verschil tussen de stand bij het openen (oud: [{ id, begindatum, einddatum }]) en de regels bij opslaan
-// ([{ sleutel, id (uid of ''), begindatum, einddatum }]). Ongewijzigde regels staan er niet in.
+// Verschil tussen de stand bij het openen (oud: [{ id, begindatum, einddatum, titel? }]) en de regels bij opslaan
+// ([{ sleutel, id (uid of ''), begindatum, einddatum, titel? }]). Ongewijzigde regels staan er niet in.
+// Een regel zonder titel (undefined) laat de titel met rust; '' maakt hem leeg (CK-224).
 // Een id dat niet in oud staat (of twee keer voorkomt), wordt een nieuwe regel.
 export function uitvoeringWijzigingen(oud, regels) {
   const perId = new Map((oud || []).map(u => [u.id, u]))
@@ -264,10 +288,12 @@ export function uitvoeringWijzigingen(oud, regels) {
   for (const r of regels || []) {
     const begindatum = tekst(r.begindatum)
     const einddatum = tekst(r.einddatum)
+    const titel = r.titel === undefined ? {} : { titel: tekst(r.titel) }
     const o = r.id ? perId.get(r.id) : null
-    if (!o || gezien.has(r.id)) { nieuw.push({ sleutel: r.sleutel, begindatum, einddatum }); continue }
+    if (!o || gezien.has(r.id)) { nieuw.push({ sleutel: r.sleutel, begindatum, einddatum, ...titel }); continue }
     gezien.add(r.id)
-    if (tekst(o.begindatum) !== begindatum || tekst(o.einddatum) !== einddatum) gewijzigd.push({ id: r.id, sleutel: r.sleutel, begindatum, einddatum })
+    const titelAnders = 'titel' in titel && tekst(o.titel) !== titel.titel
+    if (tekst(o.begindatum) !== begindatum || tekst(o.einddatum) !== einddatum || titelAnders) gewijzigd.push({ id: r.id, sleutel: r.sleutel, begindatum, einddatum, ...titel })
   }
   return { nieuw, gewijzigd, weg: [...perId.keys()].filter(id => !gezien.has(id)) }
 }
@@ -296,6 +322,8 @@ export function uitvoeringWijzigingTekst({ toegevoegd = 0, gewijzigd = 0, verwij
 
 const zelfdeVelden = (a, b) => a.naam === b.naam && a.soort === b.soort && a.commissieId === (b.commissieId ?? '')
   && Array.isArray(b.vermogenIds) && b.vermogenIds.length === a.vermogenIds.length && a.vermogenIds.every((v, i) => v === b.vermogenIds[i])
+  && (!('maanden' in a) || (Array.isArray(b.maanden) && a.maanden.join() === b.maanden.join()))
+  && (!('maandenToelichting' in a) || a.maandenToelichting === (b.maandenToelichting ?? ''))
 
 // De activiteit en alle wijzigingen aan haar uitvoeringen in één batch: alles of niets.
 // id = null: nieuwe activiteit. oud = null: de uitvoeringen waren niet geladen, alleen de activiteit opslaan.
@@ -342,9 +370,9 @@ export async function bewaarActiviteit(db, clubId, { id = null, velden, oud = []
   for (const n of nieuw) {
     const uRef = doc(uitvoeringKolom(db, clubId))
     nieuweIds.push(uRef.id)
-    batch.set(uRef, uitvoeringVelden({ activiteitId, begindatum: n.begindatum, einddatum: n.einddatum }))
+    batch.set(uRef, uitvoeringVelden({ ...n, activiteitId }))
   }
-  for (const g of gewijzigd) batch.update(uitvoeringRef(db, clubId, g.id), uitvoeringVelden({ activiteitId, begindatum: g.begindatum, einddatum: g.einddatum }))
+  for (const g of gewijzigd) batch.update(uitvoeringRef(db, clubId, g.id), uitvoeringVelden({ ...g, activiteitId }))
   for (const uid of weg) batch.delete(uitvoeringRef(db, clubId, uid))
   schrijfacties += nieuw.length + gewijzigd.length + weg.length
 

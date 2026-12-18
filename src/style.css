@@ -1142,6 +1142,34 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .cel-activiteit .cel-periode.bezig   { color: var(--petrol); font-weight: 400; }
 .cel-activiteit .cel-periode.voorbij { color: var(--muted); font-style: italic; }
 
+/* Korte naam van een commissie (CK-224): kort in beeld, volledig voor de schermlezer en bij muisover in het petrol labeltje.
+   .smal: de volledige naam, en pas op de telefoon de korte */
+.kort-naam { position: relative; }
+.kort-naam:not(.smal) .vol { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.kort-naam.smal .kort { display: none; }
+.kort-naam .tip {
+  display: none; position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 40; padding: 4px 8px;
+  width: max-content; max-width: 260px; white-space: normal; overflow-wrap: anywhere;
+  background: var(--petrol-vlak); color: var(--on-petrol); border: 1px solid var(--on-petrol);
+  font-size: var(--fs-label); line-height: 20px; letter-spacing: 0; text-transform: none;
+}
+.kort-naam:not(.smal):hover .tip { display: block; }
+@media (max-width: 700px) {
+  .kort-naam.smal .kort { display: inline; }
+  .kort-naam.smal .vol { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .kort-naam.smal:hover .tip { display: block; }
+}
+.cel-activiteit .cel-periode.met-titel { white-space: normal; }
+
+/* Standaard in het seizoen (CK-224): twaalf maanden als vinkjes, juli t/m juni van links naar rechts */
+fieldset.maanden-veld { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.maanden-veld legend { padding: 0; }
+.venster-lijf > .form-groep:is(.maanden-veld, .maanden-toelichting):not([hidden]) { grid-column: 1 / -1; }   /* over beide kolommen van het venster */
+.maanden-vinken { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 20px; }
+.maanden-vinken .soort-optie { min-height: 32px; }
+.maanden-veld:has(.form-fout:not(:empty)) input[type="checkbox"] { border-color: var(--fout); }
+@media (max-width: 700px) { .maanden-vinken { grid-template-columns: repeat(2, minmax(0, 1fr)); } .maanden-vinken .soort-optie { min-height: 44px; } }
+
 /* Uitvoeringen in het formulier (CK-174) */
 .uv-blok { border: 0; padding: 0; margin: 4px 0 0; min-width: 0; width: 100%; max-width: 640px;
   container: uv-blok / inline-size; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
@@ -1493,6 +1521,20 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .venster-lijf .uv-blok { max-width: none; }
 @container uv-blok (min-width: 480px) {
   .venster-lijf .uv-kop, .venster-lijf .uv-regel { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr) 64px 32px; column-gap: 30px; } /* # en afstanden als in de beheertabellen */
+}
+/* CK-224: uitvoering met titel. Onder 680px staan de velden onder elkaar, met hun label erboven */
+.venster-lijf .uitvoering-blok :is(.uv-kop, .uv-regel) { grid-template-columns: 24px 10rem 10rem minmax(0, 1fr) 60px 32px; column-gap: 16px; }
+@container uv-blok (max-width: 679px) {
+  .venster-lijf .uitvoering-blok .uv-kop { display: none; }
+  .uitvoering-blok .uv-regel:first-child { border-top: 1px solid var(--border); }
+  .venster-lijf .uitvoering-blok .uv-regel { grid-template-columns: 24px minmax(0, 1fr) 44px; grid-template-areas: "nr begin begin" ". eind eind" ". titel titel" ". stand weg"; column-gap: 8px; row-gap: 6px; }
+  .uitvoering-blok .uv-nr { grid-area: nr; }
+  .uitvoering-blok .uv-begin { grid-area: begin; }
+  .uitvoering-blok .uv-eind { grid-area: eind; }
+  .uitvoering-blok .uv-titel { grid-area: titel; }
+  .uitvoering-blok .uv-stand { grid-area: stand; align-self: center; }
+  .uitvoering-blok .uv-weg { grid-area: weg; }
+  .uitvoering-blok .uv-label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; }
 }
 .venster-lijf:not(:has(> .form-groep ~ .form-groep)) { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 701px) {

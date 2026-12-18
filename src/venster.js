@@ -251,6 +251,7 @@ export function bevestig(tekst, { titel = 'Weet je het zeker?', ja = 'Verwijdere
 // Klein venster met alleen informatie (Seizoensplanner, Paul 11-12-2026): titel, een lijst met gegevens en Sluiten.
 // Esc, ✕ en Sluiten sluiten het; de focus gaat daarna zonder ring terug naar de balk die het opende (CK-177).
 let info = null
+// Een regel is [label, waarde] of [label, kort, volledig]: kort in beeld, volledig voor de schermlezer en bij muisover (CK-224).
 export function infoVenster(titel, regels) {
   if (!info) {
     const d = document.createElement('dialog')
@@ -274,9 +275,15 @@ export function infoVenster(titel, regels) {
   d.querySelector('#info-titel').textContent = titel
   const dl = d.querySelector('.info-lijst')
   dl.replaceChildren()
-  for (const [k, w] of regels) {
+  for (const [k, w, volledig] of regels) {
     const dt = document.createElement('dt'); dt.textContent = k
-    const dd = document.createElement('dd'); dd.textContent = w
+    const dd = document.createElement('dd')
+    if (volledig && volledig !== w) {
+      const deel = (klasse, tekst, verborgen) => { const s = document.createElement('span'); s.className = klasse; s.textContent = tekst; if (verborgen) s.setAttribute('aria-hidden', 'true'); return s }
+      const naam = deel('kort-naam', '')
+      naam.append(deel('kort', w, true), deel('vol', volledig), deel('tip', volledig, true))
+      dd.append(naam)
+    } else dd.textContent = w
     dl.append(dt, dd)
   }
   info.terug = document.activeElement

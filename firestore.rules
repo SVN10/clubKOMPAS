@@ -201,6 +201,8 @@ service cloud.firestore {
     }
 
     // ── Activiteiten en uitvoeringen (CK-170, CK-172) ──
+    // CK-224: maanden (Standaard in het seizoen), maandenToelichting en de titel van een uitvoering mogen ontbreken, en
+    // commissieId mag leeg zijn: oudere documenten en de vorige versie van de app. De app dwingt maanden en commissie af.
     // Precies één vermogen (lijst, zodat later meer kan zonder migratie) en eventueel één commissie; beide
     // moeten bestaan bij het schrijven. Een vermogen of commissie met activiteiten weghalen blokkeert de app.
     // De datums staan per keer in uitvoeringen (CK-172), niet meer op de activiteit.
@@ -211,7 +213,7 @@ service cloud.firestore {
       return /databases/$(database)/documents/clubs/$(clubId)/activiteiten/$(id);
     }
     function geldigeActiviteit(clubId, d) {
-      return d.keys().hasOnly(['naam', 'soort', 'vermogenIds', 'commissieId'])
+      return d.keys().hasOnly(['naam', 'soort', 'vermogenIds', 'commissieId', 'maanden', 'maandenToelichting'])
         && d.keys().hasAll(['naam', 'soort', 'vermogenIds', 'commissieId'])
         && geldigeOnderdeelnaam(d.naam)
         && soortInLijst(clubId, 'activiteitsoorten', d.soort, ['toernooi', 'clinic', 'evenement', 'bijeenkomst', 'opleiding', 'actie', 'overig'])
@@ -219,16 +221,25 @@ service cloud.firestore {
         && d.vermogenIds[0] is string && d.vermogenIds[0].size() > 0 && d.vermogenIds[0].size() <= 100
         && exists(vermogenPad(clubId, d.vermogenIds[0]))
         && tekstTot(d.commissieId, 100)
-        && (d.commissieId == '' || exists(commissiePad(clubId, d.commissieId)));
+        && (d.commissieId == '' || exists(commissiePad(clubId, d.commissieId)))
+        && (!('maanden' in d) || geldigeMaanden(d.maanden))
+        && (!('maandenToelichting' in d) || koersTekst(d.maandenToelichting, false, 80));
+    }
+    // Eén of meer maanden, 1 t/m 12, elk hooguit één keer
+    function geldigeMaanden(l) {
+      return l is list && l.size() >= 1 && l.size() <= 12
+        && l.hasOnly([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+        && l.toSet().size() == l.size();
     }
     // existsAfter: een nieuwe activiteit en haar eerste uitvoering gaan samen in één batch
     function geldigeUitvoering(clubId, d) {
-      return d.keys().hasOnly(['activiteitId', 'begindatum', 'einddatum'])
+      return d.keys().hasOnly(['activiteitId', 'begindatum', 'einddatum', 'titel'])
         && d.keys().hasAll(['activiteitId', 'begindatum', 'einddatum'])
         && d.activiteitId is string && d.activiteitId.size() > 0 && d.activiteitId.size() <= 100
         && geldigeDatum(d.begindatum) && d.begindatum != ''
         && geldigeDatum(d.einddatum)
         && (d.einddatum == '' || d.einddatum >= d.begindatum)
+        && (!('titel' in d) || koersTekst(d.titel, false, 60))
         && existsAfter(activiteitPad(clubId, d.activiteitId));
     }
 
@@ -238,12 +249,14 @@ service cloud.firestore {
       return tekstTot(v, 254)
         && (v == '' || v.matches('[a-z0-9][a-z0-9._%+-]*@([a-z0-9]([a-z0-9-]*[a-z0-9])?[.])+[a-z]{2,63}'));
     }
-    // email mag ontbreken, ook later: de pijlen schrijven alleen volgorde, ook bij commissies van vóór CK-182
+    // email en korteNaam (CK-224) mogen ontbreken, ook later: de pijlen schrijven alleen volgorde, ook bij oudere
+    // commissies. Dat bestuursfunctie en e-mailadres verplicht zijn, dwingt voorlopig alleen de app af (CK-224).
     function geldigeCommissie(d) {
-      return d.keys().hasOnly(['naam', 'omschrijving', 'bestuursfunctieId', 'volgorde', 'email'])
+      return d.keys().hasOnly(['naam', 'korteNaam', 'omschrijving', 'bestuursfunctieId', 'volgorde', 'email'])
         && d.keys().hasAll(['naam', 'bestuursfunctieId', 'volgorde'])
         && geldigeBasis(d)
-        && (!('email' in d) || geldigEmail(d.email));
+        && (!('email' in d) || geldigEmail(d.email))
+        && (!('korteNaam' in d) || d.korteNaam == '' || (geldigeOnderdeelnaam(d.korteNaam) && d.korteNaam.size() <= 30));
     }
     // Alle rollen van de club (CK-183). bestuursfunctie ontbreekt of false: de rol is geen bestuursfunctie.
     function geldigeCommissierol(d) {
@@ -824,7 +837,7 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
-      // Activiteiten (CK-170): naam, soort, één vermogen en eventueel een commissie
+      // Activiteiten (CK-170): naam, soort, één vermogen, een commissie en de maanden in het seizoen (CK-224)
       match /activiteiten/{id} {
         allow read: if isLid(clubId);
         allow delete: if isBeheerder(clubId);

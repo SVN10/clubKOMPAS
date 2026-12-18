@@ -8,7 +8,8 @@ import { maakNaamregels, normaliseerNaam, naamSleutel } from './vermogens.js'
 export const SOORT_ONDERDEEL = {
   commissies: {
     enkel: 'commissie', meer: 'commissies', Enkel: 'Commissie', Meer: 'Commissies', status: false, opPlaat: false,
-    email: true, rollen: true,   // primair e-mailadres en blok Rollen (CK-182), alleen bij commissies
+    email: true, rollen: true,   // algemeen e-mailadres en blok Rollen (CK-182), alleen bij commissies
+    korteNaam: true, functieVerplicht: true,   // korte naam, en de bestuursfunctie en het e-mailadres verplicht (CK-224)
     dubbelCode: 'dubbele-commissie', wegCode: 'commissie-weg', voorbeeld: 'Bijv. Kascommissie',
     uitleg: 'Een commissie is een vaste groep vrijwilligers die een taak voor de club uitvoert, zoals de kascommissie of de activiteitencommissie.',
   },
@@ -41,6 +42,23 @@ export function onderdeelnaamFout(naam) {
 export function geldigeOnderdeelnaam(naam) {
   return typeof naam === 'string' && NAAMREGELS.geldig(naam) && normaliseerNaam(naam) === naam
 }
+
+// Korte naam van een commissie (CK-224): leeg, of een naam van hooguit 30 tekens
+export const MAX_KORTE_NAAM = 30
+export function korteNaamFout(naam) {
+  if (!naam) return ''
+  const n = [...naam].length
+  return NAAMREGELS.fout(naam) || (n > MAX_KORTE_NAAM ? `Een korte naam heeft maximaal ${MAX_KORTE_NAAM} tekens. Nu zijn het er ${n}.` : '')
+}
+export const geldigeKorteNaam = v => v === '' || (geldigeOnderdeelnaam(v) && [...v].length <= MAX_KORTE_NAAM)
+// De naam waar weinig ruimte is: de korte naam, en zonder korte naam de volledige
+export const naamKort = x => x?.korteNaam || x?.naam || ''
+
+// Korte vrije tekst op één regel (CK-224): onzichtbare tekens worden een spatie, geen spatie aan begin of eind.
+// Zelfde eisen als koersTekst in firestore.rules.
+const STUUR = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu
+export const normaliseerRegel = v => String(v ?? '').replace(STUUR, ' ').replace(/\s+/g, ' ').trim()
+export const geldigeRegel = (v, max) => typeof v === 'string' && v.length <= max && normaliseerRegel(v) === v
 
 // E-mailadres (CK-182): leeg of één adres in kleine letters; zelfde patroon als geldigEmail in firestore.rules
 const EMAIL = /^[a-z0-9][a-z0-9._%+-]*@([a-z0-9]([a-z0-9-]*[a-z0-9])?[.])+[a-z]{2,63}$/
@@ -88,8 +106,9 @@ export function datumFout(begin, eind) {
 }
 
 // Alle velden die de regels verwachten, ook als lege tekst. Geen omschrijving meer (CK-179: alleen vaste velden)
-export function onderdeelVelden(soort, { naam, bestuursfunctieId = '', status, begindatum = '', einddatum = '', email, volgorde }) {
+export function onderdeelVelden(soort, { naam, korteNaam, bestuursfunctieId = '', status, begindatum = '', einddatum = '', email, volgorde }) {
   const velden = { naam, bestuursfunctieId }
+  if (SOORT_ONDERDEEL[soort].korteNaam && korteNaam !== undefined) velden.korteNaam = korteNaam
   if (SOORT_ONDERDEEL[soort].email && email !== undefined) velden.email = email
   if (SOORT_ONDERDEEL[soort].status) Object.assign(velden, { status, begindatum, einddatum })
   if (volgorde !== undefined) velden.volgorde = volgorde
@@ -103,12 +122,13 @@ export function geldigOnderdeel(soort, d) {
   const cfg = SOORT_ONDERDEEL[soort]
   if (!cfg || !d || typeof d !== 'object') return false
   const sleutels = ['naam', 'bestuursfunctieId', 'volgorde', ...(cfg.status ? ['status', 'begindatum', 'einddatum'] : [])]
-  // email mag bij een commissie ontbreken (CK-182)
-  const eigen = Object.keys(d).filter(k => k !== 'id' && !(cfg.email && k === 'email'))
+  // email (CK-182) en korteNaam (CK-224) mogen bij een oudere commissie ontbreken
+  const eigen = Object.keys(d).filter(k => k !== 'id' && !(cfg.email && k === 'email') && !(cfg.korteNaam && k === 'korteNaam'))
   return eigen.length === sleutels.length && sleutels.every(k => eigen.includes(k))
     && geldigeOnderdeelnaam(d.naam)
     && tekstTot(d.bestuursfunctieId, 100)
     && (!cfg.email || !('email' in d) || geldigEmail(d.email))
+    && (!cfg.korteNaam || !('korteNaam' in d) || geldigeKorteNaam(d.korteNaam))
     && Number.isInteger(d.volgorde) && d.volgorde >= 1 && d.volgorde <= 100000
     && (!cfg.status || (Object.hasOwn(STATUS_LABEL, d.status) && geldigeDatum(d.begindatum) && geldigeDatum(d.einddatum)
       && (!d.begindatum || !d.einddatum || d.einddatum >= d.begindatum)))
