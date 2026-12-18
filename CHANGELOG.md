@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet uitgebracht
+## [0.54.0] – 2026-12-18
 
 Nieuwe Firestore-regels nodig (periode Naseizoen): eerst de regels, dan de app.
 
