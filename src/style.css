@@ -1110,7 +1110,6 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 /* Periode staat achter de projectnaam, op dezelfde regel (Paul, 23-11-2026) */
 .cel-project .cel-periode, .cel-activiteit .cel-periode { margin-left: 10px; color: var(--muted); white-space: nowrap; }
 .samenwerking-rij { grid-template-columns: 28px minmax(140px, 1.2fr) auto minmax(140px, 1fr) 152px; }
-@media (max-width: 700px) { .samenwerking-rij { grid-template-columns: 28px minmax(100px, 1.2fr) auto minmax(100px, 1fr) 200px; } }
 .cel-label { display: none; color: var(--muted); }
 .leeg-streep { color: var(--muted); }
 .uv-stand { color: var(--muted); white-space: nowrap; }
@@ -1125,7 +1124,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
   .project-rij .cel-acties   { grid-column: 1 / -1; justify-content: flex-start; flex-wrap: wrap; }
   .project-rij .cel-label    { display: inline; }
 }
-@container (max-width: 500px) {
+@container (max-width: 760px) {
   .beheer-rij.beheer-kop.samenwerking-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } /* alleen voor de schermlezer (CK-050) */
   .samenwerking-rij { grid-template-columns: 24px 1fr; row-gap: 4px; }
   .samenwerking-rij :is(.cel-themas, .cel-eigenaar) { grid-column: 2; font-size: var(--fs-toelichting); }
@@ -1214,17 +1213,23 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 /* CK-046: kolommen in één raster voor de hele tabel (subgrid). Kolommen staan van links
    achter elkaar, zo breed als hun langste waarde, met 30px ertussen. Een lege kolom vult de rest
    (omschrijvingen staan nooit in een tabel); de knoppen staan altijd rechts. Op smalle breedte stapelt elke rij. */
-#structuur-lijst[role="table"], #onderdeel-lijst > [role="table"], #activiteit-lijst > [role="table"] {
+#structuur-lijst > [role="table"], #onderdeel-lijst > [role="table"], #activiteit-lijst > [role="table"] {
   display: grid; column-gap: 30px; row-gap: 0;
 }
-#structuur-lijst[role="table"]                             { grid-template-columns: 28px auto auto auto auto auto minmax(0, 1fr) 152px; }
+#structuur-lijst > [role="table"]                             { grid-template-columns: 28px auto auto auto auto auto minmax(0, 1fr) 152px; }
 #onderdeel-lijst > [role="table"]:has(> .project-rij)      { grid-template-columns: 28px auto auto auto auto minmax(0, 1fr) 152px; }
 #onderdeel-lijst > [role="table"]:has(> .samenwerking-rij) { grid-template-columns: 28px auto auto auto minmax(0, 1fr) 152px; }
 #activiteit-lijst > [role="table"]                         { grid-template-columns: 28px auto auto auto auto auto minmax(0, 1fr) 152px; }
-@media (max-width: 700px) {
-  #onderdeel-lijst > [role="table"]:has(> .samenwerking-rij) { grid-template-columns: 28px auto auto auto minmax(0, 1fr) 200px; }
+/* Gestapeld krijgt ook de tabel zelf één kolom; anders maken de vaste kolommen en afstanden een rij breder dan het scherm (CK-178) */
+@container (max-width: 660px) {
+  #structuur-lijst > [role="table"] { grid-template-columns: minmax(0, 1fr); }
+  #structuur-lijst .beheer-rij.domein-rij { column-gap: 10px; row-gap: 4px; }
 }
-#structuur-lijst[role="table"] > *, #onderdeel-lijst > [role="table"] > *, #activiteit-lijst > [role="table"] > * { grid-column: 1 / -1; }
+@container (max-width: 760px) {
+  #activiteit-lijst > [role="table"], #onderdeel-lijst > [role="table"]:has(> :is(.project-rij, .samenwerking-rij)) { grid-template-columns: minmax(0, 1fr); }
+  #onderdeel-lijst .beheer-rij:is(.project-rij, .samenwerking-rij) { column-gap: 10px; row-gap: 6px; }
+}
+#structuur-lijst > [role="table"] > *, #onderdeel-lijst > [role="table"] > *, #activiteit-lijst > [role="table"] > * { grid-column: 1 / -1; }
 #structuur-lijst .beheer-rij, #onderdeel-lijst .beheer-rij, #activiteit-lijst .beheer-rij { column-gap: 30px; }
 @container (min-width: 661px) {
   #structuur-lijst .beheer-rij.domein-rij { grid-template-columns: subgrid; }
@@ -1234,7 +1239,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
   #onderdeel-lijst .beheer-rij.project-rij { grid-template-columns: subgrid; }
   #onderdeel-lijst .project-rij > :last-child { grid-column: -2 / -1; }
 }
-@container (min-width: 501px) {
+@container (min-width: 761px) {
   #onderdeel-lijst .beheer-rij.samenwerking-rij { grid-template-columns: subgrid; }
   #onderdeel-lijst .samenwerking-rij > :last-child { grid-column: -2 / -1; }
 }
@@ -1259,7 +1264,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .ov-tabel > * { grid-column: 1 / -1; }
 .ov-tabel .beheer-rij { column-gap: 30px; grid-template-columns: subgrid; }
 .beheer-kop.ov-rij > span:first-child { text-align: left; }
-@media (max-width: 700px) {   /* telefoon: elke regel onder elkaar, met het label ervoor */
+@media (max-width: 960px) {   /* telefoon en tablet: elke regel onder elkaar, met het label ervoor */
   .ov-tabel { grid-template-columns: minmax(0, 1fr); }
   .ov-tabel .beheer-rij { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
   .beheer-rij.beheer-kop.ov-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
@@ -1638,8 +1643,12 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .beheer-link:hover { text-decoration: underline; }
 .cel-aantal .geen { color: var(--muted); font-style: italic; }
 @container (max-width: 520px) {
-  :is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst, #gebruiker-lijst) > [role="table"], :is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst, #gebruiker-lijst) .beheer-rij.keuzelijst-rij { column-gap: 12px; }
-  .keuzelijst-rij .cel-naam, .keuzelijst-rij .cel-aantal { min-width: 0; overflow-wrap: anywhere; }
+  /* CK-178: naam met de toelichting eronder, knoppen rechts; de kop alleen voor de schermlezer */
+  :is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst, #gebruiker-lijst) > [role="table"] { grid-template-columns: minmax(0, 1fr); }
+  :is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst, #gebruiker-lijst) .beheer-rij.keuzelijst-rij { grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 4px; }
+  .beheer-rij.beheer-kop.keuzelijst-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .keuzelijst-rij :is(.cel-naam, .cel-aantal) { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
+  .keuzelijst-rij .cel-acties { grid-column: 3; grid-row: 1 / span 2; }
 }
 .keuze-functie { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; row-gap: 2px; min-width: 0; }
 .keuze-functie .form-fout { flex-basis: 100%; }

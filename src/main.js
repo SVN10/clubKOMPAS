@@ -75,6 +75,7 @@ let huidigClubId = null
 let huidigProfiel = null
 let huidigGebruiker = null
 let huidigeToegang = null   // { rol, onderdelen } (CK-226)
+let toegangMislukt = false  // rechten niet geladen: melding bovenaan elke pagina (CK-229)
 
 let laadTimer = null
 let foutPogingen = 0
@@ -321,12 +322,14 @@ async function bepaalClubId(gebruiker) {
   return typeof clubId === 'string' && clubId.trim() ? clubId : null
 }
 
-// Rol en onderdelen van de gebruiker (clubs/{clubId}/leden/{uid}). Mag de app niet blokkeren.
+// Rol en onderdelen van de gebruiker (clubs/{clubId}/leden/{uid}). Mag de app niet blokkeren: lukt het niet, dan null en staat
+// er op elke pagina een melding met "Opnieuw laden" (CK-229), zodat een beheerder weet waarom de knoppen weg zijn.
 async function laadToegang(gebruiker) {
   try {
     const snap = await getDoc(doc(db, 'clubs', huidigClubId, 'leden', gebruiker.uid))
     return toegangVan(snap.data())
-  } catch {
+  } catch (e) {
+    console.error('Rechten laden mislukt:', e?.code)
     return null
   }
 }
@@ -355,6 +358,7 @@ async function laadClub(gebruiker) {
     if (huidigGebruiker?.uid !== gebruiker.uid) return { status: 'afgebroken' }
     huidigProfiel = profiel
     huidigeToegang = toegang
+    toegangMislukt = !toegang
     return { status: 'ok' }
   } catch (e) {
     if (huidigGebruiker?.uid === gebruiker.uid) {
@@ -716,7 +720,11 @@ function bindHerlaad(container, knopId, opnieuw, focusNaGelukt) {
     knop.setAttribute('aria-disabled', 'true')
     const gelukt = await opnieuw()
     if (gelukt) stilFocus(focusNaGelukt?.())
-    else document.getElementById(knopId)?.focus()
+    else {
+      const weer = document.getElementById(knopId)
+      if (weer === knop) { knop.textContent = 'Opnieuw laden'; knop.removeAttribute('aria-disabled') }   // de melding is niet opnieuw getekend
+      weer?.focus()
+    }
   })
 }
 
@@ -792,7 +800,9 @@ function renderInlogscherm() {
           <span class="form-fout" id="inlog-wachtwoord-fout"></span>
         </div>
         <div class="form-fout" id="inlog-algemeen-fout" role="alert"></div>
+        <div class="melding melding-ok" id="inlog-ok" role="status"></div>
         <button class="btn primary inlog-knop" id="inlog-knop">Inloggen</button>
+        <button class="btn inlog-knop" id="inlog-vergeten" type="button">Wachtwoord vergeten</button>
       </div>
     </div>
   `
@@ -806,6 +816,7 @@ function renderInlogscherm() {
     const algFout = document.getElementById('inlog-algemeen-fout')
 
     algFout.textContent = ''
+    document.getElementById('inlog-ok').textContent = ''
     if (!valideerVelden([
       ['inlog-email', 'inlog-email-fout', email ? '' : 'Vul je e-mailadres in.'],
       ['inlog-wachtwoord', 'inlog-wachtwoord-fout', wachtwoord ? '' : 'Vul je wachtwoord in.'],
@@ -854,6 +865,34 @@ function renderInlogscherm() {
         algFout.append(' ', hint)
       }
     }
+  })
+
+  // Wachtwoord vergeten (CK-229): Firebase mailt een link om een nieuw wachtwoord te kiezen. De melding is altijd gelijk, ook
+  // als het adres geen account heeft: zo kan niemand nagaan wie er een account heeft (zoals bij inloggen, CK-180).
+  document.getElementById('inlog-vergeten').addEventListener('click', async () => {
+    const knop = document.getElementById('inlog-vergeten')
+    if (knop.getAttribute('aria-disabled') === 'true') return
+    const email = document.getElementById('inlog-email').value.trim()
+    const algFout = document.getElementById('inlog-algemeen-fout')
+    const ok = document.getElementById('inlog-ok')
+    algFout.textContent = ''
+    ok.textContent = ''
+    if (!valideerVelden([
+      ['inlog-email', 'inlog-email-fout', !email ? 'Vul je e-mailadres in en klik daarna op Wachtwoord vergeten.' : emailFout(email) ? 'Ongeldig e-mailadres.' : ''],
+      ['inlog-wachtwoord', 'inlog-wachtwoord-fout', ''],
+    ])) return
+    knop.textContent = 'Bezig...'
+    knop.setAttribute('aria-disabled', 'true')
+    let code = ''
+    try { await metTijdslimiet(stuurWachtwoordmail(email)) } catch (e) { code = e?.code || 'onbekend' }
+    if (!knop.isConnected) return
+    knop.textContent = 'Wachtwoord vergeten'
+    knop.removeAttribute('aria-disabled')
+    if (!code || code === 'auth/user-not-found') ok.textContent = `Heeft ${email} een account? Dan krijg je binnen een paar minuten een e-mail met een link om een nieuw wachtwoord te kiezen. Kijk ook in je map met ongewenste e-mail.`
+    else if (code === 'auth/invalid-email') zetVeldFout('inlog-email', 'inlog-email-fout', 'Ongeldig e-mailadres.')
+    else algFout.textContent = code === 'auth/too-many-requests' ? 'Te veel pogingen. Probeer het later opnieuw.'
+      : code === 'auth/network-request-failed' || code === 'tijd-op' ? 'Geen verbinding met de server. Controleer je internet en probeer het opnieuw.'
+        : 'De e-mail is niet verstuurd. Probeer het opnieuw.'
   })
 
   if (stilUitgelogd) {
@@ -2491,10 +2530,12 @@ const NAV_DOEL = new Map([
 // Paginawissel door de gebruiker: titel bijwerken en focus naar de nieuwe inhoud (niet bij de eerste render).
 // opties gaan naar de render-functie, bijv. { filter: 'pijler' } voor Domeinen beheren.
 let navTeller = 0
+let huidigePagina = 'home'
 async function navigeer(id, gebruiker, opties = {}) {
   if (!magNaar(id)) return navigeer('home', gebruiker)
   const doel = NAV_DOEL.get(id)
   if (!doel) return
+  huidigePagina = id
   const deze = ++navTeller
   sluitPaneel({ focus: false })
   await doel(gebruiker, opties)
@@ -2583,6 +2624,7 @@ function appShellHTML({ actief, kruimels, inhoud }) {
         ${kruimelpadHTML(kruimels)}
         <main id="inhoud" tabindex="-1">
           <div class="wrap">
+            ${toegangMislukt ? laadfoutHTML('Je rechten konden niet worden geladen. Knoppen om iets aan te passen kunnen ontbreken.', 'toegang-herlaad') : ''}
 ${inhoud}
           </div>
         </main>
@@ -2660,6 +2702,16 @@ function bindAppShell(gebruiker) {
   }
   inhoud.addEventListener('pointerover', knopTipWeerToe)
   inhoud.addEventListener('focusin', knopTipWeerToe)
+  // Rechten opnieuw laden (CK-229): gelukt, dan dezelfde pagina opnieuw, nu met de juiste knoppen
+  if (toegangMislukt) bindHerlaad(shell, 'toegang-herlaad', async () => {
+    const clubId = huidigClubId
+    const toegang = await laadToegang(gebruiker)
+    if (!toegang || huidigClubId !== clubId || huidigGebruiker?.uid !== gebruiker.uid) return false
+    huidigeToegang = toegang
+    toegangMislukt = false
+    await navigeer(huidigePagina, gebruiker)
+    return true
+  }, () => document.getElementById('inhoud'))
   shell.addEventListener('click', e => {
     const t = e.target
     if (t.closest('.overslaan')) { e.preventDefault(); document.getElementById('inhoud').focus(); return }
@@ -2737,7 +2789,6 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles', vm } =
     venster.sluit()
     const hint = document.getElementById('structuur-volgorde-hint')
     if (hint) hint.hidden = true
-    lijst.removeAttribute('role')
     lijst.innerHTML = laadfoutHTML('De domeinen konden niet worden geladen.', 'structuur-herlaad', e, 'domeinen')
   }
 
@@ -2764,7 +2815,6 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles', vm } =
     const hint = document.getElementById('structuur-volgorde-hint')
     if (hint) hint.hidden = actiefFilter === 'alles' || gefilterd.length === 0
     if (gefilterd.length === 0) {
-      lijst.removeAttribute('role')
       lijst.innerHTML = `<p class="lijst-leeg">${items.length === 0 ? 'Nog geen domeinen.' : 'Geen domeinen van deze soort.'}</p>`
       return true
     }
@@ -2779,9 +2829,7 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles', vm } =
           <span role="columnheader">Bevat</span>
           <span role="columnheader"><span class="sr-only">Acties</span></span>
         </div>`
-    lijst.setAttribute('role', 'table')
-    lijst.setAttribute('aria-label', 'Domeinen')
-    lijst.innerHTML = kop + gefilterd.map((item, i) => {
+    lijst.innerHTML = `<div role="table" aria-label="Domeinen">${kop}${gefilterd.map((item, i) => {
       // Nummer = plaats in de hele lijst, ook met een filter; pijlknoppen alleen bij "Alle domeinen" (heette eerst "Alle soorten") (Paul, 23-11-2026)
       const plaats = huidigeItems.indexOf(item) + 1
       const pijlen = kanVerplaatsen ? `
@@ -2812,7 +2860,7 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles', vm } =
             ${actieKnopHTML('verwijder', item.id, 'verwijder', item.naam)}
           </div>
         </div>`
-    }).join('')
+    }).join('')}</div>`
     return true
   }
 

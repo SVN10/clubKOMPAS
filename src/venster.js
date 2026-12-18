@@ -1,6 +1,6 @@
 // Venster voor toevoegen en bewerken op de beheerschermen (CK-176).
 // Een <dialog> met showModal(): grijze achtergrond, Esc en een focus die in het venster blijft.
-// Sluiten (Annuleren, ✕, Esc) slaat niets op en zet de focus terug op de knop die het venster opende.
+// Sluiten (Annuleren, ✕, Esc) slaat niets op, vraagt bij niet-opgeslagen invoer eerst of dat mag (CK-229), en zet de focus terug op de knop die het venster opende.
 // Een klik op de achtergrond sluit niet, en tijdens het opslaan kan het venster niet dicht.
 
 let teller = 0
@@ -67,6 +67,19 @@ function verzamelVeldfouten(lijf) {
   }).observe(lijf, { subtree: true, childList: true, characterData: true })
 }
 
+// Niet-opgeslagen invoer (CK-229): Annuleren, ✕ en Esc vragen eerst of de invoer weg mag. Alleen als de gebruiker zelf iets
+// heeft veranderd én de velden daarna echt anders zijn dan bij het openen: terugzetten of alleen kijken geeft geen vraag.
+const vensters = new Set()
+export const heeftOnopgeslagen = () => [...vensters].some(v => v.gewijzigd())
+const VRAAG_WEG = ['Je hebt iets gewijzigd dat nog niet is opgeslagen. Wil je sluiten zonder op te slaan?', { titel: 'Niet opgeslagen', ja: 'Niet opslaan' }]
+export const vraagOnopgeslagen = async () => !heeftOnopgeslagen() || await bevestig(...VRAAG_WEG)
+// Venster dicht zonder vraag en zonder focus terug: bij een paginawissel, na vraagOnopgeslagen
+export const sluitVensters = () => { for (const v of [...vensters]) v.sluit() }
+// Verversen of het tabblad sluiten: de browser stelt dan zelf de vraag
+window.addEventListener('beforeunload', e => { if (heeftOnopgeslagen()) e.preventDefault() })
+const beeldVan = lijf => JSON.stringify([...lijf.querySelectorAll('input, select, textarea')]
+  .map(x => (x.type === 'checkbox' || x.type === 'radio' ? x.checked : x.type === 'file' ? x.files.length : x.value)))
+
 export function beheerVenster(houder) {
   const id = `beheer-venster-${++teller}`
   const dialoog = document.createElement('dialog')
@@ -108,6 +121,18 @@ export function beheerVenster(houder) {
 
   let huidig = null       // { opslaan, terug, opSluiten }
   let bezig = false
+  let begin = ''          // de velden zoals ze waren voordat de gebruiker iets deed
+  let geraakt = false
+  const zelf = { gewijzigd: () => !!huidig && geraakt && beeldVan(lijf) !== begin, sluit: () => sluit() }
+  // Tot de eerste wijziging telt ook wat de app er later zelf in zet (geladen gegevens) als beginstand
+  const vastleggen = () => { if (huidig && !geraakt) begin = beeldVan(lijf) }
+  for (const soort of ['pointerdown', 'keydown', 'focusin']) lijf.addEventListener(soort, vastleggen, true)
+  for (const soort of ['input', 'change', 'click']) lijf.addEventListener(soort, () => { geraakt = true }, true)
+
+  async function vraagSluit() {
+    if (zelf.gewijzigd() && !(await bevestig(...VRAAG_WEG))) return
+    if (!bezig) sluit({ terug: true })
+  }
 
   function zetBezig(aan) {
     bezig = aan
@@ -126,6 +151,9 @@ export function beheerVenster(houder) {
     lijf.innerHTML = inhoud
     opslaanKnop.disabled = opslaanUit
     huidig = { opslaan, terug: huidig && dialoog.open ? huidig.terug : terug, opSluiten }
+    geraakt = false
+    begin = beeldVan(lijf)
+    vensters.add(zelf)
     if (!dialoog.open) {
       dialoog.showModal()
       dialoog.scrollTop = 0
@@ -141,6 +169,7 @@ export function beheerVenster(houder) {
     if (!huidig) return
     const { terug: terugNaar, opSluiten } = huidig
     huidig = null
+    vensters.delete(zelf)
     zetBezig(false)
     if (dialoog.open) dialoog.close()
     lijf.innerHTML = ''
@@ -154,7 +183,7 @@ export function beheerVenster(houder) {
     const knop = e.target.closest('[data-venster]')
     if (!knop || !huidig) return
     if (knop.dataset.venster === 'sluit') {
-      if (!bezig) sluit({ terug: true })
+      if (!bezig) await vraagSluit()
       return
     }
     if (bezig || knop.disabled || knop.getAttribute('aria-disabled') === 'true') return
@@ -176,12 +205,13 @@ export function beheerVenster(houder) {
       stilFocus(uitlegKnop)
       return
     }
-    if (!bezig) sluit({ terug: true })
+    if (!bezig) vraagSluit()
   })
   // Sommige browsers sluiten bij een tweede Esc toch; dan alsnog opruimen, of tijdens het opslaan weer openen
   dialoog.addEventListener('close', () => {
     if (!huidig || dialoog.open) return
     if (bezig) dialoog.showModal()
+    else if (zelf.gewijzigd()) { dialoog.showModal(); vraagSluit() }
     else sluit({ terug: true })
   })
 
