@@ -1501,5 +1501,5 @@ Zo gebouwd, als voorstel aan Paul voorgelegd (nog te bevestigen bij het testen):
 - [x] Geen losse seizoenen (Paul, 18-12-2026; live in v0.54.0): geen overlap buiten het naseizoen, melding bij een gat, een seizoen met uitvoeringen kan niet weg en nieuwe datums laten geen uitvoering buiten het seizoen vallen
 - [x] Regels met naseizoen in test en productie (18-12-2026), daarna de app live in v0.54.0
 - [x] `seizoen` uit de regels van het clubprofiel (Paul, 18-12-2026); de oude waarde is in test en productie weg
-- [ ] Die regels in test en productie publiceren
+- [x] Die regels staan in test en productie (18-12-2026)
 - Vervult CK-161 (seizoensdatums instelbaar).
