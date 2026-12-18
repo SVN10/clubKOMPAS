@@ -31,8 +31,9 @@ import {
   MAX_UITVOERING_TITEL, uitvoeringNaam, heeftVervallenVelden,
 } from './activiteiten.js'
 import {
-  ANKERGROEPEN, PERIODES, VAKANTIES, AANTAL_ANKERS, ankerNaam, isPeildag, peildagNaam, peildagen, deelVan, seizoenNaam, seizoenOp, leegSeizoen, ankerDatums, aantalIngevuld, seizoenFouten,
-  geldigeKoppeling, hoeWaarde, vanHoe, hoeOpties, koppelingTekst, datumsUitKoppeling, binnenPeriode,
+  ANKERGROEPEN, PERIODES, VAKANTIES, AANTAL_ANKERS, ankerNaam, isPeildag, peildagNaam, peildagen, peildagenVan, deelVan, seizoenNaam, seizoenOp, leegSeizoen, ankerDatums, aantalIngevuld, seizoenFouten,
+  geldigeKoppeling, hoeWaarde, vanHoe, hoeOpties, koppelingTekst, datumsUitKoppeling, binnenPeriode, koppelingGelijk,
+  seizoenenBereik, seizoenVanUitvoering, buitenSeizoenFout, wekenBinnenSeizoen,
   laadSeizoenen, bewaarSeizoen, telSeizoenGebruik, verwijderSeizoen,
 } from './seizoenen.js'
 import {
@@ -2089,7 +2090,7 @@ async function renderSeizoensplanner(gebruiker) {
             `${r.project.naam}, ${mijlpaalSoortLabel(m.soort)}, ${datumTekst(m.datum)}`)).join('')
         : r.uitvoeringen.map(u => tijdvak(u, { soort: 'u', u }, uitvoeringNaam(r.activiteit, u))).join('')
       // Periode: een lijn met een streepje op het begin en het einde (de peildagen)
-      const periodeHTML = x => { const p = plek(x.u, s); return knop({ soort: 's', x }, p, `pl-periode${x.u.begindatum < s.begin ? ' van-eerder' : ''}${x.u.einddatum > s.eind ? ' naar-later' : ''}`, `${x.naam}, ${datumTekst(x.u.begindatum, x.u.einddatum)}`) }
+      const periodeHTML = x => { const p = plek(x.u, s); return knop({ soort: 's', x, peildagen: peildagenVan(z, x.k) }, p, `pl-periode${x.u.begindatum < s.begin ? ' van-eerder' : ''}${x.u.einddatum > s.eind ? ' naar-later' : ''}`, `${x.naam}, ${datumTekst(x.u.begindatum, x.u.einddatum)}`) }
       const seizoenRegels = [...periodes.map(x => [x.naam, [x]]), ...(vakanties.length ? [['Schoolvakanties', vakanties]] : [])]
       const seizoenHTML = metSeizoen ? `
           <section class="pl-domein" aria-label="Periodes en peildagen">
@@ -2196,7 +2197,10 @@ async function renderSeizoensplanner(gebruiker) {
       const x = op.get(b.dataset.u)
       if (x.soort === 'u') toonDetails(x.u)
       else if (x.soort === 'p') toonProject(x.r)
-      else if (x.soort === 's') infoVenster(x.x.naam, [['Datum', datumTekst(x.x.u.begindatum, x.x.u.einddatum)], ['Soort', x.x.soort]])
+      else if (x.soort === 's') {
+        infoVenster(x.x.naam, [['Datum', datumTekst(x.x.u.begindatum, x.x.u.einddatum)], ['Soort', x.x.soort],
+          ...x.peildagen.map(([naam, datum]) => [naam, datumTekst(datum)])])   // de peildagen van de periode (Paul, 18-12-2026)
+      }
       else toonMijlpaal(x.r, x.m)
       return
     }
@@ -3339,6 +3343,7 @@ const UITLEG_PEILDAGEN = 'Peildagen zijn de overgangen in het seizoen: Seizoenss
 const UITLEG_ACTIVITEIT = uitlegTekst(
   'Wanneer: kies per uitvoering een peildag (met hooguit 12 weken ervoor of erna) of een periode. De datum volgt dan uit Instellingen → Seizoenen en schuift mee als het seizoen verandert, zolang de uitvoering nog niet voorbij is. Bij Eigen datum, en bij een dag in een periode, kies je zelf.',
   UITLEG_PEILDAGEN,
+  'Een uitvoering valt altijd binnen één seizoen. Plan je voor een volgend seizoen, voeg dat dan eerst toe bij Instellingen → Seizoenen.',
   'Staat een periode niet in de lijst? Dan heeft hij nog geen datums in dat seizoen.',
   `Titel van een uitvoering (optioneel): handig als een activiteit uit delen bestaat, zoals een voorronde en een finale. Zonder namen van personen, maximaal ${MAX_UITVOERING_TITEL} tekens. Laat je hem leeg, dan geldt de naam van de activiteit.`)
 const UITLEG_SEIZOEN = uitlegTekst(
@@ -3468,7 +3473,9 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
   }
 
   // De keuze naast Wanneer: hoe precies (weken ervoor of erna, of de hele periode/een eigen dag)
-  const hoeOptiesHTML = (deel, gekozen) => hoeOpties(deel).map(([w, t]) => `<option value="${w}"${w === gekozen ? ' selected' : ''}>${t}</option>`).join('')
+  // Alleen weken die binnen het seizoen vallen (Paul, 18-12-2026); wat al gekozen is, blijft staan
+  const hoeOptiesHTML = (deel, gekozen, jaar, sleutel) => hoeOpties(deel).filter(([w]) => w === gekozen || !seizoenen || !isPeildag(deel)
+    || wekenBinnenSeizoen(seizoenen, jaar, sleutel, deel, Number(w))).map(([w, t]) => `<option value="${w}"${w === gekozen ? ' selected' : ''}>${t}</option>`).join('')
   const hoeLabel = deel => (isPeildag(deel) ? 'Weken ervoor of erna' : 'Deel van de periode')
   const standaardHoe = deel => (isPeildag(deel) ? '0' : 'heel')
   // ── Wanneer per uitvoering (CK-225): Eigen datum, een peildag ("2026:zaalseizoen:begin") of een periode ("2026:zaalseizoen:periode") ──
@@ -3512,10 +3519,16 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
     if (invullen && periode && (heel || !binnenPeriode(k, seizoenVoor(k.seizoen), { begindatum: begin.value, einddatum: eind.value }))) { begin.value = ''; eind.value = '' }
     begin.disabled = volgt
     eind.disabled = volgt && !isPeildag(k.vorm)
-    begin.min = periode?.begin || ''
-    begin.max = periode?.eind || ''
-    eind.min = begin.value || periode?.begin || ''
-    eind.max = periode?.eind || ''
+    // Alleen datums binnen het seizoen zijn te kiezen (Paul, 18-12-2026), en bij een dag in een periode binnen allebei
+    const alle = seizoenen ? seizoenenBereik(seizoenen) : null
+    const eigen = seizoenen ? seizoenVanUitvoering(seizoenen, { begindatum: begin.value, koppeling: k }) : null
+    const ruim = k ? eigen : alle
+    const laatste = (...d) => d.filter(Boolean).sort().at(-1) || ''
+    const eerste = (...d) => d.filter(Boolean).sort()[0] || ''
+    begin.min = laatste(periode?.begin, ruim?.begin)
+    begin.max = eerste(periode?.eind, ruim?.eind)
+    eind.min = begin.value || begin.min
+    eind.max = eerste(periode?.eind, (eigen || alle)?.eind)
   }
 
   function veldenHTML(ids, w, uvBlok = '') {
@@ -3573,7 +3586,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
                   </div>
                   <div class="uv-veld uv-hoe" id="${r}-h-groep"${deel ? '' : ' hidden'}>
                     <label class="uv-label" for="${r}-h"><span data-hoe-label>${hoeLabel(deel)}</span><span class="sr-only"> uitvoering ${nr}</span></label>
-                    <select class="form-input" id="${r}-h" data-hoe="${r}"${seizoenen ? '' : ' disabled'}>${deel ? hoeOptiesHTML(deel, hoeWaarde(koppeling)) : ''}</select>
+                    <select class="form-input" id="${r}-h" data-hoe="${r}"${seizoenen ? '' : ' disabled'}>${deel ? hoeOptiesHTML(deel, hoeWaarde(koppeling), koppeling.seizoen, koppeling.sleutel) : ''}</select>
                   </div>
                   <div class="uv-veld uv-begin">
                     <label class="uv-label" for="${r}-b">Begindatum<span class="sr-only"> uitvoering ${nr}</span></label>
@@ -3625,11 +3638,11 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
     const { wanneer, hoe } = e.target.dataset || {}
     if (!wanneer && !hoe) return
     if (wanneer) {
-      const deel = e.target.value.split(':')[2] || ''
+      const [jaar, sleutel, deel = ''] = e.target.value.split(':')
       const groep = el(`${wanneer}-h-groep`)
       groep.hidden = !deel
       groep.querySelector('[data-hoe-label]').textContent = hoeLabel(deel)
-      el(`${wanneer}-h`).innerHTML = deel ? hoeOptiesHTML(deel, standaardHoe(deel)) : ''
+      el(`${wanneer}-h`).innerHTML = deel ? hoeOptiesHTML(deel, standaardHoe(deel), Number(jaar), sleutel) : ''
     }
     pasRegelToe(wanneer || hoe)
   }
@@ -3705,6 +3718,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
       const ol = el(`${p}-regels`)
       const r = nieuweRegel()
       ol.insertAdjacentHTML('beforeend', uvRegelHTML(p, r, ol.children.length + 1))
+      pasRegelToe(`${p}-${r.k}`, { invullen: false })
       const n = hernummer(p).length
       // Na de eigen velden (MutationObserver, een microtaak): die sturen focus() en de datums door naar hun eigen veld
       queueMicrotask(() => el(`${p}-${r.k}-t`)?.focus())
@@ -3766,6 +3780,13 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
       if (binnenPeriode(r.koppeling, seizoenVoor(r.koppeling.seizoen), r)) return
       const d = ankerDatums(seizoenVoor(r.koppeling.seizoen), r.koppeling.sleutel)
       fouten[i].begin = `Kies een dag in de periode ${ankerNaam(r.koppeling.sleutel)} (${datumTekst(d.begin, d.eind)}).`
+    })
+    // Binnen één seizoen (Paul, 18-12-2026). Een opgeslagen uitvoering met dezelfde datums houdt niets tegen
+    if (seizoenen) regels.forEach((r, i) => {
+      if (fouten[i].begin || fouten[i].eind) return
+      const oud = r.id && bestaand ? uitvoeringenVan(bestaand.id).find(u => u.id === r.id) : null
+      if (oud && oud.begindatum === r.begindatum && (oud.einddatum || '') === r.einddatum && koppelingGelijk(oud.koppeling, r.koppeling)) return
+      Object.assign(fouten[i], buitenSeizoenFout(seizoenen, r))
     })
     const ok = valideerVelden([
       [ids.naam, `${ids.naam}-fout`, onderdeelnaamFout(naam)],
@@ -3934,12 +3955,11 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
     if (activiteitBezet(await laadActiviteiten(db, clubId), velden.naam, eigenId)) throw { code: 'dubbele-activiteit' }
   }
 
-  // Begindatum gekozen: einddatum niet eerder laten kiezen (hulp in de kiezer; de controle zit in leesVelden)
+  // Begindatum gekozen: einddatum niet eerder en niet na het seizoen laten kiezen (hulp in de kiezer; de controle zit in leesVelden)
   const bijBegin = e => {
     const eindId = e.target.dataset?.eind
     if (!eindId) return
-    const eind = el(eindId)
-    if (eind) eind.min = e.target.value || ''
+    pasRegelToe(eindId.replace(/-e$/, ''), { invullen: false })   // ook het einde van het seizoen
   }
 
   async function bevestigUitvoeringenWeg(naam, lijst) {
@@ -4055,12 +4075,14 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
     if (!vermogens?.length || !commissies?.length) return
     const soort = kentSoort('activiteitsoorten', actiefFilter) ? actiefFilter : ''
     uvStaat.set(UV_NIEUW, { oud: [], weg: new Set() })
+    const regel = nieuweRegel()
     venster.open({
       titel: 'Activiteit toevoegen',
-      inhoud: `${veldenHTML(NIEUW, { naam: '', soort, vermogenIds: [], commissieId: '' }, uitvoeringBlokHTML(UV_NIEUW, [nieuweRegel()]))}
+      inhoud: `${veldenHTML(NIEUW, { naam: '', soort, vermogenIds: [], commissieId: '' }, uitvoeringBlokHTML(UV_NIEUW, [regel]))}
               ${meldingenHTML(null, 'activiteit-form-fout')}`,
       opslaan: k => bewaarFormulier(k, null), terug: () => toevoegKnop, opSluiten: () => uvStaat.delete(UV_NIEUW), uitleg: UITLEG_ACTIVITEIT,
     })
+    pasRegelToe(`${UV_NIEUW}-${regel.k}`, { invullen: false })
   })
   venster.el.addEventListener('click', uvBlokKlik)
   venster.el.addEventListener('change', bijWanneer)
@@ -7596,7 +7618,8 @@ async function renderInstellingen(gebruiker) {
 }
 
 // Club: overzicht van het clubprofiel (met logo) en een venster om te bewerken (26-11-2026, Paul)
-// CK-215: tabblad Club op Onze identiteit, alleen lezen: logo, clubnaam, afkorting en huidig seizoen. Het maildomein is een
+// CK-215: tabblad Club op Onze identiteit, alleen lezen: logo, clubnaam en afkorting. Het seizoen staat bij Instellingen →
+// Seizoenen, niet meer als los veld in het clubprofiel (Paul, 18-12-2026). Het maildomein is een
 // instelling voor beheerders en staat alleen in het beheer (Paul, 13-12-2026).
 function renderClub(gebruiker) {
   const p = huidigProfiel || {}
@@ -7617,7 +7640,7 @@ function renderClub(gebruiker) {
               <div class="beheer-rij beheer-kop clubinfo-rij" role="row">
                 <span role="columnheader">Gegeven</span>
                 <span role="columnheader">Waarde</span>
-              </div>${regel('Logo', logoSrc ? `<img src="${esc(logoSrc)}" class="logo-klein" alt="Clublogo">` : leeg('Geen logo'))}${regel('Clubnaam', p.naam ? esc(p.naam) : leeg('Nog niet ingevuld'))}${regel('Afkorting', p.afkorting ? esc(p.afkorting) : leeg('Nog niet ingevuld'))}${regel('Huidig seizoen', p.seizoen ? esc(p.seizoen) : leeg('Nog niet ingevuld'))}
+              </div>${regel('Logo', logoSrc ? `<img src="${esc(logoSrc)}" class="logo-klein" alt="Clublogo">` : leeg('Geen logo'))}${regel('Clubnaam', p.naam ? esc(p.naam) : leeg('Nog niet ingevuld'))}${regel('Afkorting', p.afkorting ? esc(p.afkorting) : leeg('Nog niet ingevuld'))}
             </div>
           </div>
         </div>
@@ -7643,7 +7666,6 @@ function renderClubBeheer(gebruiker, { succes = '' } = {}) {
                 <span role="columnheader">Logo</span>
                 <span role="columnheader">Clubnaam</span>
                 <span role="columnheader">Afkorting</span>
-                <span role="columnheader">Huidig seizoen</span>
                 <span role="columnheader">Maildomein</span>
                 <span role="columnheader"><span class="sr-only">Acties</span></span>
               </div>
@@ -7651,7 +7673,6 @@ function renderClubBeheer(gebruiker, { succes = '' } = {}) {
                 <span class="cel-logo" role="cell">${logoSrc ? `<img src="${esc(logoSrc)}" class="logo-klein" alt="Clublogo">` : leeg('Geen logo')}</span>
                 <span class="cel-naam" role="cell">${p.naam ? esc(p.naam) : leeg('Nog niet ingevuld')}</span>
                 <span role="cell"><span class="cel-label" aria-hidden="true">Afkorting: </span>${p.afkorting ? esc(p.afkorting) : leeg('Nog niet ingevuld')}</span>
-                <span role="cell"><span class="cel-label" aria-hidden="true">Huidig seizoen: </span>${p.seizoen ? esc(p.seizoen) : leeg('Nog niet ingevuld')}</span>
                 <span role="cell"><span class="cel-label" aria-hidden="true">Maildomein: </span>${p.maildomein ? `@${esc(p.maildomein)}` : leeg('Geen controle')}</span>
                 <div class="kaart-acties cel-acties" role="cell">
                   ${actieKnopHTML('bewerk', 'profiel', 'bewerk', 'Clubprofiel', ' id="club-bewerk"')}
@@ -7692,11 +7713,6 @@ function renderClubBeheer(gebruiker, { succes = '' } = {}) {
                 <label class="form-label" for="profiel-afkorting">Afkorting</label>
                 <input class="form-input" id="profiel-afkorting" type="text" placeholder="Bijv. HCZ" autocomplete="off" maxlength="20" value="${esc(p.afkorting || '')}" aria-describedby="profiel-afkorting-fout">
                 <span class="form-fout" id="profiel-afkorting-fout"></span>
-              </div>
-              <div class="form-groep">
-                <label class="form-label" for="profiel-seizoen">Huidig seizoen</label>
-                <input class="form-input" id="profiel-seizoen" type="text" placeholder="Bijv. 2026–2027" autocomplete="off" maxlength="20" value="${esc(p.seizoen || '')}" aria-describedby="profiel-seizoen-fout">
-                <span class="form-fout" id="profiel-seizoen-fout"></span>
               </div>
               <div class="form-groep">
                 <label class="form-label" for="profiel-maildomein">Maildomein (optioneel)</label>
@@ -7748,22 +7764,20 @@ function renderClubBeheer(gebruiker, { succes = '' } = {}) {
   async function bewaar(knop) {
     const naam = el('profiel-naam').value.trim()
     const afkorting = el('profiel-afkorting').value.trim()
-    const seizoen = el('profiel-seizoen').value.trim()
     const maildomein = normaliseerMaildomein(el('profiel-maildomein').value)
     if (!valideerVelden([
       ['profiel-naam', 'profiel-naam-fout', minFout(naam, 2) || maxFout(naam, 100) || (ONZICHTBARE_TEKENS.test(naam) ? ONZICHTBAAR_FOUT : '')],
       ['profiel-afkorting', 'profiel-afkorting-fout', minFout(afkorting, 2) || maxFout(afkorting, 20)],
-      ['profiel-seizoen', 'profiel-seizoen-fout', minFout(seizoen, 4) || maxFout(seizoen, 20)],
       ['profiel-maildomein', 'profiel-maildomein-fout', maildomeinFout(maildomein)],
     ])) return
-    const velden = { naam, afkorting, seizoen, maildomein }
+    const velden = { naam, afkorting, maildomein }
     const logoAnders = nieuwLogo !== undefined
     if (logoAnders) velden.logo = nieuwLogo || deleteField()
     const logo = nieuwLogo
     const sessie = profielSessie()
     const uitkomst = await metOpslaan(knop, () => sessie.schrijf(velden, ({ logo: oud, ...rest }) => {
       const logoNu = logoAnders ? logo : oud
-      return { ...rest, naam, afkorting, seizoen, maildomein, ...(logoNu ? { logo: logoNu } : {}) }
+      return { ...rest, naam, afkorting, maildomein, ...(logoNu ? { logo: logoNu } : {}) }
     }), { soort: logoAnders ? 'logo' : 'formulier', fout: el('club-form-fout') })
     if (uitkomst !== 'ok' || !lijstEl.isConnected || !sessie.geldig()) return
     venster.sluit()

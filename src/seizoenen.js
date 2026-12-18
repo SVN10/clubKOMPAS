@@ -14,9 +14,10 @@ import { collection, doc, getDocsFromServer, getDocs, query, where, runTransacti
 import { geldigeDatum } from './onderdelen.js'
 
 // De sleutels liggen vast in de gegevens; de namen mogen veranderen (de competitiehelften heten sinds 18-12-2026 zo)
+// Volgorde zoals het seizoen loopt: de zomerstop valt in juli, dus vóór het voorseizoen (Paul, 18-12-2026)
 export const PERIODES = [
-  ['seizoen', 'Seizoen'], ['voorseizoen', 'Voorseizoen'], ['eerste-competitiehelft', 'Najaarscompetitie'], ['zaalseizoen', 'Zaalseizoen'],
-  ['tweede-competitiehelft', 'Lentecompetitie'], ['zomerstop', 'Zomerstop'],
+  ['seizoen', 'Seizoen'], ['zomerstop', 'Zomerstop'], ['voorseizoen', 'Voorseizoen'], ['eerste-competitiehelft', 'Najaarscompetitie'],
+  ['zaalseizoen', 'Zaalseizoen'], ['tweede-competitiehelft', 'Lentecompetitie'],
 ]
 export const VAKANTIES = [
   ['herfstvakantie', 'Herfstvakantie'], ['kerstvakantie', 'Kerstvakantie'], ['voorjaarsvakantie', 'Voorjaarsvakantie'],
@@ -68,6 +69,16 @@ export function peildagen(seizoen) {
     if (!per.has(overgang) || (k === 'seizoen' && per.get(overgang)[0] !== 'seizoen')) per.set(overgang, [k, vorm])
   }
   return [...per].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, p]) => p)
+}
+// De peildagen op het begin en het einde van één periode: [[naam, datum]]. Sluit een andere periode aan, dan is het einde
+// de start daarvan: bij Voorseizoen Trainingsstart en Competitiestart (Paul, 18-12-2026). Een schoolvakantie heeft er geen.
+export function peildagenVan(seizoen, sleutel) {
+  const d = ankerDatums(seizoen, sleutel)
+  if (!d || !PERIODES.some(([k]) => k === sleutel)) return []
+  const overgang = (k, vorm) => { const p = ankerDatums(seizoen, k); return vorm === 'begin' ? p.begin : plusDagen(p.eind, 1) }
+  const eigen = [d.begin, plusDagen(d.eind, 1)]
+  return peildagen(seizoen).filter(([k, vorm]) => eigen.includes(overgang(k, vorm)))
+    .map(([k, vorm]) => [peildagNaam(k, vorm), ankerDatums(seizoen, k)[vorm]])
 }
 // Het startjaar van het seizoen waarin een datum valt, volgens de eigen datums van de seizoenen; anders juli t/m juni
 export function seizoenOp(seizoenen, datum) {
@@ -166,6 +177,41 @@ export function datumsUitKoppeling(k, seizoen, { begindatum = '', einddatum = ''
 export function binnenPeriode(k, seizoen, { begindatum, einddatum = '' }) {
   const d = ankerDatums(seizoen, k.sleutel)
   return !!d && begindatum >= d.begin && (einddatum || begindatum) <= d.eind
+}
+
+// ── Een uitvoering valt binnen één seizoen (Paul, 18-12-2026); een project mag wel over seizoenen heen ──
+// { begin, eind } van een seizoen: de eigen datums, anders juli tot en met juni
+const grenzen = (seizoenen, jaar) => ankerDatums(seizoenen.find(z => z.jaar === jaar), 'seizoen') || { begin: seizoenBegin(jaar), eind: seizoenEind(jaar) }
+// Tussen welke datums een begindatum gekozen mag worden: de ingevoerde seizoenen; zonder seizoenen is alles open (null)
+export function seizoenenBereik(seizoenen) {
+  if (!seizoenen.length) return null
+  const g = seizoenen.map(z => grenzen(seizoenen, z.jaar))
+  return { begin: g.map(d => d.begin).sort()[0], eind: g.map(d => d.eind).sort().at(-1) }
+}
+// Het seizoen waarin een uitvoering moet vallen: dat van de koppeling, anders dat van de begindatum.
+// { jaar, begin, eind }, of null als de begindatum in geen enkel ingevoerd seizoen valt
+export function seizoenVanUitvoering(seizoenen, { begindatum = '', koppeling = null }) {
+  if (koppeling) return { jaar: koppeling.seizoen, ...grenzen(seizoenen, koppeling.seizoen) }
+  if (!echteDatum(begindatum)) return null
+  const jaar = seizoenOp(seizoenen, begindatum)
+  const kandidaten = seizoenen.length ? [jaar, ...seizoenen.map(z => z.jaar)].filter(j => seizoenen.some(z => z.jaar === j)) : [jaar]
+  for (const j of kandidaten) { const g = grenzen(seizoenen, j); if (g.begin <= begindatum && begindatum <= g.eind) return { jaar: j, ...g } }
+  return null
+}
+// De fout bij een uitvoering die niet binnen één seizoen valt: {}, { begin } of { eind }
+export function buitenSeizoenFout(seizoenen, u) {
+  const s = seizoenVanUitvoering(seizoenen, u)
+  if (!s) return { begin: 'Deze datum valt buiten de ingevoerde seizoenen. Kies een andere datum, of voeg het seizoen eerst toe bij Instellingen → Seizoenen.' }
+  const buiten = `buiten het seizoen ${seizoenNaam(s.jaar)}`
+  if (u.begindatum < s.begin || u.begindatum > s.eind) return { begin: `Deze datum valt ${buiten}.` }
+  return u.einddatum && u.einddatum > s.eind ? { eind: `De einddatum valt ${buiten}. Een activiteit loopt niet door in een ander seizoen.` } : {}
+}
+// Het aantal weken voor of na een peildag dat nog binnen het seizoen valt; de dag zelf mag altijd
+export function wekenBinnenSeizoen(seizoenen, jaar, sleutel, vorm, weken) {
+  const d = ankerDatums(seizoenen.find(z => z.jaar === jaar), sleutel)
+  if (!d || !weken) return true
+  const g = grenzen(seizoenen, jaar), dag = plusDagen(d[vorm], weken * 7)
+  return g.begin <= dag && dag <= g.eind
 }
 
 // Wat er met de gekoppelde uitvoeringen gebeurt als het seizoen nieuwe datums krijgt. Alleen wat nog niet voorbij is,
