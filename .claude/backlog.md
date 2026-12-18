@@ -1489,7 +1489,7 @@ Zo gebouwd, als voorstel aan Paul voorgelegd (nog te bevestigen bij het testen):
 - [ ] Later, als Paul het mist: zelf extra peildagen toevoegen
 - [x] Regels in test, dan de app op test (18-12-2026)
 - [x] Regels in productie en live in v0.53.0, samen met CK-223 en CK-224 (Paul, 18-12-2026)
-- [ ] Seizoen 2026–2027 in productie invullen (Paul)
+- [x] Seizoen 2026–2027 in productie (Paul, 18-12-2026): gekopieerd uit test met `scripts/kopieer-seizoen.mjs`
 - [x] Seizoensplan zonder schuifbalken; alleen een horizontale als het plan niet past (Paul, 18-12-2026; live in v0.53.1)
 - [x] Zomerstop tussen Seizoen en Voorseizoen (Paul, 18-12-2026; live in v0.53.2)
 - [x] Seizoensplan: het venster van een periode toont ook de peildagen van die periode (Paul, 18-12-2026; live in v0.53.2)
