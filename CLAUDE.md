@@ -51,7 +51,7 @@ Credits zijn beperkt. Daarom:
 - Geen omschrijvingen bij domeinen, commissies, projecten en samenwerkingen (AVG en rust).
 - **Visie en strategie** (CK-222a): op KOERS2030 → Visie en strategie, collectie `koers` met drie lagen: ambitie → strategisch doel → tactiek (bovenId, volgorde, titel, beschrijving, meetbaar resultaat als tekst, eigenaar als rol of commissie, domeinen, status, vanaf/tot). De visie (de ambities) wordt in één keer vastgesteld door ALV of bestuur: `visie/{nummer}` bewaart een kopie en ligt daarna vast. CK-222b koppelt tactieken aan projecten, CK-222c maakt er een document van.
 - Beheerschermen: tabel + venster (`<dialog>`), toevoegen via de plusregel, alles 46px hoog. Geen menu Beheer meer (CK-217): alles beheer je via de knop Beheren op de pagina, binnen de pagina. Onze identiteit (Club, Missie, Waarden, Kaders), KOERS2030 (Visie en strategie, Projecten), Verenigingsmodel (Domeinoverzicht, Organogram, Seizoensplan, Samenwerkingen) en Bibliotheek. Een onderwerp staat één keer in het menu (CK-212). Onderaan het menu: Instellingen (alleen beheerders; tabbladen Beheerpagina's, een lijst naar alle beheeronderdelen waaronder Seizoenen, en Keuzelijsten (Clubrollen, Soorten activiteiten, Soorten documenten); CK-220, Paul 18-12-2026), Mijn account en Uitloggen.
-- **Gebruikers** (CK-226, Instellingen → Gebruikers): drie rollen in `leden/{uid}`: beheerder (alles), coördinator (leest alles, past alleen aangevinkte onderdelen aan: Activiteiten, Projecten, Samenwerkingen, Bibliotheek) en lezer. Een beheerder wijzigt nooit zijn eigen rol. Accounts maakt Paul aan in de Firebase-console (Paul, 18-12-2026).
+- **Gebruikers** (CK-226, Instellingen → Gebruikers): drie rollen in `leden/{uid}`: beheerder (alles), coördinator (leest alles, past alleen aangevinkte onderdelen aan: Activiteiten, Projecten, Samenwerkingen, Bibliotheek) en lezer. Een beheerder wijzigt nooit zijn eigen rol. Een beheerder voegt gebruikers toe in de app en die kiezen een wachtwoord via een e-mail van Firebase; intrekken zet de rol op `geen` en is terug te draaien (CK-227; Paul, 18-12-2026).
 - Bewuste WCAG-afwijking (CK-177): velden zonder rand in rust, geen focusring na sluiten van een venster. Tweede afwijking (Paul, 11-12-2026): de focusrand is alleen oranje (2px), zonder zwarte binnenrand, ook al haalt oranje op wit het contrast van 3:1 niet.
 
 ## Stand (18 december 2026)
@@ -64,7 +64,7 @@ Credits zijn beperkt. Daarom:
 ## Volgende stappen
 
 - CK-178: tabelrijen op de telefoon te breed.
-- CK-226 en CK-019 (gebruikers met rollen, clubprofiel veilig opslaan): gebouwd op `test`, nog niet live. Eerst de testlijst, dan regels en app. Vóór de eerste echte extra gebruiker: de AVG-punten uit CK-049.
+- CK-226, CK-227 en CK-019 (gebruikers met rollen, toevoegen in de app, clubprofiel veilig opslaan): gebouwd op `test`, nog niet live. Eerst de testlijst, dan regels en app. Vóór de eerste echte extra gebruiker: de AVG-punten uit CK-049.
 - P4: de plaat openbaar op www.hcalphen.nl (bewust publiceren + iframe).
 - CK-049: AVG-basis (Paul), poort vóór ledendata; daarna eerste onderwerp sponsoren met contactgegevens, via de pipeline.
 - Kandidaten: CK-173 (soort Termijn, ruit in de planner), CK-171 (activiteiten per vermogen), organogram-vervolg (commissie onder domein, status per rol, "Rollen open").

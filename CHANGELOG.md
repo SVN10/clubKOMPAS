@@ -6,6 +6,7 @@ Nieuwe Firestore-regels nodig (rollen): eerst de regels, dan de app.
 
 ### Toegevoegd
 - Gebruikers met rollen: beheerder, coördinator (past alleen de aangevinkte onderdelen aan) en lezer. Beheerders regelen dit bij Instellingen → Gebruikers (Paul, 18-12-2026).
+- Gebruikers toevoegen in de app: de nieuwe gebruiker krijgt een e-mail om een wachtwoord te kiezen. Ingetrokken toegang kan een beheerder teruggeven (CK-227; Paul, 18-12-2026).
 - Mijn account: toont je rol.
 
 ### Opgelost

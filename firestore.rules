@@ -8,9 +8,10 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Rol 'geen' = toegang ingetrokken (CK-227): het document blijft staan, zodat een beheerder de toegang kan teruggeven
     function isLid(clubId) {
       return ingelogd()
-        && exists(/databases/$(database)/documents/clubs/$(clubId)/leden/$(request.auth.uid));
+        && get(/databases/$(database)/documents/clubs/$(clubId)/leden/$(request.auth.uid)).data.get('rol', '') != 'geen';
     }
 
     // Beheer (P0d): alleen de rol 'beheerder' in clubs/{clubId}/leden/{uid} mag masterdata schrijven.
@@ -28,9 +29,19 @@ service cloud.firestore {
             || (lid.get('rol', '') == 'coordinator' && lid.get('onderdelen', []) is list && onderdeel in lid.get('onderdelen', [])));
     }
 
+    // Nieuwe gebruiker (CK-227): het ledendocument en gebruikers/{uid} horen bij elkaar en gaan in één keer
+    function geldigeNieuweGebruiker(clubId, uid, d) {
+      return d.keys().hasOnly(['rol', 'onderdelen', 'email', 'toegevoegdOp'])
+        && d.keys().hasAll(['rol', 'email', 'toegevoegdOp'])
+        && d.rol != 'geen' && geldigeToegang(d)
+        && geldigEmail(d.email) && d.email != ''
+        && d.toegevoegdOp == request.time
+        && getAfter(/databases/$(database)/documents/gebruikers/$(uid)).data.clubId == clubId;
+    }
+
     // Rol en onderdelen van een gebruiker (CK-226); onderdelen alleen bij een coördinator, dan minimaal één
     function geldigeToegang(d) {
-      return d.rol in ['beheerder', 'coordinator', 'lezer']
+      return d.rol in ['beheerder', 'coordinator', 'lezer', 'geen']
         && (d.rol == 'coordinator'
             ? d.onderdelen is list && d.onderdelen.size() >= 1
               && d.onderdelen.hasOnly(['activiteiten', 'projecten', 'samenwerkingen', 'bibliotheek'])
@@ -667,10 +678,17 @@ service cloud.firestore {
         && (!('bevat' in d) || d.type == 'overkoepelend');   // bevat alleen op een overkoepelend domein (CK-056)
     }
 
-    // Wijzer gebruiker → club: alleen eigen document lezen, nooit schrijven vanuit de app
+    // Wijzer gebruiker → club: alleen eigen document lezen. Een beheerder maakt hem aan voor een nieuwe gebruiker van de eigen
+    // club, samen met het ledendocument (CK-227); wijzigen of weghalen kan nooit vanuit de app.
     match /gebruikers/{uid} {
       allow read: if ingelogd() && request.auth.uid == uid;
-      allow write: if false;
+      allow create: if ingelogd() && request.auth.uid != uid
+        && request.resource.data.keys().hasOnly(['clubId'])
+        && request.resource.data.clubId is string && request.resource.data.clubId.matches('[A-Za-z0-9_-]{1,100}')
+        && isBeheerder(request.resource.data.clubId)
+        && !exists(/databases/$(database)/documents/clubs/$(request.resource.data.clubId)/leden/$(uid))
+        && existsAfter(/databases/$(database)/documents/clubs/$(request.resource.data.clubId)/leden/$(uid));
+      allow update, delete: if false;
     }
 
     match /clubs/{clubId} {
@@ -678,16 +696,17 @@ service cloud.firestore {
       allow read: if isLid(clubId);
       allow write: if false;
 
-      // Gebruikers (CK-226): je eigen document lezen; een beheerder leest alles, wijzigt rol en onderdelen en trekt toegang in.
+      // Gebruikers (CK-226): je eigen document lezen; een beheerder leest alles, voegt toe en wijzigt rol en onderdelen.
       // Nooit van zichzelf: zo blijft er een beheerder over (behalve als twee beheerders elkaar op hetzelfde moment weghalen;
-      // herstel dan in de console, zie README). Aanmaken gaat alleen in de Firebase-console.
+      // herstel dan in de console, zie README). Toegang intrekken = rol 'geen'; echt weghalen doet SVN10 in de console.
       match /leden/{uid} {
         allow read: if (ingelogd() && request.auth.uid == uid) || isBeheerder(clubId);
-        allow create: if false;
+        allow create: if isBeheerder(clubId) && request.auth.uid != uid
+          && geldigeNieuweGebruiker(clubId, uid, request.resource.data);
         allow update: if isBeheerder(clubId) && request.auth.uid != uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rol', 'onderdelen'])
           && geldigeToegang(request.resource.data);
-        allow delete: if isBeheerder(clubId) && request.auth.uid != uid;
+        allow delete: if false;
       }
 
       // Expliciet per collectie. Elke nieuwe collectie moet hier bewust worden toegevoegd;

@@ -4575,3 +4575,104 @@ describe('CK-226: gebruikers met rollen', () => {
     assert.deepEqual(toegangFouten({ rol: 'lezer', onderdelen: [] }), {})
   })
 })
+
+// ── CK-227: gebruikers toevoegen vanuit de app ──
+import { serverTimestamp, Timestamp } from 'firebase/firestore'
+import { voegGebruikerToe } from '../src/gebruikers.js'
+
+describe('CK-227: gebruikers toevoegen vanuit de app', () => {
+  const als = uid => env.authenticatedContext(uid).firestore()
+  const NIEUW = { rol: 'lezer', email: 'nieuw@test.nl', toegevoegdOp: serverTimestamp() }
+  // Beide documenten in één batch; null = dat document weglaten
+  function paar(fs, { uid = 'nieuw', lid = NIEUW, wijzer = { clubId: CLUB }, club = CLUB } = {}) {
+    const b = writeBatch(fs)
+    if (lid) b.set(doc(fs, 'clubs', club, 'leden', uid), lid)
+    if (wijzer) b.set(doc(fs, 'gebruikers', uid), wijzer)
+    return b.commit()
+  }
+  const account = (log, uid = 'nieuw') => async () => ({ uid, ongedaan: async () => { log.push('ongedaan') }, klaar: async () => { log.push('klaar') } })
+
+  test('beheerder voegt toe: beide documenten, en de gebruiker kan meteen lezen', async () => {
+    const log = []
+    const uit = await voegGebruikerToe(db, CLUB, { email: 'nieuw@test.nl', rol: 'coordinator', onderdelen: ['projecten'] },
+      { maakAccount: account(log), stuurMail: async m => { log.push(m) } })
+    assert.deepEqual([uit, log], [{ uid: 'nieuw', gemaild: true }, ['klaar', 'nieuw@test.nl']])
+    const { toegevoegdOp, ...rest } = await lees('leden', 'nieuw')
+    assert.ok(toegevoegdOp)
+    assert.deepEqual(rest, { rol: 'coordinator', onderdelen: ['projecten'], email: 'nieuw@test.nl' })
+    const fs = als('nieuw')
+    assert.equal((await getDoc(doc(fs, 'gebruikers', 'nieuw'))).data().clubId, CLUB)
+    await assertSucceeds(getDocs(collection(fs, ...pad('projecten'))))
+  })
+
+  test('mislukt het koppelen, dan gaat het account weer weg; mislukt alleen de e-mail, dan blijft de gebruiker', async () => {
+    const log = []
+    await admin(a => setDoc(doc(a, ...pad('leden', 'kees')), { rol: 'lezer' }))
+    const e = await fout(voegGebruikerToe(als('kees'), CLUB, { email: 'nieuw@test.nl', rol: 'lezer', onderdelen: [] },
+      { maakAccount: account(log), stuurMail: async () => { log.push('mail') } }))
+    assert.equal(e.code, 'permission-denied')
+    assert.deepEqual(log, ['ongedaan', 'klaar'])
+    const uit = await voegGebruikerToe(db, CLUB, { email: 'nieuw@test.nl', rol: 'lezer', onderdelen: [] },
+      { maakAccount: account([]), stuurMail: async () => { throw new Error('geen mail') } })
+    assert.deepEqual(uit, { uid: 'nieuw', gemaild: false })
+    assert.equal((await lees('leden', 'nieuw')).rol, 'lezer')
+  })
+
+  test('alleen een beheerder, alleen voor de eigen club, en altijd allebei de documenten', async () => {
+    await admin(async a => {
+      await setDoc(doc(a, ...pad('leden', 'kees')), { rol: 'lezer' })
+      await setDoc(doc(a, ...pad('leden', 'co')), { rol: 'coordinator', onderdelen: TOEGANG_ONDERDELEN.map(([k]) => k) })
+      await setDoc(doc(a, ...pad('leden', 'weg')), { rol: 'geen' })
+      await setDoc(doc(a, 'clubs', 'club2', 'leden', 'piet'), { rol: 'beheerder' })
+    })
+    for (const uid of ['kees', 'co', 'weg', 'piet', 'vreemd']) await assertFails(paar(als(uid)), uid)
+    await assertFails(paar(env.unauthenticatedContext().firestore()))
+    await assertFails(paar(als('vreemd'), { uid: 'vreemd' }))                                   // jezelf toevoegen
+    await assertFails(paar(db, { wijzer: null }))
+    await assertFails(paar(db, { lid: null }))
+    await assertFails(paar(db, { wijzer: { clubId: 'club2' } }))
+    await assertFails(paar(db, { club: 'club2' }))
+    await assertFails(paar(db, { club: 'club2', wijzer: { clubId: 'club2' } }))
+    for (const clubId of [1, '', 'c/1', `${CLUB}/leden/jan`, null]) await assertFails(paar(db, { wijzer: { clubId } }), String(clubId))
+    await assertFails(paar(db, { wijzer: { clubId: CLUB, extra: 1 } }))
+    await assertSucceeds(paar(db))
+  })
+
+  test('velden van een nieuwe gebruiker worden gecontroleerd', async () => {
+    const { email, ...zonderEmail } = NIEUW
+    for (const lid of [zonderEmail, { ...NIEUW, email: '' }, { ...NIEUW, email: 'geen adres' }, { ...NIEUW, email: 'Hoofd@test.nl' }, { ...NIEUW, rol: 'geen' }, { ...NIEUW, rol: 'lid' },
+      { ...NIEUW, onderdelen: ['projecten'] }, { ...NIEUW, rol: 'coordinator' }, { ...NIEUW, rol: 'coordinator', onderdelen: ['commissies'] }, { ...NIEUW, naam: 'Piet' },
+      { ...NIEUW, toegevoegdOp: Timestamp.fromMillis(0) }]) await assertFails(paar(db, { lid }), JSON.stringify(lid))
+  })
+
+  test('een bestaande gebruiker of een gebruiker van een andere club is niet over te nemen', async () => {
+    await admin(async a => {
+      await setDoc(doc(a, 'gebruikers', 'ander'), { clubId: 'club2' })
+      await setDoc(doc(a, 'clubs', 'club2', 'leden', 'ander'), { rol: 'lezer' })
+      await setDoc(doc(a, 'gebruikers', 'kees'), { clubId: CLUB })
+      await setDoc(doc(a, ...pad('leden', 'kees')), { rol: 'lezer', email: 'kees@test.nl' })
+    })
+    for (const uid of ['ander', 'kees', 'jan']) {
+      await assertFails(paar(db, { uid }), uid)
+      await assertFails(updateDoc(doc(db, 'gebruikers', uid), { clubId: CLUB }), uid)
+      await assertFails(deleteDoc(doc(db, 'gebruikers', uid)), uid)
+    }
+    await assertFails(setDoc(doc(db, ...pad('leden', 'ander')), NIEUW))
+  })
+
+  test('intrekken sluit alles direct af, en een beheerder geeft de toegang terug', async () => {
+    await paar(db)
+    const fs = als('nieuw')
+    await trekToegangIn(db, CLUB, 'nieuw')
+    assert.deepEqual((await laadGebruikers(db, CLUB)).map(g => [g.uid, g.rol]), [['jan', 'beheerder'], ['nieuw', 'geen']])
+    for (const col of ['projecten', 'structuurelementen', 'instellingen', 'leden', 'kaders']) await assertFails(getDocs(collection(fs, ...pad(col))), col)
+    await assertFails(getDoc(doc(fs, 'clubs', CLUB)))
+    await assertFails(updateDoc(doc(fs, ...pad('leden', 'nieuw')), { rol: 'lezer' }))
+    await assertFails(deleteDoc(doc(db, ...pad('leden', 'nieuw'))))
+    await bewaarToegang(db, CLUB, 'nieuw', { rol: 'lezer', onderdelen: [] })
+    await assertSucceeds(getDocs(collection(fs, ...pad('projecten'))))
+    assert.equal(toegangTekst(toegangVan({ rol: 'geen' })), 'Geen toegang')
+    assert.equal(magOnderdeel(toegangVan({ rol: 'geen', onderdelen: ['projecten'] }), 'projecten'), false)
+    assert.ok(toegangFouten({ rol: 'geen', onderdelen: [] }).rol)
+  })
+})

@@ -156,7 +156,11 @@ Test wijzigingen vóór publicatie naar productie in de **Rules Playground** van
 
 ## Beheer: gebruiker aan club koppelen
 
-Er is (nog) geen uitnodigingsflow in de app. Een extra gebruiker koppel je handmatig in de Firebase-console. Schrijfacties in de console vallen niet onder de beveiligingsregels.
+Een beheerder voegt gebruikers toe in de app: Instellingen → Gebruikers → plusknop (CK-227). Die krijgen een e-mail van Firebase om een wachtwoord te kiezen; de tekst en afzender staan in de Firebase-console bij Authentication → Templates. Aanmelden met e-mail en wachtwoord moet in Firebase aan staan, ook het aanmaken van accounts.
+
+Met de hand in de Firebase-console is alleen nodig voor de eerste beheerder van een club, en nooit om een bestaand account te koppelen.
+
+**Meldt de app dat er al een account met het adres bestaat?** Koppel dat account niet: iemand anders kan het hebben aangemaakt, met een eigen wachtwoord. Zoek in Authentication de uid op. Is er geen document `gebruikers/{uid}`, verwijder het account dan en laat de beheerder de gebruiker opnieuw toevoegen in de app. Is dat document er wel, dan hoort de persoon al bij een club: overleg eerst. Een account zonder documenten kan ook overblijven als de verbinding tijdens het toevoegen wegviel. Schrijfacties in de console vallen niet onder de beveiligingsregels.
 
 Koppel alleen op verzoek van de club (de verantwoordelijke) en noteer het in het logboek (zie onder).
 
@@ -172,7 +176,7 @@ Koppel alleen op verzoek van de club (de verantwoordelijke) en noteer het in het
 
 Maak altijd **beide** documenten uit stap 2 en 3 aan. Ontbreekt er één, of staat er een typfout in het clubId, dan ziet de gebruiker het scherm "Geen club gekoppeld". Staat dat scherm al open, laat de gebruiker dan de pagina herladen.
 
-Wijzigt een bestuurder zijn e-mailadres via Instellingen, werk dan het veld `email` in `clubs/{clubId}/leden/{uid}` met de hand bij (de app mag dat document niet schrijven).
+Wijzigt een bestuurder zijn e-mailadres via Instellingen, werk dan het veld `email` in `clubs/{clubId}/leden/{uid}` met de hand bij (de app mag dat veld niet wijzigen).
 
 Heeft een club geen beheerder meer? Zet dan in **Firestore** bij `clubs/{clubId}/leden/{uid}` het veld `rol` op `beheerder` en haal `onderdelen` weg.
 
@@ -180,12 +184,16 @@ Heeft een club geen beheerder meer? Zet dan in **Firestore** bij `clubs/{clubId}
 
 Bij een bestuurswisseling of op verzoek van de club. De club geeft vertrek van een bestuurder door aan SVN10.
 
-1. **In de app** (beheerder, Instellingen → Gebruikers → Toegang intrekken) of in **Firestore** → verwijder `clubs/{clubId}/leden/{uid}`. Hiermee is de toegang tot de clubdata direct ingetrokken.
+1. **In de app** (beheerder): Instellingen → Gebruikers → Toegang intrekken. De rol wordt `geen` en de toegang tot de clubdata stopt direct. Een beheerder kan de toegang teruggeven.
+
+Moet het account echt weg (bijvoorbeeld op verzoek, AVG)? Dan daarna in de console:
+
+1. **Firestore** → verwijder `clubs/{clubId}/leden/{uid}`.
 2. **Firestore** → verwijder `gebruikers/{uid}`.
-3. **Authentication** → schakel het account uit, of verwijder het als het niet meer nodig is.
+3. **Authentication** → verwijder het account. Doe altijd alle drie, anders kan een beheerder de toegang nog teruggeven of blijft het e-mailadres bewaard.
 4. Noteer in het logboek: datum, wie het heeft uitgevoerd, op verzoek van wie, welk account (uid/e-mail) en welke club.
 
-Een open sessie van de vertrokken bestuurder krijgt na stap 1 bij elke lees- of schrijfactie een weigering.
+Een open sessie van de vertrokken bestuurder krijgt na het intrekken bij elke lees- of schrijfactie een weigering.
 
 ## Eenmalige stappen (archief)
 

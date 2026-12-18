@@ -1,7 +1,7 @@
 import './style.css'
 import { startEigenVelden, werkDatumLabelBij } from './keuzelijst.js'
 import { beheerVenster, stilFocus, bevestig, infoVenster } from './venster.js'
-import { auth, db, projectId, configFout, SOORT, OMGEVING_LABEL, VERCEL_ENV } from './firebase.js'
+import { auth, db, maakAccount, stuurWachtwoordmail, projectId, configFout, SOORT, OMGEVING_LABEL, VERCEL_ENV } from './firebase.js'
 import { version } from '../package.json'
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile, verifyBeforeUpdateEmail, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from 'firebase/auth'
 import { collection, getDocs, doc, getDoc, writeBatch } from 'firebase/firestore'
@@ -41,7 +41,7 @@ import {
   documentenPerDomein, zoekDocumenten, laadDocumenten, bewaarDocument, verwijderDocument,
 } from './documenten.js'
 import { bewaarClubprofiel } from './clubprofiel.js'
-import { ROLLEN, TOEGANG_ONDERDELEN, toegangVan, magOnderdeel, toegangTekst, toegangFouten, laadGebruikers, bewaarToegang, trekToegangIn } from './gebruikers.js'
+import { ROLLEN, TOEGANG_ONDERDELEN, toegangVan, magOnderdeel, toegangTekst, toegangFouten, laadGebruikers, bewaarToegang, trekToegangIn, voegGebruikerToe } from './gebruikers.js'
 import { SOORTLIJSTEN, MAX_SOORTEN, soorten, kentSoort, soortNaam, laadSoortlijst, telSoortGebruik, bewaarSoortlijst } from './soortlijsten.js'
 import { inSeizoen, seizoen, seizoenMaanden, plek, plekVandaag, lijstMaand, plannerGroepen, regelNaam } from './planner.js'
 import {
@@ -638,13 +638,14 @@ async function metOpslaan(knop, actie, {
   lijst = null,
   bezig = 'Bezig...',
   veldFouten = {},
+  limiet = OPSLAAN_TIJDSLIMIET,
 } = {}) {
   wisMeldingen(knop.closest('[data-meldblok]'))
   Object.values(veldFouten).forEach(([foutId, inputId]) => wisVeldFout(inputId, foutId))
   const herstel = zetBezig(knop, lijst, bezig)
   try {
     if (navigator.onLine === false) throw { code: 'offline' }
-    await metTijdslimiet(actie())
+    await metTijdslimiet(actie(), limiet)
     return 'ok'
   } catch (e) {
     if (import.meta.env.DEV) console.error('Opslaan mislukt:', e?.code, e?.name, e)
@@ -1022,8 +1023,8 @@ function renderLaadkaart() {
 function renderGeenClub(gebruiker) {
   const email = gebruiker?.email || ''
   const alinea1 = email
-    ? `Je bent ingelogd als <strong>${esc(email)}</strong>, maar je account is nog niet aan een club gekoppeld.`
-    : 'Je bent ingelogd, maar je account is nog niet aan een club gekoppeld.'
+    ? `Je bent ingelogd als <strong>${esc(email)}</strong>, maar je account heeft geen toegang tot een club.`
+    : 'Je bent ingelogd, maar je account heeft geen toegang tot een club.'
   const alinea2 = SUPPORT_EMAIL
     ? `Neem contact op met SVN10 om toegang te krijgen: ${supportLinkHTML(email)}`
     : 'Neem contact op met SVN10 om toegang te krijgen.'
@@ -7156,12 +7157,13 @@ function renderBeheerpaginas(gebruiker) {
 
 // ── Gebruikers (CK-226) ────────────────────────────────────────────────────────
 // Wie er in de app mag en wat: beheerder, coördinator (met onderdelen) of lezer. Je eigen regel is alleen te bekijken.
-// Een account aanmaken gaat nog in de Firebase-console (README), dus hier is geen plusregel.
+// CK-227: een beheerder voegt zelf gebruikers toe; die kiezen een wachtwoord via een e-mail van Firebase.
 const UITLEG_TOEGANG = uitlegTekst(
   'Beheerder: mag alles aanpassen, ook gebruikers en instellingen.',
   'Coördinator: mag alles bekijken en alleen de aangevinkte onderdelen aanpassen. Bij Projecten horen de mijlpalen, bij Samenwerkingen de thema\'s en bij Activiteiten de uitvoeringen.',
   'Lezer: mag alles bekijken en niets aanpassen.',
-  'De gebruiker ziet de nieuwe rol na het herladen van de pagina.')
+  'Een nieuwe gebruiker krijgt een e-mail met een link om een wachtwoord te kiezen. Is die niet aangekomen of verlopen, stuur hem dan opnieuw via het potlood.',
+  'De gebruiker ziet een nieuwe rol na het herladen van de pagina.')
 
 async function renderGebruikers(gebruiker) {
   if (geenBeheer(gebruiker)) return
@@ -7173,7 +7175,8 @@ async function renderGebruikers(gebruiker) {
           <div class="sectie-lijf">
             ${meldingenHTML('gebruiker-ok', 'gebruiker-fout')}
             <div id="gebruiker-lijst"><p class="lijst-laden">Gebruikers worden geladen...</p></div>
-            <p class="lijst-voetnoot">Je eigen rol kun je niet wijzigen. Een nieuwe gebruiker of een gewijzigd e-mailadres verwerkt SVN10.</p>
+            ${toevoegRegelHTML('gebruiker-plus', 'Gebruiker toevoegen')}
+            <p class="lijst-voetnoot">Je eigen rol kun je niet wijzigen. Een gewijzigd e-mailadres verwerkt SVN10.</p>
           </div>
         </div>
 `)
@@ -7186,10 +7189,11 @@ async function renderGebruikers(gebruiker) {
   const venster = maakVenster(lijstEl.parentElement)
   const sectieOk = el('gebruiker-ok')
   const sectieFout = el('gebruiker-fout')
+  const plus = el('gebruiker-plus')
   let lijst = []
   const naamVan = g => g.email || 'gebruiker zonder e-mailadres'
   const potlood = uid => lijstEl.querySelector(`[data-actie="bewerk"][data-id="${CSS.escape(uid)}"]`)
-  const terugval = () => lijstEl.querySelector('[data-actie="bewerk"]') || el('inhoud')
+  const terugval = () => lijstEl.querySelector('[data-actie="bewerk"]') || plus
 
   async function laadEnRender() {
     try {
@@ -7197,11 +7201,13 @@ async function renderGebruikers(gebruiker) {
     } catch (e) {
       console.error('Gebruikers laden mislukt:', e?.code)
       if (!lijstEl.isConnected) return false
+      plus.disabled = true
       venster.sluit()
       lijstEl.innerHTML = laadfoutHTML('De gebruikers konden niet worden geladen.', 'gebruiker-herlaad', e, 'de gebruikers')
       return false
     }
     if (!lijstEl.isConnected) return false
+    plus.disabled = false
     lijstEl.innerHTML = `
           <div role="table" aria-label="Gebruikers">
             <div class="beheer-rij beheer-kop keuzelijst-rij" role="row"><span role="columnheader">#</span><span role="columnheader">E-mailadres</span><span role="columnheader">Rol</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>${lijst.map((g, i) => {
@@ -7211,32 +7217,45 @@ async function renderGebruikers(gebruiker) {
               <span class="cel-nr" role="cell">${i + 1}</span>
               <span class="cel-naam" role="cell">${g.email ? esc(g.email) : '<span class="geen">Geen e-mailadres</span>'}${zelf ? ' (jij)' : ''}</span>
               <span class="cel-aantal" role="cell">${esc(toegangTekst(g))}</span>
-              <div class="kaart-acties cel-acties" role="cell">${zelf ? '' : `${actieKnopHTML('bewerk', g.uid, 'bewerk', naamVan(g))}${actieKnopHTML('verwijder', g.uid, 'intrekken', naamVan(g))}`}</div>
+              <div class="kaart-acties cel-acties" role="cell">${zelf ? '' : `${actieKnopHTML('bewerk', g.uid, 'bewerk', naamVan(g))}${g.rol === 'geen' ? '' : actieKnopHTML('verwijder', g.uid, 'intrekken', naamVan(g))}`}</div>
             </div>`
             }).join('')}
           </div>`
     return true
   }
 
-  function openVenster(g) {
+  // g = null: een nieuwe gebruiker
+  function openVenster(g = null) {
+    const rol = g?.rol && g.rol !== 'geen' ? g.rol : ''
+    const onderdelen = g?.onderdelen || []
     venster.open({
-      titel: 'Toegang wijzigen', klasse: 'pijler-bewerk-form', uitleg: UITLEG_TOEGANG,
-      inhoud: `
-              <dl class="info-lijst"><dt>E-mailadres</dt><dd>${esc(g.email || 'Geen e-mailadres')}</dd></dl>
+      titel: !g ? 'Gebruiker toevoegen' : rol ? 'Toegang wijzigen' : 'Toegang teruggeven', klasse: 'pijler-bewerk-form', uitleg: UITLEG_TOEGANG,
+      inhoud: `${g ? `
+              <dl class="info-lijst"><dt>E-mailadres</dt><dd>${esc(g.email || 'Geen e-mailadres')}</dd></dl>` : `
+              <div class="form-groep">
+                <label class="form-label" for="toegang-email">E-mailadres</label>
+                <input class="form-input" id="toegang-email" type="email" maxlength="254" placeholder="Bijv. naam@voorbeeld.nl" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="toegang-email-fout">
+                <span class="form-fout" id="toegang-email-fout"></span>
+              </div>`}
               <div class="form-groep">
                 <label class="form-label" for="toegang-rol">Rol</label>
-                <select class="form-input" id="toegang-rol" aria-describedby="toegang-rol-fout">${ROLLEN.map(([k, n]) => `<option value="${k}"${k === g.rol ? ' selected' : ''}>${n}</option>`).join('')}</select>
+                <select class="form-input" id="toegang-rol" aria-describedby="toegang-rol-fout">${rol ? '' : '<option value="">Kies een rol</option>'}${ROLLEN.map(([k, n]) => `<option value="${k}"${k === rol ? ' selected' : ''}>${n}</option>`).join('')}</select>
                 <span class="form-fout" id="toegang-rol-fout"></span>
               </div>
-              <fieldset class="form-groep form-breed koers-domeinen" id="toegang-onderdelen" aria-describedby="toegang-onderdelen-fout"${g.rol === 'coordinator' ? '' : ' hidden'}>
+              <fieldset class="form-groep form-breed koers-domeinen" id="toegang-onderdelen" aria-describedby="toegang-onderdelen-fout"${rol === 'coordinator' ? '' : ' hidden'}>
                 <legend class="form-label">Mag aanpassen</legend>
-                <div class="koers-vinken">${TOEGANG_ONDERDELEN.map(([k, n]) => `<label class="soort-optie"><input type="checkbox" name="toegang-onderdeel" value="${k}"${g.onderdelen.includes(k) ? ' checked' : ''}> ${n}</label>`).join('')}</div>
+                <div class="koers-vinken">${TOEGANG_ONDERDELEN.map(([k, n]) => `<label class="soort-optie"><input type="checkbox" name="toegang-onderdeel" value="${k}"${onderdelen.includes(k) ? ' checked' : ''}> ${n}</label>`).join('')}</div>
                 <span class="form-fout" id="toegang-onderdelen-fout"></span>
               </fieldset>
-              ${meldingenHTML(null, 'toegang-fout')}`,
-      opslaan: knop => bewaar(knop, g),
-      terug: () => potlood(g.uid) || terugval(),
+              ${g && rol && g.email ? `
+              <div class="form-groep form-breed">
+                <div class="form-rij"><button class="btn" type="button" id="toegang-mail">E-mail opnieuw sturen</button></div>
+              </div>` : ''}
+              ${meldingenHTML('toegang-ok', 'toegang-fout')}`,
+      opslaan: knop => (g ? bewaar(knop, g) : voegToe(knop)),
+      terug: () => (g && potlood(g.uid)) || plus,
     })
+    el('toegang-mail')?.addEventListener('click', e => mailOpnieuw(e.currentTarget, g))
     el('toegang-rol').addEventListener('change', e => { el('toegang-onderdelen').hidden = e.target.value !== 'coordinator' })
   }
 
@@ -7251,13 +7270,49 @@ async function renderGebruikers(gebruiker) {
     meldingInBeeld(sectieOk)
   }
 
-  async function bewaar(knop, g) {
+  function leesToegang() {
     const rol = el('toegang-rol').value
-    const onderdelen = rol === 'coordinator' ? [...venster.lijf.querySelectorAll('input[name="toegang-onderdeel"]:checked')].map(i => i.value) : []
+    return { rol, onderdelen: rol === 'coordinator' ? [...venster.lijf.querySelectorAll('input[name="toegang-onderdeel"]:checked')].map(i => i.value) : [] }
+  }
+  const vraagBeheerder = email => bevestig(`${email} beheerder maken? Een beheerder mag alles aanpassen, ook de toegang van jou en anderen.`, { titel: 'Beheerder maken', ja: 'Beheerder maken' })
+
+  async function voegToe(knop) {
+    const email = normaliseerEmail(el('toegang-email').value)
+    const { rol, onderdelen } = leesToegang()
+    const f = toegangFouten({ rol, onderdelen })
+    const bekend = lijst.find(g => normaliseerEmail(g.email) === email)
+    if (!valideerVelden([
+      ['toegang-email', 'toegang-email-fout', !email ? 'Vul een e-mailadres in.' : emailFout(email)
+        || (bekend ? `Dit e-mailadres staat al in de lijst. ${bekend.rol === 'geen' ? 'Geef de toegang terug met het potlood.' : 'Wijzig de rol met het potlood.'}` : '')],
+      ['toegang-rol', 'toegang-rol-fout', f.rol || ''], ['toegang-onderdelen', 'toegang-onderdelen-fout', f.onderdelen || '']])) return
+    // Altijd het adres laten nakijken: wie de e-mail krijgt, krijgt de toegang
+    if (!(await bevestig(`${email} toevoegen als ${toegangTekst({ rol, onderdelen })}? Controleer het adres: wie daar de e-mail ontvangt, krijgt toegang.${rol === 'beheerder' ? ' Een beheerder mag alles aanpassen, ook de toegang van jou en anderen.' : ''}`, { titel: 'Gebruiker toevoegen', ja: 'Toevoegen' }))) return
+    let uitslag = null
+    const uitkomst = await metOpslaan(knop, async () => {
+      uitslag = await voegGebruikerToe(db, clubId, { email, rol, onderdelen }, { maakAccount, stuurMail: stuurWachtwoordmail })
+    }, { limiet: 45000, fout: el('toegang-fout'), veldFouten: {
+      'auth/email-already-in-use': ['toegang-email-fout', 'toegang-email', 'Er bestaat al een account met dit e-mailadres, maar het staat niet in deze lijst. Neem contact op met SVN10.'],
+      'auth/invalid-email': ['toegang-email-fout', 'toegang-email'],
+      'auth/operation-not-allowed': ['toegang-email-fout', 'toegang-email', 'Accounts aanmaken staat uit in Firebase. Neem contact op met SVN10.'],
+      'auth/admin-restricted-operation': ['toegang-email-fout', 'toegang-email', 'Accounts aanmaken staat uit in Firebase. Neem contact op met SVN10.'],
+    } })
+    if (uitkomst !== 'ok' || !lijstEl.isConnected) return
+    await klaar('ok', null, () => potlood(uitslag.uid) || plus, uitslag.gemaild
+      ? `${email} toegevoegd. Er is een e-mail gestuurd om een wachtwoord te kiezen.` : `${email} toegevoegd.`)
+    if (!uitslag.gemaild && lijstEl.isConnected) sectieFout.textContent = 'De e-mail om een wachtwoord te kiezen kon niet worden verstuurd. Stuur hem opnieuw via het potlood.'
+  }
+
+  async function mailOpnieuw(knop, g) {
+    const uitkomst = await metOpslaan(knop, () => stuurWachtwoordmail(g.email), { fout: el('toegang-fout') })
+    if (uitkomst === 'ok') toonOk(el('toegang-ok'), `E-mail om een wachtwoord te kiezen gestuurd naar ${g.email}.`)
+  }
+
+  async function bewaar(knop, g) {
+    const { rol, onderdelen } = leesToegang()
     const f = toegangFouten({ rol, onderdelen })
     if (!valideerVelden([['toegang-rol', 'toegang-rol-fout', f.rol || ''], ['toegang-onderdelen', 'toegang-onderdelen-fout', f.onderdelen || '']])) return
     if (rol === 'beheerder' && g.rol !== 'beheerder'
-      && !(await bevestig(`${naamVan(g)} beheerder maken? Een beheerder mag alles aanpassen, ook de toegang van jou en anderen.`, { titel: 'Beheerder maken', ja: 'Beheerder maken' }))) return
+      && !(await vraagBeheerder(naamVan(g)))) return
     const wegMelding = document.createElement('div')
     const uitkomst = await metOpslaan(knop, () => bewaarToegang(db, clubId, g.uid, { rol, onderdelen }), { fout: el('toegang-fout'), weg: wegMelding })
     if (uitkomst === 'fout' || !lijstEl.isConnected) return
@@ -7265,12 +7320,13 @@ async function renderGebruikers(gebruiker) {
   }
 
   async function intrekken(knop, g) {
-    if (!(await bevestig(`Toegang van ${naamVan(g)} intrekken? Deze gebruiker kan dan niets meer bekijken of aanpassen. Alleen SVN10 kan de toegang weer teruggeven.`, { titel: 'Toegang intrekken', ja: 'Intrekken' }))) return
+    if (!(await bevestig(`Toegang van ${naamVan(g)} intrekken? Deze gebruiker kan dan niets meer bekijken of aanpassen. Je kunt de toegang later teruggeven met het potlood.`, { titel: 'Toegang intrekken', ja: 'Intrekken' }))) return
     const uitkomst = await metOpslaan(knop, () => trekToegangIn(db, clubId, g.uid), { soort: 'lijstactie', fout: sectieFout, lijst: lijstEl, bezig: '' })
     if (uitkomst !== 'ok' || !lijstEl.isConnected) return
-    await klaar(uitkomst, null, terugval, `Toegang van ${naamVan(g)} ingetrokken.`)
+    await klaar(uitkomst, null, () => potlood(g.uid) || terugval(), `Toegang van ${naamVan(g)} ingetrokken.`)
   }
 
+  plus.addEventListener('click', () => openVenster())
   lijstEl.addEventListener('click', e => {
     const knop = e.target.closest('[data-actie]')
     if (!knop || knop.getAttribute('aria-disabled') === 'true') return

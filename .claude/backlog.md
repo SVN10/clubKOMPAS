@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-227; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-228; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1511,10 +1511,22 @@ Vraag van Paul (18-12-2026): meerdere gebruikers in het systeem. Besluiten (Paul
 - [x] Rechten per onderdeel: Activiteiten, Projecten, Samenwerkingen, Bibliotheek. Per domein of commissie eventueel later
 - [x] Alleen voor beheerders: Club, Missie, Waarden, Kaders, Visie en strategie, Domeinen, Commissies, Instellingen
 - [x] Tabblad Gebruikers bij Instellingen: rol en onderdelen wijzigen en toegang intrekken, niet van jezelf
-- [x] Accounts maakt Paul eerst nog zelf aan in de Firebase-console
+- [x] Accounts maakt Paul eerst nog zelf aan in de Firebase-console *(dezelfde dag vervangen door CK-227)*
 - [x] CK-019 als eerste stap
 - [ ] Testlijst met drie testaccounts (Paul)
 - [x] Regels in test (18-12-2026)
 - [ ] Regels in productie, dan live
 - [ ] Vóór de eerste echte extra gebruiker (Paul, CK-049): verwerkingsregister, verwerkersovereenkomst, korte privacyverklaring, en wie toegang geeft en intrekt
-- [ ] Later: uitnodigen per e-mail vanuit de app
+- [x] Uitnodigen per e-mail vanuit de app: CK-227
+
+### CK-227 — Gebruikers toevoegen vanuit de app
+**Status:** gebouwd (18 december 2026), nog niet live · doc: `.claude/docs/CK-226.md` · route groot (Firestore-regels), gaat samen met CK-226 live
+
+Vraag van Paul (18-12-2026): gebruikers in de applicatie aanmaken in plaats van in de Firebase-console.
+- [x] Plusknop bij Instellingen → Gebruikers: e-mailadres, rol en onderdelen
+- [x] De gebruiker kiest zelf een wachtwoord via een e-mail van Firebase; opnieuw sturen kan
+- [x] Toegang intrekken is terug te draaien (rol `geen`); account echt weghalen doet SVN10
+- [ ] Tekst en afzender van de e-mail instellen in de Firebase-console (Paul)
+- [x] Regels in test (18-12-2026)
+- [ ] Testlijst (Paul), regels in productie, dan live
+- [ ] Idee: "Wachtwoord vergeten" op het inlogscherm, is er nog niet

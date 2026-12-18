@@ -1,5 +1,5 @@
-import { initializeApp } from 'firebase/app'
-import { getAuth } from 'firebase/auth'
+import { initializeApp, deleteApp } from 'firebase/app'
+import { getAuth, initializeAuth, inMemoryPersistence, createUserWithEmailAndPassword, deleteUser, sendPasswordResetEmail } from 'firebase/auth'
 import { getFirestore } from 'firebase/firestore'
 import { bepaalOmgeving } from './omgeving.js'
 
@@ -42,3 +42,24 @@ if (omgeving.liveOnvolledig) {
 const app = configFout ? null : initializeApp(firebaseConfig)
 export const auth = app ? getAuth(app) : null
 export const db = app ? getFirestore(app) : null
+if (auth) auth.languageCode = 'nl'   // e-mails van Firebase (wachtwoord kiezen, adres bevestigen) in het Nederlands
+
+// Account voor een nieuwe gebruiker (CK-227). Firebase logt een nieuw account meteen in; daarom gebeurt dat in een tweede,
+// tijdelijke verbinding zonder opslag, zodat de beheerder zelf ingelogd blijft. Het wachtwoord is willekeurig en wordt nergens
+// bewaard of getoond: de gebruiker kiest er zelf een via de e-mail (stuurWachtwoordmail).
+// Geeft { uid, ongedaan(), klaar() }: ongedaan haalt het account weer weg, klaar sluit de tijdelijke verbinding.
+export async function maakAccount(email) {
+  const tijdelijk = initializeApp(firebaseConfig, `nieuw-account-${crypto.randomUUID()}`)
+  const klaar = () => deleteApp(tijdelijk).catch(() => {})
+  try {
+    const anderAuth = initializeAuth(tijdelijk, { persistence: inMemoryPersistence })
+    const wachtwoord = `Aa1!${[...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join('')}`
+    const { user } = await createUserWithEmailAndPassword(anderAuth, email, wachtwoord)
+    return { uid: user.uid, ongedaan: () => deleteUser(user), klaar }
+  } catch (e) {
+    await klaar()
+    throw e
+  }
+}
+
+export const stuurWachtwoordmail = email => sendPasswordResetEmail(auth, email)
