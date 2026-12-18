@@ -280,8 +280,8 @@ footer {
   background-color: var(--vlak-invoer);
 }
 /* Leeg veld: de hint en een niet-gekozen keuzelijst in dezelfde grijze tekst; ingevuld: donker (26-11-2026) */
-.form-input::placeholder { color: var(--muted); opacity: 1; }
-.eigen-knop.leeg .eigen-tekst, select.form-input:has(option[value=""]:checked) { color: var(--muted); }
+.form-input::placeholder { color: color-mix(in srgb, var(--muted) 85%, var(--text)); opacity: 1; }   /* iets donkerder dan muted: contrast 4,5 op het invoervlak (CK-232) */
+.eigen-knop.leeg .eigen-tekst, select.form-input:has(option[value=""]:checked) { color: color-mix(in srgb, var(--muted) 85%, var(--text)); }
 /* Rustige velden (26-11-2026, Paul): in rust geen rand; bij hover én bij focus hetzelfde lichte kader; bij een fout een rood kader */
 .form-input:hover:not(:disabled), .form-input:focus { outline: none; border-color: var(--border); }
 /* Op het grijze vlak van een sectie (zonder kaart of venster) is het veld wit, anders valt het weg */
@@ -1108,6 +1108,13 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 /* Projecten en samenwerkingen (CK-046) */
 #onderdeel-lijst { container-type: inline-size; }
 .filter-keuze[hidden] { display: none; }
+/* Zoeken in een beheerlijst (CK-232) */
+.beheer-zoek { width: 100%; max-width: 320px; }
+.beheer-zoek .form-input { width: 100%; }
+.beheer-zoek[hidden], .structuur-rij[hidden], .beheer-balk:not(:has(> :not([hidden]))) { display: none !important; }
+.wordt-gezocht .btn-volgorde { display: none; }   /* volgorde wijzigen kan alleen in de hele lijst */
+.balk-link { order: 1; margin-left: auto; text-decoration: none; }
+@media (max-width: 700px) { .beheer-zoek { max-width: none; } .balk-link { margin-left: 0; } }
 .project-rij      { grid-template-columns: 28px minmax(140px, 1.4fr) 128px minmax(120px, 1fr) minmax(110px, 1fr) 152px; }
 /* Periode staat achter de projectnaam, op dezelfde regel (Paul, 23-11-2026) */
 .cel-project .cel-periode, .cel-activiteit .cel-periode { margin-left: 10px; color: var(--muted); white-space: nowrap; }
@@ -1262,7 +1269,9 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 /* CK-216: Projecten (KOERS2030) en Samenwerkingen (Verenigingsmodel) als tabel zonder knoppen; kolommen lopen gelijk (subgrid) */
 .ov-tabel { container-type: inline-size; display: grid; column-gap: 30px; }
 .ov-projecten { grid-template-columns: minmax(0, 2fr) auto auto auto minmax(13em, 1fr); }   /* kolomkop Eerste aanspreekpunt op één regel */
-.ov-samenwerkingen { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.ov-samenwerkingen { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr); }
+.ov-themas { display: inline-flex; flex-direction: column; gap: 4px; padding: 6px 0; vertical-align: top; }
+.ov-thema-rol { color: var(--muted); }
 .ov-tabel > * { grid-column: 1 / -1; }
 .ov-tabel .beheer-rij { column-gap: 30px; grid-template-columns: subgrid; }
 .beheer-kop.ov-rij > span:first-child { text-align: left; }
@@ -1758,6 +1767,9 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
   font-size: var(--fs-lopend); line-height: 19px; padding: 6px 12px; overflow-wrap: break-word; hyphens: auto;   /* 46px en 12px, zoals de rijen op Beheer (Paul, 9-12-2026) */
 }
 .org-commissie-kop { box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 6px 12px; min-height: 46px; overflow-wrap: break-word; hyphens: auto; }
+.org-open { width: 100%; border: 0; background: none; font: inherit; color: var(--petrol); text-align: left; cursor: pointer; }
+.org-open:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.org-open:focus-visible { outline: 2px solid var(--orange); outline-offset: -2px; }
 .org-commissie-kop > span { flex: 1; min-width: 0; }
 .org-commissie summary { list-style: none; cursor: pointer; }
 .org-commissie summary::-webkit-details-marker { display: none; }
@@ -1878,7 +1890,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 /* Detailvenster: gegevens onder elkaar, label grijs */
 .info-lijst { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; }
 .info-lijst dt { color: var(--muted); }
-.info-lijst dd { margin: 0; overflow-wrap: anywhere; }
+.info-lijst dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
 
 .pl-maandblok { margin: 0; background: var(--card); }
 .pl-maandkop { margin: 0; padding: 0 12px; min-height: 46px; display: flex; align-items: center; box-sizing: border-box; background: var(--card); border-bottom: 1px solid var(--petrol); color: var(--petrol); gap: 8px; font-size: var(--fs-label); font-weight: 400; letter-spacing: .08em; text-transform: uppercase; }   /* wit met petrol hoofdletters en een donkergroene lijn eronder, zoals de vaktitels; invoervlak blijft voor invoervelden (Paul, 12-12-2026, huisstijl v0.14) */
@@ -1888,6 +1900,14 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .pl-lijstregel:first-child { border-top: 0; }
 .pl-datum { color: var(--text); }   /* tekst in de regels zwart, zoals in de tabellen (Paul, 12-12-2026) */
 .pl-lnaam { color: var(--text); }
+/* Een naam die een detailvenster opent (CK-232): leest als tekst, met een dunne lijn eronder zoals een link */
+.detail-knop { padding: 0; border: 0; background: none; font: inherit; color: var(--petrol); text-align: left; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: pointer; overflow-wrap: anywhere; }
+.detail-knop:hover { color: var(--text); }
+.detail-knop:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.home-lijst { background: var(--card); }
+.home-verder { margin: 0; }
+.app-kolom .welkom-tekst { margin-bottom: 20px; }
+#home-taken:empty { display: none; }
 .pl-ldom { color: var(--text); }
 @media (max-width: 700px) {
   .pl-jaar { --naam: 130px; }

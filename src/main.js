@@ -758,6 +758,41 @@ function bindHerlaad(container, knopId, opnieuw, focusNaGelukt) {
   })
 }
 
+// Zoekveld bij een beheerlijst (CK-232), vanaf 8 regels. Verbergt regels die niet passen; bij elke keer tekenen opnieuw.
+// balk: de filterbalk waar het veld in komt; zonder balk staat het boven de lijst.
+const platteTekst = t => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim()
+function zoekInLijst(lijstEl, wat, balk = null) {
+  const vak = document.createElement('div')
+  vak.className = 'beheer-zoek'
+  vak.hidden = true
+  vak.innerHTML = `<label class="sr-only" for="${lijstEl.id}-zoek">Zoeken in ${esc(wat)}</label>
+    <input class="form-input" id="${lijstEl.id}-zoek" type="search" placeholder="Zoeken" autocomplete="off"><p class="sr-only" role="status"></p>`
+  if (balk) balk.append(vak)
+  else lijstEl.before(vak)
+  const niets = document.createElement('p')
+  niets.className = 'lijst-leeg'
+  niets.textContent = 'Niets gevonden.'
+  niets.hidden = true
+  lijstEl.after(niets)
+  const veld = vak.querySelector('input')
+  const pasToe = () => {
+    const rijen = [...lijstEl.querySelectorAll('.structuur-rij')]
+    vak.hidden = !veld.value && rijen.length < 8
+    const zoek = platteTekst(veld.value)
+    let n = 0
+    for (const rij of rijen) {
+      const past = !zoek || platteTekst([...rij.children].filter(x => !x.classList.contains('cel-acties')).map(x => x.textContent).join(' ')).includes(zoek)
+      rij.hidden = !past
+      if (past) n++
+    }
+    lijstEl.classList.toggle('wordt-gezocht', !!zoek)
+    niets.hidden = !zoek || !rijen.length || n > 0
+    return zoek ? (n === 1 ? '1 gevonden.' : `${n} gevonden.`) : ''
+  }
+  veld.addEventListener('input', () => zetStatus(vak.querySelector('[role="status"]'), pasToe()))
+  new MutationObserver(pasToe).observe(lijstEl, { childList: true })
+}
+
 // Live regions staan er vanaf het tekenen, leeg en zonder witruimte (anders werkt :empty niet)
 // CK-206: alle meldingen van een scherm in één vlak, onder de filterbalk en boven de tabel.
 // extra: meldingHTML(...) voor let op en info; die staan onder gelukt en fout.
@@ -1161,16 +1196,140 @@ function toonUitkomst(gebruiker, status) {
   }
 }
 
-// Home: welkomspagina voor de ingelogde gebruiker (later: laatst gewijzigd, taken)
-function renderHome(gebruiker) {
+// Home (CK-232): wat er binnenkort is, en voor wie iets mag beheren wat er nog moet gebeuren.
+const HOME_MAX = 8
+async function renderHome(gebruiker) {
   const clubNaam = huidigProfiel?.naam
   document.querySelector('#app').innerHTML = appShellHTML({ actief: 'home', kruimels: [[navNaam('home')]], inhoud: `
         <div class="pagina-kop">
           <h1 class="pagina-titel">Welkom, ${esc(gebruikersNaam())}</h1>
         </div>
         <p class="welkom-tekst">Bij het clubKOMPAS${clubNaam ? ` van ${esc(clubNaam)}` : ''}.</p>
+        <div id="home-binnenkort"><p class="lijst-laden">De agenda wordt geladen...</p></div>
+        <div id="home-taken"></div>
 ` })
   bindAppShell(gebruiker)
+  const clubId = huidigClubId
+  const el = document.getElementById('home-binnenkort')
+  const takenEl = document.getElementById('home-taken')
+  let items = []
+  let g = null
+
+  const blok = (id, titel, inhoud) => `
+        <div class="sectie" role="region" aria-labelledby="${id}">
+          <div class="sectie-kop"><h2 id="${id}">${titel}</h2></div>
+          <div class="sectie-lijf">${inhoud}
+          </div>
+        </div>`
+
+  function tekenBinnenkort() {
+    const vandaag = vandaagTekst()
+    const projectVan = new Map(g.projecten.filter(p => OP_PLAAT.has(p.status)).map(p => [p.id, p]))
+    items = [
+      ...g.uitvoeringen.filter(u => g.activiteitVan.has(u.activiteitId) && (u.einddatum || u.begindatum) >= vandaag).map(u => {
+        const a = g.activiteitVan.get(u.activiteitId)
+        const c = g.commissieVan?.get(a.commissieId)
+        return { van: u.begindatum, datum: datumTekst(u.begindatum, u.einddatum), naam: uitvoeringNaam(a, u), bij: c ? naamKort(c) : '', open: () => toonUitvoering(u, g) }
+      }),
+      ...g.mijlpalen.filter(m => m.datum >= vandaag && projectVan.has(m.projectId)).map(m => {
+        const p = projectVan.get(m.projectId)
+        return { van: m.datum, datum: datumTekst(m.datum), naam: `${p.naam} – ${mijlpaalSoortLabel(m.soort)}`, bij: 'Project', open: () => toonMijlpaal(p, m) }
+      }),
+    ].map(x => ({ ...x, van: x.van < vandaag ? vandaag : x.van }))   // loopt al: staat bij vandaag
+      .sort((x, y) => x.van.localeCompare(y.van) || x.naam.localeCompare(y.naam, 'nl')).slice(0, HOME_MAX)
+    el.innerHTML = blok('home-kop', 'Binnenkort', items.length ? `
+            <ul class="pl-lijst home-lijst" role="list">${items.map((x, i) => `
+              <li class="pl-lijstregel"><span class="pl-datum">${esc(x.datum)}</span><span class="pl-lnaam">${detailKnop('home', String(i), esc(x.naam))}</span><span class="pl-ldom">${esc(x.bij)}</span></li>`).join('')}
+            </ul>
+            <p class="home-verder"><a href="#/seizoensplanner" class="tussen-link" data-nav="seizoensplanner">Naar het Seizoensplan</a></p>`
+      : leegBlok('Er staan geen activiteiten of mijlpalen gepland.', { doel: 'seizoensplannerbeheer', link: 'Activiteit toevoegen', ander: '' }))
+  }
+
+  async function laad() {
+    const nietFataal = (wat, belofte) => belofte.catch(e => { console.error(`${wat} laden mislukt:`, e?.code); return null })
+    try {
+      const [activiteiten, uitvoeringen, vermogens, commissies, projecten, mijlpalen] = await Promise.all([
+        laadActiviteiten(db, clubId), laadUitvoeringen(db, clubId), laadVermogens(db, clubId),
+        nietFataal('Commissies', laadOnderdelen(db, clubId, 'commissies')),
+        laadOnderdelen(db, clubId, 'projecten'), laadMijlpalen(db, clubId), laadSoorten('activiteitsoorten')])
+      g = { activiteiten, uitvoeringen, vermogens, commissies, projecten, mijlpalen,
+        activiteitVan: new Map(activiteiten.map(a => [a.id, a])), vermogenNaam: new Map(vermogens.map(v => [v.id, v.naam])),
+        commissieVan: commissies && new Map(commissies.map(c => [c.id, c])) }
+    } catch (e) {
+      console.error('Home laden mislukt:', e?.code)
+      if (el.isConnected) el.innerHTML = laadfoutHTML('De agenda kon niet worden geladen.', 'home-herlaad', e, 'activiteiten en projecten')
+      return false
+    }
+    if (!el.isConnected) return false
+    tekenBinnenkort()
+    const taken = await homeTaken(g)
+    if (!takenEl.isConnected) return false
+    takenEl.innerHTML = !taken ? '' : blok('home-taken-kop', 'Nog te doen', `${taken.mislukt ? `
+            <div class="meldingen">${meldingHTML('home-taken-fout', 'letop', { tekst: 'Niet alles kon worden geladen; deze lijst is misschien niet compleet. Herlaad de pagina om het opnieuw te proberen.' })}</div>` : ''}${taken.lijst.length ? `
+            <ul class="pl-lijst home-lijst" role="list">${taken.lijst.map(([waar, tekst, doel]) => `
+              <li class="pl-lijstregel"><span class="pl-datum">${waar}</span><span class="pl-lnaam">${esc(tekst)}</span><span class="pl-ldom"><a href="#/${doel}" class="tussen-link" data-nav="${doel}" aria-label="Openen: ${waar}, ${esc(tekst)}">Openen</a></span></li>`).join('')}
+            </ul>` : taken.mislukt ? '' : leegBlok('Alles is ingevuld en bijgewerkt.')}`)
+    return true
+  }
+  el.addEventListener('click', e => {
+    const k = e.target.closest('[data-home]')
+    if (k) items[+k.dataset.home]?.open()
+  })
+  bindHerlaad(el, 'home-herlaad', laad, () => document.getElementById('inhoud'))
+  await laad()
+}
+
+// Wat nog ingevuld, vastgesteld of herzien moet worden, alleen voor onderdelen die deze gebruiker mag beheren (CK-232).
+// Geeft null als de gebruiker niets beheert, anders { lijst: [[waar, tekst, beheerpagina]], mislukt }
+async function homeTaken(g) {
+  const clubId = huidigClubId
+  const mag = { kaders: 'identiteit-kadersbeheer', missie: 'identiteitbeheer', waarden: 'identiteit-waardenbeheer', koers: 'koers-visiebeheer', projecten: 'projectenbeheer',
+    domeinen: 'domeinenoverzichtbeheer', commissies: 'organogrambeheer', activiteiten: 'seizoensplannerbeheer', seizoenen: 'instellingen-seizoenen', samenwerkingen: 'samenwerkingenbeheer', bibliotheek: 'bibliotheekbeheer' }
+  if (!Object.values(mag).some(magNaar)) return null
+  const vandaag = vandaagTekst()
+  let mislukt = false
+  const haal = (onderdeel, f) => (magNaar(mag[onderdeel]) ? f().catch(e => { console.error(`${onderdeel} laden mislukt:`, e?.code); mislukt = true; return null }) : null)
+  const [kaders, identiteit, koers, visie, domeinen, samenwerkingen, documenten, seizoenen] = await Promise.all([
+    haal('kaders', () => laadKaders(db, clubId)), haal('missie', () => laadIdentiteit(db, clubId)), haal('koers', () => laadKoers(db, clubId)), haal('koers', () => laadVisie(db, clubId)),
+    haal('domeinen', () => laadStructuurelementen()), haal('samenwerkingen', () => laadOnderdelen(db, clubId, 'samenwerkingen')),
+    haal('bibliotheek', () => laadDocumenten(db, clubId)), haal('seizoenen', () => laadSeizoenen(db, clubId))])
+  const lijst = []
+  // Eén ding: bij naam; meer: het aantal met de eerste drie namen
+  const meld = (waar, doel, gevonden, een, meer) => {
+    if (!gevonden?.length || !magNaar(doel)) return
+    const namen = gevonden.map(x => x.naam || x.titel)
+    lijst.push([waar, gevonden.length === 1 ? `${namen[0]} ${een}` : `${gevonden.length} ${meer}: ${namen.slice(0, 3).join(', ')}${namen.length > 3 ? ' en meer' : ''}`, doel])
+  }
+  const los = (waar, doel, tekst) => lijst.push([waar, tekst, doel])
+  if (kaders) {
+    meld('Kaders', mag.kaders, kaders.filter(k => herzienVoorbij(geldendeKaderversie(k), vandaag)), 'moet herzien worden', 'kaders moeten herzien worden')
+    meld('Kaders', mag.kaders, kaders.filter(conceptKaderversie), 'heeft een concept dat nog niet is vastgesteld', 'kaders hebben een concept dat nog niet is vastgesteld')
+  }
+  if (identiteit) {
+    if (!geldendeVersie(identiteit, 'missie', vandaag)) los('Missie', mag.missie, 'Er is nog geen missie vastgesteld')
+    if (!geldendeVersie(identiteit, 'waarden', vandaag)) los('Waarden', mag.waarden, 'Er zijn nog geen waarden vastgesteld')
+  }
+  if (koers && visie) {
+    if (!koers.length) los('Visie en strategie', mag.koers, 'Er zijn nog geen ambities')
+    else if (!visie.length) los('Visie en strategie', mag.koers, 'De visie is nog niet vastgesteld')
+    else if (visieGewijzigd(koers, laatsteVisie(visie))) los('Visie en strategie', mag.koers, 'De visie is gewijzigd en nog niet opnieuw vastgesteld')
+  }
+  if (domeinen) {
+    meld('Domeinen', mag.domeinen, domeinen.filter(d => !d.bestuursfunctieId), 'heeft geen eindverantwoordelijke', 'domeinen hebben geen eindverantwoordelijke')
+    const met = new Set(g.vermogens.map(v => v.domeinId))
+    meld('Domeinen', mag.domeinen, domeinen.filter(d => KAN_VERMOGENS.has(d.type) && !met.has(d.id)), 'heeft nog geen vermogens', 'domeinen hebben nog geen vermogens')
+  }
+  meld('Commissies', mag.commissies, g.commissies?.filter(c => !c.bestuursfunctieId || !c.email), 'mist een bestuursfunctie of e-mailadres', 'commissies missen een bestuursfunctie of e-mailadres')
+  const lopend = g.projecten.filter(p => OP_PLAAT.has(p.status))
+  meld('Projecten', mag.projecten, lopend.filter(p => !p.bestuursfunctieId), 'heeft geen eerste aanspreekpunt', 'projecten hebben geen eerste aanspreekpunt')
+  meld('Projecten', mag.projecten, lopend.filter(p => p.einddatum && p.einddatum < vandaag), 'is voorbij de einddatum', 'projecten zijn voorbij de einddatum')
+  meld('Samenwerkingen', mag.samenwerkingen, samenwerkingen?.filter(x => !x.bestuursfunctieId), 'heeft geen eerste aanspreekpunt', 'samenwerkingen hebben geen eerste aanspreekpunt')
+  const per = uitvoeringenPerActiviteit(g.uitvoeringen)
+  meld('Activiteiten', mag.activiteiten, g.activiteiten.filter(a => magActiviteitVan(huidigeToegang, a.commissieId) && !(per.get(a.id) || []).some(u => (u.einddatum || u.begindatum) >= vandaag)),
+    'heeft geen komende datum', 'activiteiten hebben geen komende datum')
+  if (seizoenen && !seizoenen.some(s => s.jaar === seizoenOp(seizoenen, vandaag))) los('Seizoenen', mag.seizoenen, 'Het huidige seizoen is nog niet ingevuld')
+  meld('Bibliotheek', mag.bibliotheek, documenten?.filter(d => !d.link), 'heeft nog geen link', 'documenten hebben nog geen link')
+  return { lijst, mislukt }
 }
 
 // Kerncijfer als link naar een pagina; mag je daar niet heen (Beheer zonder rol beheerder), dan een vak zonder link
@@ -1779,7 +1938,9 @@ async function renderOnderdeelOverzicht(gebruiker, soort) {
   const el = document.getElementById('ov-lijst')
   const cel = (label, inhoud, klasse = '') => `<span class="${klasse}" role="cell"><span class="cel-label" aria-hidden="true">${label}: </span>${inhoud}</span>`
 
+  let getekend = null
   function teken(lijst, functies, extra) {
+    getekend = { lijst, functies, extra }
     const vandaag = vandaagTekst()
     const functieNaam = id => functies?.find(f => f.id === id)?.naam || ''
     const aanspreekpunt = x => functies ? (functieNaam(x.bestuursfunctieId) ? esc(functieNaam(x.bestuursfunctieId)) : '<span class="geen">Nog niet gekozen</span>') : leeg('niet geladen')
@@ -1796,7 +1957,7 @@ async function renderOnderdeelOverzicht(gebruiker, soort) {
         const periode = periodeTekst(x.begindatum, x.einddatum)
         return `
               <div class="structuur-rij beheer-rij ov-rij" role="row">
-                <span class="cel-naam" role="cell">${esc(x.naam)}</span>
+                <span class="cel-naam" role="cell">${detailKnop('project', x.id, esc(x.naam))}</span>
                 ${cel('Status', Object.hasOwn(STATUS_LABEL, x.status) ? STATUS_LABEL[x.status] : leeg('geen status'))}
                 ${cel('Doorlooptijd', periode ? esc(periode) : leeg('geen doorlooptijd'))}
                 ${cel('Eerstvolgende mijlpaal', mijlpaal)}
@@ -1808,11 +1969,18 @@ async function renderOnderdeelOverzicht(gebruiker, soort) {
       const met = lijst.filter(x => functies?.some(f => f.id === x.bestuursfunctieId)).length
       cijfers = kerncijferHTML(lijst.length, 'Samenwerking', 'Samenwerkingen') + kerncijferHTML(thema, 'Thema', "Thema's")
         + kerncijferHTML(functies ? met : NIET_GELADEN, 'Met eerste aanspreekpunt') + kerncijferHTML(functies ? lijst.length - met : NIET_GELADEN, 'Zonder eerste aanspreekpunt')
-      kop = '<span role="columnheader">Samenwerking</span><span role="columnheader">Eerste aanspreekpunt</span>'
+      // Elk thema op een eigen regel, met het eerste aanspreekpunt als dat gekozen is (CK-232)
+      const themaCel = x => {
+        if (!extra) return leeg('niet geladen')
+        const themas = extra.get(x.id) || []
+        return themas.length ? `<span class="ov-themas">${themas.map(t => `<span>${esc(t.naam)}${functieNaam(t.rolId) ? ` <span class="ov-thema-rol">(${esc(functieNaam(t.rolId))})</span>` : ''}</span>`).join('')}</span>` : '<span class="geen">Geen thema\'s</span>'
+      }
+      kop = '<span role="columnheader">Samenwerking</span><span role="columnheader">Eerste aanspreekpunt</span><span role="columnheader">Thema\'s</span>'
       rijen = lijst.map(x => `
               <div class="structuur-rij beheer-rij ov-rij" role="row">
                 <span class="cel-naam" role="cell">${esc(x.naam)}</span>
                 ${cel('Eerste aanspreekpunt', aanspreekpunt(x))}
+                ${cel("Thema's", themaCel(x))}
               </div>`).join('')
     }
     const titel = project ? 'Projecten' : 'Samenwerkingen'
@@ -1850,6 +2018,10 @@ ${leegBlok(`Er zijn nog geen ${project ? 'projecten' : 'samenwerkingen'}.`, { do
     return true
   }
   bindHerlaad(el, 'ov-herlaad', laad, () => document.getElementById('inhoud'))
+  el.addEventListener('click', e => {
+    const p = getekend && getekend.lijst.find(x => x.id === e.target.closest('[data-project]')?.dataset.project)
+    if (p) toonProject(p, getekend.extra?.get(p.id) || [], getekend.functies && new Map(getekend.functies.map(f => [f.id, f.naam])))
+  })
   await laad()
 }
 
@@ -1998,6 +2170,39 @@ function organogramKolommen(functies, domeinen, commissies) {
 // Vinkje Periodes en peildagen (Paul, 18-12-2026): de periodes en schoolvakanties van het seizoen bovenaan, met
 // een streepje op elke peildag. Het seizoen zelf niet: dat zie je aan de maanden. Staat standaard uit; de keuze blijft
 // bewaard op dit apparaat.
+// Details in een klein venster (Paul, 11-12-2026); ook op Home en bij Projecten (CK-232).
+// g: { activiteitVan, vermogenNaam, commissieVan, functieNaam } (Maps; commissieVan en functieNaam mogen null zijn)
+function toonUitvoering(u, g) {
+  const a = g.activiteitVan.get(u.activiteitId)
+  const vermogens = (a.vermogenIds || []).map(id => g.vermogenNaam.get(id)).filter(Boolean)
+  const commissie = a.commissieId ? g.commissieVan?.get(a.commissieId) : null
+  infoVenster(uitvoeringNaam(a, u), [
+    ['Datum', datumTekst(u.begindatum, u.einddatum)],
+    [isPeildag(u.koppeling?.vorm) ? 'Peildag' : 'Periode', koppelingTekst(u.koppeling)],
+    ['Soort', activiteitSoortLabel(a)],
+    vermogens.length ? [vermogens.length === 1 ? 'Vermogen' : 'Vermogens', vermogens.join(', ')] : null,
+    commissie ? ['Commissie', naamKort(commissie), commissie.naam] : null,
+  ].filter(x => x && x[1]))
+}
+// Project (CK-204): looptijd, eerste aanspreekpunt en alle mijlpalen, ook buiten dit seizoen
+function toonProject(p, mijlpalen, functieNaam) {
+  infoVenster(p.naam, [
+    ['Doorlooptijd', periodeTekst(p.begindatum, p.einddatum) || 'Niet ingevuld'],
+    ['Status', STATUS_LABEL[p.status]],
+    ['Eerste aanspreekpunt', functieNaam?.get(p.bestuursfunctieId) || ''],
+    mijlpalen.length ? ['Mijlpalen', mijlpalenTekst(mijlpalen.length)] : null,
+    ...mijlpalen.map(m => [datumTekst(m.datum), `${mijlpaalSoortLabel(m.soort)}: ${m.beschrijving}`]),
+  ].filter(x => x && x[1]))
+}
+function toonMijlpaal(project, m) {
+  infoVenster(project.naam, [
+    ['Datum', datumTekst(m.datum)],
+    ['Mijlpaal', mijlpaalSoortLabel(m.soort)],
+    ['Beschrijving', m.beschrijving],
+  ].filter(x => x[1]))
+}
+// Een naam in een regel die een detailvenster opent
+const detailKnop = (attr, sleutel, naamHTML) => `<button type="button" class="detail-knop" aria-haspopup="dialog" data-${attr}="${esc(sleutel)}">${naamHTML}</button>`
 const PLAN_PERIODES_SLEUTEL = 'seizoensplan-periodes'
 async function renderSeizoensplanner(gebruiker) {
   const clubId = huidigClubId
@@ -2019,40 +2224,6 @@ async function renderSeizoensplanner(gebruiker) {
   let op = new Map()   // sleutel → { soort: 'u' | 'p' | 'm', ... } voor de knoppen in de weergave Jaar
 
   const naamVan = lijst => new Map((lijst || []).map(x => [x.id, x.naam]))
-
-  // Details van een uitvoering in een klein venster (Paul, 11-12-2026; was een regel onder de planner)
-  function toonDetails(u) {
-    const a = gegevens.activiteitVan.get(u.activiteitId)
-    const vermogens = (a.vermogenIds || []).map(id => gegevens.vermogenNaam.get(id)).filter(Boolean)
-    const commissie = a.commissieId ? gegevens.commissieVan?.get(a.commissieId) : null
-    infoVenster(uitvoeringNaam(a, u), [
-      ['Datum', datumTekst(u.begindatum, u.einddatum)],
-      [isPeildag(u.koppeling?.vorm) ? 'Peildag' : 'Periode', koppelingTekst(u.koppeling)],
-      ['Soort', activiteitSoortLabel(a)],
-      vermogens.length ? [vermogens.length === 1 ? 'Vermogen' : 'Vermogens', vermogens.join(', ')] : null,
-      commissie ? ['Commissie', naamKort(commissie), commissie.naam] : null,
-    ].filter(x => x && x[1]))
-  }
-
-  // Details van een project (CK-204): looptijd, eerste aanspreekpunt en alle mijlpalen, ook buiten dit seizoen
-  function toonProject(r) {
-    const p = r.project
-    infoVenster(p.naam, [
-      ['Doorlooptijd', datumTekst(p.begindatum, p.einddatum) || (p.einddatum ? `tot ${datumTekst(p.einddatum)}` : 'Niet ingevuld')],
-      ['Status', STATUS_LABEL[p.status]],
-      ['Eerste aanspreekpunt', gegevens.functieNaam?.get(p.bestuursfunctieId) || ''],
-      r.alleMijlpalen.length ? ['Mijlpalen', mijlpalenTekst(r.alleMijlpalen.length)] : null,
-      ...r.alleMijlpalen.map(m => [datumTekst(m.datum), `${mijlpaalSoortLabel(m.soort)}: ${m.beschrijving}`]),
-    ].filter(x => x && x[1]))
-  }
-
-  function toonMijlpaal(r, m) {
-    infoVenster(r.project.naam, [
-      ['Datum', datumTekst(m.datum)],
-      ['Mijlpaal', mijlpaalSoortLabel(m.soort)],
-      ['Beschrijving', m.beschrijving],
-    ].filter(x => x[1]))
-  }
 
   function teken() {
     const z = gegevens.seizoenen?.find(x => x.jaar === staat.jaar)
@@ -2186,17 +2357,21 @@ async function renderSeizoensplanner(gebruiker) {
     } else {
       const perMaand = new Map(maanden.map(m => [m.sleutel, []]))
       const gezien = new Set()
-      const zet = (u, r, naam) => perMaand.get(lijstMaand(u, s))?.push({ u, r, naam })
+      const zet = (u, r, naam, item) => {
+        const k = `l${op.size}`
+        op.set(k, item)
+        perMaand.get(lijstMaand(u, s))?.push({ u, r, naam, k })
+      }
       for (const g of groepen) for (const r of g.regels) {
         if (r.project) {   // project in de maand waarin het begint, elke mijlpaal op zijn eigen datum (CK-204)
-          if (r.periode) zet(r.periode, r, r.project.naam)
-          r.mijlpalen.forEach(m => zet({ begindatum: m.datum }, r, `${r.project.naam} – ${mijlpaalSoortLabel(m.soort)}`))
+          if (r.periode) zet(r.periode, r, r.project.naam, { soort: 'p', r })
+          r.mijlpalen.forEach(m => zet({ begindatum: m.datum }, r, `${r.project.naam} – ${mijlpaalSoortLabel(m.soort)}`, { soort: 'm', r, m }))
           continue
         }
         for (const u of r.uitvoeringen) {
           if (gezien.has(u.id)) continue   // een activiteit met vermogens in twee domeinen maar één keer in de lijst
           gezien.add(u.id)
-          zet(u, r, uitvoeringNaam(r.activiteit, u))
+          zet(u, r, uitvoeringNaam(r.activiteit, u), { soort: 'u', u })
         }
       }
       // Peildagen op hun eigen datum; een schoolvakantie en het naseizoen (zonder eigen peildag) als één regel
@@ -2208,10 +2383,10 @@ async function renderSeizoensplanner(gebruiker) {
         return `
         <section class="pl-maandblok" aria-labelledby="pl-m-${m.sleutel}">
           <h3 class="pl-maandkop" id="pl-m-${m.sleutel}">${m.lang}${m.sleutel >= naseizoen.begin.slice(0, 7) ? ' (naseizoen)' : ''}</h3>
-          <ul class="pl-lijst" role="list">${rijen.map(({ u, r, naam, soort }) => {
+          <ul class="pl-lijst" role="list">${rijen.map(({ u, r, naam, soort, k }) => {
             const doms = soort ? [soort] : groepen.filter(g => g.regels.includes(r)).map(g => g.domein?.naam || 'Zonder domein')
             return `
-            <li class="pl-lijstregel${soort ? ' van-seizoen' : ''}"><span class="pl-datum">${esc(datumTekst(u.begindatum, u.einddatum))}</span><span class="pl-lnaam">${esc(naam)}</span><span class="pl-ldom">${esc(doms.join(', '))}</span></li>`
+            <li class="pl-lijstregel${soort ? ' van-seizoen' : ''}"><span class="pl-datum">${esc(datumTekst(u.begindatum, u.einddatum))}</span><span class="pl-lnaam">${k ? detailKnop('u', k, esc(naam)) : esc(naam)}</span><span class="pl-ldom">${esc(doms.join(', '))}</span></li>`
           }).join('')}
           </ul>
         </section>`
@@ -2251,13 +2426,13 @@ async function renderSeizoensplanner(gebruiker) {
     const b = e.target.closest('[data-u]')
     if (b) {
       const x = op.get(b.dataset.u)
-      if (x.soort === 'u') toonDetails(x.u)
-      else if (x.soort === 'p') toonProject(x.r)
+      if (x.soort === 'u') toonUitvoering(x.u, gegevens)
+      else if (x.soort === 'p') toonProject(x.r.project, x.r.alleMijlpalen, gegevens.functieNaam)
       else if (x.soort === 's') {
         infoVenster(x.x.naam, [['Datum', datumTekst(x.x.u.begindatum, x.x.u.einddatum)], ['Soort', x.x.soort],
           ...x.peildagen.map(([naam, datum]) => [naam, datumTekst(datum)])])   // de peildagen van de periode (Paul, 18-12-2026)
       }
-      else toonMijlpaal(x.r, x.m)
+      else toonMijlpaal(x.r.project, x.m)
       return
     }
   })
@@ -2329,9 +2504,24 @@ async function renderOrganogram(gebruiker) {
   let metCommissies = leesKeuze('organogram-tonen', 'commissies') !== 'domeinen'    // Commissies of Domeinen, nooit samen (Paul, 9-12-2026); standaard Commissies (CK-223, Paul 18-12-2026)
   let laatste = null          // gegevens van de laatste keer tekenen, om bij de schakelaar opnieuw te tekenen
 
-  // Alleen de (korte, CK-224) naam van de commissie; de rollen staan niet in het organogram (Paul, 11-12-2026)
+  // Alleen de (korte, CK-224) naam van de commissie; de rollen staan niet in het organogram (Paul, 11-12-2026), maar wel in
+  // het venster achter de naam, met het e-mailadres van de commissie (Paul, 19-12-2026, CK-232). Geen personen.
   function commissieHTML(c) {
-    return `<li class="org-commissie"><div class="org-commissie-kop"><span>${korteNaamHTML(c)}</span></div></li>`
+    return `<li class="org-commissie"><button type="button" class="org-commissie-kop org-open" aria-haspopup="dialog" data-commissie="${esc(c.id)}"><span>${korteNaamHTML(c)}</span></button></li>`
+  }
+  function toonCommissie(id) {
+    const [functies, , commissies, koppelingen] = laatste
+    const c = commissies.find(x => x.id === id)
+    if (!c) return
+    const naamVan = rolId => functies.find(f => f.id === rolId)?.naam
+    const rollen = koppelingen && (koppelingenPerCommissie(koppelingen).get(id) || []).filter(k => naamVan(k.commissierolId))
+      .map(k => `${naamVan(k.commissierolId)}${k.email ? ` (${k.email})` : ''}`)
+    infoVenster(c.naam, [
+      c.korteNaam ? ['Korte naam', c.korteNaam] : null,
+      ['Bestuursfunctie', naamVan(c.bestuursfunctieId) || 'Nog niet gekozen'],
+      ['E-mailadres', c.email || 'Nog niet ingevuld'],
+      ['Rollen', !rollen ? 'Niet geladen' : rollen.length ? rollen.join('\n') : 'Nog geen rollen'],
+    ].filter(Boolean))
   }
 
   // koppelingen: de rollen in commissies; null = laden mislukt (dan een streepje bij Rollen)
@@ -2416,6 +2606,10 @@ async function renderOrganogram(gebruiker) {
     }
   }
 
+  orgEl.addEventListener('click', e => {
+    const knop = e.target.closest('[data-commissie]')
+    if (knop && laatste) toonCommissie(knop.dataset.commissie)
+  })
   orgEl.addEventListener('change', e => {
     if (e.target.name !== 'org-tonen') return
     metCommissies = e.target.value === '1'
@@ -2856,16 +3050,27 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles', vm } =
     }
     functieNaam = new Map(functies.map(f => [f.id, f.naam]))
     const aantalVan = new Map((await onderdelenBelofte).map((u, i) => [PLAAT_SOORTEN[i], u.status === 'fulfilled' ? u.value.length : null]))
+    aantalVanNu = aantalVan
     alleVermogens = await vermogensBelofte
     if (!lijst.isConnected) return false
     document.querySelector('.beheer-balk').hidden = false
     huidigeItems = items
+    tekenLijst()
+    return true
+  }
+
+  // Ook na een ander filter, zonder opnieuw te laden (CK-232)
+  let aantalVanNu = new Map()
+  function tekenLijst() {
+    const lijst = mijnLijst
+    const items = huidigeItems
+    const aantalVan = aantalVanNu
     const gefilterd = actiefFilter === 'alles' ? items : items.filter(i => i.type === actiefFilter)
     const hint = document.getElementById('structuur-volgorde-hint')
     if (hint) hint.hidden = actiefFilter === 'alles' || gefilterd.length === 0
     if (gefilterd.length === 0) {
       lijst.innerHTML = `<p class="lijst-leeg">${items.length === 0 ? 'Nog geen domeinen.' : 'Geen domeinen van deze soort.'}</p>`
-      return true
+      return
     }
     const kanVerplaatsen = actiefFilter === 'alles'
     const kop = `
@@ -2910,7 +3115,6 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles', vm } =
           </div>
         </div>`
     }).join('')}</div>`
-    return true
   }
 
   await laadEnRender()
@@ -2929,9 +3133,9 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles', vm } =
     domein: n => `${n} ${n === 1 ? 'ondersteunend domein' : 'ondersteunende domeinen'}.`,
     overkoepelend: n => `${n} ${n === 1 ? 'overkoepelend domein' : 'overkoepelende domeinen'}.`,
   }
-  filterEl.addEventListener('change', async () => {
+  filterEl.addEventListener('change', () => {
     actiefFilter = filterEl.value
-    await laadEnRender().catch(e => console.error(e))
+    tekenLijst()
     const n = actiefFilter === 'alles' ? huidigeItems.length : huidigeItems.filter(i => i.type === actiefFilter).length
     zetStatus(filterStatus, FILTER_TEKST[actiefFilter](n) + (actiefFilter === 'alles' ? '' : ' Volgorde wijzigen kan bij Alle domeinen.'))
   })
@@ -3516,7 +3720,8 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
                 <select class="form-input" id="activiteit-filter">
                   <option value="alle">Alle activiteiten</option>${soortOptiesHTML('activiteitsoorten', '')}
                 </select>
-              </div>
+              </div>${isBeheerder() ? `
+              <a href="#/instellingen-seizoenen" class="btn balk-link" data-nav="instellingen-seizoenen">Seizoenen</a>` : ''}
             </div>
             ${meldingenHTML('activiteit-ok', 'activiteit-fout', meldingHTML('activiteit-hint', 'letop', { rol: '' }))}
             <div class="sr-only" id="activiteit-filter-status" role="status"></div>
@@ -3536,6 +3741,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
   const filterKeuze = el('activiteit-filter-keuze')
   const lijstEl = el('activiteit-lijst')
   const venster = maakVenster(lijstEl.parentElement)
+  zoekInLijst(lijstEl, 'activiteiten', balk)
   const sectieOk = el('activiteit-ok')
   const sectieFout = el('activiteit-fout')
   const hint = el('activiteit-hint')
@@ -4335,6 +4541,7 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
   const filterEl = el('onderdeel-filter')
   const lijstEl = el('onderdeel-lijst')
   const venster = maakVenster(lijstEl.parentElement)
+  zoekInLijst(lijstEl, cfg.meer, balk)
   const sectieOk = el('onderdeel-ok')
   const sectieFout = el('onderdeel-fout')
   const functiesHint = el('onderdeel-functies-hint')
@@ -5998,6 +6205,7 @@ async function renderKadersBeheer(gebruiker) {
   const el = id => document.getElementById(id)
   const lijstEl = el('kaders-lijst')
   const venster = maakVenster(lijstEl.closest('.sectie').parentElement)
+  zoekInLijst(lijstEl, 'kaders')
   const sectieOk = el('kaders-ok')
   const sectieFout = el('kaders-fout')
   const plus = () => el('kaders-plus')
@@ -6360,6 +6568,7 @@ async function renderBibliotheekBeheer(gebruiker) {
   const el = id => document.getElementById(id)
   const lijstEl = el('bibliotheek-lijst')
   const venster = maakVenster(lijstEl.closest('.sectie').parentElement)
+  zoekInLijst(lijstEl, 'documenten')
   const sectieOk = el('bibliotheek-ok')
   const sectieFout = el('bibliotheek-fout')
   const plus = () => el('bibliotheek-plus')
