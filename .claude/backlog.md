@@ -1577,10 +1577,10 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [ ] Contrast van petrol op het invoervlak is 4,22 waar 4,5 nodig is: kleurkeuze voor Paul
 
 ### CK-233 — Concepten afschermen
-**Status:** app live in v0.56.0 (19 december 2026) · regels in test; in productie publiceert Paul ze na de app
+**Status:** app live in v0.56.0 (19 december 2026) · regels in test en productie
 - [x] Alleen een beheerder leest concepten van missie, waarden, kaderversies en koers, en vervallen kaderversies; andere leden alleen wat is vastgesteld (Paul, 19-12-2026)
 - [x] De app vraagt voor wie geen beheerder is alleen om vastgestelde stukken
 - [x] Volgorde: eerst de app, dan de regels, omdat deze regels strenger zijn (Paul, 19-12-2026)
-- [ ] Regels in productie (Paul)
+- [x] Regels in productie (Paul, 19-12-2026)
 - [ ] Bekend: titel, soort en eigenaar van een kader met alleen een concept blijven technisch leesbaar (niet zichtbaar in de app); afschermen vraagt een extra veld bij elk kader
 - [ ] Bekend: wijzigt een beheerder een vastgestelde ambitie, dan is die voor lezers weg (met de doelen eronder) tot de visie opnieuw is vastgesteld
