@@ -1773,8 +1773,8 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .pl-filter .form-input { min-width: 14em; }
 .pl-seizoen { margin-left: auto; }   /* seizoenskeuze rechts (Paul, 11-12-2026) */
 
-.pl-scroll { overflow-x: auto; background: var(--card); }   /* geen rand, zoals de tabellen (Paul, 11-12-2026) */
-.pl-jaar { --naam: 200px; position: relative; min-width: calc(var(--naam) + 640px); }
+.pl-scroll { overflow-x: auto; overflow-y: hidden; background: var(--card); }   /* geen rand, zoals de tabellen (Paul, 11-12-2026); alleen een horizontale schuifbalk, en alleen als het plan niet past (Paul, 18-12-2026) */
+.pl-jaar { --naam: 200px; position: relative; min-width: calc(var(--naam) + 640px); overflow-x: clip; }   /* clip: aanraakvlakken aan de rand geven geen schuifbalk */
 .pl-raster, .pl-regel { display: grid; grid-template-columns: var(--naam) minmax(640px, 1fr); }
 .pl-raster { border-bottom: 1px solid var(--petrol); }   /* donkergroen onder de kopregel (Paul, 12-12-2026) */
 .pl-naamkop, .pl-maand { font-size: var(--fs-label); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; line-height: 46px; }   /* alle regels 46px, zoals in de tabellen (Paul, 11-12-2026) */
@@ -1803,11 +1803,11 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .pl-baan { position: relative; height: 46px; }
 .pl-balk, .pl-dag {
   position: absolute; top: 15px; height: 16px; padding: 0; margin: 0; border: 0; cursor: pointer;
-  left: calc(var(--l) * 100%); background: var(--petrol);
+  left: min(calc(var(--l) * 100%), calc(100% - 6px)); background: var(--petrol);
 }
 .pl-balk { width: max(6px, calc(var(--b) * 100%)); }
 .pl-balk::after, .pl-dag::after { content: ""; position: absolute; inset: -8px -4px; }   /* groter aanraakvlak (WCAG 2.5.8) */
-.pl-dag { width: 16px; margin-left: calc(var(--b) * 50% - 8px); }
+.pl-dag { width: 16px; left: min(calc((var(--l) + var(--b) / 2) * 100% - 8px), calc(100% - 16px)); }   /* midden op de dag, maar op het einde van het seizoen binnen het plan */
 .pl-dag, .pl-vb-dag { border-radius: 50%; }   /* rondje (Paul, 18-12-2026; was een blokje): uitzondering op rechte hoeken, zoals het keuzerondje */
 /* Eén dag: een groen (petrol) verticaal streepje op de exacte dag dat boven en onder 5px uitsteekt (Paul, 13-12-2026) */
 .pl-dag::before, .pl-vb-dag::before {
@@ -1820,7 +1820,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 /* Mijlpaal van een project als ruit op zijn datum (CK-204): open = tussenresultaat, gevuld = eindresultaat.
    Een witte rand houdt de ruit zichtbaar op de petrol balk van het project. */
 .pl-ruit {
-  position: absolute; top: 16px; left: calc(var(--l) * 100%); width: 14px; height: 14px; padding: 0; margin: 0 0 0 calc(var(--b) * 50% - 7px);
+  position: absolute; top: 16px; left: min(calc((var(--l) + var(--b) / 2) * 100% - 7px), calc(100% - 20px)); width: 14px; height: 14px; padding: 0; margin: 0;
   cursor: pointer; transform: rotate(45deg); box-sizing: border-box;
   background: var(--card); border: 2px solid var(--petrol); box-shadow: 0 0 0 2px var(--card);
 }
@@ -1836,7 +1836,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .pl-maandlijn { position: absolute; top: 46px; bottom: 0; width: 0; border-left: 1px solid var(--border); pointer-events: none; left: calc(var(--naam) + (100% - var(--naam)) * var(--l)); }
 /* Vinkje Periodes en peildagen (Paul, 18-12-2026): een periode is een lijn met een streepje op het begin en het einde
    (de peildagen), geen eigen lijnen door het plan */
-.pl-periode { position: absolute; top: 15px; height: 16px; left: calc(var(--l) * 100%); width: max(6px, calc(var(--b) * 100%)); padding: 0; margin: 0; box-sizing: border-box; background: none; border: solid var(--petrol); border-width: 0 2px; cursor: pointer; }
+.pl-periode { position: absolute; top: 15px; height: 16px; left: min(calc(var(--l) * 100%), calc(100% - 6px)); width: max(6px, calc(var(--b) * 100%)); padding: 0; margin: 0; box-sizing: border-box; background: none; border: solid var(--petrol); border-width: 0 2px; cursor: pointer; }
 .pl-periode.van-eerder { border-left-width: 0; }
 .pl-periode.naar-later { border-right-width: 0; }
 .pl-periode::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; height: 2px; background: var(--petrol); }
