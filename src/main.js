@@ -31,7 +31,7 @@ import {
   MAX_UITVOERING_TITEL, uitvoeringNaam, heeftVervallenVelden,
 } from './activiteiten.js'
 import {
-  ANKERGROEPEN, AANTAL_ANKERS, ankerNaam, isPeildag, peildagNaam, peildagen, deelVan, seizoenNaam, leegSeizoen, ankerDatums, aantalIngevuld, seizoenFouten,
+  ANKERGROEPEN, PERIODES, VAKANTIES, AANTAL_ANKERS, ankerNaam, isPeildag, peildagNaam, peildagen, deelVan, seizoenNaam, leegSeizoen, ankerDatums, aantalIngevuld, seizoenFouten,
   geldigeKoppeling, hoeWaarde, vanHoe, hoeOpties, koppelingTekst, datumsUitKoppeling, binnenPeriode,
   laadSeizoenen, bewaarSeizoen, telSeizoenGebruik, verwijderSeizoen,
 } from './seizoenen.js'
@@ -40,7 +40,7 @@ import {
   documentenPerDomein, zoekDocumenten, laadDocumenten, bewaarDocument, verwijderDocument,
 } from './documenten.js'
 import { SOORTLIJSTEN, MAX_SOORTEN, soorten, kentSoort, soortNaam, laadSoortlijst, telSoortGebruik, bewaarSoortlijst } from './soortlijsten.js'
-import { seizoenVan, seizoen, seizoenMaanden, plek, plekVandaag, lijstMaand, plannerGroepen, regelNaam } from './planner.js'
+import { inSeizoen, seizoenVan, seizoen, seizoenMaanden, plek, plekVandaag, lijstMaand, plannerGroepen, regelNaam } from './planner.js'
 import {
   MAX_THEMAS_MEE, themasTekst, themasPerSamenwerking, THEMA_DUBBEL, THEMA_ROL_WEG, themaRegelFouten, themaWijzigingen,
   heeftThemaWijzigingen, themaWijzigingTekst, laadThemas, telThemasVanSamenwerking, bewaarSamenwerking, verwijderSamenwerking,
@@ -1943,6 +1943,9 @@ function organogramKolommen(functies, domeinen, commissies) {
 // Weergave Jaar (balken op twaalf maanden) of Lijst (per maand); op de telefoon standaard de lijst.
 // Lopende projecten staan onder het domein Projecten: balk voor de looptijd, ruit per mijlpaal (CK-204).
 // Plekken van balken gaan via CSSOM (style.setProperty), want de CSP staat geen inline stijlen toe.
+// Vinkje Periodes en peildagen (Paul, 18-12-2026): de periodes en schoolvakanties van het seizoen bovenaan, en in de
+// weergave Jaar een dunne lijn per peildag door het plan. Staat standaard uit; de keuze blijft bewaard op dit apparaat.
+const PLAN_PERIODES_SLEUTEL = 'seizoensplan-periodes'
 async function renderSeizoensplanner(gebruiker) {
   const clubId = huidigClubId
   document.querySelector('#app').innerHTML = vmShell('seizoensplanner', `
@@ -1956,7 +1959,9 @@ async function renderSeizoensplanner(gebruiker) {
     jaar: seizoenVan(vandaag),
     weergave: window.matchMedia('(max-width: 700px)').matches ? 'lijst' : 'jaar',
     domein: '',
+    periodes: false,
   }
+  try { staat.periodes = localStorage.getItem(PLAN_PERIODES_SLEUTEL) === '1' } catch {}
   let gegevens = null
   let op = new Map()   // sleutel → { soort: 'u' | 'p' | 'm', ... } voor de knoppen in de weergave Jaar
 
@@ -2002,6 +2007,13 @@ async function renderSeizoensplanner(gebruiker) {
     const groepen = staat.domein ? alle.filter(g => (g.domein?.id || 'zonder') === staat.domein) : alle
     const maanden = seizoenMaanden(s)
     op = new Map()
+    // Wat van het seizoen getoond wordt: { naam, soort, u: begin en eind }; leeg als het vinkje uit staat
+    const z = gegevens.seizoenen?.find(x => x.jaar === s.jaar)
+    const delen = (lijst, soort) => (staat.periodes ? lijst : []).map(([k, naam]) => ({ k, naam, soort, d: ankerDatums(z, k) }))
+      .filter(x => x.d).map(({ d, ...x }) => ({ ...x, u: { begindatum: d.begin, einddatum: d.eind } })).filter(x => inSeizoen(x.u, s))
+    const periodes = delen(PERIODES, 'Periode')
+    const vakanties = delen(VAKANTIES, 'Schoolvakantie')
+    const metSeizoen = periodes.length + vakanties.length > 0
     // Opties uit alle domeinen (niet alleen die van dit seizoen), zodat een gekozen filter bij bladeren blijft staan
     const domeinOpties = [...gegevens.domeinen.map(d => [d.id, d.naam]), ['zonder', 'Zonder domein']].map(([id, naam]) =>
       `<option value="${esc(id)}"${id === staat.domein ? ' selected' : ''}>${esc(naam)}</option>`).join('')
@@ -2030,6 +2042,7 @@ async function renderSeizoensplanner(gebruiker) {
             <select class="form-input" id="pl-domein"><option value="alles"${staat.domein ? '' : ' selected'}>Alle domeinen</option>${domeinOpties}</select>
           </div>
           <fieldset class="pl-weergave"><legend class="sr-only">Weergave</legend>${wk('jaar', 'Jaar')}${wk('lijst', 'Lijst')}</fieldset>
+          <label class="soort-optie"><input type="checkbox" id="pl-periodes"${staat.periodes ? ' checked' : ''}> Periodes en peildagen</label>
           <div class="pl-seizoen">
             <button type="button" class="btn-kaart-actie" data-seizoen="-1" aria-label="Vorig seizoen">${menuIcoon('chevron')}</button>
             <h2 class="pl-seizoen-naam">Seizoen ${esc(s.naam)}</h2>
@@ -2043,12 +2056,14 @@ async function renderSeizoensplanner(gebruiker) {
           <div class="sectie-lijf">${bediening}${binnen}
           </div>
         </div>`
-    if (!groepen.length) {
+    const seizoenNoot = staat.periodes && !metSeizoen
+      ? `<p class="lijst-voetnoot">${gegevens.seizoenen ? `Seizoen ${esc(s.naam)} heeft nog geen periodes. ${isBeheerder() ? 'Je vult ze in bij Instellingen → Seizoenen.' : 'Een beheerder vult ze in.'}` : 'De periodes konden niet worden geladen. Herlaad de pagina om het opnieuw te proberen.'}</p>` : ''
+    if (!groepen.length && !metSeizoen) {
       el.innerHTML = cijfers + blok(`
         <div class="leeg-blok">
           <h3>Geen activiteiten of projecten in dit seizoen</h3>
           <p>Er staan geen activiteiten of lopende projecten met een datum tussen 1 juli ${s.jaar} en 30 juni ${s.jaar + 1}${staat.domein ? ' in dit domein' : ''}. ${isBeheerder() ? 'Activiteiten en hun datums voeg je toe via de knop Beheren, projecten en mijlpalen via KOERS2030 → Projecten → Beheren.' : 'Een beheerder voegt ze toe.'}</p>
-        </div>`)
+        </div>${seizoenNoot}`)
       return
     }
     let inhoud
@@ -2069,6 +2084,19 @@ async function renderSeizoensplanner(gebruiker) {
           + r.mijlpalen.map(m => knop({ soort: 'm', r, m }, plek({ begindatum: m.datum }, s), `pl-ruit${m.soort === 'eindresultaat' ? ' eind' : ''}`,
             `${r.project.naam}, ${mijlpaalSoortLabel(m.soort)}, ${datumTekst(m.datum)}`)).join('')
         : r.uitvoeringen.map(u => tijdvak(u, { soort: 'u', u }, uitvoeringNaam(r.activiteit, u))).join('')
+      // Periode: een lijn met een streepje op het begin en het einde (de peildagen)
+      const periodeHTML = x => { const p = plek(x.u, s); return knop({ soort: 's', x }, p, `pl-periode${x.u.begindatum < s.begin ? ' van-eerder' : ''}${x.u.einddatum > s.eind ? ' naar-later' : ''}`, `${x.naam}, ${datumTekst(x.u.begindatum, x.u.einddatum)}`) }
+      const seizoenRegels = [...periodes.map(x => [x.naam, [x]]), ...(vakanties.length ? [['Schoolvakanties', vakanties]] : [])]
+      const seizoenHTML = metSeizoen ? `
+          <section class="pl-domein" aria-label="Periodes en peildagen">
+            <h3 class="pl-domeinkop">${menuIcoon('kalender')}<span class="sr-only">Periodes en peildagen</span><span class="tip" aria-hidden="true">Seizoen</span></h3>
+            <ul class="pl-regels" role="list">${seizoenRegels.map(([naam, lijst]) => `
+            <li class="pl-regel">
+              <span class="pl-naam">${esc(naam)}</span>
+              <span class="pl-baan">${lijst.map(periodeHTML).join('')}</span>
+            </li>`).join('')}
+            </ul>
+          </section>` : ''
       const regelHTML = r => `
             <li class="pl-regel">
               <span class="pl-naam">${esc(regelNaam(r))}</span>
@@ -2080,6 +2108,7 @@ async function renderSeizoensplanner(gebruiker) {
             <span class="pl-naamkop">Naam</span>
             <span class="pl-maanden">${maanden.map((m, i) => `<span class="pl-maand" data-m="${i}">${m.kort}</span>`).join('')}</span>
           </div>
+          <span class="pl-peildagen" aria-hidden="true"></span>${seizoenHTML}
           ${groepen.map(g => `
           <section class="pl-domein" aria-label="${esc(g.domein?.naam || 'Zonder domein')}">
             <h3 class="pl-domeinkop">${g.domein ? pictogramHTML(g.domein, 'picto-klein') : '<span aria-hidden="true">–</span>'}<span class="sr-only">${esc(g.domein?.naam || 'Zonder domein')}</span><span class="tip" aria-hidden="true">${esc(g.domein?.naam || 'Zonder domein')}</span></h3>
@@ -2093,7 +2122,7 @@ async function renderSeizoensplanner(gebruiker) {
           <li><span class="pl-voorbeeld pl-vb-dag" aria-hidden="true"></span>Eén dag</li>
           <li><span class="pl-voorbeeld pl-vb-door" aria-hidden="true"></span>Loopt door in een ander seizoen</li>
           <li><span class="pl-voorbeeld pl-vb-ruit" aria-hidden="true"></span>Tussenresultaat</li>
-          <li><span class="pl-voorbeeld pl-vb-ruit eind" aria-hidden="true"></span>Eindresultaat</li>
+          <li><span class="pl-voorbeeld pl-vb-ruit eind" aria-hidden="true"></span>Eindresultaat</li>${metSeizoen ? '\n          <li><span class="pl-voorbeeld pl-vb-periode" aria-hidden="true"></span>Periode met peildagen</li>' : ''}
           <li><span class="pl-voorbeeld pl-vb-vandaag" aria-hidden="true"></span>Vandaag</li>
         </ul>`
     } else {
@@ -2112,22 +2141,30 @@ async function renderSeizoensplanner(gebruiker) {
           zet(u, r, uitvoeringNaam(r.activiteit, u))
         }
       }
+      // Peildagen op hun eigen datum, een schoolvakantie als één regel
+      const zetSeizoen = (u, naam, soort) => { if (inSeizoen(u, s)) perMaand.get(lijstMaand(u, s))?.push({ u, r: null, naam, soort }) }
+      for (const x of periodes) {
+        zetSeizoen({ begindatum: x.u.begindatum }, peildagNaam(x.k, 'begin'), 'Peildag')
+        zetSeizoen({ begindatum: x.u.einddatum }, peildagNaam(x.k, 'eind'), 'Peildag')
+      }
+      vakanties.forEach(x => zetSeizoen(x.u, x.naam, x.soort))
       inhoud = maanden.filter(m => perMaand.get(m.sleutel).length).map(m => {
         const rijen = perMaand.get(m.sleutel).sort((x, y) => x.u.begindatum.localeCompare(y.u.begindatum) || x.naam.localeCompare(y.naam, 'nl'))
         return `
         <section class="pl-maandblok" aria-labelledby="pl-m-${m.sleutel}">
           <h3 class="pl-maandkop" id="pl-m-${m.sleutel}">${m.lang}</h3>
-          <ul class="pl-lijst" role="list">${rijen.map(({ u, r, naam }) => {
-            const doms = groepen.filter(g => g.regels.includes(r)).map(g => g.domein?.naam || 'Zonder domein')
+          <ul class="pl-lijst" role="list">${rijen.map(({ u, r, naam, soort }) => {
+            const doms = soort ? [soort] : groepen.filter(g => g.regels.includes(r)).map(g => g.domein?.naam || 'Zonder domein')
             return `
-            <li class="pl-lijstregel"><span class="pl-datum">${esc(datumTekst(u.begindatum, u.einddatum))}</span><span class="pl-lnaam">${esc(naam)}</span><span class="pl-ldom">${esc(doms.join(', '))}</span></li>`
+            <li class="pl-lijstregel${soort ? ' van-seizoen' : ''}"><span class="pl-datum">${esc(datumTekst(u.begindatum, u.einddatum))}</span><span class="pl-lnaam">${esc(naam)}</span><span class="pl-ldom">${esc(doms.join(', '))}</span></li>`
           }).join('')}
           </ul>
         </section>`
       }).join('')
     }
     const voetnoot = gegevens.projectenFout ? '<p class="lijst-voetnoot">De projecten konden niet worden geladen; alleen de activiteiten staan in het plan.</p>' : ''
-    el.innerHTML = cijfers + blok(inhoud + voetnoot)
+    const leegNoot = groepen.length ? '' : '<p class="lijst-voetnoot">Er staan nog geen activiteiten of lopende projecten in dit seizoen.</p>'
+    el.innerHTML = cijfers + blok(inhoud + leegNoot + seizoenNoot + voetnoot)
     if (staat.weergave === 'jaar') {
       // Plekken zetten via CSSOM
       el.querySelectorAll('.pl-maand').forEach(m => {
@@ -2138,6 +2175,17 @@ async function renderSeizoensplanner(gebruiker) {
         const p = op.get(b.dataset.u).plaats
         b.style.setProperty('--l', p.links); b.style.setProperty('--b', p.breedte)
       })
+      // Een dunne lijn per peildag; het begin en einde van het seizoen zelf vallen samen met de rand
+      const lijnen = new Set(periodes.filter(x => x.k !== 'seizoen').flatMap(({ u }) => {
+        const p = plek(u, s)
+        return [u.begindatum >= s.begin ? p.links : null, u.einddatum <= s.eind ? p.links + p.breedte : null].filter(x => x !== null).map(x => x.toFixed(5))
+      }))
+      for (const l of lijnen) {
+        const lijn = document.createElement('span')
+        lijn.className = 'pl-peildag'
+        lijn.style.setProperty('--l', l)
+        el.querySelector('.pl-peildagen').append(lijn)
+      }
       const v = plekVandaag(vandaag, s)
       const lijn = el.querySelector('.pl-vandaag')
       if (v !== null && lijn) { lijn.style.setProperty('--l', v); lijn.hidden = false }
@@ -2158,6 +2206,7 @@ async function renderSeizoensplanner(gebruiker) {
       const x = op.get(b.dataset.u)
       if (x.soort === 'u') toonDetails(x.u)
       else if (x.soort === 'p') toonProject(x.r)
+      else if (x.soort === 's') infoVenster(x.x.naam, [['Datum', datumTekst(x.x.u.begindatum, x.x.u.einddatum)], ['Soort', x.x.soort]])
       else toonMijlpaal(x.r, x.m)
       return
     }
@@ -2170,6 +2219,13 @@ async function renderSeizoensplanner(gebruiker) {
       el.querySelector(`input[name="pl-weergave"][value="${staat.weergave}"]`)?.focus()
       return
     }
+    if (e.target.id === 'pl-periodes') {
+      staat.periodes = e.target.checked
+      try { localStorage.setItem(PLAN_PERIODES_SLEUTEL, staat.periodes ? '1' : '0') } catch {}
+      teken()
+      document.getElementById('pl-periodes')?.focus()
+      return
+    }
     if (e.target.id !== 'pl-domein') return
     staat.domein = e.target.value === 'alles' ? '' : e.target.value   // 'alles' zoals op Beheer: zwart, niet grijs als lege keuze
     teken()
@@ -2180,19 +2236,20 @@ async function renderSeizoensplanner(gebruiker) {
     try {
       // Projecten en mijlpalen (CK-204) zijn een aanvulling: lukt het laden niet, dan blijven de activiteiten zichtbaar
       const nietFataal = (wat, belofte) => belofte.catch(e => { console.error(`${wat} laden mislukt:`, e?.code); return null })
-      const [activiteiten, uitvoeringen, vermogens, domeinen, , commissies, projecten, mijlpalen, functies] = await Promise.all([
+      const [activiteiten, uitvoeringen, vermogens, domeinen, , commissies, projecten, mijlpalen, functies, seizoenen] = await Promise.all([
         laadActiviteiten(db, clubId), laadUitvoeringen(db, clubId), laadVermogens(db, clubId), laadStructuurelementen(),
         laadSoorten('activiteitsoorten'),
         nietFataal('Commissies', laadOnderdelen(db, clubId, 'commissies')),
         nietFataal('Projecten', laadOnderdelen(db, clubId, 'projecten')),
         nietFataal('Mijlpalen', laadMijlpalen(db, clubId)),
         nietFataal('Bestuursfuncties', laadBestuursfuncties()),
+        nietFataal('Seizoenen', laadSeizoenen(db, clubId)),
       ])
       if (!el.isConnected) return
       const projectenFout = !projecten || !mijlpalen
       gegevens = {
         activiteiten, uitvoeringen, vermogens, domeinen,
-        projecten: projectenFout ? [] : projecten, mijlpalen: projectenFout ? [] : mijlpalen, projectenFout,
+        projecten: projectenFout ? [] : projecten, mijlpalen: projectenFout ? [] : mijlpalen, projectenFout, seizoenen,
         functieNaam: functies ? naamVan(functies) : null,
         activiteitVan: new Map(activiteiten.map(a => [a.id, a])),
         vermogenNaam: naamVan(vermogens), commissieVan: commissies ? new Map(commissies.map(c => [c.id, c])) : null,
@@ -2341,6 +2398,7 @@ const MENU_ICOON = {
   sluiten: '<path d="M12 12 L36 36"/><path d="M36 12 L12 36"/>',
   organogram: '<rect x="17" y="6" width="14" height="10" rx="1.5"/><path d="M24 16 V24"/><path d="M10 31 V24 H38 V31"/><path d="M24 24 V31"/><rect x="4" y="31" width="12" height="10" rx="1.5"/><rect x="18" y="31" width="12" height="10" rx="1.5"/><rect x="32" y="31" width="12" height="10" rx="1.5"/>',
   chevron: '<path d="M18 10 L32 24 L18 38"/>',
+  kalender: '<rect x="8" y="11" width="32" height="29"/><path d="M8 20 L40 20 M16 6 L16 14 M32 6 L32 14"/>',
   puzzel: '<path d="M9 15 H19 A4 4 0 1 1 27 15 H37 V25 A4 4 0 1 1 37 33 V39 H9 Z"/>',
   // Volgorde-knoppen (CK-046): pijl in dezelfde lijnstijl als potlood en prullenbak
   'pijl-omhoog': '<path d="M24 38 V10"/><path d="M13 21 L24 10 L35 21"/>',
