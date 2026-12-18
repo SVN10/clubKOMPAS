@@ -1630,15 +1630,15 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 }
 
 /* CK-193: Instellingen → Keuzelijsten: één regel per lijst, en in het venster per optie het vinkje */
-#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst { container-type: inline-size; }
-:is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst) > [role="table"] { display: grid; column-gap: 30px; row-gap: 0; grid-template-columns: 28px auto minmax(0, 1fr) auto; }
-:is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst) > [role="table"] > * { grid-column: 1 / -1; }
-:is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst) .beheer-rij.keuzelijst-rij { grid-template-columns: subgrid; column-gap: 30px; }
+#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst, #gebruiker-lijst { container-type: inline-size; }
+:is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst, #gebruiker-lijst) > [role="table"] { display: grid; column-gap: 30px; row-gap: 0; grid-template-columns: 28px auto minmax(0, 1fr) auto; }
+:is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst, #gebruiker-lijst) > [role="table"] > * { grid-column: 1 / -1; }
+:is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst, #gebruiker-lijst) .beheer-rij.keuzelijst-rij { grid-template-columns: subgrid; column-gap: 30px; }
 .beheer-link { color: var(--petrol); text-decoration: none; }   /* Instellingen → Beheer: naam leidt naar het beheer */
 .beheer-link:hover { text-decoration: underline; }
 .cel-aantal .geen { color: var(--muted); font-style: italic; }
 @container (max-width: 520px) {
-  :is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst) > [role="table"], :is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst) .beheer-rij.keuzelijst-rij { column-gap: 12px; }
+  :is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst, #gebruiker-lijst) > [role="table"], :is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst, #gebruiker-lijst) .beheer-rij.keuzelijst-rij { column-gap: 12px; }
   .keuzelijst-rij .cel-naam, .keuzelijst-rij .cel-aantal { min-width: 0; overflow-wrap: anywhere; }
 }
 .keuze-functie { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; row-gap: 2px; min-width: 0; }

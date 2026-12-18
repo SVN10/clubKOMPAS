@@ -146,8 +146,9 @@ Test wijzigingen vóór publicatie naar productie in de **Rules Playground** van
 | HCA-lid: schrijven `clubs/{hcaClubId}/instellingen/iets-anders` | geweigerd |
 | HCA-lid: schrijven `clubs/{hcaClubId}/willekeurig/x` | geweigerd |
 | HCA-lid: lezen `clubs/{hcaClubId}/leden/{eigenUid}` | toegestaan |
-| HCA-lid: lezen `clubs/{hcaClubId}/leden/{anderUid}` | geweigerd |
-| HCA-lid: schrijven `clubs/{hcaClubId}/leden/{anderUid}` | geweigerd |
+| HCA-beheerder: lezen `clubs/{hcaClubId}/leden/{anderUid}` | toegestaan |
+| HCA-lezer of -coördinator: lezen of schrijven `clubs/{hcaClubId}/leden/{anderUid}` | geweigerd |
+| HCA-beheerder: schrijven `clubs/{hcaClubId}/leden/{eigenUid}` | geweigerd |
 | HCA-lid: schrijven `gebruikers/{eigenUid}` | geweigerd |
 | HCA-lid: lezen `gebruikers/{anderUid}` | geweigerd |
 | Ingelogde niet-lid: lezen `clubs/{hcaClubId}/structuurelementen/x` | geweigerd |
@@ -155,13 +156,13 @@ Test wijzigingen vóór publicatie naar productie in de **Rules Playground** van
 
 ## Beheer: gebruiker aan club koppelen
 
-Er is (nog) geen uitnodigingsflow in de app. Een extra bestuurder koppel je handmatig in de Firebase-console. Schrijfacties in de console vallen niet onder de beveiligingsregels.
+Er is (nog) geen uitnodigingsflow in de app. Een extra gebruiker koppel je handmatig in de Firebase-console. Schrijfacties in de console vallen niet onder de beveiligingsregels.
 
 Koppel alleen op verzoek van de club (de verantwoordelijke) en noteer het in het logboek (zie onder).
 
 1. **Authentication** → Gebruiker toevoegen: e-mailadres en een willekeurig, lang wachtwoord dat je niet bewaart of deelt. Noteer de uid van het nieuwe account.
 2. **Firestore** → maak document `clubs/{clubId}/leden/{uid}` met:
-   - `rol` (string): `beheerder`
+   - `rol` (string): `lezer` (een beheerder geeft daarna in de app de juiste rol: Instellingen → Gebruikers, CK-226). Alleen bij de eerste gebruiker van een club: `beheerder`
    - `email` (string): het e-mailadres
    - `toegevoegdOp` (timestamp): nu
 3. **Firestore** → maak document `gebruikers/{uid}` met alleen:
@@ -173,11 +174,13 @@ Maak altijd **beide** documenten uit stap 2 en 3 aan. Ontbreekt er één, of sta
 
 Wijzigt een bestuurder zijn e-mailadres via Instellingen, werk dan het veld `email` in `clubs/{clubId}/leden/{uid}` met de hand bij (de app mag dat document niet schrijven).
 
+Heeft een club geen beheerder meer? Zet dan in **Firestore** bij `clubs/{clubId}/leden/{uid}` het veld `rol` op `beheerder` en haal `onderdelen` weg.
+
 ## Beheer: gebruiker ontkoppelen of verwijderen
 
 Bij een bestuurswisseling of op verzoek van de club. De club geeft vertrek van een bestuurder door aan SVN10.
 
-1. **Firestore** → verwijder `clubs/{clubId}/leden/{uid}`. Hiermee is de toegang tot de clubdata direct ingetrokken.
+1. **In de app** (beheerder, Instellingen → Gebruikers → Toegang intrekken) of in **Firestore** → verwijder `clubs/{clubId}/leden/{uid}`. Hiermee is de toegang tot de clubdata direct ingetrokken.
 2. **Firestore** → verwijder `gebruikers/{uid}`.
 3. **Authentication** → schakel het account uit, of verwijder het als het niet meer nodig is.
 4. Noteer in het logboek: datum, wie het heeft uitgevoerd, op verzoek van wie, welk account (uid/e-mail) en welke club.

@@ -1,5 +1,16 @@
 # Changelog
 
+## Nog niet uitgebracht
+
+Nieuwe Firestore-regels nodig (rollen): eerst de regels, dan de app.
+
+### Toegevoegd
+- Gebruikers met rollen: beheerder, coördinator (past alleen de aangevinkte onderdelen aan) en lezer. Beheerders regelen dit bij Instellingen → Gebruikers (Paul, 18-12-2026).
+- Mijn account: toont je rol.
+
+### Opgelost
+- Club: twee beheerders kunnen elkaars wijziging in het clubprofiel niet meer ongemerkt terugdraaien (CK-019).
+
 ## [0.54.0] – 2026-12-18
 
 Nieuwe Firestore-regels nodig (periode Naseizoen): eerst de regels, dan de app.

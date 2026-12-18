@@ -4,7 +4,7 @@ import { beheerVenster, stilFocus, bevestig, infoVenster } from './venster.js'
 import { auth, db, projectId, configFout, SOORT, OMGEVING_LABEL, VERCEL_ENV } from './firebase.js'
 import { version } from '../package.json'
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile, verifyBeforeUpdateEmail, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from 'firebase/auth'
-import { collection, getDocs, doc, getDoc, setDoc, writeBatch, deleteField } from 'firebase/firestore'
+import { collection, getDocs, doc, getDoc, writeBatch } from 'firebase/firestore'
 import {
   KAN_VERMOGENS, normaliseerVermogensnaam, laadVermogens, laadVermogensVanDomein, NAAM_DUBBEL, vermogenRegelFouten,
   vermogenWijzigingTekst, bewaarDomein, bekijkDomeinVoorVerwijderen, verwijderDomein,
@@ -40,6 +40,8 @@ import {
   MAX_TITEL, MAX_LINK, soortLabel, geldigeLink, normaliseerTitel, documentVelden, documentFouten,
   documentenPerDomein, zoekDocumenten, laadDocumenten, bewaarDocument, verwijderDocument,
 } from './documenten.js'
+import { bewaarClubprofiel } from './clubprofiel.js'
+import { ROLLEN, TOEGANG_ONDERDELEN, toegangVan, magOnderdeel, toegangTekst, toegangFouten, laadGebruikers, bewaarToegang, trekToegangIn } from './gebruikers.js'
 import { SOORTLIJSTEN, MAX_SOORTEN, soorten, kentSoort, soortNaam, laadSoortlijst, telSoortGebruik, bewaarSoortlijst } from './soortlijsten.js'
 import { inSeizoen, seizoen, seizoenMaanden, plek, plekVandaag, lijstMaand, plannerGroepen, regelNaam } from './planner.js'
 import {
@@ -72,7 +74,7 @@ import {
 let huidigClubId = null
 let huidigProfiel = null
 let huidigGebruiker = null
-let huidigeRol = null
+let huidigeToegang = null   // { rol, onderdelen } (CK-226)
 
 let laadTimer = null
 let foutPogingen = 0
@@ -284,11 +286,6 @@ async function laadProfiel() {
   return snap.exists() ? snap.data() : null
 }
 
-// Schrijft alleen de meegegeven velden (merge), zodat profiel en logo elkaar niet overschrijven
-async function slaaProfiel(clubId, velden) {
-  await setDoc(doc(db, 'clubs', clubId, 'instellingen', 'profiel'), velden, { merge: true })
-}
-
 // Legt club en gebruiker vast bij de start. Een (late) uitkomst werkt huidigProfiel alleen bij
 // als dezelfde gebruiker nog in dezelfde club zit, ook na een time-out of opnieuw inloggen.
 function profielSessie() {
@@ -297,9 +294,9 @@ function profielSessie() {
   const geldig = () => clubId !== null && huidigClubId === clubId && huidigGebruiker?.uid === uid
   return {
     geldig,
-    async schrijf(velden, bijwerken) {
-      await slaaProfiel(clubId, velden)
-      if (geldig()) huidigProfiel = bijwerken({ ...(huidigProfiel || {}) })
+    async schrijf(was, velden) {
+      const nieuw = await bewaarClubprofiel(db, clubId, { was, velden })
+      if (geldig()) huidigProfiel = nieuw
     },
   }
 }
@@ -324,23 +321,22 @@ async function bepaalClubId(gebruiker) {
   return typeof clubId === 'string' && clubId.trim() ? clubId : null
 }
 
-// Rol van de gebruiker in de club (clubs/{clubId}/leden/{uid}.rol). Mag de app niet blokkeren.
-async function laadRol(gebruiker) {
+// Rol en onderdelen van de gebruiker (clubs/{clubId}/leden/{uid}). Mag de app niet blokkeren.
+async function laadToegang(gebruiker) {
   try {
     const snap = await getDoc(doc(db, 'clubs', huidigClubId, 'leden', gebruiker.uid))
-    const rol = snap.exists() ? snap.data().rol : null
-    // Niet trimmen: de regels vergelijken de rol letterlijk (P0d)
-    return typeof rol === 'string' && rol ? rol : null
+    return toegangVan(snap.data())
   } catch {
     return null
   }
 }
 
-const isBeheerder = () => huidigeRol === 'beheerder'
+const isBeheerder = () => huidigeToegang?.rol === 'beheerder'
 
-// Guard bovenaan elke beheer-render (P0d): geen beheerder, dan Home in plaats van de beheerpagina
-function geenBeheer(gebruiker) {
-  if (isBeheerder()) return false
+// Guard bovenaan elke beheer-render (P0d): geen beheerder, dan Home in plaats van de beheerpagina.
+// onderdeel: een coördinator met dat onderdeel mag er ook in (CK-226)
+function geenBeheer(gebruiker, onderdeel = '') {
+  if (magOnderdeel(huidigeToegang, onderdeel)) return false
   renderHome(gebruiker)
   document.title = paginaTitel(navNaam('home'))
   return true
@@ -349,16 +345,16 @@ function geenBeheer(gebruiker) {
 async function laadClub(gebruiker) {
   huidigClubId = null
   huidigProfiel = null
-  huidigeRol = null
+  huidigeToegang = null
   try {
     const clubId = await bepaalClubId(gebruiker)
     if (huidigGebruiker?.uid !== gebruiker.uid) return { status: 'afgebroken' }
     if (!clubId) return { status: 'geen-club' }
     huidigClubId = clubId
-    const [profiel, rol] = await Promise.all([laadProfiel(), laadRol(gebruiker)])
+    const [profiel, toegang] = await Promise.all([laadProfiel(), laadToegang(gebruiker)])
     if (huidigGebruiker?.uid !== gebruiker.uid) return { status: 'afgebroken' }
     huidigProfiel = profiel
-    huidigeRol = rol
+    huidigeToegang = toegang
     return { status: 'ok' }
   } catch (e) {
     if (huidigGebruiker?.uid === gebruiker.uid) {
@@ -429,6 +425,7 @@ const FOUTTEKSTEN = {
   'seizoen-in-gebruik': 'Er is niets verwijderd. Er horen nog uitvoeringen bij dit seizoen.',
   'uitvoeringen-buiten-seizoen': 'Er is niets opgeslagen. Met deze datums vallen uitvoeringen buiten het seizoen.',
   'periode-in-gebruik': 'Er is niets opgeslagen. Er zijn nog komende uitvoeringen gekoppeld aan een periode zonder datums. Vul de datum weer in, of koppel die uitvoeringen eerst los.',
+  'profiel-intussen-gewijzigd': 'Er is niets opgeslagen. Iemand anders heeft hetzelfde gegeven intussen gewijzigd. Herlaad de pagina en kijk of je wijziging nog nodig is.',
   'lijst-intussen-gewijzigd': 'Er is niets opgeslagen. Iemand anders heeft deze lijst intussen gewijzigd. Klik op Annuleren en open de lijst opnieuw.',
   'te-veel-rollen': `Er is niets opgeslagen. Dit zijn te veel wijzigingen aan de rollen om in één keer op te slaan. Sla ze in delen op.${STAART_INVOER}`,
   'commissierol-intussen-weg': `Er is niets opgeslagen. Een rol is intussen door iemand anders uit de lijst verwijderd. Kijk bij de regel met de melding.${STAART_INVOER}`,
@@ -682,7 +679,7 @@ function meldingInBeeld(el) {
 }
 
 // Pictogramknop in een beheerrij (besluit 19): naam per rij voor de schermlezer, tooltip = het zichtbare label
-const ACTIEKNOP = { bewerk: ['Bewerken', 'potlood', ''], verwijder: ['Verwijderen', 'prullenbak', ' gevaar'] }
+const ACTIEKNOP = { bewerk: ['Bewerken', 'potlood', ''], verwijder: ['Verwijderen', 'prullenbak', ' gevaar'], intrekken: ['Toegang intrekken', 'prullenbak', ' gevaar'] }
 function actieKnopHTML(actie, id, soort, naam, extra = '') {
   const [label, ico, klasse] = ACTIEKNOP[soort]
   return `<button class="btn-kaart-actie btn-icoon${klasse}" type="button" data-actie="${esc(actie)}" data-id="${esc(id)}" aria-label="${label}: ${esc(naam)}"${extra}>${menuIcoon(ico)}<span class="tip" aria-hidden="true">${label}</span></button>`
@@ -1125,8 +1122,8 @@ const ID_TAB_SOORT = { 'identiteit-missie': 'missie', 'identiteit-waarden': 'waa
 // CK-212: elk tabblad een eigen beheerscherm (besluit Paul, 13-12-2026); Kaders sinds CK-219 (was Afspraken, CK-211c), Club sinds CK-215
 const ID_BEHEER = { identiteit: 'clubbeheer', 'identiteit-missie': 'identiteitbeheer', 'identiteit-waarden': 'identiteit-waardenbeheer', 'identiteit-kaders': 'identiteit-kadersbeheer' }
 const ID_WAT = { missie: { de: 'de missie', Naam: 'Missie' }, waarden: { de: 'de waarden', Naam: 'Waarden' } }
-// CK-212: knop Beheren rechts in de paginakop, alleen voor beheerders; opent het beheerscherm van deze pagina
-const beherenKnop = (doel, pagina) => isBeheerder()
+// CK-212: knop Beheren rechts in de paginakop, alleen voor wie dat onderdeel mag beheren (CK-226); opent het beheerscherm van deze pagina
+const beherenKnop = (doel, pagina) => magNaar(doel)
   ? `<a href="#" class="btn pagina-actie" data-nav="${doel}" aria-label="Beheren: ${pagina}">Beheren</a>` : ''
 // In het beheerblok blijven titel en tabbladen staan; Terug gaat naar de gewone pagina (Paul, 13-12-2026)
 const terugKnop = (doel, pagina) => `<a href="#" class="btn pagina-actie" data-nav="${doel}" aria-label="Terug naar ${pagina}">Terug</a>`
@@ -1387,7 +1384,7 @@ async function renderBibliotheek(gebruiker) {
     if (!lijst.length) {
       lijstEl.innerHTML = `
           <div class="leeg-blok">
-            <p>Er staan nog geen documenten in de Bibliotheek.</p>${isBeheerder() ? `
+            <p>Er staan nog geen documenten in de Bibliotheek.</p>${magNaar('bibliotheekbeheer') ? `
             <a href="#" class="tussen-link" data-nav="bibliotheekbeheer">Document toevoegen</a>` : ''}
           </div>`
       aantalEl.textContent = ''
@@ -1445,7 +1442,7 @@ const koersShell = (tab, inhoud, beheer = false) => {
           <h1 class="pagina-titel">KOERS2030</h1>${knop}
         </div>
         <nav class="tabbladen" aria-label="KOERS2030">${KOERS_TABBLADEN.map(([id, t]) =>
-          `<a href="#" class="tabblad" data-nav="${beheer && KOERS_BEHEER[id] ? KOERS_BEHEER[id] : id}"${id === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
+          `<a href="#" class="tabblad" data-nav="${beheer && KOERS_BEHEER[id] && magNaar(KOERS_BEHEER[id]) ? KOERS_BEHEER[id] : id}"${id === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
 ${inhoud}`,
   })
 }
@@ -1461,7 +1458,7 @@ const vmShell = (tab, inhoud, beheer = false) => {
           <h1 class="pagina-titel">Verenigingsmodel</h1>${knop}
         </div>
         <nav class="tabbladen" aria-label="Verenigingsmodel">${VM_TABBLADEN.map(([id, t]) =>
-          `<a href="#" class="tabblad" data-nav="${beheer ? VM_BEHEER[id] : id}"${id === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
+          `<a href="#" class="tabblad" data-nav="${beheer && magNaar(VM_BEHEER[id]) ? VM_BEHEER[id] : id}"${id === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
 ${inhoud}`,
   })
 }
@@ -1769,7 +1766,7 @@ async function renderOnderdeelOverzicht(gebruiker, soort) {
             <div class="ov-tabel ${project ? 'ov-projecten' : 'ov-samenwerkingen'}" role="table" aria-label="${titel}">
               <div class="beheer-rij beheer-kop ov-rij" role="row">${kop}</div>${rijen}
             </div>` : `
-            <div class="leeg-blok"><p>Er zijn nog geen ${project ? 'projecten' : 'samenwerkingen'}. ${isBeheerder() ? 'Voeg ze toe via de knop Beheren.' : 'Een beheerder voegt ze toe.'}</p></div>`
+            <div class="leeg-blok"><p>Er zijn nog geen ${project ? 'projecten' : 'samenwerkingen'}. ${magNaar(project ? 'projectenbeheer' : 'samenwerkingenbeheer') ? 'Voeg ze toe via de knop Beheren.' : 'Een beheerder voegt ze toe.'}</p></div>`
     el.innerHTML = `
         <div class="cijfers" aria-label="Kerncijfers">${cijfers}</div>
         <div class="sectie" role="region" aria-labelledby="ov-kop">
@@ -2071,7 +2068,7 @@ async function renderSeizoensplanner(gebruiker) {
       el.innerHTML = cijfers + blok(`
         <div class="leeg-blok">
           <h3>Geen activiteiten of projecten in dit seizoen</h3>
-          <p>Er staan geen activiteiten of lopende projecten met een datum van ${datumTekst(s.begin)} tot en met ${datumTekst(s.eind)}${staat.domein ? ' in dit domein' : ''}. ${isBeheerder() ? 'Activiteiten en hun datums voeg je toe via de knop Beheren, projecten en mijlpalen via KOERS2030 → Projecten → Beheren.' : 'Een beheerder voegt ze toe.'}</p>
+          <p>Er staan geen activiteiten of lopende projecten met een datum van ${datumTekst(s.begin)} tot en met ${datumTekst(s.eind)}${staat.domein ? ' in dit domein' : ''}. ${isBeheerder() ? 'Activiteiten en hun datums voeg je toe via de knop Beheren, projecten en mijlpalen via KOERS2030 → Projecten → Beheren.' : magNaar('seizoensplannerbeheer') ? 'Activiteiten en hun datums voeg je toe via de knop Beheren.' : 'Een beheerder voegt ze toe.'}</p>
         </div>${seizoenNoot}`)
       return
     }
@@ -2437,9 +2434,11 @@ const zichtbaar = x => x.zichtbaar ? x.zichtbaar() : true
 // Instellingen (CK-193) staat onderaan het menu, bij Mijn account; 'rollen' is de oude naam en leidt daarheen
 // CK-212: beheerders komen in het beheer via de knop Beheren op de pagina; de oude adressen van het menu Beheer
 // (beheer, domeinen, commissies, activiteiten) leiden naar hetzelfde beheer binnen de pagina (CK-217)
-const BEHEER_PAGINAS = new Set(['beheer', 'domeinen', 'commissies', 'activiteiten', 'rollen', 'instellingen', 'instellingen-keuzelijsten', 'instellingen-seizoenen', 'instellingen-beheer', 'clubbeheer', 'projectenbeheer', 'identiteitbeheer', 'identiteit-waardenbeheer', 'identiteit-kadersbeheer', 'identiteit-afsprakenbeheer', 'bibliotheekbeheer', 'koers-visiebeheer', ...Object.values(VM_BEHEER)])
-const magNaar = id => !BEHEER_PAGINAS.has(id) || isBeheerder()
-const PAGINA_NAAM = { 'instellingen-keuzelijsten': 'Keuzelijsten', 'instellingen-seizoenen': 'Seizoenen', 'koers-projecten': 'Projecten', domeinen: 'Domeinen beheren', commissies: 'Commissies beheren', activiteiten: 'Activiteiten beheren', projecten: 'Projecten', samenwerkingen: 'Samenwerkingen', 'koers-visie': 'Visie en strategie', 'koers-visiebeheer': 'Visie en strategie beheren', projectenbeheer: 'Projecten beheren', samenwerkingenbeheer: 'Samenwerkingen beheren', club: 'Club', clubbeheer: 'Club beheren', 'identiteit-missie': 'Missie', domeinenoverzicht: 'Domeinoverzicht', vermogens: 'Domeinoverzicht', organogram: 'Organogram', seizoensplanner: 'Seizoensplan', 'identiteit-waarden': 'Waarden', 'identiteit-kaders': 'Kaders', 'identiteit-afspraken': 'Kaders', beheer: 'Domeinen beheren', identiteitbeheer: 'Missie beheren', 'identiteit-waardenbeheer': 'Waarden beheren', 'identiteit-kadersbeheer': 'Documenten beheren', 'identiteit-afsprakenbeheer': 'Documenten beheren', bibliotheekbeheer: 'Bibliotheek beheren', domeinenoverzichtbeheer: 'Domeinen beheren', organogrambeheer: 'Commissies beheren', seizoensplannerbeheer: 'Activiteiten beheren', account: 'Mijn account', instellingen: 'Instellingen', 'instellingen-beheer': 'Instellingen', rollen: 'Keuzelijsten' }
+const BEHEER_PAGINAS = new Set(['beheer', 'domeinen', 'commissies', 'activiteiten', 'rollen', 'instellingen', 'instellingen-keuzelijsten', 'instellingen-seizoenen', 'instellingen-gebruikers', 'instellingen-beheer', 'clubbeheer', 'projectenbeheer', 'identiteitbeheer', 'identiteit-waardenbeheer', 'identiteit-kadersbeheer', 'identiteit-afsprakenbeheer', 'bibliotheekbeheer', 'koers-visiebeheer', ...Object.values(VM_BEHEER)])
+// Beheerpagina's waar ook een coördinator met dat onderdeel in mag (CK-226); de andere zijn alleen voor beheerders
+const PAGINA_ONDERDEEL = { seizoensplannerbeheer: 'activiteiten', activiteiten: 'activiteiten', projectenbeheer: 'projecten', samenwerkingenbeheer: 'samenwerkingen', bibliotheekbeheer: 'bibliotheek' }
+const magNaar = id => !BEHEER_PAGINAS.has(id) || magOnderdeel(huidigeToegang, PAGINA_ONDERDEEL[id])
+const PAGINA_NAAM = { 'instellingen-gebruikers': 'Gebruikers', 'instellingen-keuzelijsten': 'Keuzelijsten', 'instellingen-seizoenen': 'Seizoenen', 'koers-projecten': 'Projecten', domeinen: 'Domeinen beheren', commissies: 'Commissies beheren', activiteiten: 'Activiteiten beheren', projecten: 'Projecten', samenwerkingen: 'Samenwerkingen', 'koers-visie': 'Visie en strategie', 'koers-visiebeheer': 'Visie en strategie beheren', projectenbeheer: 'Projecten beheren', samenwerkingenbeheer: 'Samenwerkingen beheren', club: 'Club', clubbeheer: 'Club beheren', 'identiteit-missie': 'Missie', domeinenoverzicht: 'Domeinoverzicht', vermogens: 'Domeinoverzicht', organogram: 'Organogram', seizoensplanner: 'Seizoensplan', 'identiteit-waarden': 'Waarden', 'identiteit-kaders': 'Kaders', 'identiteit-afspraken': 'Kaders', beheer: 'Domeinen beheren', identiteitbeheer: 'Missie beheren', 'identiteit-waardenbeheer': 'Waarden beheren', 'identiteit-kadersbeheer': 'Documenten beheren', 'identiteit-afsprakenbeheer': 'Documenten beheren', bibliotheekbeheer: 'Bibliotheek beheren', domeinenoverzichtbeheer: 'Domeinen beheren', organogrambeheer: 'Commissies beheren', seizoensplannerbeheer: 'Activiteiten beheren', account: 'Mijn account', instellingen: 'Instellingen', 'instellingen-beheer': 'Instellingen', rollen: 'Keuzelijsten' }
 
 const navNaam = id => ZIJMENU.flatMap(g => g.items).find(i => i.id === id)?.naam || PAGINA_NAAM[id] || id
 
@@ -2481,6 +2480,7 @@ const NAV_DOEL = new Map([
   ['instellingen', renderBeheerpaginas],
   ['instellingen-keuzelijsten', renderKeuzelijsten],
   ['instellingen-seizoenen', renderSeizoenenBeheer],
+  ['instellingen-gebruikers', renderGebruikers],
   ['instellingen-beheer', renderBeheerpaginas],   // oude adres van het tabblad Beheer
   ['club', g => renderIdentiteit(g, 'identiteit')],   // oude adres van Beheer → Club (CK-215)
   ['clubbeheer', renderClubBeheer],
@@ -3405,7 +3405,7 @@ const VOLGORDE_SLEUTEL = 'clubkompas-uitvoering-volgorde'
 const leesUitvoeringVolgorde = () => { try { return localStorage.getItem(VOLGORDE_SLEUTEL) === 'nieuw' ? 'nieuw' : 'oud' } catch { return 'oud' } }
 
 async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
-  if (geenBeheer(gebruiker)) return
+  if (geenBeheer(gebruiker, 'activiteiten')) return
   document.querySelector('#app').innerHTML = beheerSchil({ vm, actief: 'activiteiten', kopId: 'sectie-kop-9', kop: 'Activiteiten', inhoud: `
         <div class="sectie" data-meldblok role="region" aria-labelledby="sectie-kop-9">
           <div class="sectie-kop">
@@ -4192,7 +4192,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
 // Eén beheerpagina voor alle soorten; id-voorvoegsel onderdeel- (er is er één tegelijk open)
 
 async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
-  if (geenBeheer(gebruiker)) return
+  if (geenBeheer(gebruiker, soort)) return
   const cfg = SOORT_ONDERDEEL[soort]
   const filterHTML = cfg.status ? `
               <div class="filter-keuze">
@@ -6251,7 +6251,7 @@ async function renderKadersBeheer(gebruiker) {
 // (nog) zonder link (besluit Paul, 13-12-2026); een link gaat alleen naar SharePoint/OneDrive van de club.
 
 async function renderBibliotheekBeheer(gebruiker) {
-  if (geenBeheer(gebruiker)) return
+  if (geenBeheer(gebruiker, 'bibliotheek')) return
   document.querySelector('#app').innerHTML = appShellHTML({ actief: 'bibliotheek', kruimels: [['Home', 'home'], ['Bibliotheek', 'bibliotheek'], ['Beheren']], inhoud: `
         <div class="pagina-kop">
           <h1 class="pagina-titel">Bibliotheek</h1>${terugKnop('bibliotheek', 'Bibliotheek')}
@@ -6506,7 +6506,7 @@ const ROL_FOUT_REGEL = {
 // Instellingen met tabbladen Beheerpagina's en Keuzelijsten (Paul, 18-12-2026; eerst Keuzelijsten, Seizoenen en Beheer).
 // Beheerpagina's is een lijst van alle onderdelen die je kunt beheren, zoals vroeger het menu Beheer; elke regel leidt
 // naar het beheer binnen de pagina (CK-212, CK-217). Seizoenen heeft geen eigen pagina en opent daarom hier, met Terug.
-const INST_TABBLADEN = [['instellingen', "Beheerpagina's"], ['instellingen-keuzelijsten', 'Keuzelijsten']]
+const INST_TABBLADEN = [['instellingen', "Beheerpagina's"], ['instellingen-keuzelijsten', 'Keuzelijsten'], ['instellingen-gebruikers', 'Gebruikers']]
 const instShell = (tab, inhoud, onderdeel = '') => {
   const naam = INST_TABBLADEN.find(([id]) => id === tab)[1]
   return appShellHTML({
@@ -7152,6 +7152,134 @@ function renderBeheerpaginas(gebruiker) {
         </div>
 `)
   bindAppShell(gebruiker)
+}
+
+// ── Gebruikers (CK-226) ────────────────────────────────────────────────────────
+// Wie er in de app mag en wat: beheerder, coördinator (met onderdelen) of lezer. Je eigen regel is alleen te bekijken.
+// Een account aanmaken gaat nog in de Firebase-console (README), dus hier is geen plusregel.
+const UITLEG_TOEGANG = uitlegTekst(
+  'Beheerder: mag alles aanpassen, ook gebruikers en instellingen.',
+  'Coördinator: mag alles bekijken en alleen de aangevinkte onderdelen aanpassen. Bij Projecten horen de mijlpalen, bij Samenwerkingen de thema\'s en bij Activiteiten de uitvoeringen.',
+  'Lezer: mag alles bekijken en niets aanpassen.',
+  'De gebruiker ziet de nieuwe rol na het herladen van de pagina.')
+
+async function renderGebruikers(gebruiker) {
+  if (geenBeheer(gebruiker)) return
+  document.querySelector('#app').innerHTML = instShell('instellingen-gebruikers', `
+        <div class="sectie" data-meldblok role="region" aria-labelledby="gebruiker-kop">
+          <div class="sectie-kop">
+            <h2 id="gebruiker-kop">Gebruikers</h2>
+          </div>
+          <div class="sectie-lijf">
+            ${meldingenHTML('gebruiker-ok', 'gebruiker-fout')}
+            <div id="gebruiker-lijst"><p class="lijst-laden">Gebruikers worden geladen...</p></div>
+            <p class="lijst-voetnoot">Je eigen rol kun je niet wijzigen. Een nieuwe gebruiker of een gewijzigd e-mailadres verwerkt SVN10.</p>
+          </div>
+        </div>
+`)
+  bindAppShell(gebruiker)
+  bindMeldblokken()
+
+  const clubId = huidigClubId
+  const el = id => document.getElementById(id)
+  const lijstEl = el('gebruiker-lijst')
+  const venster = maakVenster(lijstEl.parentElement)
+  const sectieOk = el('gebruiker-ok')
+  const sectieFout = el('gebruiker-fout')
+  let lijst = []
+  const naamVan = g => g.email || 'gebruiker zonder e-mailadres'
+  const potlood = uid => lijstEl.querySelector(`[data-actie="bewerk"][data-id="${CSS.escape(uid)}"]`)
+  const terugval = () => lijstEl.querySelector('[data-actie="bewerk"]') || el('inhoud')
+
+  async function laadEnRender() {
+    try {
+      lijst = await laadGebruikers(db, clubId)
+    } catch (e) {
+      console.error('Gebruikers laden mislukt:', e?.code)
+      if (!lijstEl.isConnected) return false
+      venster.sluit()
+      lijstEl.innerHTML = laadfoutHTML('De gebruikers konden niet worden geladen.', 'gebruiker-herlaad', e, 'de gebruikers')
+      return false
+    }
+    if (!lijstEl.isConnected) return false
+    lijstEl.innerHTML = `
+          <div role="table" aria-label="Gebruikers">
+            <div class="beheer-rij beheer-kop keuzelijst-rij" role="row"><span role="columnheader">#</span><span role="columnheader">E-mailadres</span><span role="columnheader">Rol</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>${lijst.map((g, i) => {
+              const zelf = g.uid === gebruiker.uid
+              return `
+            <div class="structuur-rij beheer-rij keuzelijst-rij" role="row">
+              <span class="cel-nr" role="cell">${i + 1}</span>
+              <span class="cel-naam" role="cell">${g.email ? esc(g.email) : '<span class="geen">Geen e-mailadres</span>'}${zelf ? ' (jij)' : ''}</span>
+              <span class="cel-aantal" role="cell">${esc(toegangTekst(g))}</span>
+              <div class="kaart-acties cel-acties" role="cell">${zelf ? '' : `${actieKnopHTML('bewerk', g.uid, 'bewerk', naamVan(g))}${actieKnopHTML('verwijder', g.uid, 'intrekken', naamVan(g))}`}</div>
+            </div>`
+            }).join('')}
+          </div>`
+    return true
+  }
+
+  function openVenster(g) {
+    venster.open({
+      titel: 'Toegang wijzigen', klasse: 'pijler-bewerk-form', uitleg: UITLEG_TOEGANG,
+      inhoud: `
+              <dl class="info-lijst"><dt>E-mailadres</dt><dd>${esc(g.email || 'Geen e-mailadres')}</dd></dl>
+              <div class="form-groep">
+                <label class="form-label" for="toegang-rol">Rol</label>
+                <select class="form-input" id="toegang-rol" aria-describedby="toegang-rol-fout">${ROLLEN.map(([k, n]) => `<option value="${k}"${k === g.rol ? ' selected' : ''}>${n}</option>`).join('')}</select>
+                <span class="form-fout" id="toegang-rol-fout"></span>
+              </div>
+              <fieldset class="form-groep form-breed koers-domeinen" id="toegang-onderdelen" aria-describedby="toegang-onderdelen-fout"${g.rol === 'coordinator' ? '' : ' hidden'}>
+                <legend class="form-label">Mag aanpassen</legend>
+                <div class="koers-vinken">${TOEGANG_ONDERDELEN.map(([k, n]) => `<label class="soort-optie"><input type="checkbox" name="toegang-onderdeel" value="${k}"${g.onderdelen.includes(k) ? ' checked' : ''}> ${n}</label>`).join('')}</div>
+                <span class="form-fout" id="toegang-onderdelen-fout"></span>
+              </fieldset>
+              ${meldingenHTML(null, 'toegang-fout')}`,
+      opslaan: knop => bewaar(knop, g),
+      terug: () => potlood(g.uid) || terugval(),
+    })
+    el('toegang-rol').addEventListener('change', e => { el('toegang-onderdelen').hidden = e.target.value !== 'coordinator' })
+  }
+
+  // Na opslaan of intrekken: vers laden; 'weg' = een andere beheerder trok de toegang intussen in
+  async function klaar(uitkomst, wegMelding, focus, tekst) {
+    venster.sluit()
+    await laadEnRender()
+    if (!lijstEl.isConnected) return
+    stilFocus(focus())
+    if (uitkomst === 'weg') { zetNaVenster(sectieFout, wegMelding); return }
+    toonOk(sectieOk, tekst)
+    meldingInBeeld(sectieOk)
+  }
+
+  async function bewaar(knop, g) {
+    const rol = el('toegang-rol').value
+    const onderdelen = rol === 'coordinator' ? [...venster.lijf.querySelectorAll('input[name="toegang-onderdeel"]:checked')].map(i => i.value) : []
+    const f = toegangFouten({ rol, onderdelen })
+    if (!valideerVelden([['toegang-rol', 'toegang-rol-fout', f.rol || ''], ['toegang-onderdelen', 'toegang-onderdelen-fout', f.onderdelen || '']])) return
+    if (rol === 'beheerder' && g.rol !== 'beheerder'
+      && !(await bevestig(`${naamVan(g)} beheerder maken? Een beheerder mag alles aanpassen, ook de toegang van jou en anderen.`, { titel: 'Beheerder maken', ja: 'Beheerder maken' }))) return
+    const wegMelding = document.createElement('div')
+    const uitkomst = await metOpslaan(knop, () => bewaarToegang(db, clubId, g.uid, { rol, onderdelen }), { fout: el('toegang-fout'), weg: wegMelding })
+    if (uitkomst === 'fout' || !lijstEl.isConnected) return
+    await klaar(uitkomst, wegMelding, () => potlood(g.uid) || terugval(), `Toegang van ${naamVan(g)} opgeslagen.`)
+  }
+
+  async function intrekken(knop, g) {
+    if (!(await bevestig(`Toegang van ${naamVan(g)} intrekken? Deze gebruiker kan dan niets meer bekijken of aanpassen. Alleen SVN10 kan de toegang weer teruggeven.`, { titel: 'Toegang intrekken', ja: 'Intrekken' }))) return
+    const uitkomst = await metOpslaan(knop, () => trekToegangIn(db, clubId, g.uid), { soort: 'lijstactie', fout: sectieFout, lijst: lijstEl, bezig: '' })
+    if (uitkomst !== 'ok' || !lijstEl.isConnected) return
+    await klaar(uitkomst, null, terugval, `Toegang van ${naamVan(g)} ingetrokken.`)
+  }
+
+  lijstEl.addEventListener('click', e => {
+    const knop = e.target.closest('[data-actie]')
+    if (!knop || knop.getAttribute('aria-disabled') === 'true') return
+    const g = lijst.find(x => x.uid === knop.dataset.id)
+    if (g && knop.dataset.actie === 'bewerk') openVenster(g)
+    else if (g) intrekken(knop, g)
+  })
+  bindHerlaad(lijstEl, 'gebruiker-herlaad', laadEnRender, terugval)
+  await laadEnRender()
 }
 
 async function renderKeuzelijsten(gebruiker) {
@@ -7801,18 +7929,14 @@ function renderClubBeheer(gebruiker, { succes = '' } = {}) {
       ['profiel-afkorting', 'profiel-afkorting-fout', minFout(afkorting, 2) || maxFout(afkorting, 20)],
       ['profiel-maildomein', 'profiel-maildomein-fout', maildomeinFout(maildomein)],
     ])) return
-    const velden = { naam, afkorting, maildomein, seizoen: deleteField() }   // het oude veld seizoen gaat bij opslaan weg (Paul, 18-12-2026)
+    const velden = { naam, afkorting, maildomein }
     const logoAnders = nieuwLogo !== undefined
-    if (logoAnders) velden.logo = nieuwLogo || deleteField()
-    const logo = nieuwLogo
+    if (logoAnders) velden.logo = nieuwLogo
     const sessie = profielSessie()
-    const uitkomst = await metOpslaan(knop, () => sessie.schrijf(velden, ({ logo: oud, ...rest }) => {
-      const logoNu = logoAnders ? logo : oud
-      return { ...rest, naam, afkorting, maildomein, ...(logoNu ? { logo: logoNu } : {}) }
-    }), { soort: logoAnders ? 'logo' : 'formulier', fout: el('club-form-fout') })
+    const uitkomst = await metOpslaan(knop, () => sessie.schrijf(p, velden), { soort: logoAnders ? 'logo' : 'formulier', fout: el('club-form-fout') })
     if (uitkomst !== 'ok' || !lijstEl.isConnected || !sessie.geldig()) return
     venster.sluit()
-    if (logoAnders) setFavicon(logo || '')
+    setFavicon(huidigProfiel?.logo)
     renderClubBeheer(gebruiker, { succes: 'Clubprofiel opgeslagen.' })
   }
 
@@ -7848,6 +7972,11 @@ function renderMijnAccount(gebruiker, { succes = '', focus = '' } = {}) {
                 <span role="columnheader">Huidig</span>
                 <span role="columnheader"><span class="sr-only">Acties</span></span>
               </div>${regel('naam', 'Naam', naamNu ? esc(naamNu) : leeg('Nog niet ingevuld'), 'Naam')}${regel('email', 'E-mailadres', esc(huidigGebruiker?.email || ''), 'E-mailadres')}${regel('wachtwoord', 'Wachtwoord', '<span aria-label="verborgen">••••••••</span>', 'Wachtwoord')}
+              <div class="structuur-rij beheer-rij account-rij" role="row">
+                <span class="cel-naam" role="cell">Rol</span>
+                <span role="cell">${esc(huidigeToegang ? toegangTekst(huidigeToegang) : 'Onbekend')}</span>
+                <span role="cell"></span>
+              </div>
             </div>
           </div>
         </div>
@@ -7979,7 +8108,7 @@ if (configFout) {
       huidigClubId = null
       huidigGebruiker = null
       huidigProfiel = null
-      huidigeRol = null
+      huidigeToegang = null
       foutPogingen = 0
       sluitPaneel({ focus: false })
       document.title = paginaTitel()

@@ -20,6 +20,24 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/clubs/$(clubId)/leden/$(request.auth.uid)).data.get('rol', '') == 'beheerder';
     }
 
+    // Coördinator (CK-226): mag alleen de onderdelen aanpassen die een beheerder aanvinkte. Een beheerder mag alles.
+    function magOnderdeel(clubId, onderdeel) {
+      let lid = get(/databases/$(database)/documents/clubs/$(clubId)/leden/$(request.auth.uid)).data;
+      return ingelogd()
+        && (lid.get('rol', '') == 'beheerder'
+            || (lid.get('rol', '') == 'coordinator' && lid.get('onderdelen', []) is list && onderdeel in lid.get('onderdelen', [])));
+    }
+
+    // Rol en onderdelen van een gebruiker (CK-226); onderdelen alleen bij een coördinator, dan minimaal één
+    function geldigeToegang(d) {
+      return d.rol in ['beheerder', 'coordinator', 'lezer']
+        && (d.rol == 'coordinator'
+            ? d.onderdelen is list && d.onderdelen.size() >= 1
+              && d.onderdelen.hasOnly(['activiteiten', 'projecten', 'samenwerkingen', 'bibliotheek'])
+              && d.onderdelen.size() == d.onderdelen.toSet().size()
+            : !('onderdelen' in d));
+    }
+
     // Logo: alleen PNG, JPEG of WebP als base64-data-URL (geen SVG, CK-052), max. 700.000 tekens.
     // De app verkleint naar max. 300 px; een PNG van 300 x 300 is in base64 hooguit ca. 480.000 tekens.
     function geldigLogo(data) {
@@ -660,16 +678,23 @@ service cloud.firestore {
       allow read: if isLid(clubId);
       allow write: if false;
 
-      // Lidmaatschap: alleen je eigen ledendocument lezen, niemand mag via de app schrijven
+      // Gebruikers (CK-226): je eigen document lezen; een beheerder leest alles, wijzigt rol en onderdelen en trekt toegang in.
+      // Nooit van zichzelf: zo blijft er een beheerder over (behalve als twee beheerders elkaar op hetzelfde moment weghalen;
+      // herstel dan in de console, zie README). Aanmaken gaat alleen in de Firebase-console.
       match /leden/{uid} {
-        allow read: if ingelogd() && request.auth.uid == uid;
-        allow write: if false;
+        allow read: if (ingelogd() && request.auth.uid == uid) || isBeheerder(clubId);
+        allow create: if false;
+        allow update: if isBeheerder(clubId) && request.auth.uid != uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rol', 'onderdelen'])
+          && geldigeToegang(request.resource.data);
+        allow delete: if isBeheerder(clubId) && request.auth.uid != uid;
       }
 
       // Expliciet per collectie. Elke nieuwe collectie moet hier bewust worden toegevoegd;
       // alles wat niet genoemd is, is dicht.
 
-      // Lezen: elk lid. Schrijven (aanmaken, wijzigen, verwijderen): alleen een beheerder (P0d).
+      // Lezen: elk lid. Schrijven (aanmaken, wijzigen, verwijderen): alleen een beheerder (P0d),
+      // en bij activiteiten, projecten, samenwerkingen en de bibliotheek ook een coördinator met dat onderdeel (CK-226).
       // Daarmee kan ook alleen een beheerder 'bevat' op een domein zetten of weghalen.
 
       // Clubprofiel (naam, afkorting, maildomein, logo als data:image/-URL)
@@ -725,15 +750,15 @@ service cloud.firestore {
       // Projecten (CK-046): tijdelijke trajecten met status en periode
       match /projecten/{id} {
         allow read: if isLid(clubId);
-        allow delete: if isBeheerder(clubId);
-        allow create, update: if isBeheerder(clubId) && geldigProject(request.resource.data);
+        allow delete: if magOnderdeel(clubId, 'projecten');
+        allow create, update: if magOnderdeel(clubId, 'projecten') && geldigProject(request.resource.data);
       }
 
       // Samenwerkingen (CK-046): externe partners, zonder status of periode
       match /samenwerkingen/{id} {
         allow read: if isLid(clubId);
-        allow delete: if isBeheerder(clubId);
-        allow create, update: if isBeheerder(clubId) && geldigeSamenwerking(request.resource.data);
+        allow delete: if magOnderdeel(clubId, 'samenwerkingen');
+        allow create, update: if magOnderdeel(clubId, 'samenwerkingen') && geldigeSamenwerking(request.resource.data);
       }
 
       // Commissies (CK-041): velden van een samenwerking plus een primair e-mailadres (CK-182), alleen in Beheer
@@ -771,18 +796,18 @@ service cloud.firestore {
       // Thema's (CK-190): de thema's van een samenwerking; een thema verhuist nooit naar een andere samenwerking
       match /themas/{id} {
         allow read: if isLid(clubId);
-        allow delete: if isBeheerder(clubId);
-        allow create: if isBeheerder(clubId) && geldigThema(clubId, request.resource.data);
-        allow update: if isBeheerder(clubId) && geldigThema(clubId, request.resource.data)
+        allow delete: if magOnderdeel(clubId, 'samenwerkingen');
+        allow create: if magOnderdeel(clubId, 'samenwerkingen') && geldigThema(clubId, request.resource.data);
+        allow update: if magOnderdeel(clubId, 'samenwerkingen') && geldigThema(clubId, request.resource.data)
           && request.resource.data.samenwerkingId == resource.data.samenwerkingId;
       }
 
       // Mijlpalen (CK-191): de mijlpalen van een project; een mijlpaal verhuist nooit naar een ander project
       match /mijlpalen/{id} {
         allow read: if isLid(clubId);
-        allow delete: if isBeheerder(clubId);
-        allow create: if isBeheerder(clubId) && geldigeMijlpaal(clubId, request.resource.data);
-        allow update: if isBeheerder(clubId) && geldigeMijlpaal(clubId, request.resource.data)
+        allow delete: if magOnderdeel(clubId, 'projecten');
+        allow create: if magOnderdeel(clubId, 'projecten') && geldigeMijlpaal(clubId, request.resource.data);
+        allow update: if magOnderdeel(clubId, 'projecten') && geldigeMijlpaal(clubId, request.resource.data)
           && request.resource.data.projectId == resource.data.projectId;
       }
 
@@ -799,8 +824,8 @@ service cloud.firestore {
       // Bibliotheek (CK-211b): documenten als link; leden lezen, beheerders schrijven en verwijderen
       match /documenten/{id} {
         allow read: if isLid(clubId);
-        allow create, update: if isBeheerder(clubId) && geldigDocument(clubId, request.resource.data);
-        allow delete: if isBeheerder(clubId);
+        allow create, update: if magOnderdeel(clubId, 'bibliotheek') && geldigDocument(clubId, request.resource.data);
+        allow delete: if magOnderdeel(clubId, 'bibliotheek');
       }
 
       // Afspraken (CK-211c): versies; alleen een concept kan weg, een vervallen versie ligt vast
@@ -864,19 +889,19 @@ service cloud.firestore {
       // Activiteiten (CK-170): naam, soort, één vermogen, en een commissie
       match /activiteiten/{id} {
         allow read: if isLid(clubId);
-        allow delete: if isBeheerder(clubId);
-        allow create, update: if isBeheerder(clubId) && geldigeActiviteit(clubId, request.resource.data);
+        allow delete: if magOnderdeel(clubId, 'activiteiten');
+        allow create, update: if magOnderdeel(clubId, 'activiteiten') && geldigeActiviteit(clubId, request.resource.data);
       }
 
       // Uitvoeringen (CK-172): de keren dat een activiteit plaatsvindt; een uitvoering verhuist nooit naar een andere activiteit
       match /uitvoeringen/{uid} {
         allow read: if isLid(clubId);
-        allow delete: if isBeheerder(clubId);
-        allow create: if isBeheerder(clubId) && geldigeUitvoering(request.resource.data)
+        allow delete: if magOnderdeel(clubId, 'activiteiten');
+        allow create: if magOnderdeel(clubId, 'activiteiten') && geldigeUitvoering(request.resource.data)
           && existsAfter(activiteitPad(clubId, request.resource.data.activiteitId));
         // Alleen andere datums bij een gekoppelde uitvoering (het seizoen verschuift, CK-225): zonder existsAfter, want één
         // schrijfactie mag maar 20 documenten opzoeken en het seizoen kan uitvoeringen van veel meer activiteiten raken
-        allow update: if isBeheerder(clubId) && geldigeUitvoering(request.resource.data)
+        allow update: if magOnderdeel(clubId, 'activiteiten') && geldigeUitvoering(request.resource.data)
           && request.resource.data.activiteitId == resource.data.activiteitId
           && (('koppeling' in resource.data && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['begindatum', 'einddatum']))
             || existsAfter(activiteitPad(clubId, request.resource.data.activiteitId)));

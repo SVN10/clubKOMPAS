@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-226; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-227; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -396,13 +396,13 @@ Nu wijst `dev.clubkompas.svn10.nl` naar de **live** app (`svn10-clubkompas`) en 
 ---
 
 ### CK-019 — Clubprofiel veilig opslaan met meerdere bestuurders
-**Status:** Open · **Moet af zijn vóór een echte tweede bestuurder wordt gekoppeld**
+**Status:** gebouwd met CK-226 (18-12-2026), nog niet live
 
 *Als bestuurder wil ik dat mijn wijziging in het clubprofiel de wijziging van een andere bestuurder niet ongemerkt terugdraait.*
 
 **Acceptatiecriteria:**
-- [ ] Opslaan van het profiel schrijft alleen de gewijzigde velden (of controleert op een nieuwere versie)
-- [ ] Scenario: A wijzigt de afkorting, B uploadt daarna een logo zonder te herladen → de afkorting van A blijft staan
+- [x] Opslaan van het profiel schrijft alleen de gewijzigde velden (of controleert op een nieuwere versie)
+- [x] Scenario: A wijzigt de afkorting, B uploadt daarna een logo zonder te herladen → de afkorting van A blijft staan
 
 ---
 
@@ -1503,3 +1503,18 @@ Zo gebouwd, als voorstel aan Paul voorgelegd (nog te bevestigen bij het testen):
 - [x] `seizoen` uit de regels van het clubprofiel (Paul, 18-12-2026); de oude waarde is in test en productie weg
 - [x] Die regels staan in test en productie (18-12-2026)
 - Vervult CK-161 (seizoensdatums instelbaar).
+
+### CK-226 — Gebruikers met rollen: beheerder, coördinator en lezer
+**Status:** gebouwd (18 december 2026), nog niet live · doc: `.claude/docs/CK-226.md` · route groot (Firestore-regels)
+
+Vraag van Paul (18-12-2026): meerdere gebruikers in het systeem. Besluiten (Paul, 18-12-2026, akkoord op het voorstel):
+- [x] Rechten per onderdeel: Activiteiten, Projecten, Samenwerkingen, Bibliotheek. Per domein of commissie eventueel later
+- [x] Alleen voor beheerders: Club, Missie, Waarden, Kaders, Visie en strategie, Domeinen, Commissies, Instellingen
+- [x] Tabblad Gebruikers bij Instellingen: rol en onderdelen wijzigen en toegang intrekken, niet van jezelf
+- [x] Accounts maakt Paul eerst nog zelf aan in de Firebase-console
+- [x] CK-019 als eerste stap
+- [ ] Testlijst met drie testaccounts (Paul)
+- [x] Regels in test (18-12-2026)
+- [ ] Regels in productie, dan live
+- [ ] Vóór de eerste echte extra gebruiker (Paul, CK-049): verwerkingsregister, verwerkersovereenkomst, korte privacyverklaring, en wie toegang geeft en intrekt
+- [ ] Later: uitnodigen per e-mail vanuit de app
