@@ -391,7 +391,7 @@ describe('CK-185 domeinen zonder teller', () => {
     const ref = await assertSucceeds(addDoc(collection(db, ...pad('bestuursfuncties')), { naam: 'Secretaris', volgorde: 2 }))
     await assertSucceeds(updateDoc(ref, { naam: 'Secretaris HCA' }))
     await assertSucceeds(deleteDoc(ref))
-    await assertSucceeds(setDoc(doc(db, ...pad('instellingen', 'profiel')), { naam: 'Testclub', afkorting: 'TST', seizoen: '2026–2027' }, { merge: true }))
+    await assertSucceeds(setDoc(doc(db, ...pad('instellingen', 'profiel')), { naam: 'Testclub', afkorting: 'TST' }, { merge: true }))
     await assertSucceeds(getDocs(collection(db, ...pad('structuurelementen'))))
   })
 })
@@ -1131,7 +1131,7 @@ describe('CK-041 commissies', () => {
 import { controleerProfiel, controleerBestuursfunctie, controleerDomein, controleerP0d, LOGO_MAX_TEKENS } from '../scripts/lib/p0d-velden.mjs'
 import { bepaalOmgeving, PRODUCTIE_PROJECT_ID, FIREBASE_SLEUTELS } from '../src/omgeving.js'
 
-const P0D_PROFIEL = { naam: 'Testclub', afkorting: 'TST', seizoen: '2026–2027' }
+const P0D_PROFIEL = { naam: 'Testclub', afkorting: 'TST' }
 const P0D_PROJECT = { naam: 'Nieuw veld', bestuursfunctieId: 'vz', status: 'lopend', begindatum: '', einddatum: '', volgorde: 1 }
 const P0D_SAMEN = { naam: 'Gemeente', bestuursfunctieId: 'vz', volgorde: 1 }
 const png = n => `data:image/png;base64,${'A'.repeat(n)}`
@@ -1273,10 +1273,11 @@ describe('P0d: veldcontrole op instellingen, bestuursfuncties en structuurelemen
   const domein = (id = 'x') => doc(db, ...pad('structuurelementen', id))
   const DOMEIN = { type: 'pijler', naam: 'Hockey', hashtag: '#HCASpeelt', bestuursfunctieId: 'vz', icoon: 'hcaspeelt', volgorde: 1 }
 
-  test('clubprofiel: alleen naam, afkorting, seizoen en logo', async () => {
+  test('clubprofiel: alleen naam, afkorting, maildomein en logo', async () => {
     await assertSucceeds(setDoc(profiel(), P0D_PROFIEL))
-    await assertSucceeds(setDoc(profiel(), { naam: 'n'.repeat(100), afkorting: 'a'.repeat(20), seizoen: 's'.repeat(20) }))
+    await assertSucceeds(setDoc(profiel(), { naam: 'n'.repeat(100), afkorting: 'a'.repeat(20) }))
     await assertFails(setDoc(profiel(), { ...P0D_PROFIEL, beheerder: 'jan' }))
+    await assertFails(setDoc(profiel(), { ...P0D_PROFIEL, seizoen: '2026–2027' }))   // vervallen (Paul, 18-12-2026)
     await assertFails(setDoc(profiel(), { kleur: 'rood' }, { merge: true }))
     await assertFails(setDoc(profiel(), { naam: '' }, { merge: true }))
     await assertFails(setDoc(profiel(), { naam: '   ' }, { merge: true }))
