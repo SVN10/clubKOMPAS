@@ -2,7 +2,7 @@
 // Projecten en samenwerkingen vullen de overkoepelende domeinen op de plaat; commissies staan alleen in Beheer.
 // Pure functies met db en clubId als parameter: gedeeld door de app, het inrichtscript en de regeltests.
 
-import { collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, deleteField } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocsFromServer, addDoc, updateDoc, deleteDoc, deleteField } from 'firebase/firestore'
 import { maakNaamregels, normaliseerNaam, naamSleutel } from './vermogens.js'
 
 export const SOORT_ONDERDEEL = {
@@ -101,7 +101,7 @@ export function datumFout(begin, eind) {
   const half = 'Vul een hele datum in, of maak het veld leeg.'
   if (!geldigeDatum(begin)) fout.begin = half
   if (!geldigeDatum(eind)) fout.eind = half
-  if (!fout.begin && !fout.eind && begin && eind && eind < begin) fout.eind = 'De einddatum ligt vóór de startdatum.'
+  if (!fout.begin && !fout.eind && begin && eind && eind < begin) fout.eind = 'De einddatum ligt vóór de begindatum.'
   return fout
 }
 
@@ -152,7 +152,7 @@ export function naamBezet(lijst, naam, eigenId = null) {
 const kolom = (db, clubId, soort) => collection(db, 'clubs', clubId, soort)
 
 export async function laadOnderdelen(db, clubId, soort) {
-  const snap = await getDocs(kolom(db, clubId, soort))
+  const snap = await getDocsFromServer(kolom(db, clubId, soort))
   return sorteerOnderdelen(snap.docs.map(d => ({ id: d.id, ...d.data() })))
 }
 

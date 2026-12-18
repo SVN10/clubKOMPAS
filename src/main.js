@@ -4,7 +4,7 @@ import { beheerVenster, stilFocus, bevestig, infoVenster } from './venster.js'
 import { auth, db, maakAccount, stuurWachtwoordmail, projectId, configFout, SOORT, OMGEVING_LABEL, VERCEL_ENV } from './firebase.js'
 import { version } from '../package.json'
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile, verifyBeforeUpdateEmail, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from 'firebase/auth'
-import { collection, getDocs, doc, getDoc, writeBatch } from 'firebase/firestore'
+import { collection, getDocsFromServer, doc, getDoc, writeBatch } from 'firebase/firestore'
 import {
   KAN_VERMOGENS, normaliseerVermogensnaam, laadVermogens, laadVermogensVanDomein, NAAM_DUBBEL, vermogenRegelFouten,
   vermogenWijzigingTekst, bewaarDomein, bekijkDomeinVoorVerwijderen, verwijderDomein,
@@ -226,7 +226,8 @@ function sorteerDomeinen(items) {
 }
 
 async function laadStructuurelementen() {
-  const snap = await getDocs(collection(db, 'clubs', huidigClubId, 'structuurelementen'))
+  // getDocsFromServer (CK-230): zonder verbinding een foutmelding in plaats van een lege lijst
+  const snap = await getDocsFromServer(collection(db, 'clubs', huidigClubId, 'structuurelementen'))
   return sorteerDomeinen(snap.docs.map(d => ({ id: d.id, ...d.data() })))
 }
 
@@ -593,10 +594,38 @@ function naamFout(naam, max = 100) {
   return ''
 }
 const KIES_FUNCTIE = 'Kies een bestuursfunctie.'
-// Eén vaste tekst bij verwijderen (besluit 41)
-async function bevestigVerwijderen(wat, naam) {
-  return await bevestig(`${wat}${naam ? ` ${naam}` : ''} verwijderen? Dit kan niet ongedaan worden gemaakt.`)
+// Eén vaste tekst bij verwijderen (besluit 41); meer = een extra zin over wat er gebeurt (CK-230)
+async function bevestigVerwijderen(wat, naam, meer = '') {
+  return await bevestig(`${wat}${naam ? ` ${naam}` : ''} verwijderen?${meer ? ` ${meer}` : ''} Dit kan niet ongedaan worden gemaakt.`)
 }
+// Verwijderen met de prullenbak in de rij (CK-230), na de bevestiging: opslaan, lijst opnieuw laden, melding en focus.
+// foutTeksten: eigen melding per foutcode.
+async function verwijderUitLijst(knop, actie, { lijstEl, ok, fout, tekst, laad, terug, foutTeksten = {} }) {
+  let code = ''
+  const uitkomst = await metOpslaan(knop, async () => {
+    try { await actie() } catch (e) { code = e?.code || ''; throw e }
+  }, { soort: 'lijstactie', lijst: lijstEl, fout, bezig: null })
+  if (!lijstEl.isConnected) return
+  if (Object.hasOwn(foutTeksten, code)) fout.textContent = foutTeksten[code]
+  await laad()
+  if (uitkomst === 'ok') {
+    stilFocus(terug())
+    toonOk(ok, tekst)
+    meldingInBeeld(ok)
+  } else {
+    focusInLijst(lijstEl, 'verwijder', knop.dataset.id, terug())
+    meldingInBeeld(fout)
+  }
+}
+// Prullenbak in de rij; mag het niet weg, dan een lege plek zodat de potloden onder elkaar blijven
+const wegKnopHTML = (kan, id, naam) => (kan ? actieKnopHTML('verwijder', id, 'verwijder', naam) : '<span class="actie-leeg" aria-hidden="true"></span>')
+// Nog niets om te tonen (CK-230): één vak met wat er komt; wie mag beheren krijgt een link, anderen lezen wie het doet.
+// tekst en extra zijn vaste, eigen HTML; doel = de beheerpagina
+const leegBlok = (tekst, { doel = '', link = '', ander = 'Een beheerder voegt ze toe.', extra = '' } = {}) => `
+          <div class="leeg-blok">
+            <p>${tekst}${doel && !magNaar(doel) ? ` ${ander}` : ''}</p>${doel && magNaar(doel) ? `
+            <a href="#" class="tussen-link" data-nav="${doel}">${link}</a>` : ''}${extra}
+          </div>`
 // Enter in een tekstveld van een formulier = op Opslaan klikken. Niet in een tekstvak, keuze of datumveld.
 function enterSlaatOp(container, opslaanKnop) {
   container.addEventListener('keydown', e => {
@@ -1254,12 +1283,8 @@ async function renderIdentiteit(gebruiker, tab = 'identiteit') {
       return
     }
     const komend = komendeVersie(lijst, soort, vandaag)
-    lijf.innerHTML = `
-          <div class="leeg-blok">
-            <p>${soort === 'missie' ? 'Er is nog geen missie vastgesteld.' : 'Er zijn nog geen waarden vastgesteld.'}</p>${komend ? `
-            <p class="id-besluit-tekst">Gaat in op ${esc(datumVoluit(komend.geldigVanaf))}.</p>` : ''}${isBeheerder() ? `
-            <a href="#" class="tussen-link" data-nav="${ID_BEHEER[tab]}">${soort === 'missie' ? 'Missie' : 'Waarden'} vastleggen</a>` : ''}${knop}
-          </div>`
+    lijf.innerHTML = leegBlok(`${soort === 'missie' ? 'Er is nog geen missie vastgesteld.' : 'Er zijn nog geen waarden vastgesteld.'}${komend ? ` Gaat in op ${esc(datumVoluit(komend.geldigVanaf))}.` : ''}`,
+      { doel: ID_BEHEER[tab], link: `${soort === 'missie' ? 'Missie' : 'Waarden'} toevoegen`, ander: '', extra: knop })
   }
   async function laad() {
     let lijst
@@ -1313,9 +1338,10 @@ function eigenaarNaam(e, rollen, commissies) {
   const bron = e?.soort === 'rol' ? rollen : e?.soort === 'commissie' ? commissies : []
   return bron.find(x => x.id === e?.id)?.naam || ''
 }
-const afsLeeg = label => `<span class="leeg-streep"><span aria-hidden="true">–</span><span class="sr-only">${label}</span></span>`
+// Leeg veld in een tabel: overal hetzelfde korte streepje, met uitleg voor de schermlezer (CK-230)
+const leeg = label => `<span class="leeg-streep"><span aria-hidden="true">–</span><span class="sr-only">${label}</span></span>`
 function afsHerzienHTML(x, vandaag) {
-  if (!x?.herzienOp) return afsLeeg('geen datum')
+  if (!x?.herzienOp) return leeg('geen datum')
   return herzienVoorbij(x, vandaag)
     ? `<span class="afs-herzien voorbij"><span class="afs-ruit" aria-hidden="true"></span>${esc(datumVoluit(x.herzienOp))}<span class="sr-only"> (herzien is aan de beurt)</span></span>`
     : esc(datumVoluit(x.herzienOp))
@@ -1344,11 +1370,7 @@ async function renderKaders(gebruiker) {
     const vandaag = vandaagTekst()
     const groepen = geldendePerSoort(kaders)
     if (!groepen.length) {
-      lijf.innerHTML = `
-          <div class="leeg-blok">
-            <p>Er zijn nog geen documenten vastgesteld.</p>${isBeheerder() ? `
-            <a href="#" class="tussen-link" data-nav="${ID_BEHEER[tab]}">Document toevoegen</a>` : ''}
-          </div>`
+      lijf.innerHTML = leegBlok('Er zijn nog geen kaders vastgesteld.', { doel: ID_BEHEER[tab], link: 'Kader toevoegen' })
       return
     }
     const cel = (label, inhoud, klasse) => `
@@ -1364,7 +1386,7 @@ async function renderKaders(gebruiker) {
                 if (herzienVoorbij(v, vandaag)) ruit = true
                 return `
               <div class="structuur-rij beheer-rij afs-rij" role="row">
-                <span class="cel-naam" role="cell">${esc(k.titel)}</span>${cel('Eigenaar', eigenaar ? esc(eigenaar) : afsLeeg('onbekend'), 'cel-functie')}${cel('Versie', String(v.nummer), 'cel-versie')}${cel('Vastgesteld op', esc(datumVoluit(v.vastgesteldOp)), 'cel-datum')}${cel('Herzien op', afsHerzienHTML(v, vandaag), 'cel-datum')}
+                <span class="cel-naam" role="cell">${esc(k.titel)}</span>${cel('Eigenaar', eigenaar ? esc(eigenaar) : leeg('onbekend'), 'cel-functie')}${cel('Versie', String(v.nummer), 'cel-versie')}${cel('Vastgesteld op', esc(datumVoluit(v.vastgesteldOp)), 'cel-datum')}${cel('Herzien op', afsHerzienHTML(v, vandaag), 'cel-datum')}
                 <span class="cel-open" role="cell">${kaderOpenHTML(k.titel, v)}</span>
               </div>`
               }).join('')}
@@ -1422,11 +1444,7 @@ async function renderBibliotheek(gebruiker) {
   function teken() {
     if (!lijstEl.isConnected || !lijst) return
     if (!lijst.length) {
-      lijstEl.innerHTML = `
-          <div class="leeg-blok">
-            <p>Er staan nog geen documenten in de Bibliotheek.</p>${magNaar('bibliotheekbeheer') ? `
-            <a href="#" class="tussen-link" data-nav="bibliotheekbeheer">Document toevoegen</a>` : ''}
-          </div>`
+      lijstEl.innerHTML = leegBlok('Er staan nog geen documenten in de Bibliotheek.', { doel: 'bibliotheekbeheer', link: 'Document toevoegen' })
       aantalEl.textContent = ''
       return
     }
@@ -1578,7 +1596,7 @@ async function renderDomeinen(gebruiker, opties = {}) {
   if (opties.vermogens && !w.vermogens) { w.vermogens = true; bewaarWeergave(w) }
   let laatste = null   // gegevens van de laatste keer laden, om bij een ander vinkje opnieuw te tekenen
   document.querySelector('#app').innerHTML = vmShell('domeinenoverzicht', `
-        <p class="vermogens-hint" id="plaat-hint" role="status"></p>
+        <div class="meldingen">${meldingHTML('plaat-hint', 'letop')}</div>
         <div id="plaat"><p class="lijst-laden">De domeinen worden geladen...</p></div>
 `)
   bindAppShell(gebruiker)
@@ -1621,22 +1639,14 @@ async function renderDomeinen(gebruiker, opties = {}) {
     const pijlers = vanType('pijler')
     const steun = vanType('domein')
     const over = vanType('overkoepelend')
-    let leeg = ''
+    let geen = ''
     if (!pijlers.length && !steun.length) {
-      leeg = `
-          <div class="leeg-blok">
-            <h3>Nog geen domeinen</h3>
-            <p>De plaat toont de pijlers en ondersteunende domeinen van de club met hun vermogens. Die zijn er nog niet; ${isBeheerder() ? 'ze worden toegevoegd via de knop Beheren' : 'een beheerder voegt ze toe'}.</p>
-          </div>`
+      geen = leegBlok('Er zijn nog geen domeinen. Hier komen de pijlers en ondersteunende domeinen van de club, met hun vermogens.', { doel: 'domeinenoverzichtbeheer', link: 'Domein toevoegen' })
     } else if (!perDomein.size && w.vermogens) {
-      leeg = `
-          <div class="leeg-blok">
-            <h3>Nog geen vermogens</h3>
-            <p>Een vermogen is iets wat de club moet kunnen om een domein te laten werken. ${isBeheerder() ? 'Ze worden toegevoegd in het formulier van een domein, via de knop Beheren' : 'Een beheerder voegt ze toe'}.</p>
-          </div>`
+      geen = leegBlok('Er zijn nog geen vermogens. Een vermogen is iets wat de club moet kunnen om een domein te laten werken.', { doel: 'domeinenoverzichtbeheer', link: 'Vermogens toevoegen bij een domein' })
     }
     const voetnoot = aantalWees && w.vermogens
-      ? `<p class="lijst-voetnoot">${aantalWees === 1 ? '1 vermogen hoort' : `${aantalWees} vermogens horen`} niet bij een pijler of ondersteunend domein en staat${aantalWees === 1 ? '' : 'n'} daarom niet op de plaat.</p>`
+      ? `<div class="meldingen">${meldingHTML('plaat-wees', 'letop', { tekst: `${aantalWees === 1 ? '1 vermogen hoort' : `${aantalWees} vermogens horen`} niet bij een pijler of ondersteunend domein en staat${aantalWees === 1 ? '' : 'n'} daarom niet op het overzicht.` })}</div>`
       : ''
     // Kerncijfers bovenaan, één rij voor alle weergaven (CK-214)
     // Elk woord in de kerncijfers betekent op elk tabblad hetzelfde en een cijfer staat op één tabblad. Projecten staan
@@ -1668,7 +1678,7 @@ async function renderDomeinen(gebruiker, opties = {}) {
     const inhoud = `
         <div class="sectie" role="region" aria-labelledby="dm-kop">
           <div class="sectie-kop"><h2 id="dm-kop">Domeinoverzicht</h2></div>
-          <div class="sectie-lijf">${weergave}${compact && domeinen.length ? '' : leeg}${groepen}${compact ? '' : voetnoot}
+          <div class="sectie-lijf">${weergave}${compact && domeinen.length ? '' : geen}${groepen}${compact ? '' : voetnoot}
           </div>
         </div>`
     plaatEl.innerHTML = cijfers + inhoud
@@ -1679,6 +1689,16 @@ async function renderDomeinen(gebruiker, opties = {}) {
   // Opnieuw bij een andere breedte, want dan verandert de indeling in rijen.
   function vulLijnen() {
     plaatEl.querySelectorAll('.plaat-vul').forEach(x => x.remove())
+    // Past een #hashtag bij één domein niet achter de naam, dan krijgen alle koppen in die rij dezelfde hoogte (CK-230)
+    plaatEl.querySelectorAll('.plaat-rij').forEach(rij => {
+      const koppen = [...rij.querySelectorAll('.plaat-domein > :first-child')]
+      koppen.forEach(k => k.style.removeProperty('min-height'))
+      const hoogtes = koppen.map(k => [k, k.offsetHeight, k.getBoundingClientRect().top])
+      hoogtes.forEach(([k, h, top]) => {
+        const hoogst = Math.max(...hoogtes.filter(x => x[2] === top).map(x => x[1]))
+        if (hoogst > h) k.style.setProperty('min-height', `${hoogst}px`)
+      })
+    })
     plaatEl.querySelectorAll('.plaat-domein').forEach(kaart => {
       const ul = kaart.querySelector('.plaat-vermogens, .plaat-onderdelen')
       if (!ul) return
@@ -1736,16 +1756,7 @@ async function renderDomeinen(gebruiker, opties = {}) {
     document.getElementById(`dm-${e.target.value}`)?.focus()
   })
 
-  plaatEl.addEventListener('click', async e => {
-    const knop = e.target.closest('#plaat-herlaad')
-    if (!knop || knop.getAttribute('aria-disabled') === 'true') return
-    knop.textContent = 'Bezig...'
-    knop.setAttribute('aria-disabled', 'true')
-    const gelukt = await laadEnTeken()
-    if (!plaatEl.isConnected) return
-    if (gelukt) document.getElementById('inhoud')?.focus({ preventScroll: true })
-    else document.getElementById('plaat-herlaad')?.focus()
-  })
+  bindHerlaad(plaatEl, 'plaat-herlaad', laadEnTeken, () => document.getElementById('inhoud'))
 
   await laadEnTeken()
 }
@@ -1762,7 +1773,6 @@ async function renderOnderdeelOverzicht(gebruiker, soort) {
 `)
   bindAppShell(gebruiker)
   const el = document.getElementById('ov-lijst')
-  const leeg = label => `<span class="leeg-streep"><span aria-hidden="true">—</span><span class="sr-only">${label}</span></span>`
   const cel = (label, inhoud, klasse = '') => `<span class="${klasse}" role="cell"><span class="cel-label" aria-hidden="true">${label}: </span>${inhoud}</span>`
 
   function teken(lijst, functies, extra) {
@@ -1806,7 +1816,7 @@ async function renderOnderdeelOverzicht(gebruiker, soort) {
             <div class="ov-tabel ${project ? 'ov-projecten' : 'ov-samenwerkingen'}" role="table" aria-label="${titel}">
               <div class="beheer-rij beheer-kop ov-rij" role="row">${kop}</div>${rijen}
             </div>` : `
-            <div class="leeg-blok"><p>Er zijn nog geen ${project ? 'projecten' : 'samenwerkingen'}. ${magNaar(project ? 'projectenbeheer' : 'samenwerkingenbeheer') ? 'Voeg ze toe via de knop Beheren.' : 'Een beheerder voegt ze toe.'}</p></div>`
+${leegBlok(`Er zijn nog geen ${project ? 'projecten' : 'samenwerkingen'}.`, { doel: project ? 'projectenbeheer' : 'samenwerkingenbeheer', link: `${project ? 'Project' : 'Samenwerking'} toevoegen` })}`
     el.innerHTML = `
         <div class="cijfers" aria-label="Kerncijfers">${cijfers}</div>
         <div class="sectie" role="region" aria-labelledby="ov-kop">
@@ -1927,9 +1937,7 @@ async function renderKoersVisie(gebruiker) {
             <div class="id-besluit"><p class="id-besluit-tekst">${esc(stand)}</p>${knop}</div>
             <ol class="koers-boom" role="list">${ambities.map(a => koersItemHTML(a, ctx, 'h3')).join('')}
             </ol>` : `
-            <div class="leeg-blok">
-              <p>Er zijn nog geen ambities. ${isBeheerder() ? 'Voeg ze toe via de knop Beheren.' : 'Een beheerder voegt ze toe.'}</p>${knop}
-            </div>`
+${leegBlok('Er zijn nog geen ambities.', { doel: 'koers-visiebeheer', link: 'Ambitie toevoegen', extra: knop })}`
     el.innerHTML = `
         <div class="cijfers" aria-label="Kerncijfers">${cijfers}</div>
         <div class="sectie" role="region" aria-labelledby="kv-kop">
@@ -2100,16 +2108,14 @@ async function renderSeizoensplanner(gebruiker) {
           <div class="sectie-lijf">${bediening}${binnen}
           </div>
         </div>`
+    const noot = (id, soort, tekst) => `<div class="meldingen">${meldingHTML(id, soort, { tekst })}</div>`
     const seizoenNoot = !gegevens.seizoenen
-      ? '<p class="lijst-voetnoot">De datums van het seizoen konden niet worden geladen; het plan toont juli tot en met juli. Herlaad de pagina om het opnieuw te proberen.</p>'
+      ? noot('pl-noot-seizoen', 'letop', 'De datums van het seizoen konden niet worden geladen; het plan toont juli tot en met juli. Herlaad de pagina om het opnieuw te proberen.')
       : staat.periodes && !metSeizoen
-        ? `<p class="lijst-voetnoot">Seizoen ${seizoenNaam(staat.jaar)} heeft nog geen periodes. ${isBeheerder() ? `Je vult ze in bij ${PAD_SEIZOENEN}.` : 'Een beheerder vult ze in.'}</p>` : ''
+        ? noot('pl-noot-periodes', 'info', `Seizoen ${seizoenNaam(staat.jaar)} heeft nog geen periodes. ${isBeheerder() ? `Je vult ze in bij ${PAD_SEIZOENEN}.` : 'Een beheerder vult ze in.'}`) : ''
     if (!groepen.length && !metSeizoen) {
-      el.innerHTML = cijfers + blok(`
-        <div class="leeg-blok">
-          <h3>Geen activiteiten of projecten in dit seizoen</h3>
-          <p>Er staan geen activiteiten of lopende projecten met een datum van ${datumTekst(s.begin)} tot en met ${datumTekst(s.eind)}${staat.domein ? ' in dit domein' : ''}. ${isBeheerder() ? 'Activiteiten en hun datums voeg je toe via de knop Beheren, projecten en mijlpalen via KOERS2030 → Projecten → Beheren.' : magNaar('seizoensplannerbeheer') ? 'Activiteiten en hun datums voeg je toe via de knop Beheren.' : 'Een beheerder voegt ze toe.'}</p>
-        </div>${seizoenNoot}`)
+      el.innerHTML = cijfers + blok(`${leegBlok(`Er staan geen activiteiten of lopende projecten met een datum van ${datumTekst(s.begin)} tot en met ${datumTekst(s.eind)}${staat.domein ? ' in dit domein' : ''}.`,
+        { doel: 'seizoensplannerbeheer', link: 'Activiteit toevoegen' })}${seizoenNoot}`)
       return
     }
     let inhoud
@@ -2207,8 +2213,8 @@ async function renderSeizoensplanner(gebruiker) {
         </section>`
       }).join('')
     }
-    const voetnoot = gegevens.projectenFout ? '<p class="lijst-voetnoot">De projecten konden niet worden geladen; alleen de activiteiten staan in het plan.</p>' : ''
-    const leegNoot = groepen.length ? '' : '<p class="lijst-voetnoot">Er staan nog geen activiteiten of lopende projecten in dit seizoen.</p>'
+    const voetnoot = gegevens.projectenFout ? noot('pl-noot-projecten', 'letop', 'De projecten konden niet worden geladen; alleen de activiteiten staan in het plan.') : ''
+    const leegNoot = groepen.length ? '' : noot('pl-noot-leeg', 'info', 'Er staan nog geen activiteiten of lopende projecten in dit seizoen.')
     el.innerHTML = cijfers + blok(inhoud + leegNoot + seizoenNoot + voetnoot)
     if (staat.weergave === 'jaar') {
       // Plekken zetten via CSSOM
@@ -2250,7 +2256,6 @@ async function renderSeizoensplanner(gebruiker) {
       else toonMijlpaal(x.r, x.m)
       return
     }
-    if (e.target.closest('#pl-herlaad')) { el.innerHTML = '<p class="lijst-laden">Het seizoensplan wordt geladen...</p>'; laad() }
   })
   el.addEventListener('change', e => {
     if (e.target.name === 'pl-weergave') {
@@ -2285,7 +2290,7 @@ async function renderSeizoensplanner(gebruiker) {
         nietFataal('Bestuursfuncties', laadBestuursfuncties()),
         nietFataal('Seizoenen', laadSeizoenen(db, clubId)),
       ])
-      if (!el.isConnected) return
+      if (!el.isConnected) return false
       if (!gegevens) staat.jaar = seizoenOp(seizoenen, vandaag)   // pas bij de eerste keer laden bekend
       const projectenFout = !projecten || !mijlpalen
       gegevens = {
@@ -2296,11 +2301,14 @@ async function renderSeizoensplanner(gebruiker) {
         vermogenNaam: naamVan(vermogens), commissieVan: commissies ? new Map(commissies.map(c => [c.id, c])) : null,
       }
       teken()
+      return true
     } catch (e) {
       console.error('Seizoensplanner laden mislukt:', e?.code)
       if (el.isConnected) el.innerHTML = laadfoutHTML('Het seizoensplan kon niet worden geladen.', 'pl-herlaad', e, 'seizoensplanner')
+      return false
     }
   }
+  bindHerlaad(el, 'pl-herlaad', laad, () => document.getElementById('pl-domein'))
   await laad()
 }
 
@@ -2326,11 +2334,8 @@ async function renderOrganogram(gebruiker) {
     // Overkoepelend onder de boom is vervallen; die staan op het Domeinoverzicht (Paul, 13-12-2026)
     const kolommen = organogramKolommen(functies, domeinen.filter(d => d.type !== 'overkoepelend'), commissies)
     if (!kolommen.length) {
-      orgEl.innerHTML = `
-          <div class="leeg-blok">
-            <h2>Nog geen bestuursfuncties</h2>
-            <p>Het organogram toont per bestuursfunctie de domeinen en commissies die eronder vallen. ${isBeheerder() ? 'Zet bij Instellingen → Keuzelijsten het vinkje Bestuursfunctie aan bij een rol' : 'Een beheerder richt de bestuursfuncties in'}.</p>
-          </div>`
+      orgEl.innerHTML = leegBlok('Er zijn nog geen bestuursfuncties. Het organogram toont per bestuursfunctie de commissies en domeinen die eronder vallen. Een bestuursfunctie is een clubrol met het vinkje Bestuursfunctie.',
+        { doel: 'instellingen-keuzelijsten', link: 'Clubrollen openen', ander: 'Een beheerder richt ze in.' })
       return
     }
     const kolomHTML = k => {
@@ -2478,7 +2483,7 @@ const BEHEER_PAGINAS = new Set(['beheer', 'domeinen', 'commissies', 'activiteite
 // Beheerpagina's waar ook een coördinator met dat onderdeel in mag (CK-226); de andere zijn alleen voor beheerders
 const PAGINA_ONDERDEEL = { seizoensplannerbeheer: 'activiteiten', activiteiten: 'activiteiten', projectenbeheer: 'projecten', samenwerkingenbeheer: 'samenwerkingen', bibliotheekbeheer: 'bibliotheek' }
 const magNaar = id => !BEHEER_PAGINAS.has(id) || magOnderdeel(huidigeToegang, PAGINA_ONDERDEEL[id])
-const PAGINA_NAAM = { 'instellingen-gebruikers': 'Gebruikers', 'instellingen-keuzelijsten': 'Keuzelijsten', 'instellingen-seizoenen': 'Seizoenen', 'koers-projecten': 'Projecten', domeinen: 'Domeinen beheren', commissies: 'Commissies beheren', activiteiten: 'Activiteiten beheren', projecten: 'Projecten', samenwerkingen: 'Samenwerkingen', 'koers-visie': 'Visie en strategie', 'koers-visiebeheer': 'Visie en strategie beheren', projectenbeheer: 'Projecten beheren', samenwerkingenbeheer: 'Samenwerkingen beheren', club: 'Club', clubbeheer: 'Club beheren', 'identiteit-missie': 'Missie', domeinenoverzicht: 'Domeinoverzicht', vermogens: 'Domeinoverzicht', organogram: 'Organogram', seizoensplanner: 'Seizoensplan', 'identiteit-waarden': 'Waarden', 'identiteit-kaders': 'Kaders', 'identiteit-afspraken': 'Kaders', beheer: 'Domeinen beheren', identiteitbeheer: 'Missie beheren', 'identiteit-waardenbeheer': 'Waarden beheren', 'identiteit-kadersbeheer': 'Documenten beheren', 'identiteit-afsprakenbeheer': 'Documenten beheren', bibliotheekbeheer: 'Bibliotheek beheren', domeinenoverzichtbeheer: 'Domeinen beheren', organogrambeheer: 'Commissies beheren', seizoensplannerbeheer: 'Activiteiten beheren', account: 'Mijn account', instellingen: 'Instellingen', 'instellingen-beheer': 'Instellingen', rollen: 'Keuzelijsten' }
+const PAGINA_NAAM = { 'instellingen-gebruikers': 'Gebruikers', 'instellingen-keuzelijsten': 'Keuzelijsten', 'instellingen-seizoenen': 'Seizoenen', 'koers-projecten': 'Projecten', domeinen: 'Domeinen beheren', commissies: 'Commissies beheren', activiteiten: 'Activiteiten beheren', projecten: 'Projecten', samenwerkingen: 'Samenwerkingen', 'koers-visie': 'Visie en strategie', 'koers-visiebeheer': 'Visie en strategie beheren', projectenbeheer: 'Projecten beheren', samenwerkingenbeheer: 'Samenwerkingen beheren', club: 'Club', clubbeheer: 'Club beheren', 'identiteit-missie': 'Missie', domeinenoverzicht: 'Domeinoverzicht', vermogens: 'Domeinoverzicht', organogram: 'Organogram', seizoensplanner: 'Seizoensplan', 'identiteit-waarden': 'Waarden', 'identiteit-kaders': 'Kaders', 'identiteit-afspraken': 'Kaders', beheer: 'Domeinen beheren', identiteitbeheer: 'Missie beheren', 'identiteit-waardenbeheer': 'Waarden beheren', 'identiteit-kadersbeheer': 'Kaders beheren', 'identiteit-afsprakenbeheer': 'Kaders beheren', bibliotheekbeheer: 'Bibliotheek beheren', domeinenoverzichtbeheer: 'Domeinen beheren', organogrambeheer: 'Commissies beheren', seizoensplannerbeheer: 'Activiteiten beheren', account: 'Mijn account', instellingen: 'Instellingen', 'instellingen-beheer': 'Instellingen', rollen: 'Keuzelijsten' }
 
 const navNaam = id => ZIJMENU.flatMap(g => g.items).find(i => i.id === id)?.naam || PAGINA_NAAM[id] || id
 
@@ -2822,7 +2827,7 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles', vm } =
     const kop = `
         <div class="beheer-rij beheer-kop domein-rij" role="row">
           <span role="columnheader">#</span>
-          <span role="columnheader">Icon</span>
+          <span role="columnheader">Pictogram</span>
           <span role="columnheader">Domein</span>
           <span role="columnheader">Soort</span>
           <span role="columnheader">Eindverantwoordelijke</span>
@@ -2839,7 +2844,7 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles', vm } =
       if (KAN_VERMOGENS.has(item.type)) {
         // De vermogens beheer je in het formulier van het domein (CK-185); hier alleen het aantal
         const aantal = alleVermogens ? alleVermogens.filter(v => v.domeinId === item.id).length : null
-        bevat = aantal === null ? '—' : aantal ? vermogensTekst(aantal) : '<span class="geen">Nog geen vermogens</span>'
+        bevat = aantal === null ? leeg('niet geladen') : aantal ? vermogensTekst(aantal) : '<span class="geen">Nog geen vermogens</span>'
       } else if (item.type === 'overkoepelend' && Object.hasOwn(SOORT_ONDERDEEL, item.bevat || '')) {
         // Overkoepelend blok met bevat: link naar het beheer van Projecten (KOERS2030) of Samenwerkingen (Paul, 26-11-2026; CK-216)
         const cfg = SOORT_ONDERDEEL[item.bevat]
@@ -2853,7 +2858,7 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles', vm } =
           <span class="cel-picto" role="cell">${pictogramHTML(item, 'picto-klein')}</span>
           <span class="cel-naam" role="cell">${esc(item.naam)}</span>
           <span role="cell">${SOORT_LABEL[item.type] || ''}</span>
-          <span class="cel-functie" role="cell">${esc(functieNaam.get(item.bestuursfunctieId) || '—')}</span>
+          <span class="cel-functie" role="cell">${functieNaam.get(item.bestuursfunctieId) ? esc(functieNaam.get(item.bestuursfunctieId)) : leeg('nog niet gekozen')}</span>
           <span class="cel-vermogens" role="cell">${bevat}</span>
           <div class="kaart-acties cel-acties" role="cell">${pijlen}
             ${actieKnopHTML('bewerk', item.id, 'bewerk', item.naam)}
@@ -3429,9 +3434,9 @@ const UITLEG_DOCUMENT = uitlegTekst(`Titel: zonder namen, maximaal ${MAX_TITEL} 
   'Het vinkje Openbaar heeft nog geen effect; dat komt met de openbare plaat.')
 // CK-219: kaders, net als missie en waarden achter de "?"
 const UITLEG_KADER = uitlegTekst(`Titel: zonder namen, maximaal ${MAX_KADER_TITEL} tekens. Titel, soort, eigenaar en openbaar kun je altijd aanpassen.`,
-  'Eigenaar: de rol of commissie die het document bijhoudt, nooit een persoon.',
+  'Eigenaar: de rol of commissie die het kader bijhoudt, nooit een persoon.',
   'Versies: elke versie van het echte stuk heeft een nummer en een eigen link. Een concept zien leden niet. Zodra een nieuwe versie is vastgesteld, vervalt de vorige vanzelf en blijft hij bewaard.',
-  'Een document kan alleen weg zolang er nog niets is vastgesteld.',
+  'Een kader kan alleen weg (met de prullenbak in de lijst) zolang er nog niets is vastgesteld.',
   'Het vinkje Openbaar heeft nog geen effect; dat komt met de openbare plaat.')
 const UITLEG_KADER_LINK = 'Link (optioneel): naar het stuk van deze versie in SharePoint of OneDrive van de club (https://…sharepoint.com/…), het liefst een vaste PDF. Laat leeg als het stuk nog niet gedeeld is; dan staat er "Link volgt".'
 const UITLEG_KADERVERSIE = uitlegTekst('Een concept kun je nog aanpassen of verwijderen; leden zien het niet.',
@@ -3439,8 +3444,8 @@ const UITLEG_KADERVERSIE = uitlegTekst('Een concept kun je nog aanpassen of verw
   'Herzien op (optioneel): wanneer het stuk opnieuw bekeken moet worden. Is die datum voorbij, dan staat er een ruit bij.',
   UITLEG_KADER_LINK)
 const UITLEG_KADERVERSIE_VAST = uitlegTekst('Deze versie is vastgesteld. Datum en wie hem vaststelde liggen vast. Herzien op en de link kun je nog aanpassen.',
-  'Is het stuk inhoudelijk herzien, maak dan een nieuwe versie bij het document. Zodra die is vastgesteld, vervalt deze versie vanzelf.',
-  'Geldt het stuk niet meer, kies dan Laten vervallen. Een vervallen versie blijft bewaard, maar het document staat dan niet meer op het tabblad.',
+  'Is het stuk inhoudelijk herzien, maak dan een nieuwe versie bij het kader. Zodra die is vastgesteld, vervalt deze versie vanzelf.',
+  'Geldt het stuk niet meer, kies dan Laten vervallen. Een vervallen versie blijft bewaard, maar het kader staat dan niet meer op het tabblad.',
   UITLEG_KADER_LINK)
 const UITLEG_KADERVERSIE_VERVALLEN = uitlegTekst('Deze versie is vervallen. Hij blijft bewaard als geschiedenis en kan niet meer veranderen.')
 const clubadresHint = domein => `Gebruik een adres van de club${domein ? ` dat eindigt op @${domein}` : ''}, geen privéadres of adres met een persoonsnaam.`
@@ -3471,7 +3476,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
             </div>
             ${meldingenHTML('activiteit-ok', 'activiteit-fout', meldingHTML('activiteit-hint', 'letop', { rol: '' }))}
             <div class="sr-only" id="activiteit-filter-status" role="status"></div>
-            <div id="activiteit-lijst"><p class="lijst-laden">Activiteiten worden geladen...</p></div>
+            <div id="activiteit-lijst"><p class="lijst-laden">De activiteiten worden geladen...</p></div>
             ${toevoegRegelHTML('activiteit-toevoegen-knop', 'Activiteit toevoegen')}
           </div>
         </div>
@@ -3514,7 +3519,6 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
   const terugval = () => toevoegKnop
   const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"][data-id="${CSS.escape(id)}"]`)
   const uitvoeringenVan = id => (perActiviteit?.get(id) || [])
-  const leeg = label => `<span class="leeg-streep"><span aria-hidden="true">—</span><span class="sr-only">${label}</span></span>`
   const weg = '<span class="leeg-streep">bestaat niet meer</span>'
   const vermogenVan = x => (Array.isArray(x.vermogenIds) ? x.vermogenIds[0] : '') || ''
   const idsVoor = id => ({ naam: `an-${id}`, soort: `as-${id}`, vermogen: `av-${id}`, commissie: `ac-${id}` })
@@ -4272,7 +4276,7 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
               + (cfg.mijlpalen ? meldingHTML('onderdeel-mijlpalen-hint', 'letop') : '') + meldingHTML('onderdeel-plaat-hint', 'info', { rol: '' }))}
             <div class="sr-only" id="onderdeel-volgorde" role="status"></div>
             <div class="sr-only" id="onderdeel-filter-status" role="status"></div>
-            <div id="onderdeel-lijst"><p class="lijst-laden">${cfg.Meer} worden geladen...</p></div>
+            <div id="onderdeel-lijst"><p class="lijst-laden">De ${cfg.meer} worden geladen...</p></div>
             ${toevoegRegelHTML('onderdeel-toevoegen-knop', `${cfg.Enkel} toevoegen`)}
           </div>
         </div>
@@ -4325,7 +4329,6 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
   const terugval = () => toevoegKnop
   const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"][data-id="${CSS.escape(id)}"]`)
   const functieNaam = id => functies?.find(f => f.id === id)?.naam || ''
-  const leeg = label => `<span class="leeg-streep"><span aria-hidden="true">—</span><span class="sr-only">${label}</span></span>`
   const idsVoor = id => ({ naam: `on-${id}`, kort: `ok-${id}`, status: `os-${id}`, begin: `ob-${id}`, eind: `oe-${id}`, eigenaar: `ow-${id}`, email: `om-email-${id}`, rollen: `rol-${id}`, themas: `th-${id}`, mijlpalen: `mp-${id}` })
   const NIEUW = { naam: 'onderdeel-naam', kort: 'onderdeel-kort', status: 'onderdeel-status', begin: 'onderdeel-begin', eind: 'onderdeel-eind', eigenaar: 'onderdeel-eigenaar', email: 'onderdeel-email', rollen: 'rol-nieuw', themas: 'th-nieuw', mijlpalen: 'mp-nieuw' }
   // Uitleg achter de knop "?" (CK-192): alleen waar het blok er is (de lijst geladen)
@@ -4353,7 +4356,7 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
                 <select class="form-input" id="${esc(ids.status)}">${STATUSSEN.map(([k, label]) => `<option value="${k}"${k === w.status ? ' selected' : ''}>${label}</option>`).join('')}</select>
               </div>
               <div class="form-groep">
-                <label class="form-label" for="${esc(ids.begin)}">Startdatum (optioneel)</label>
+                <label class="form-label" for="${esc(ids.begin)}">Begindatum (optioneel)</label>
                 <input class="form-input" id="${esc(ids.begin)}" type="date" value="${esc(w.begindatum)}" aria-describedby="${esc(ids.begin)}-fout" data-eind="${esc(ids.eind)}">
                 <span class="form-fout" id="${esc(ids.begin)}-fout"></span>
               </div>
@@ -5520,7 +5523,7 @@ async function renderIdentiteitBeheer(gebruiker, paginaSoort = 'missie') {
   document.querySelector('#app').innerHTML = idShell(tab, `
         <div class="sectie" data-meldblok role="region" aria-labelledby="sectie-kop-identiteit">
           <div class="sectie-kop">
-            <h2 id="sectie-kop-identiteit">${paginaSoort === 'missie' ? 'Onze missie' : 'Onze waarden'} beheren</h2>
+            <h2 id="sectie-kop-identiteit">${paginaSoort === 'missie' ? 'Missie' : 'Waarden'} beheren</h2>
           </div>
           <div class="sectie-lijf">
             ${meldingenHTML('identiteit-ok', 'identiteit-fout', meldingHTML('identiteit-letop', 'letop'))}
@@ -5548,19 +5551,19 @@ async function renderIdentiteitBeheer(gebruiker, paginaSoort = 'missie') {
 
   const plus = soort => el(`identiteit-plus-${soort}`)
   const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"][data-id="${CSS.escape(id)}"]`)
-  const leeg = label => `<span class="leeg-streep"><span aria-hidden="true">–</span><span class="sr-only">${label}</span></span>`
   const conceptMelding = soort => `Er is al een concept van ${ID_WAT[soort].de}; open dat.`
 
   // ── Tabel ──
-  function rijHTML(x) {
+  function rijHTML(x, i) {
     const stand = versieStand(x, lijst, vandaag)
     const naam = `${ID_WAT[x.soort].Naam}, ${x.status === 'vastgesteld' ? `geldig vanaf ${datumVoluit(x.geldigVanaf)}` : 'concept'}`
     const cel = (label, inhoud) => `
           <span role="cell"><span class="cel-label" aria-hidden="true">${label}: </span>${inhoud}</span>`
     return `
         <div class="structuur-rij beheer-rij identiteit-rij" role="row" data-id="${esc(x.id)}">
+          <span class="cel-nr" role="cell">${i + 1}</span>
           <span class="identiteit-status ${stand}" role="cell">${esc(versieStandTekst(x, lijst, vandaag))}</span>${cel('Geldig vanaf', x.geldigVanaf ? esc(datumVoluit(x.geldigVanaf)) : leeg('geen datum'))}${cel('Vastgesteld door', x.vastgesteldDoor ? esc(doorLabel(x.vastgesteldDoor)) : leeg('nog niet gekozen'))}${cel('Besluitdatum', x.besluitdatum ? esc(datumVoluit(x.besluitdatum)) : leeg('geen datum'))}${cel('Openbaar', x.openbaar ? 'Ja' : leeg('nee'))}
-          <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', x.id, 'bewerk', naam)}</div>
+          <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', x.id, 'bewerk', naam)}${wegKnopHTML(x.status !== 'vastgesteld', x.id, naam)}</div>
         </div>`
   }
 
@@ -5569,7 +5572,7 @@ async function renderIdentiteitBeheer(gebruiker, paginaSoort = 'missie') {
     const { de, Naam } = ID_WAT[soort]
     const tabel = versies.length ? `
           <div role="table" aria-label="Versies van ${de}">
-            <div class="beheer-rij beheer-kop identiteit-rij" role="row"><span role="columnheader">Status</span><span role="columnheader">Geldig vanaf</span><span role="columnheader">Vastgesteld door</span><span role="columnheader">Besluitdatum</span><span role="columnheader">Openbaar</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>${versies.map(rijHTML).join('')}
+            <div class="beheer-rij beheer-kop identiteit-rij" role="row"><span role="columnheader">#</span><span role="columnheader">Status</span><span role="columnheader">Geldig vanaf</span><span role="columnheader">Vastgesteld door</span><span role="columnheader">Besluitdatum</span><span role="columnheader">Openbaar</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>${versies.map(rijHTML).join('')}
           </div>` : `
           <p class="lijst-leeg">Nog geen versies van ${de}.</p>`
     return `
@@ -5757,12 +5760,12 @@ async function renderIdentiteitBeheer(gebruiker, paginaSoort = 'missie') {
   function openVenster({ soort, x = null, start = null }) {
     const vast = x?.status === 'vastgesteld'
     const { de, Naam } = ID_WAT[soort]
-    const titel = x ? (vast ? `${Naam} (vastgesteld)` : `${Naam} bewerken`) : start ? `Nieuwe versie van ${de}` : `${Naam} toevoegen`
+    const titel = x ? `${Naam} bewerken${vast ? ' (vastgesteld)' : ''}` : start ? `Nieuwe versie van ${de}` : `${Naam} toevoegen`
     venster.open({
       titel, klasse: 'pijler-bewerk-form',
       inhoud: `${vast ? vastVeldenHTML(x) : conceptVeldenHTML(soort, x || start || {})}
               ${meldingenHTML(null, 'idv-fout')}`,
-      opslaan: knop => (knop.dataset.venster === 'verwijder' ? verwijder(knop) : knop.dataset.venster === 'nieuw' ? nieuweVersie() : bewaar(knop)),
+      opslaan: knop => (knop.dataset.venster === 'nieuw' ? nieuweVersie() : bewaar(knop)),
       uitleg: vast ? UITLEG_ID_VAST : soort === 'missie' ? UITLEG_MISSIE : UITLEG_WAARDEN,
       terug: () => (x && potlood(x.id)) || plus(soort),
       opSluiten: () => { venster.el.querySelectorAll('.id-extra').forEach(k => k.remove()); open = null },
@@ -5770,8 +5773,7 @@ async function renderIdentiteitBeheer(gebruiker, paginaSoort = 'missie') {
     open = { soort, x, vast }
     const balk = venster.el.querySelector('.venster-knoppen')
     balk.querySelectorAll('.id-extra').forEach(k => k.remove())
-    const extra = vast ? '<button class="btn id-extra" type="button" data-venster="nieuw">Nieuwe versie</button>'
-      : x ? '<button class="btn gevaar id-extra" type="button" data-venster="verwijder">Verwijderen</button>' : ''
+    const extra = vast ? '<button class="btn id-extra" type="button" data-venster="nieuw">Nieuwe versie</button>' : ''
     balk.querySelector('[data-venster="sluit"]').insertAdjacentHTML('beforebegin', extra)
   }
 
@@ -5855,25 +5857,14 @@ async function renderIdentiteitBeheer(gebruiker, paginaSoort = 'missie') {
       return
     }
     stilFocus(potlood(id) || plus(soort))
-    toonOk(sectieOk, vast ? 'Wijziging opgeslagen.' : v.status === 'vastgesteld' ? `${ID_WAT[soort].Naam} vastgesteld.` : 'Concept opgeslagen.')
+    toonOk(sectieOk, vast ? `${ID_WAT[soort].Naam} opgeslagen.` : v.status === 'vastgesteld' ? `${ID_WAT[soort].Naam} vastgesteld.` : `Concept van ${ID_WAT[soort].de} opgeslagen.`)
     meldingInBeeld(sectieOk)
   }
 
-  async function verwijder(knop) {
-    const { soort, x } = open
-    if (!(await bevestig(`Weet je zeker dat je dit concept van ${ID_WAT[soort].de} wilt verwijderen?`, { titel: 'Concept verwijderen' }))) return
-    el('idv-fout').textContent = ''
-    const wegMelding = document.createElement('div')
-    const uitkomst = await metOpslaan(knop, () => verwijderIdentiteit(db, clubId, x.id), { fout: el('idv-fout'), weg: wegMelding })
-    if (!lijstEl.isConnected || uitkomst === 'fout') return
-    venster.sluit()
-    await laadEnRender()
-    stilFocus(plus(soort))
-    if (uitkomst === 'weg') zetNaVenster(sectieFout, wegMelding)
-    else {
-      toonOk(sectieOk, 'Concept verwijderd.')
-      meldingInBeeld(sectieOk)
-    }
+  async function verwijder(x, knop) {
+    if (!(await bevestigVerwijderen(`Concept van ${ID_WAT[x.soort].de}`))) return
+    await verwijderUitLijst(knop, () => verwijderIdentiteit(db, clubId, x.id), {
+      lijstEl, ok: sectieOk, fout: sectieFout, tekst: `Concept van ${ID_WAT[x.soort].de} verwijderd.`, laad: laadEnRender, terug: () => plus(x.soort) })
   }
 
   async function nieuweVersie() {
@@ -5923,17 +5914,18 @@ async function renderIdentiteitBeheer(gebruiker, paginaSoort = 'missie') {
       openVenster({ soort })
       return
     }
-    const knop = e.target.closest('[data-actie="bewerk"]')
+    const knop = e.target.closest('[data-actie]')
     if (!knop || knop.getAttribute('aria-disabled') === 'true') return
     const x = lijst.find(v => v.id === knop.dataset.id)
-    if (x) openVenster({ soort: x.soort, x })
+    if (x && knop.dataset.actie === 'verwijder') verwijder(x, knop)
+    else if (x) openVenster({ soort: x.soort, x })
   })
   bindHerlaad(lijstEl, 'identiteit-herlaad', laadEnRender, () => plus(paginaSoort))
 
   await laadEnRender()
 }
 
-// ── Onze documenten beheren (CK-219; via de knop Beheren op het tabblad Kaders) ─────────────────────────────────────
+// ── Kaders beheren (CK-219; via de knop Beheren op het tabblad Kaders) ─────────────────────────────────────
 // Eén tabel met de documenten (per soort, dan titel), een plusregel "Document toevoegen" en twee soorten vensters:
 // - document: titel, soort, eigenaar en openbaar (altijd te wijzigen), met daaronder de versies; nieuw = met versie 1;
 // - versie: een concept is vrij te wijzigen en te verwijderen; na vaststellen alleen herzien op en de link; "Laten
@@ -5945,12 +5937,12 @@ async function renderKadersBeheer(gebruiker) {
   document.querySelector('#app').innerHTML = idShell(tab, `
         <div class="sectie" data-meldblok role="region" aria-labelledby="sectie-kop-kaders">
           <div class="sectie-kop">
-            <h2 id="sectie-kop-kaders">Onze documenten beheren</h2>
+            <h2 id="sectie-kop-kaders">Kaders beheren</h2>
           </div>
           <div class="sectie-lijf">
             ${meldingenHTML('kaders-ok', 'kaders-fout')}
-            <div id="kaders-lijst"><p class="lijst-laden">De documenten worden geladen...</p></div>
-            ${toevoegRegelHTML('kaders-plus', 'Document toevoegen')}
+            <div id="kaders-lijst"><p class="lijst-laden">De kaders worden geladen...</p></div>
+            ${toevoegRegelHTML('kaders-plus', 'Kader toevoegen')}
           </div>
         </div>
 `, true)
@@ -5978,15 +5970,16 @@ async function renderKadersBeheer(gebruiker) {
   const statusKlasse = s => `identiteit-status ${s === 'vastgesteld' ? 'geldend' : s === 'vervallen' ? 'vervangen' : 'concept'}`
 
   // ── Tabel ──
-  function rijHTML(k) {
+  function rijHTML(k, i) {
     const cel = (label, inhoud, klasse = '') => `
           <span${klasse ? ` class="${klasse}"` : ''} role="cell"><span class="cel-label" aria-hidden="true">${label}: </span>${inhoud}</span>`
     const laatste = laatsteKaderversie(k)
     const geldend = geldendeKaderversie(k)
     return `
         <div class="structuur-rij beheer-rij afspraak-rij" role="row" data-id="${esc(k.id)}">
-          <span class="cel-naam" role="cell">${esc(k.titel)}</span>${cel('Soort', esc(kaderSoortLabel(k.soort)))}${cel('Versie', laatste ? String(laatste.nummer) : afsLeeg('geen versie'))}${cel('Status', laatste ? esc(VERSIE_STATUS_LABEL[laatste.status] || '') : afsLeeg('geen versie'), laatste ? statusKlasse(laatste.status) : '')}${cel('Herzien op', afsHerzienHTML(geldend, vandaag))}${cel('Openbaar', k.openbaar ? 'Ja' : afsLeeg('nee'))}
-          <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', k.id, 'bewerk', k.titel)}</div>
+          <span class="cel-nr" role="cell">${i + 1}</span>
+          <span class="cel-naam" role="cell">${esc(k.titel)}</span>${cel('Soort', esc(kaderSoortLabel(k.soort)))}${cel('Versie', laatste ? String(laatste.nummer) : leeg('geen versie'))}${cel('Status', laatste ? esc(VERSIE_STATUS_LABEL[laatste.status] || '') : leeg('geen versie'), laatste ? statusKlasse(laatste.status) : '')}${cel('Herzien op', afsHerzienHTML(geldend, vandaag))}${cel('Openbaar', k.openbaar ? 'Ja' : leeg('nee'))}
+          <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', k.id, 'bewerk', k.titel)}${wegKnopHTML(kaderKanWeg(k), k.id, k.titel)}</div>
         </div>`
   }
 
@@ -5994,9 +5987,9 @@ async function renderKadersBeheer(gebruiker) {
     if (!lijstEl.isConnected) return
     const rijen = kadersVoorBeheer(lijst)
     lijstEl.innerHTML = rijen.length ? `
-          <div role="table" aria-label="Documenten">
-            <div class="beheer-rij beheer-kop afspraak-rij" role="row"><span role="columnheader">Titel</span><span role="columnheader">Soort</span><span role="columnheader">Versie</span><span role="columnheader">Status</span><span role="columnheader">Herzien op</span><span role="columnheader">Openbaar</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>${rijen.map(rijHTML).join('')}
-          </div>` : '<p class="lijst-leeg">Nog geen documenten.</p>'
+          <div role="table" aria-label="Kaders">
+            <div class="beheer-rij beheer-kop afspraak-rij" role="row"><span role="columnheader">#</span><span role="columnheader">Titel</span><span role="columnheader">Soort</span><span role="columnheader">Versie</span><span role="columnheader">Status</span><span role="columnheader">Herzien op</span><span role="columnheader">Openbaar</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>${rijen.map(rijHTML).join('')}
+          </div>` : '<p class="lijst-leeg">Nog geen kaders.</p>'
   }
 
   async function laadEnRender() {
@@ -6007,7 +6000,7 @@ async function renderKadersBeheer(gebruiker) {
       console.error('Kaders laden mislukt:', e?.code)
       if (lijstEl.isConnected) {
         venster.sluit()
-        lijstEl.innerHTML = laadfoutHTML('De documenten konden niet worden geladen.', 'kaders-herlaad', e, 'de documenten')
+        lijstEl.innerHTML = laadfoutHTML('De kaders konden niet worden geladen.', 'kaders-herlaad', e, 'de kaders')
       }
       return false
     }
@@ -6058,7 +6051,7 @@ async function renderKadersBeheer(gebruiker) {
   }
   const versieInfoHTML = (k, v, meer = '') => `
               <dl class="info-lijst">
-                <dt>Document</dt><dd>${esc(k.titel)}</dd>
+                <dt>Kader</dt><dd>${esc(k.titel)}</dd>
                 <dt>Versie</dt><dd>${v.nummer}</dd>
                 <dt>Status</dt><dd>${esc(VERSIE_STATUS_LABEL[v.status] || '')}</dd>
                 <dt>Vastgesteld op</dt><dd>${esc(datumVoluit(v.vastgesteldOp))}</dd>
@@ -6081,7 +6074,7 @@ async function renderKadersBeheer(gebruiker) {
                     <li class="uv-regel">
                       <span class="uv-nr" aria-hidden="true">${v.nummer}</span>
                       <span class="vs-status ${statusKlasse(v.status)}"><span class="sr-only">Versie ${v.nummer}: </span>${esc(VERSIE_STATUS_LABEL[v.status] || '')}</span>
-                      <span class="vs-datum">${v.vastgesteldOp ? esc(datumVoluit(v.vastgesteldOp)) : afsLeeg('geen datum')}</span>
+                      <span class="vs-datum">${v.vastgesteldOp ? esc(datumVoluit(v.vastgesteldOp)) : leeg('geen datum')}</span>
                       <span class="vs-open">${kaderOpenHTML(k.titel, v)}</span>
                       <span class="vs-acties"><button class="btn-kaart-actie btn-icoon" type="button" data-versie="${v.nummer}" aria-label="${v.status === 'vervallen' ? 'Bekijken' : 'Bewerken'}: versie ${v.nummer}">${menuIcoon('potlood')}<span class="tip" aria-hidden="true">${v.status === 'vervallen' ? 'Bekijken' : 'Bewerken'}</span></button></span>
                     </li>`).join('')}
@@ -6103,17 +6096,17 @@ async function renderKadersBeheer(gebruiker) {
   // k = het opgeslagen document of null (nieuw, met versie 1)
   function openKader(k = null) {
     venster.open({
-      titel: k ? 'Document bewerken' : 'Document toevoegen', klasse: 'pijler-bewerk-form',
+      titel: k ? `Kader bewerken: ${k.titel}` : 'Kader toevoegen', klasse: 'pijler-bewerk-form',
       inhoud: `${kaderVeldenHTML(k || {})}${k ? versiesBlokHTML(k) : `
               <h3 class="id-versie-kop">Versie 1</h3>${versieVrijHTML({})}`}
               ${meldingenHTML(null, 'kdr-fout')}`,
-      opslaan: knop => (knop.dataset.venster === 'verwijder' ? verwijderKaderKnop(knop) : bewaarKaderKnop(knop)),
+      opslaan: bewaarKaderKnop,
       uitleg: UITLEG_KADER,
       terug: () => (k && potlood(k.id)) || plus(),
       opSluiten,
     })
     open = { soort: 'kader', k }
-    extraKnoppen(k && kaderKanWeg(k) ? '<button class="btn gevaar id-extra" type="button" data-venster="verwijder">Verwijderen</button>' : '')
+    extraKnoppen('')
   }
 
   // v = de opgeslagen versie of null (nieuwe versie van k)
@@ -6125,7 +6118,7 @@ async function renderKadersBeheer(gebruiker) {
       titel: stand === 'nieuw' ? `Nieuwe versie (${n})` : `Versie ${n} (${(VERSIE_STATUS_LABEL[stand] || '').toLowerCase()})`,
       klasse: 'pijler-bewerk-form',
       inhoud: `${stand === 'nieuw' || stand === 'concept' ? `
-              <dl class="info-lijst"><dt>Document</dt><dd>${esc(k.titel)}</dd></dl>` : ''}${inhoud}
+              <dl class="info-lijst"><dt>Kader</dt><dd>${esc(k.titel)}</dd></dl>` : ''}${inhoud}
               ${meldingenHTML(null, 'kdv-fout')}`,
       opslaan: knop => (knop.dataset.venster === 'verwijder' ? verwijderConcept(knop) : knop.dataset.venster === 'vervallen' ? laatVervallen(knop) : bewaarVersieKnop(knop)),
       uitleg: stand === 'vastgesteld' ? UITLEG_KADERVERSIE_VAST : stand === 'vervallen' ? UITLEG_KADERVERSIE_VERVALLEN : UITLEG_KADERVERSIE,
@@ -6196,24 +6189,14 @@ async function renderKadersBeheer(gebruiker) {
       id = await bewaarKader(db, clubId, { id, velden: w, versie: versie ? zonderHalf(versie) : null })
     }, { fout: formFout, weg: k ? wegMelding : formFout })
     if (!lijstEl.isConnected || uitkomst === 'fout' || (uitkomst === 'weg' && !k)) return
-    await naOpslaan(uitkomst, wegMelding, id, k ? 'Document opgeslagen.' : versie.status === 'vastgesteld' ? 'Document toegevoegd en versie 1 vastgesteld.' : 'Document toegevoegd met een concept van versie 1.')
+    await naOpslaan(uitkomst, wegMelding, id, k ? `Kader ${w.titel} opgeslagen.` : versie.status === 'vastgesteld' ? `Kader ${w.titel} toegevoegd en versie 1 vastgesteld.` : `Kader ${w.titel} toegevoegd met een concept van versie 1.`)
   }
 
-  async function verwijderKaderKnop(knop) {
-    const { k } = open
-    if (!(await bevestig(`Weet je zeker dat je "${k.titel}" wilt verwijderen?${k.versies.length ? ' Het concept van versie 1 gaat mee.' : ''} Het bestand in SharePoint blijft bestaan.`, { titel: 'Document verwijderen' }))) return
-    el('kdr-fout').textContent = ''
-    const wegMelding = document.createElement('div')
-    let code = ''
-    const uitkomst = await metOpslaan(knop, async () => {
-      try { await verwijderKader(db, clubId, k.id) } catch (e) { code = e?.code || ''; throw e }
-    }, { fout: el('kdr-fout'), weg: wegMelding })
-    if (!lijstEl.isConnected) return
-    if (uitkomst === 'fout') {
-      if (code === 'heeft-versies') el('kdr-fout').textContent = 'Dit document heeft intussen een vastgestelde versie en kan niet meer weg. Laat die versie vervallen als het stuk niet meer geldt.'
-      return
-    }
-    await naOpslaan(uitkomst, wegMelding, null, 'Document verwijderd.')
+  async function verwijder(kader, knop) {
+    if (!(await bevestigVerwijderen('Kader', kader.titel, `${kader.versies.length ? 'Het concept van versie 1 gaat mee. ' : ''}Het bestand in SharePoint blijft bestaan.`))) return
+    await verwijderUitLijst(knop, () => verwijderKader(db, clubId, kader.id), {
+      lijstEl, ok: sectieOk, fout: sectieFout, tekst: `Kader ${kader.titel} verwijderd.`, laad: laadEnRender, terug: plus,
+      foutTeksten: { 'heeft-versies': 'Er is niets verwijderd. Dit kader heeft intussen een vastgestelde versie en kan niet meer weg. Laat die versie vervallen als het stuk niet meer geldt.' } })
   }
 
   // ── Versie opslaan, verwijderen en laten vervallen ──
@@ -6245,32 +6228,32 @@ async function renderKadersBeheer(gebruiker) {
     }, { fout: formFout, weg: wegMelding })
     if (!lijstEl.isConnected) return
     if (uitkomst === 'fout') {
-      if (code === 'concept-bestaat' || code === 'versie-bestaat') formFout.textContent = 'Iemand anders heeft intussen een versie toegevoegd. Sluit het venster en open het document opnieuw.'
+      if (code === 'concept-bestaat' || code === 'versie-bestaat') formFout.textContent = 'Iemand anders heeft intussen een versie toegevoegd. Sluit het venster en open het kader opnieuw.'
       return
     }
-    await naOpslaan(uitkomst, wegMelding, k.id, vast ? `Versie ${n} opgeslagen.`
-      : v.status === 'vastgesteld' ? (vorige ? `Versie ${n} vastgesteld; versie ${vorige.nummer} is vervallen.` : `Versie ${n} vastgesteld.`)
-      : `Concept van versie ${n} opgeslagen.`)
+    await naOpslaan(uitkomst, wegMelding, k.id, vast ? `Versie ${n} van ${k.titel} opgeslagen.`
+      : v.status === 'vastgesteld' ? (vorige ? `Versie ${n} van ${k.titel} vastgesteld; versie ${vorige.nummer} is vervallen.` : `Versie ${n} van ${k.titel} vastgesteld.`)
+      : `Concept van versie ${n} van ${k.titel} opgeslagen.`)
   }
 
   async function verwijderConcept(knop) {
     const { k, v } = open
-    if (!(await bevestig(`Weet je zeker dat je het concept van versie ${v.nummer} van "${k.titel}" wilt verwijderen?`, { titel: 'Concept verwijderen' }))) return
+    if (!(await bevestigVerwijderen(`Concept van versie ${v.nummer} van`, k.titel))) return
     el('kdv-fout').textContent = ''
     const wegMelding = document.createElement('div')
     const uitkomst = await metOpslaan(knop, () => verwijderVersie(db, clubId, k.id, v.nummer), { fout: el('kdv-fout'), weg: wegMelding })
     if (!lijstEl.isConnected || uitkomst === 'fout') return
-    await naOpslaan(uitkomst, wegMelding, k.id, 'Concept verwijderd.')
+    await naOpslaan(uitkomst, wegMelding, k.id, `Concept van versie ${v.nummer} van ${k.titel} verwijderd.`)
   }
 
   async function laatVervallen(knop) {
     const { k, v } = open
-    if (!(await bevestig(`Weet je zeker dat versie ${v.nummer} van "${k.titel}" vervalt? Het document staat daarna niet meer op het tabblad Kaders, tot er een nieuwe versie is vastgesteld. Dit kan niet terug.`, { titel: 'Versie laten vervallen', ja: 'Laten vervallen' }))) return
+    if (!(await bevestig(`Versie ${v.nummer} van ${k.titel} laten vervallen? Het kader staat daarna niet meer op het tabblad Kaders, tot er een nieuwe versie is vastgesteld. Dit kan niet ongedaan worden gemaakt.`, { titel: 'Versie laten vervallen', ja: 'Laten vervallen' }))) return
     el('kdv-fout').textContent = ''
     const wegMelding = document.createElement('div')
     const uitkomst = await metOpslaan(knop, () => laatVersieVervallen(db, clubId, k.id, v.nummer), { fout: el('kdv-fout'), weg: wegMelding })
     if (!lijstEl.isConnected || uitkomst === 'fout') return
-    await naOpslaan(uitkomst, wegMelding, k.id, `Versie ${v.nummer} vervallen.`)
+    await naOpslaan(uitkomst, wegMelding, k.id, `Versie ${v.nummer} van ${k.titel} vervallen.`)
   }
 
   // ── Klikken in het venster: een versie openen of een nieuwe beginnen ──
@@ -6284,7 +6267,7 @@ async function renderKadersBeheer(gebruiker) {
       el('kdr-fout').textContent = conceptMelding(concept.nummer)
       return
     }
-    if (!zelfde(leesKader(), kaderVelden(k)) && !(await bevestig('Je wijziging aan het document is nog niet opgeslagen. Toch verder naar de versie?', { ja: 'Verder' }))) return
+    if (!zelfde(leesKader(), kaderVelden(k)) && !(await bevestig('Je wijziging aan het kader is nog niet opgeslagen. Toch verder naar de versie?', { ja: 'Verder' }))) return
     openVersie(k, nieuw ? null : k.versies.find(v => String(v.nummer) === knop.dataset.versie) || null)
     venster.el.scrollTop = 0
     venster.el.focus()
@@ -6293,10 +6276,11 @@ async function renderKadersBeheer(gebruiker) {
   // ── Plusregel en potloden ──
   plus().addEventListener('click', () => openKader())
   lijstEl.addEventListener('click', e => {
-    const knop = e.target.closest('[data-actie="bewerk"]')
+    const knop = e.target.closest('[data-actie]')
     if (!knop || knop.getAttribute('aria-disabled') === 'true') return
     const k = lijst.find(x => x.id === knop.dataset.id)
-    if (k) openKader(k)
+    if (k && knop.dataset.actie === 'verwijder') verwijder(k, knop)
+    else if (k) openKader(k)
   })
   bindHerlaad(lijstEl, 'kaders-herlaad', laadEnRender, plus)
 
@@ -6341,17 +6325,17 @@ async function renderBibliotheekBeheer(gebruiker) {
   let open = null        // het opgeslagen document of null (nieuw)
 
   const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"][data-id="${CSS.escape(id)}"]`)
-  const leeg = label => `<span class="leeg-streep"><span aria-hidden="true">–</span><span class="sr-only">${label}</span></span>`
   const domeinNaam = id => domeinen.find(d => d.id === id)?.naam || ''
 
   // ── Tabel ──
-  function rijHTML(x) {
+  function rijHTML(x, i) {
     const cel = (label, inhoud, klasse = '') => `
           <span${klasse ? ` class="${klasse}"` : ''} role="cell"><span class="cel-label" aria-hidden="true">${label}: </span>${inhoud}</span>`
     return `
         <div class="structuur-rij beheer-rij bibliotheek-rij" role="row" data-id="${esc(x.id)}">
+          <span class="cel-nr" role="cell">${i + 1}</span>
           <span class="cel-naam" role="cell">${esc(x.titel)}</span>${cel('Soort', esc(soortLabel(x.soort)))}${cel('Domein', domeinNaam(x.domeinId) ? esc(domeinNaam(x.domeinId)) : leeg('geen domein'))}${cel('Link', x.link ? 'Ja' : leeg('nog geen link'))}${cel('Openbaar', x.openbaar ? 'Ja' : leeg('nee'))}
-          <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', x.id, 'bewerk', x.titel)}</div>
+          <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', x.id, 'bewerk', x.titel)}${actieKnopHTML('verwijder', x.id, 'verwijder', x.titel)}</div>
         </div>`
   }
 
@@ -6360,7 +6344,7 @@ async function renderBibliotheekBeheer(gebruiker) {
     const rijen = documentenPerDomein(lijst, domeinen).flatMap(g => g.documenten)
     lijstEl.innerHTML = rijen.length ? `
           <div role="table" aria-label="Documenten">
-            <div class="beheer-rij beheer-kop bibliotheek-rij" role="row"><span role="columnheader">Titel</span><span role="columnheader">Soort</span><span role="columnheader">Domein</span><span role="columnheader">Link</span><span role="columnheader">Openbaar</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>${rijen.map(rijHTML).join('')}
+            <div class="beheer-rij beheer-kop bibliotheek-rij" role="row"><span role="columnheader">#</span><span role="columnheader">Titel</span><span role="columnheader">Soort</span><span role="columnheader">Domein</span><span role="columnheader">Link</span><span role="columnheader">Openbaar</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>${rijen.map(rijHTML).join('')}
           </div>` : '<p class="lijst-leeg">Nog geen documenten.</p>'
   }
 
@@ -6392,7 +6376,7 @@ async function renderBibliotheekBeheer(gebruiker) {
   function openVenster(x = null) {
     const w = x || { titel: '', soort: '', domeinId: '', link: '', openbaar: false }
     venster.open({
-      titel: x ? 'Document bewerken' : 'Document toevoegen', klasse: 'pijler-bewerk-form',
+      titel: x ? `Document bewerken: ${x.titel}` : 'Document toevoegen', klasse: 'pijler-bewerk-form',
       inhoud: `
               <div class="form-groep form-breed">
                 <label class="form-label" for="bib-titel">Titel</label>
@@ -6421,14 +6405,11 @@ async function renderBibliotheekBeheer(gebruiker) {
                 </div>
               </div>
               ${meldingenHTML(null, 'bib-fout')}`,
-      opslaan: knop => (knop.dataset.venster === 'verwijder' ? verwijder(knop) : bewaar(knop)), uitleg: UITLEG_DOCUMENT,
+      opslaan: bewaar, uitleg: UITLEG_DOCUMENT,
       terug: () => (x && potlood(x.id)) || plus(),
-      opSluiten: () => { venster.el.querySelectorAll('.id-extra').forEach(k => k.remove()); open = null },
+      opSluiten: () => { open = null },
     })
     open = x
-    const balk = venster.el.querySelector('.venster-knoppen')
-    balk.querySelectorAll('.id-extra').forEach(k => k.remove())
-    if (x) balk.querySelector('[data-venster="sluit"]').insertAdjacentHTML('beforebegin', '<button class="btn gevaar id-extra" type="button" data-venster="verwijder">Verwijderen</button>')
   }
 
   const leesFormulier = () => documentVelden({
@@ -6467,34 +6448,24 @@ async function renderBibliotheekBeheer(gebruiker) {
       return
     }
     stilFocus(potlood(id) || plus())
-    toonOk(sectieOk, x ? 'Document opgeslagen.' : 'Document toegevoegd.')
+    toonOk(sectieOk, `Document ${v.titel} ${x ? 'opgeslagen' : 'toegevoegd'}.`)
     meldingInBeeld(sectieOk)
   }
 
-  async function verwijder(knop) {
-    const x = open
-    if (!(await bevestig(`Weet je zeker dat je "${x.titel}" uit de Bibliotheek wilt verwijderen? Het bestand in SharePoint blijft bestaan.`, { titel: 'Document verwijderen' }))) return
-    el('bib-fout').textContent = ''
-    const wegMelding = document.createElement('div')
-    const uitkomst = await metOpslaan(knop, () => verwijderDocument(db, clubId, x.id), { fout: el('bib-fout'), weg: wegMelding })
-    if (!lijstEl.isConnected || uitkomst === 'fout') return
-    venster.sluit()
-    await laadEnRender()
-    stilFocus(plus())
-    if (uitkomst === 'weg') zetNaVenster(sectieFout, wegMelding)
-    else {
-      toonOk(sectieOk, 'Document verwijderd.')
-      meldingInBeeld(sectieOk)
-    }
+  async function verwijder(x, knop) {
+    if (!(await bevestigVerwijderen('Document', x.titel, 'Het bestand in SharePoint blijft bestaan.'))) return
+    await verwijderUitLijst(knop, () => verwijderDocument(db, clubId, x.id), {
+      lijstEl, ok: sectieOk, fout: sectieFout, tekst: `Document ${x.titel} verwijderd.`, laad: laadEnRender, terug: plus })
   }
 
   // ── Plusregel en potloden ──
   plus().addEventListener('click', () => openVenster())
   lijstEl.addEventListener('click', e => {
-    const knop = e.target.closest('[data-actie="bewerk"]')
+    const knop = e.target.closest('[data-actie]')
     if (!knop || knop.getAttribute('aria-disabled') === 'true') return
     const x = lijst.find(d => d.id === knop.dataset.id)
-    if (x) openVenster(x)
+    if (x && knop.dataset.actie === 'verwijder') verwijder(x, knop)
+    else if (x) openVenster(x)
   })
   bindHerlaad(lijstEl, 'bibliotheek-herlaad', laadEnRender, plus)
 
@@ -6652,9 +6623,9 @@ async function renderKoersVisieBeheer(gebruiker) {
     const periode = periodeTekst(x.vanaf, x.tot)
     return `
         <div class="structuur-rij beheer-rij koers-rij" role="row" data-id="${esc(x.id)}">
-          <span class="cel-nr" role="cell">${x.nr ? esc(x.nr) : afsLeeg('geen nummer')}</span>
-          <span class="cel-naam koers-diepte-${x.diepte}" role="cell">${esc(x.titel)}${x.los ? ' <span class="geen">(hoort nergens bij)</span>' : ''}</span>${cel('Laag', esc(LAAG_LABEL[x.laag]))}${cel('Status', esc(KOERS_STATUS_LABEL[x.status] || ''), statusKlasse(x.status))}${cel('Eigenaar', eigenaar ? esc(eigenaar) : afsLeeg('onbekend'))}${cel('Periode', periode ? esc(periode) : afsLeeg('geen periode'))}
-          <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', x.id, 'bewerk', x.titel)}</div>
+          <span class="cel-nr" role="cell">${x.nr ? esc(x.nr) : leeg('geen nummer')}</span>
+          <span class="cel-naam koers-diepte-${x.diepte}" role="cell">${esc(x.titel)}${x.los ? ' <span class="geen">(hoort nergens bij)</span>' : ''}</span>${cel('Laag', esc(LAAG_LABEL[x.laag]))}${cel('Status', esc(KOERS_STATUS_LABEL[x.status] || ''), statusKlasse(x.status))}${cel('Eigenaar', eigenaar ? esc(eigenaar) : leeg('onbekend'))}${cel('Periode', periode ? esc(periode) : leeg('geen periode'))}
+          <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', x.id, 'bewerk', x.titel)}${wegKnopHTML(kanWeg(x, onderdelen), x.id, x.titel)}</div>
         </div>`
   }
   function visieRijHTML(v) {
@@ -6670,7 +6641,7 @@ async function renderKoersVisieBeheer(gebruiker) {
     plat = koersPlat(koersBoom(onderdelen))
     lijstEl.innerHTML = plat.length ? `
           <div role="table" aria-label="Onderdelen">
-            <div class="beheer-rij beheer-kop koers-rij" role="row"><span role="columnheader">Nr</span><span role="columnheader">Onderdeel</span><span role="columnheader">Laag</span><span role="columnheader">Status</span><span role="columnheader">Eigenaar</span><span role="columnheader">Periode</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>${plat.map(rijHTML).join('')}
+            <div class="beheer-rij beheer-kop koers-rij" role="row"><span role="columnheader">#</span><span role="columnheader">Onderdeel</span><span role="columnheader">Laag</span><span role="columnheader">Status</span><span role="columnheader">Eigenaar</span><span role="columnheader">Periode</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>${plat.map(rijHTML).join('')}
           </div>` : '<p class="lijst-leeg">Nog geen onderdelen. Begin met een ambitie.</p>'
     const laatste = laatsteVisie(versies)
     const stand = !laatste ? 'De visie is nog niet vastgesteld.'
@@ -6747,12 +6718,7 @@ async function renderKoersVisieBeheer(gebruiker) {
   }
 
   // ── Vensters ──
-  function extraKnoppen(html) {
-    const balk = venster.el.querySelector('.venster-knoppen')
-    balk.querySelectorAll('.id-extra').forEach(b => b.remove())
-    balk.querySelector('[data-venster="sluit"]').insertAdjacentHTML('beforebegin', html)
-  }
-  const opSluiten = () => { venster.el.querySelectorAll('.id-extra').forEach(b => b.remove()); venster.opslaanKnop.hidden = false; venster.opslaanKnop.textContent = 'Opslaan'; open = null }
+  const opSluiten = () => { venster.opslaanKnop.hidden = false; venster.opslaanKnop.textContent = 'Opslaan'; open = null }
 
   // Bij een nieuw onderdeel: na een andere laag of ouder de keuzes en de volgorde bijwerken
   function werkLaagBij() {
@@ -6774,16 +6740,15 @@ async function renderKoersVisieBeheer(gebruiker) {
   function openOnderdeel(x = null) {
     volgordeAangeraakt = false
     venster.open({
-      titel: x ? `${LAAG_LABEL[x.laag]} bewerken` : 'Onderdeel toevoegen', klasse: 'pijler-bewerk-form',
+      titel: x ? `${LAAG_LABEL[x.laag]} bewerken: ${x.titel}` : 'Onderdeel toevoegen', klasse: 'pijler-bewerk-form',
       inhoud: `${onderdeelVeldenHTML(x || { status: 'concept' }, x)}
               ${meldingenHTML(null, 'kvb-fout')}`,
-      opslaan: knop => (knop.dataset.venster === 'verwijder' ? verwijderKnop(knop) : bewaarKnop(knop)),
+      opslaan: bewaarKnop,
       uitleg: UITLEG_KOERS,
       terug: () => (x && potlood(x.id)) || plus(),
       opSluiten,
     })
     open = { soort: 'onderdeel', x }
-    extraKnoppen(x && kanWeg(x, onderdelen) ? '<button class="btn gevaar id-extra" type="button" data-venster="verwijder">Verwijderen</button>' : '')
     if (!x) {
       el('kvb-laag').addEventListener('change', werkLaagBij)
       el('kvb-boven').addEventListener('change', werkVolgordeBij)
@@ -6819,7 +6784,6 @@ async function renderKoersVisieBeheer(gebruiker) {
     open = { soort: 'visie', v }
     venster.opslaanKnop.hidden = !!v
     venster.opslaanKnop.textContent = 'Vaststellen'
-    extraKnoppen('')
   }
 
   // ── Lezen en opslaan ──
@@ -6883,26 +6847,17 @@ async function renderKoersVisieBeheer(gebruiker) {
     }, { fout: formFout, weg: oud ? wegMelding : formFout })
     if (!lijstEl.isConnected || uitkomst === 'fout' || (uitkomst === 'weg' && !oud)) return
     await naOpslaan(uitkomst, wegMelding, () => (id && potlood(id)) || plus(), el('koers-ok'), el('koers-fout'),
-      oud ? `${LAAG_LABEL[w.laag]} opgeslagen.${weerConcept ? ' Hij is weer concept tot de volgende vaststelling van de visie.' : ''}` : `${LAAG_LABEL[w.laag]} toegevoegd.`)
+      oud ? `${LAAG_LABEL[w.laag]} ${w.titel} opgeslagen.${weerConcept ? ' Hij is weer concept tot de volgende vaststelling van de visie.' : ''}` : `${LAAG_LABEL[w.laag]} ${w.titel} toegevoegd.`)
   }
 
-  async function verwijderKnop(knop) {
-    const { x } = open
-    if (!(await bevestig(`Weet je zeker dat je ${laagKlein(x.laag)} "${x.titel}" wilt verwijderen?`, { titel: `${LAAG_LABEL[x.laag]} verwijderen` }))) return
-    const formFout = el('kvb-fout')
-    formFout.textContent = ''
-    const wegMelding = document.createElement('div')
-    let code = ''
-    const uitkomst = await metOpslaan(knop, async () => {
-      try { await verwijderKoersonderdeel(db, clubId, x.id) } catch (e) { code = e?.code || ''; throw e }
-    }, { fout: formFout, weg: wegMelding })
-    if (!lijstEl.isConnected) return
-    if (uitkomst === 'fout') {
-      if (code === 'heeft-onderdelen') formFout.textContent = 'Er hangen intussen onderdelen onder. Verwijder of verplaats die eerst.'
-      if (code === 'niet-concept') formFout.textContent = 'Dit onderdeel is intussen vastgesteld en kan niet meer weg. Laat het vervallen.'
-      return
-    }
-    await naOpslaan(uitkomst, wegMelding, plus, el('koers-ok'), el('koers-fout'), `${LAAG_LABEL[x.laag]} verwijderd.`)
+  async function verwijder(x, knop) {
+    if (!(await bevestigVerwijderen(LAAG_LABEL[x.laag], x.titel))) return
+    await verwijderUitLijst(knop, () => verwijderKoersonderdeel(db, clubId, x.id), {
+      lijstEl, ok: el('koers-ok'), fout: el('koers-fout'), tekst: `${LAAG_LABEL[x.laag]} ${x.titel} verwijderd.`, laad: laadEnRender, terug: plus,
+      foutTeksten: {
+        'heeft-onderdelen': 'Er is niets verwijderd. Er hangen intussen onderdelen onder. Verwijder of verplaats die eerst.',
+        'niet-concept': 'Er is niets verwijderd. Dit onderdeel is intussen vastgesteld en kan niet meer weg. Laat het vervallen.',
+      } })
   }
 
   async function bewaarVisieKnop(knop) {
@@ -6935,10 +6890,11 @@ async function renderKoersVisieBeheer(gebruiker) {
   plus().addEventListener('click', () => openOnderdeel())
   visiePlus().addEventListener('click', () => openVisie())
   lijstEl.addEventListener('click', e => {
-    const knop = e.target.closest('[data-actie="bewerk"]')
+    const knop = e.target.closest('[data-actie]')
     if (!knop || knop.getAttribute('aria-disabled') === 'true') return
     const x = onderdelen.find(o => o.id === knop.dataset.id)
-    if (x) openOnderdeel(x)
+    if (x && knop.dataset.actie === 'verwijder') verwijder(x, knop)
+    else if (x) openOnderdeel(x)
   })
   visieEl.addEventListener('click', e => {
     const knop = e.target.closest('[data-visie]')
@@ -6962,7 +6918,7 @@ async function renderSeizoenenBeheer(gebruiker) {
           </div>
           <div class="sectie-lijf">
             ${meldingenHTML('seizoen-ok', 'seizoen-fout')}
-            <div id="seizoen-lijst"><p class="lijst-laden">Seizoenen worden geladen...</p></div>
+            <div id="seizoen-lijst"><p class="lijst-laden">De seizoenen worden geladen...</p></div>
             ${toevoegRegelHTML('seizoen-plus', 'Seizoen toevoegen')}
           </div>
         </div>
@@ -7220,20 +7176,20 @@ const UITLEG_TOEGANG = uitlegTekst(
   'Geldt voor: met Alleen voor commissies mag een coördinator alleen activiteiten en uitvoeringen van de gekozen commissies toevoegen, wijzigen en verwijderen.',
   'Lezer: mag alles bekijken en niets aanpassen.',
   'Een nieuwe gebruiker krijgt een e-mail met een link om een wachtwoord te kiezen. Is die niet aangekomen of verlopen, stuur hem dan opnieuw via het potlood.',
-  'De gebruiker ziet een nieuwe rol na het herladen van de pagina.')
+  'De gebruiker ziet een nieuwe rol na het herladen van de pagina.',
+  'Je eigen rol kun je niet wijzigen. Een gewijzigd e-mailadres verwerkt SVN10.')
 
 async function renderGebruikers(gebruiker) {
   if (geenBeheer(gebruiker)) return
   document.querySelector('#app').innerHTML = instShell('instellingen-gebruikers', `
         <div class="sectie" data-meldblok role="region" aria-labelledby="gebruiker-kop">
           <div class="sectie-kop">
-            <h2 id="gebruiker-kop">Gebruikers</h2>
+            <h2 id="gebruiker-kop">Gebruikers beheren</h2>
           </div>
           <div class="sectie-lijf">
             ${meldingenHTML('gebruiker-ok', 'gebruiker-fout')}
-            <div id="gebruiker-lijst"><p class="lijst-laden">Gebruikers worden geladen...</p></div>
+            <div id="gebruiker-lijst"><p class="lijst-laden">De gebruikers worden geladen...</p></div>
             ${toevoegRegelHTML('gebruiker-plus', 'Gebruiker toevoegen')}
-            <p class="lijst-voetnoot">Je eigen rol kun je niet wijzigen. Een gewijzigd e-mailadres verwerkt SVN10.</p>
           </div>
         </div>
 `)
@@ -7287,7 +7243,7 @@ async function renderGebruikers(gebruiker) {
     const rol = g?.rol && g.rol !== 'geen' ? g.rol : ''
     const onderdelen = g?.onderdelen || []
     venster.open({
-      titel: !g ? 'Gebruiker toevoegen' : rol ? 'Toegang wijzigen' : 'Toegang teruggeven', klasse: 'pijler-bewerk-form', uitleg: UITLEG_TOEGANG,
+      titel: !g ? 'Gebruiker toevoegen' : rol ? `Toegang bewerken: ${naamVan(g)}` : `Toegang teruggeven: ${naamVan(g)}`, klasse: 'pijler-bewerk-form', uitleg: UITLEG_TOEGANG,
       inhoud: `${g ? `
               <dl class="info-lijst"><dt>E-mailadres</dt><dd>${esc(g.email || 'Geen e-mailadres')}</dd></dl>` : `
               <div class="form-groep">
@@ -7425,7 +7381,7 @@ async function renderKeuzelijsten(gebruiker) {
           </div>
           <div class="sectie-lijf">
             ${meldingenHTML('keuzelijst-ok', 'keuzelijst-fout', meldingHTML('keuzelijst-hint', 'letop'))}
-            <div id="keuzelijst-lijst"><p class="lijst-laden">Keuzelijsten worden geladen...</p></div>
+            <div id="keuzelijst-lijst"><p class="lijst-laden">De keuzelijsten worden geladen...</p></div>
           </div>
         </div>
 `)
@@ -8094,16 +8050,19 @@ function renderMijnAccount(gebruiker, { succes = '', focus = '' } = {}) {
                 </div>
               </div>`
   document.querySelector('#app').innerHTML = appShellHTML({ actief: 'account', kruimels: [['Home', 'home'], [navNaam('account')]], inhoud: `
+        <div class="pagina-kop">
+          <h1 class="pagina-titel">Mijn account</h1>
+        </div>
         <div class="sectie" data-meldblok role="region" aria-labelledby="sectie-kop-8">
           <div class="sectie-kop">
-            <h1 id="sectie-kop-8">Mijn account</h1>
+            <h2 id="sectie-kop-8">Mijn gegevens</h2>
           </div>
           <div class="sectie-lijf">
             ${meldingenHTML('acc-ok', 'acc-fout')}
-            <div id="account-lijst" role="table" aria-label="Mijn account">
+            <div id="account-lijst"><div role="table" aria-label="Mijn gegevens">
               <div class="beheer-rij beheer-kop account-rij" role="row">
                 <span role="columnheader">Gegeven</span>
-                <span role="columnheader">Huidig</span>
+                <span role="columnheader">Waarde</span>
                 <span role="columnheader"><span class="sr-only">Acties</span></span>
               </div>${regel('naam', 'Naam', naamNu ? esc(naamNu) : leeg('Nog niet ingevuld'), 'Naam')}${regel('email', 'E-mailadres', esc(huidigGebruiker?.email || ''), 'E-mailadres')}${regel('wachtwoord', 'Wachtwoord', '<span aria-label="verborgen">••••••••</span>', 'Wachtwoord')}
               <div class="structuur-rij beheer-rij account-rij" role="row">
@@ -8111,7 +8070,7 @@ function renderMijnAccount(gebruiker, { succes = '', focus = '' } = {}) {
                 <span role="cell" id="acc-rol">${esc(huidigeToegang ? toegangTekst(huidigeToegang) : 'Onbekend')}</span>
                 <span role="cell"></span>
               </div>
-            </div>
+            </div></div>
           </div>
         </div>
 ` })
@@ -8138,7 +8097,7 @@ function renderMijnAccount(gebruiker, { succes = '', focus = '' } = {}) {
   }
 
   el('acc-naam').addEventListener('click', () => venster.open({
-    titel: 'Naam wijzigen', terug: () => el('acc-naam'),
+    titel: 'Naam bewerken', terug: () => el('acc-naam'),
     inhoud: veld('geb-naam', 'Naam', 'text', ` placeholder="Bijv. Sanne de Vries" autocomplete="name" value="${esc(naamNu)}"`) + meldingenHTML(null, 'geb-statusfout'),
     opslaan: async knop => {
       const naam = el('geb-naam').value.trim()
@@ -8152,7 +8111,7 @@ function renderMijnAccount(gebruiker, { succes = '', focus = '' } = {}) {
   }))
 
   el('acc-email').addEventListener('click', () => venster.open({
-    titel: 'E-mailadres wijzigen', terug: () => el('acc-email'),
+    titel: 'E-mailadres bewerken', terug: () => el('acc-email'),
     inhoud: `<p class="geb-info">Huidig e-mailadres: ${esc(huidigGebruiker?.email || '')}</p>`
       + veld('geb-email', 'Nieuw e-mailadres', 'email', ' placeholder="Bijv. naam@voorbeeld.nl" autocomplete="off"')
       + veld('geb-email-ww', 'Wachtwoord ter bevestiging', 'password', ' autocomplete="current-password"')
@@ -8187,7 +8146,7 @@ function renderMijnAccount(gebruiker, { succes = '', focus = '' } = {}) {
   }))
 
   el('acc-wachtwoord').addEventListener('click', () => venster.open({
-    titel: 'Wachtwoord wijzigen', terug: () => el('acc-wachtwoord'),
+    titel: 'Wachtwoord bewerken', terug: () => el('acc-wachtwoord'),
     inhoud: veld('geb-huidig-ww', 'Huidig wachtwoord', 'password', ' autocomplete="current-password"')
       + veld('geb-nieuw-ww', 'Nieuw wachtwoord (minimaal 8 tekens)', 'password', ' autocomplete="new-password"')
       + meldingenHTML(null, 'geb-statusfout'),

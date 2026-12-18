@@ -2,9 +2,7 @@
 // Pure functies met db en clubId als parameter, zonder DOM: gedeeld door Activiteiten beheren (Verenigingsmodel → Seizoensplan),
 // de verwijderblokkade bij vermogens en commissies, de regeltests en later de vermogenskaart en de plaat.
 
-import {
-  collection, doc, getDoc, getDocs, deleteField, query, where, getCountFromServer, writeBatch,
-} from 'firebase/firestore'
+import { collection, doc, getDoc, getDocsFromServer, deleteField, query, where, getCountFromServer, writeBatch } from 'firebase/firestore'
 import { geldigeOnderdeelnaam, geldigeDatum, naamBezet, geldigeRegel } from './onderdelen.js'
 import { STANDAARD_ACTIVITEITSOORTEN, kentSoort, soortNaam } from './soortlijsten.js'
 import { geldigeKoppeling, koppelingGelijk } from './seizoenen.js'
@@ -186,11 +184,11 @@ const metId = snap => snap.docs.map(d => ({ id: d.id, ...d.data() }))
 const MAX_UITVOERINGEN_MEE = 499
 
 export async function laadActiviteiten(db, clubId) {
-  return sorteerActiviteiten(metId(await getDocs(kolom(db, clubId))))
+  return sorteerActiviteiten(metId(await getDocsFromServer(kolom(db, clubId))))
 }
 
 export async function laadActiviteitenVanVermogen(db, clubId, vermogenId) {
-  return sorteerActiviteiten(metId(await getDocs(query(kolom(db, clubId), where('vermogenIds', 'array-contains', vermogenId)))))
+  return sorteerActiviteiten(metId(await getDocsFromServer(query(kolom(db, clubId), where('vermogenIds', 'array-contains', vermogenId)))))
 }
 
 export async function telActiviteitenVanCommissie(db, clubId, commissieId) {
@@ -198,11 +196,11 @@ export async function telActiviteitenVanCommissie(db, clubId, commissieId) {
 }
 
 export async function laadUitvoeringen(db, clubId) {
-  return sorteerUitvoeringen(metId(await getDocs(uitvoeringKolom(db, clubId))))
+  return sorteerUitvoeringen(metId(await getDocsFromServer(uitvoeringKolom(db, clubId))))
 }
 
 export async function laadUitvoeringenVanActiviteit(db, clubId, activiteitId) {
-  return sorteerUitvoeringen(metId(await getDocs(query(uitvoeringKolom(db, clubId), where('activiteitId', '==', activiteitId)))))
+  return sorteerUitvoeringen(metId(await getDocsFromServer(query(uitvoeringKolom(db, clubId), where('activiteitId', '==', activiteitId)))))
 }
 
 export async function telUitvoeringenVanActiviteit(db, clubId, activiteitId) {

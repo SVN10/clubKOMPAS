@@ -10,7 +10,7 @@
 //   vorm 'volgt': de hele periode
 //   vorm 'dag':   een zelfgekozen dag binnen de periode
 // begindatum en einddatum blijven altijd op de uitvoering staan: het Seizoensplan en de sortering lezen alleen die.
-import { collection, doc, getDocsFromServer, getDocs, runTransaction, deleteDoc } from 'firebase/firestore'
+import { collection, doc, getDocsFromServer, runTransaction, deleteDoc } from 'firebase/firestore'
 import { geldigeDatum } from './onderdelen.js'
 
 // De sleutels liggen vast in de gegevens; de namen mogen veranderen (de competitiehelften heten sinds 18-12-2026 zo)
@@ -320,7 +320,7 @@ const gelijk = (a, b) => JSON.stringify(seizoenVelden(a)) === JSON.stringify(sei
 const MAX_VERSCHUIVEN = 400
 
 export async function laadSeizoenen(db, clubId) {
-  const snap = await getDocs(collection(db, 'clubs', clubId, 'seizoenen'))
+  const snap = await getDocsFromServer(collection(db, 'clubs', clubId, 'seizoenen'))
   return snap.docs.filter(d => JAAR.test(d.id)).map(d => ({ jaar: Number(d.id), ...seizoenVelden(d.data()) })).sort((a, b) => a.jaar - b.jaar)
 }
 

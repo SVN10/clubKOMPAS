@@ -3,9 +3,7 @@
 // Sinds CK-185 beheer je vermogens in het formulier van het domein: bewaarDomein schrijft het domein en al zijn
 // vermogens (met hun naamdocumenten) in één batch. Er is geen teller op het domein meer.
 
-import {
-  collection, doc, getDoc, getDocs, getDocsFromServer, getCountFromServer, query, where, runTransaction, writeBatch, deleteField,
-} from 'firebase/firestore'
+import { collection, doc, getDoc, getDocsFromServer, getCountFromServer, query, where, runTransaction, writeBatch, deleteField } from 'firebase/firestore'
 
 export const NAAM_MIN = 2
 export const NAAM_MAX = 100
@@ -79,12 +77,12 @@ const refs = (db, clubId) => ({
 })
 
 export async function laadVermogens(db, clubId) {
-  const snap = await getDocs(collection(db, 'clubs', clubId, 'vermogens'))
+  const snap = await getDocsFromServer(collection(db, 'clubs', clubId, 'vermogens'))
   return snap.docs.map(d => ({ id: d.id, ...d.data() }))
 }
 
 export async function hoogsteVolgorde(db, clubId, domeinId) {
-  const snap = await getDocs(query(collection(db, 'clubs', clubId, 'vermogens'), where('domeinId', '==', domeinId)))
+  const snap = await getDocsFromServer(query(collection(db, 'clubs', clubId, 'vermogens'), where('domeinId', '==', domeinId)))
   return snap.docs.reduce((m, d) => (Number.isInteger(d.data().volgorde) ? Math.max(m, d.data().volgorde) : m), 0)
 }
 
@@ -308,7 +306,7 @@ export async function bewaarDomein(db, clubId, { id = null, was = {}, velden, ou
   // Het domein
   let naam = velden.naam
   if (!id) {
-    const domeinen = await getDocs(collection(db, 'clubs', clubId, 'structuurelementen'))
+    const domeinen = await getDocsFromServer(collection(db, 'clubs', clubId, 'structuurelementen'))
     const hoogste = domeinen.docs.reduce((m, d) => (typeof d.data().volgorde === 'number' ? Math.max(m, d.data().volgorde) : m), 0)
     zet('set', ref, { ...velden, volgorde: hoogste + 1 })
   } else {

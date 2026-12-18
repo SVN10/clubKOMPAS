@@ -959,6 +959,8 @@ a.btn { text-decoration: none; }
 .cel-acties .btn-icoon.gevaar { margin-left: 6px; }
 /* Alle knopjes in een tabelrij even groot (32×32, vierkant) en ze krimpen niet: 4 knopjes + afstanden = 152px, de actiekolom */
 .cel-acties { align-items: center; }
+.actie-leeg { flex: none; width: 32px; margin-left: 6px; }   /* geen prullenbak in deze rij: het potlood blijft op zijn plek (CK-230) */
+@container (max-width: 640px) { .actie-leeg { display: none; } }
 /* Alle tekst in een tabelrij even groot (26-11-2026): naam, nummer, labels, pillen en links. Eén regel, dus makkelijk te wijzigen. */
 .structuur-rij.beheer-rij { font-size: var(--fs-toelichting); }
 /* Eén rijhoogte in alle tabellen (26-11-2026): kop, rij en plusregel 49px = 8 + 32 (knop of veld) + 8 + 1px rand */
@@ -1276,13 +1278,13 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 #clubinfo-lijst .beheer-rij { column-gap: 30px; grid-template-columns: subgrid; }
 .beheer-kop.clubinfo-rij > span:first-child { text-align: left; }
 #account-lijst { container-type: inline-size; }
-#account-lijst[role="table"] { display: grid; column-gap: 30px; row-gap: 0; grid-template-columns: minmax(8em, max-content) minmax(0, 1fr) 152px; }
-#account-lijst[role="table"] > * { grid-column: 1 / -1; }
+#account-lijst [role="table"] { display: grid; column-gap: 30px; row-gap: 0; grid-template-columns: minmax(8em, max-content) minmax(0, 1fr) 152px; }
+#account-lijst [role="table"] > * { grid-column: 1 / -1; }
 #account-lijst .beheer-rij { column-gap: 30px; grid-template-columns: subgrid; }
 #account-lijst .account-rij > :last-child { grid-column: -2 / -1; }
 .beheer-kop.account-rij > span:first-child { text-align: left; }
 @container (max-width: 560px) {
-  #account-lijst[role="table"] { grid-template-columns: minmax(0, 1fr) auto; }
+  #account-lijst [role="table"] { grid-template-columns: minmax(0, 1fr) auto; }
   #account-lijst .account-rij > :nth-child(2) { grid-column: 1; grid-row: 2; overflow-wrap: anywhere; }
   #account-lijst .account-rij > :last-child { grid-column: 2; grid-row: 1 / span 2; }
   .beheer-rij.beheer-kop.account-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
@@ -1924,9 +1926,8 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
 }
 #identiteit-lijst { container-type: inline-size; display: flex; flex-direction: column; gap: 20px; }
 #identiteit-lijst .groep-kop { margin: 0; }
-#identiteit-lijst [role="table"] { display: grid; column-gap: 30px; grid-template-columns: auto auto auto auto auto minmax(0, 1fr) 152px; }
+#identiteit-lijst [role="table"] { display: grid; column-gap: 30px; grid-template-columns: 28px auto auto auto auto auto minmax(0, 1fr) 152px; }
 #identiteit-lijst [role="table"] > * { grid-column: 1 / -1; }
-.beheer-kop.identiteit-rij > span:first-child { text-align: left; }
 @container (min-width: 641px) {
   #identiteit-lijst .beheer-rij.identiteit-rij { grid-template-columns: subgrid; column-gap: 30px; }
   #identiteit-lijst .identiteit-rij > :last-child { grid-column: -2 / -1; }
@@ -1934,9 +1935,10 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
 @container (max-width: 640px) {
   #identiteit-lijst [role="table"] { grid-template-columns: minmax(0, 1fr); }
   .beheer-rij.beheer-kop.identiteit-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } /* alleen voor de schermlezer */
-  #identiteit-lijst .beheer-rij.identiteit-rij { grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px; }
-  .identiteit-rij > :not(.cel-acties) { grid-column: 1; }
-  .identiteit-rij .cel-acties { grid-column: 2; grid-row: 1 / span 5; align-self: start; }
+  #identiteit-lijst .beheer-rij.identiteit-rij { grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px; }
+  .identiteit-rij > :not(.cel-acties, .cel-nr) { grid-column: 2; }
+  .identiteit-rij .cel-nr { grid-column: 1; grid-row: 1; }
+  .identiteit-rij .cel-acties { grid-column: 3; grid-row: 1 / span 5; align-self: start; }
   .identiteit-rij .cel-label { display: inline; }
 }
 
@@ -1984,9 +1986,8 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
   .afs-rij .cel-label { display: inline; }
 }
 #kaders-lijst { container-type: inline-size; }
-#kaders-lijst [role="table"] { display: grid; column-gap: 30px; grid-template-columns: minmax(0, 1fr) auto auto auto auto auto 152px; }
+#kaders-lijst [role="table"] { display: grid; column-gap: 30px; grid-template-columns: 28px minmax(0, 1fr) auto auto auto auto auto 152px; }
 #kaders-lijst [role="table"] > * { grid-column: 1 / -1; }
-.beheer-kop.afspraak-rij > span:first-child { text-align: left; }
 @container (min-width: 761px) {   /* CK-219: zeven kolommen, eerder stapelen zodat de titel ruimte houdt */
   #kaders-lijst .beheer-rij.afspraak-rij { grid-template-columns: subgrid; column-gap: 30px; }
   #kaders-lijst .afspraak-rij > :last-child { grid-column: -2 / -1; }
@@ -1994,9 +1995,10 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
 @container (max-width: 760px) {
   #kaders-lijst [role="table"] { grid-template-columns: minmax(0, 1fr); }
   .beheer-rij.beheer-kop.afspraak-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } /* alleen voor de schermlezer */
-  #kaders-lijst .beheer-rij.afspraak-rij { grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px; }
-  .afspraak-rij > :not(.cel-acties) { grid-column: 1; }
-  .afspraak-rij .cel-acties { grid-column: 2; grid-row: 1 / span 6; align-self: start; }
+  #kaders-lijst .beheer-rij.afspraak-rij { grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px; }
+  .afspraak-rij > :not(.cel-acties, .cel-nr) { grid-column: 2; }
+  .afspraak-rij .cel-nr { grid-column: 1; grid-row: 1; }
+  .afspraak-rij .cel-acties { grid-column: 3; grid-row: 1 / span 6; align-self: start; }
   .afspraak-rij .cel-label { display: inline; }
 }
 /* CK-219: versies in het venster van een document: #, status, vastgesteld op, stuk, potlood */
@@ -2012,9 +2014,8 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
   .versie-blok .uv-regel .vs-acties { grid-column: 3; grid-row: 1 / span 3; align-self: start; }
 }
 #bibliotheek-lijst { container-type: inline-size; }
-#bibliotheek-lijst [role="table"] { display: grid; column-gap: 30px; grid-template-columns: minmax(0, 1fr) auto auto auto auto 152px; }
+#bibliotheek-lijst [role="table"] { display: grid; column-gap: 30px; grid-template-columns: 28px minmax(0, 1fr) auto auto auto auto 152px; }
 #bibliotheek-lijst [role="table"] > * { grid-column: 1 / -1; }
-.beheer-kop.bibliotheek-rij > span:first-child { text-align: left; }
 @container (min-width: 641px) {
   #bibliotheek-lijst .beheer-rij.bibliotheek-rij { grid-template-columns: subgrid; column-gap: 30px; }
   #bibliotheek-lijst .bibliotheek-rij > :last-child { grid-column: -2 / -1; }
@@ -2022,9 +2023,10 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
 @container (max-width: 640px) {
   #bibliotheek-lijst [role="table"] { grid-template-columns: minmax(0, 1fr); }
   .beheer-rij.beheer-kop.bibliotheek-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } /* alleen voor de schermlezer */
-  #bibliotheek-lijst .beheer-rij.bibliotheek-rij { grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px; }
-  .bibliotheek-rij > :not(.cel-acties) { grid-column: 1; }
-  .bibliotheek-rij .cel-acties { grid-column: 2; grid-row: 1 / span 5; align-self: start; }
+  #bibliotheek-lijst .beheer-rij.bibliotheek-rij { grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px; }
+  .bibliotheek-rij > :not(.cel-acties, .cel-nr) { grid-column: 2; }
+  .bibliotheek-rij .cel-nr { grid-column: 1; grid-row: 1; }
+  .bibliotheek-rij .cel-acties { grid-column: 3; grid-row: 1 / span 5; align-self: start; }
   .bibliotheek-rij .cel-label { display: inline; }
 }
 
