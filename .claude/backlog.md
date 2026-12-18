@@ -1529,7 +1529,7 @@ Vraag van Paul (18-12-2026): gebruikers in de applicatie aanmaken in plaats van 
 - [ ] Tekst en afzender van de e-mail instellen in de Firebase-console (Paul)
 - [x] Regels in test (18-12-2026)
 - [x] Zelfregistratie in Firebase weer aan in test (Paul, 18-12-2026); stond bewust uit sinds 29-11-2026, maar de plusknop heeft het nodig. Toevoegen werkt daarna
-- [ ] Besluit Paul: zelfregistratie ook aan in productie, of accounts aanmaken via een eigen server (dan blijft het uit)
+- [x] Besluit Paul (18-12-2026): zelfregistratie ook aan in productie, geen eigen server
 - [x] Testlijst (Paul), regels in productie, dan live (18-12-2026)
 - [ ] Idee: "Wachtwoord vergeten" op het inlogscherm, is er nog niet
 

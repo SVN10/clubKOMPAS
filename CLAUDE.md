@@ -64,7 +64,7 @@ Credits zijn beperkt. Daarom:
 ## Volgende stappen
 
 - CK-178: tabelrijen op de telefoon te breed.
-- Gebruikers (live in v0.55.0): de plusknop heeft zelfregistratie in Firebase nodig: aan in test (Paul, 18-12-2026), in productie zet Paul die zelf aan. Vóór de eerste echte extra gebruiker: de AVG-punten uit CK-049 en de tekst van de Firebase-e-mail. Open: projecten ook een commissie geven (CK-228)?
+- Gebruikers (live in v0.55.0): de plusknop heeft zelfregistratie in Firebase nodig: aan in test en productie (Paul, 18-12-2026). Vóór de eerste echte extra gebruiker: de AVG-punten uit CK-049 en de tekst van de Firebase-e-mail. Open: projecten ook een commissie geven (CK-228)?
 - P4: de plaat openbaar op www.hcalphen.nl (bewust publiceren + iframe).
 - CK-049: AVG-basis (Paul), poort vóór ledendata; daarna eerste onderwerp sponsoren met contactgegevens, via de pipeline.
 - Kandidaten: CK-173 (soort Termijn, ruit in de planner), CK-171 (activiteiten per vermogen), organogram-vervolg (commissie onder domein, status per rol, "Rollen open").
