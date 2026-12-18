@@ -1,8 +1,8 @@
 # Changelog
 
-## [Nog niet uitgebracht]
+## [0.56.0] – 2026-12-19
 
-Nieuwe Firestore-regels (concepten afschermen, CK-233). Deze regels zijn strenger: de oude app geeft aan wie geen beheerder is dan een laadfout bij Missie, Waarden, Kaders en Visie en strategie. Zie de uitrol bij CK-233 in de backlog.
+Nieuwe, strengere Firestore-regels (concepten afschermen, CK-233): deze keer eerst de app, dan de regels, zodat lezers geen laadfout krijgen.
 
 ### Toegevoegd
 - Home: de eerstvolgende activiteiten en mijlpalen, en voor wie iets mag beheren een lijst met wat nog gedaan moet worden (CK-232).
