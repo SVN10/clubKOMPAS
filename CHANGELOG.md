@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet uitgebracht
+## [0.55.0] – 2026-12-18
 
 Nieuwe Firestore-regels nodig (rollen): eerst de regels, dan de app.
 

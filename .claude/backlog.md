@@ -396,7 +396,7 @@ Nu wijst `dev.clubkompas.svn10.nl` naar de **live** app (`svn10-clubkompas`) en 
 ---
 
 ### CK-019 — Clubprofiel veilig opslaan met meerdere bestuurders
-**Status:** gebouwd met CK-226 (18-12-2026), nog niet live
+**Status:** gebouwd met CK-226, live in v0.55.0 (18-12-2026)
 
 *Als bestuurder wil ik dat mijn wijziging in het clubprofiel de wijziging van een andere bestuurder niet ongemerkt terugdraait.*
 
@@ -1505,7 +1505,7 @@ Zo gebouwd, als voorstel aan Paul voorgelegd (nog te bevestigen bij het testen):
 - Vervult CK-161 (seizoensdatums instelbaar).
 
 ### CK-226 — Gebruikers met rollen: beheerder, coördinator en lezer
-**Status:** gebouwd (18 december 2026), nog niet live · doc: `.claude/docs/CK-226.md` · route groot (Firestore-regels)
+**Status:** live in v0.55.0 (18 december 2026) · doc: `.claude/docs/CK-226.md` · route groot (Firestore-regels)
 
 Vraag van Paul (18-12-2026): meerdere gebruikers in het systeem. Besluiten (Paul, 18-12-2026, akkoord op het voorstel):
 - [x] Rechten per onderdeel: Activiteiten, Projecten, Samenwerkingen, Bibliotheek. Per domein of commissie eventueel later
@@ -1520,7 +1520,7 @@ Vraag van Paul (18-12-2026): meerdere gebruikers in het systeem. Besluiten (Paul
 - [x] Uitnodigen per e-mail vanuit de app: CK-227
 
 ### CK-227 — Gebruikers toevoegen vanuit de app
-**Status:** gebouwd (18 december 2026), nog niet live · doc: `.claude/docs/CK-226.md` · route groot (Firestore-regels), gaat samen met CK-226 live
+**Status:** live in v0.55.0 (18 december 2026) · doc: `.claude/docs/CK-226.md` · route groot (Firestore-regels), gaat samen met CK-226 live
 
 Vraag van Paul (18-12-2026): gebruikers in de applicatie aanmaken in plaats van in de Firebase-console.
 - [x] Plusknop bij Instellingen → Gebruikers: e-mailadres, rol en onderdelen
@@ -1530,11 +1530,11 @@ Vraag van Paul (18-12-2026): gebruikers in de applicatie aanmaken in plaats van 
 - [x] Regels in test (18-12-2026)
 - [x] Zelfregistratie in Firebase weer aan in test (Paul, 18-12-2026); stond bewust uit sinds 29-11-2026, maar de plusknop heeft het nodig. Toevoegen werkt daarna
 - [ ] Besluit Paul: zelfregistratie ook aan in productie, of accounts aanmaken via een eigen server (dan blijft het uit)
-- [ ] Testlijst (Paul), regels in productie, dan live
+- [x] Testlijst (Paul), regels in productie, dan live (18-12-2026)
 - [ ] Idee: "Wachtwoord vergeten" op het inlogscherm, is er nog niet
 
 ### CK-228 — Coördinator voor één of meer commissies
-**Status:** gebouwd (18 december 2026), nog niet live · doc: `.claude/docs/CK-226.md` · route groot (Firestore-regels), voorstel: samen live met CK-226 en CK-227
+**Status:** live in v0.55.0 (18 december 2026) · doc: `.claude/docs/CK-226.md` · route groot (Firestore-regels), voorstel: samen live met CK-226 en CK-227
 
 Vraag van Paul (18-12-2026): een commissie toewijzen aan een coördinator, die dan alleen gegevens van die commissie wijzigt. Eén of meer commissies (Paul, 18-12-2026).
 - [x] Bij een coördinator kies je Hele club of Alleen voor commissies
@@ -1542,4 +1542,4 @@ Vraag van Paul (18-12-2026): een commissie toewijzen aan een coördinator, die d
 - [x] Een activiteit zonder commissie is voor een beheerder of een coördinator voor de hele club
 - [ ] Besluit Paul: ook projecten een commissie geven (nieuw veld, zelf invullen)? Samenwerkingen en Bibliotheek gelden voor de hele club
 - [x] Regels in test (18-12-2026)
-- [ ] Testlijst (Paul), regels in productie, dan live
+- [x] Testlijst (Paul), regels in productie, dan live (18-12-2026)
