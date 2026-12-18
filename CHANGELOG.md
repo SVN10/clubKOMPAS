@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.53.1] – 2026-12-18
+
+### Opgelost
+- Seizoensplan: geen schuifbalken meer door een uitvoering, mijlpaal of periode aan het einde van het seizoen. Alleen als het plan niet op het scherm past, is er een horizontale schuifbalk (Paul, 18-12-2026).
+
 ## [0.53.0] – 2026-12-18
 
 ### Gewijzigd

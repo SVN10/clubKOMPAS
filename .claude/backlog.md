@@ -1490,4 +1490,5 @@ Zo gebouwd, als voorstel aan Paul voorgelegd (nog te bevestigen bij het testen):
 - [x] Regels in test, dan de app op test (18-12-2026)
 - [x] Regels in productie en live in v0.53.0, samen met CK-223 en CK-224 (Paul, 18-12-2026)
 - [ ] Seizoen 2026–2027 in productie invullen (Paul)
+- [x] Seizoensplan zonder schuifbalken; alleen een horizontale als het plan niet past (Paul, 18-12-2026; live in v0.53.1)
 - Vervult CK-161 (seizoensdatums instelbaar).
