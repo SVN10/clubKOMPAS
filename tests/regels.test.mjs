@@ -4578,7 +4578,7 @@ describe('CK-226: gebruikers met rollen', () => {
 
 // ── CK-227: gebruikers toevoegen vanuit de app ──
 import { serverTimestamp, Timestamp } from 'firebase/firestore'
-import { voegGebruikerToe } from '../src/gebruikers.js'
+import { voegGebruikerToe, magActiviteitVan } from '../src/gebruikers.js'
 
 describe('CK-227: gebruikers toevoegen vanuit de app', () => {
   const als = uid => env.authenticatedContext(uid).firestore()
@@ -4674,5 +4674,141 @@ describe('CK-227: gebruikers toevoegen vanuit de app', () => {
     assert.equal(toegangTekst(toegangVan({ rol: 'geen' })), 'Geen toegang')
     assert.equal(magOnderdeel(toegangVan({ rol: 'geen', onderdelen: ['projecten'] }), 'projecten'), false)
     assert.ok(toegangFouten({ rol: 'geen', onderdelen: [] }).rol)
+  })
+})
+
+// ── CK-228: coördinator voor één of meer commissies ──
+describe('CK-228: coördinator voor commissies', () => {
+  const ACT = (commissieId, naam = 'Toernooi') => ({ naam, soort: 'toernooi', vermogenIds: ['v1'], commissieId })
+  const UV = (activiteitId, begindatum = '2026-10-01') => ({ activiteitId, begindatum, einddatum: '' })
+  const act = (fs, id) => doc(fs, ...pad('activiteiten', id))
+  const uv = (fs, id) => doc(fs, ...pad('uitvoeringen', id))
+  let fs
+
+  beforeEach(async () => {
+    await admin(async a => {
+      await setDoc(doc(a, ...pad('vermogens', 'v1')), { naam: 'Jeugd', domeinId: 'd1', volgorde: 0 })
+      for (const c of ['c1', 'c2', 'c3']) await setDoc(doc(a, ...pad('commissies', c)), { naam: `Commissie ${c}`, bestuursfunctieId: '', volgorde: 0 })
+      await setDoc(doc(a, ...pad('leden', 'co')), { rol: 'coordinator', onderdelen: ['activiteiten'], commissies: ['c1', 'c2'] })
+      for (const [id, c] of [['a1', 'c1'], ['a2', 'c2'], ['a3', 'c3'], ['a0', '']]) {
+        await setDoc(act(a, id), ACT(c, `Activiteit ${id}`))
+        await setDoc(uv(a, `u-${id}`), UV(id))
+      }
+      await setDoc(act(a, 'oud'), { naam: 'Oud', soort: 'toernooi', vermogenIds: ['v1'] })
+      await setDoc(uv(a, 'u-los'), UV('bestaat-niet'))
+    })
+    fs = env.authenticatedContext('co').firestore()
+  })
+
+  test('eigen commissies: toevoegen, wijzigen, overzetten en verwijderen, met uitvoeringen', async () => {
+    await assertSucceeds(setDoc(act(fs, 'nieuw'), ACT('c2')))
+    const b = writeBatch(fs)
+    b.set(act(fs, 'samen'), ACT('c1'))
+    b.set(uv(fs, 'u-samen'), UV('samen'))
+    await assertSucceeds(b.commit())
+    await assertSucceeds(updateDoc(act(fs, 'a1'), { naam: 'Andere naam' }))
+    await assertSucceeds(updateDoc(uv(fs, 'u-a1'), { begindatum: '2026-11-01' }))
+    await assertSucceeds(setDoc(uv(fs, 'u-extra'), UV('a1', '2026-12-01')))
+    await assertSucceeds(updateDoc(act(fs, 'a1'), { commissieId: 'c2' }))
+    await assertSucceeds(deleteDoc(uv(fs, 'u-extra')))
+    await assertSucceeds(getDocs(collection(fs, ...pad('activiteiten'))))
+  })
+
+  test('andere commissies en activiteiten zonder commissie: alleen kijken', async () => {
+    for (const id of ['a3', 'a0', 'oud']) {
+      await assertSucceeds(getDoc(act(fs, id)))
+      await assertFails(updateDoc(act(fs, id), { naam: 'Gekaapt' }), id)
+      await assertFails(updateDoc(act(fs, id), { commissieId: 'c1' }), id)
+      await assertFails(deleteDoc(act(fs, id)), id)
+      await assertFails(setDoc(uv(fs, 'u-x'), UV(id)), id)
+    }
+    for (const id of ['u-a3', 'u-a0', 'u-los']) {
+      await assertFails(updateDoc(uv(fs, id), { begindatum: '2026-11-01' }), id)
+      await assertFails(deleteDoc(uv(fs, id)), id)
+    }
+    await assertFails(updateDoc(uv(fs, 'u-a1'), { activiteitId: 'a3' }))
+    await assertFails(setDoc(act(fs, 'n1'), ACT('c3')))
+    await assertFails(setDoc(act(fs, 'n2'), ACT('')))
+    await assertFails(setDoc(act(fs, 'n3'), { naam: 'Zonder', soort: 'toernooi', vermogenIds: ['v1'] }))
+    await assertFails(updateDoc(act(fs, 'a1'), { commissieId: 'c3' }))
+    await assertFails(updateDoc(act(fs, 'a1'), { commissieId: '' }))
+  })
+
+  test('een batch omzeilt de commissie niet', async () => {
+    const pogingen = [
+      b => { b.update(act(fs, 'a3'), { commissieId: 'c1' }); b.update(uv(fs, 'u-a3'), { begindatum: '2026-11-01' }) },
+      b => { b.update(act(fs, 'a3'), { commissieId: 'c1' }); b.delete(uv(fs, 'u-a3')) },
+      b => { b.delete(act(fs, 'a3')); b.delete(uv(fs, 'u-a3')) },
+      b => { b.set(act(fs, 'nieuw'), ACT('c1')); b.set(uv(fs, 'u-nieuw'), UV('a3')) },
+      b => { b.set(act(fs, 'bestaat-niet'), ACT('c1')); b.delete(uv(fs, 'u-los')) },
+    ]
+    for (const [i, vul] of pogingen.entries()) {
+      const b = writeBatch(fs)
+      vul(b)
+      await assertFails(b.commit(), `poging ${i}`)
+    }
+  })
+
+  test('verwijderen en opslaan zoals de app dat doet, ook met veel uitvoeringen', async () => {
+    await admin(async a => { for (let i = 0; i < 60; i++) await setDoc(uv(a, `m${i}`), UV('a1', `2027-0${1 + (i % 5)}-${String(1 + (i % 28)).padStart(2, '0')}`)) })
+    const uit = await bewaarActiviteit(fs, CLUB, { velden: ACT('c2', 'Clinic'), regels: Array.from({ length: 25 }, (_, i) => ({ sleutel: `s${i}`, id: '', begindatum: `2026-10-${String(i + 1).padStart(2, '0')}`, einddatum: '' })) })
+    assert.equal(uit.toegevoegd, 25)
+    assert.equal(await verwijderActiviteit(fs, CLUB, 'a1'), 61)
+    assert.equal((await fout(verwijderActiviteit(fs, CLUB, 'a3'))).code, 'permission-denied')
+  })
+
+  test('verder niets: andere onderdelen en de eigen toegang blijven dicht, en een coördinator voor de hele club houdt alles', async () => {
+    await assertFails(setDoc(doc(fs, ...pad('projecten', 'p1')), { naam: 'P', bestuursfunctieId: '', status: 'lopend', begindatum: '', einddatum: '', volgorde: 0 }))
+    await assertFails(updateDoc(doc(fs, ...pad('commissies', 'c1')), { naam: 'Anders' }))
+    await assertFails(updateDoc(doc(fs, ...pad('leden', 'co')), { commissies: ['c1', 'c3'] }))
+    // Met de hand in de console een onmogelijke mix: andere onderdelen tellen dan niet mee, en een kapotte lijst geeft niets
+    await admin(a => setDoc(doc(a, ...pad('leden', 'co')), { rol: 'coordinator', onderdelen: ['activiteiten', 'projecten'], commissies: 'c1' }))
+    await assertFails(setDoc(doc(fs, ...pad('projecten', 'p1')), { naam: 'P', bestuursfunctieId: '', status: 'lopend', begindatum: '', einddatum: '', volgorde: 0 }))
+    await assertFails(updateDoc(act(fs, 'a1'), { naam: 'X' }))
+    await admin(a => setDoc(doc(a, ...pad('leden', 'co')), { rol: 'lezer', commissies: ['c1'] }))
+    await assertFails(updateDoc(act(fs, 'a1'), { naam: 'X' }))
+    await admin(a => setDoc(doc(a, ...pad('leden', 'co')), { rol: 'coordinator', onderdelen: ['activiteiten'] }))
+    for (const id of ['a1', 'a3', 'a0']) await assertSucceeds(updateDoc(act(fs, id), { naam: `Club ${id}` }))
+    await assertSucceeds(deleteDoc(uv(fs, 'u-los')))
+  })
+
+  test('beheerder stelt de commissies in; een ongeldige keuze wordt geweigerd', async () => {
+    const lidCo = doc(db, ...pad('leden', 'co'))
+    await bewaarToegang(db, CLUB, 'co', { rol: 'coordinator', onderdelen: ['projecten'], commissies: ['c3', 'c3'] })
+    assert.deepEqual(await lees('leden', 'co'), { rol: 'coordinator', onderdelen: ['activiteiten'], commissies: ['c3'] })
+    await assertSucceeds(updateDoc(act(fs, 'a3'), { naam: 'Nu wel' }))
+    await assertFails(updateDoc(act(fs, 'a1'), { naam: 'Nu niet' }))
+    for (const commissies of [[], 'c1', ['c1', 'c1'], [''], ['c/1'], Array.from({ length: 31 }, (_, i) => `k${i}`)]) {
+      await assertFails(updateDoc(lidCo, { commissies }), JSON.stringify(commissies))
+    }
+    // Geen tekst in de lijst houden de regels niet tegen (geen lus), maar het geeft nergens recht op
+    await assertSucceeds(updateDoc(lidCo, { commissies: ['c3', null] }))
+    for (const id of ['a1', 'a0', 'oud']) await assertFails(updateDoc(act(fs, id), { naam: 'Nu niet' }), id)
+    await assertSucceeds(updateDoc(lidCo, { commissies: ['c3'] }))
+    await assertFails(updateDoc(lidCo, { onderdelen: ['activiteiten', 'projecten'] }))
+    await assertFails(updateDoc(lidCo, { onderdelen: ['projecten'] }))
+    await assertFails(updateDoc(lidCo, { rol: 'beheerder' }))
+    await bewaarToegang(db, CLUB, 'co', { rol: 'coordinator', onderdelen: ['projecten'] })
+    assert.deepEqual(await lees('leden', 'co'), { rol: 'coordinator', onderdelen: ['projecten'] })
+    await bewaarToegang(db, CLUB, 'co', { rol: 'coordinator', onderdelen: [], commissies: ['c1'] })
+    await trekToegangIn(db, CLUB, 'co')
+    assert.deepEqual(await lees('leden', 'co'), { rol: 'geen' })
+    await voegGebruikerToe(db, CLUB, { email: 'nieuw@test.nl', rol: 'coordinator', onderdelen: [], commissies: ['c1', 'c2'] },
+      { maakAccount: async () => ({ uid: 'nieuw', ongedaan: async () => {}, klaar: async () => {} }), stuurMail: async () => {} })
+    assert.deepEqual((await lees('leden', 'nieuw')).commissies, ['c1', 'c2'])
+  })
+
+  test('app: dezelfde rechten en leesbare tekst', () => {
+    const t = toegangVan({ rol: 'coordinator', onderdelen: ['activiteiten', 'projecten'], commissies: ['c1', 'weg'] })
+    assert.deepEqual(t, { rol: 'coordinator', onderdelen: ['activiteiten'], commissies: ['c1', 'weg'] })
+    assert.deepEqual(['c1', 'c3', '', undefined].map(c => magActiviteitVan(t, c)), [true, false, false, false])
+    assert.equal(magOnderdeel(t, 'projecten'), false)
+    assert.equal(magActiviteitVan(toegangVan({ rol: 'coordinator', onderdelen: ['activiteiten'] }), ''), true)
+    assert.equal(magActiviteitVan(toegangVan({ rol: 'beheerder' }), ''), true)
+    assert.equal(magActiviteitVan(toegangVan({ rol: 'lezer', commissies: ['c1'] }), 'c1'), false)
+    assert.equal(toegangTekst(t, [{ id: 'c1', naam: 'Jeugd' }]), 'Coördinator: Activiteiten van Jeugd, 1 verwijderde commissie')
+    assert.equal(toegangTekst(t), 'Coördinator: Activiteiten van 2 commissies')
+    assert.ok(toegangFouten({ rol: 'coordinator', onderdelen: ['activiteiten'], commissies: [] }).commissies)
+    assert.deepEqual(toegangFouten({ rol: 'coordinator', onderdelen: [], commissies: ['c1'] }), {})
   })
 })

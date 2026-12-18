@@ -80,7 +80,7 @@ Firestore-regels gaan niet mee met Vercel: die blijven via `npm run regels:test`
 
 Moet een HCA-tester meekijken, geef dan liever een **Shareable Link** van Vercel voor die ene deploy (Deployments → deploy → Share) dan de bescherming uit te zetten; uitzetten geldt voor alle previews. Moet de bescherming toch uit, dan alleen onder deze voorwaarden:
 - de tester krijgt een fictief testaccount (zoals `tester1@svn10.nl`), nooit zijn HCA-account of een kopie van HCA-data;
-- zelfregistratie staat uit in beide Firebase-projecten (Authentication → Settings → User actions);
+- zelfregistratie (Authentication → Settings → User actions → "Enable create (sign-up)"): **aan** in test sinds 18-12-2026, omdat de app anders geen gebruikers kan toevoegen (CK-227); in productie nog **uit** tot Paul daarover beslist. Wie zelf een account maakt, heeft geen toegang tot clubgegevens;
 - na de testperiode zet je de bescherming weer aan, en je noteert in de backlog van wanneer tot wanneer hij uit stond.
 
 #### Uitwijkroute als Vercel uitvalt

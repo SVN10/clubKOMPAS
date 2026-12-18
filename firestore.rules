@@ -26,12 +26,21 @@ service cloud.firestore {
       let lid = get(/databases/$(database)/documents/clubs/$(clubId)/leden/$(request.auth.uid)).data;
       return ingelogd()
         && (lid.get('rol', '') == 'beheerder'
-            || (lid.get('rol', '') == 'coordinator' && lid.get('onderdelen', []) is list && onderdeel in lid.get('onderdelen', [])));
+            || (lid.get('rol', '') == 'coordinator' && !('commissies' in lid) && lid.get('onderdelen', []) is list && onderdeel in lid.get('onderdelen', [])));
+    }
+
+    // Coördinator voor commissies (CK-228): alleen activiteiten (met uitvoeringen) van die commissies. Een activiteit zonder
+    // commissie hoort daar nooit bij.
+    function vanEigenCommissie(clubId, commissieId) {
+      let lid = get(/databases/$(database)/documents/clubs/$(clubId)/leden/$(request.auth.uid)).data;
+      return ingelogd() && commissieId != ''
+        && lid.get('rol', '') == 'coordinator' && lid.get('onderdelen', []) is list && 'activiteiten' in lid.get('onderdelen', [])
+        && lid.get('commissies', []) is list && commissieId in lid.get('commissies', []);
     }
 
     // Nieuwe gebruiker (CK-227): het ledendocument en gebruikers/{uid} horen bij elkaar en gaan in één keer
     function geldigeNieuweGebruiker(clubId, uid, d) {
-      return d.keys().hasOnly(['rol', 'onderdelen', 'email', 'toegevoegdOp'])
+      return d.keys().hasOnly(['rol', 'onderdelen', 'commissies', 'email', 'toegevoegdOp'])
         && d.keys().hasAll(['rol', 'email', 'toegevoegdOp'])
         && d.rol != 'geen' && geldigeToegang(d)
         && geldigEmail(d.email) && d.email != ''
@@ -46,7 +55,16 @@ service cloud.firestore {
             ? d.onderdelen is list && d.onderdelen.size() >= 1
               && d.onderdelen.hasOnly(['activiteiten', 'projecten', 'samenwerkingen', 'bibliotheek'])
               && d.onderdelen.size() == d.onderdelen.toSet().size()
-            : !('onderdelen' in d));
+            : !('onderdelen' in d))
+        && (!('commissies' in d) || geldigeCommissiekeuze(d));
+    }
+    // Alleen voor commissies (CK-228): 1 tot 30 verschillende ids, en dan kan alleen Activiteiten. Of de commissie bestaat,
+    // kiest de app; een id van een verwijderde commissie telt alleen nog voor activiteiten die daar (door de console) op achterbleven.
+    function geldigeCommissiekeuze(d) {
+      return d.rol == 'coordinator' && d.onderdelen.hasOnly(['activiteiten'])
+        && d.commissies is list && d.commissies.size() >= 1 && d.commissies.size() <= 30
+        && d.commissies.size() == d.commissies.toSet().size()
+        && d.commissies.join('|').matches('[A-Za-z0-9_-]{1,100}([|][A-Za-z0-9_-]{1,100})*');
     }
 
     // Logo: alleen PNG, JPEG of WebP als base64-data-URL (geen SVG, CK-052), max. 700.000 tekens.
@@ -704,7 +722,7 @@ service cloud.firestore {
         allow create: if isBeheerder(clubId) && request.auth.uid != uid
           && geldigeNieuweGebruiker(clubId, uid, request.resource.data);
         allow update: if isBeheerder(clubId) && request.auth.uid != uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rol', 'onderdelen'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rol', 'onderdelen', 'commissies'])
           && geldigeToegang(request.resource.data);
         allow delete: if false;
       }
@@ -713,7 +731,8 @@ service cloud.firestore {
       // alles wat niet genoemd is, is dicht.
 
       // Lezen: elk lid. Schrijven (aanmaken, wijzigen, verwijderen): alleen een beheerder (P0d),
-      // en bij activiteiten, projecten, samenwerkingen en de bibliotheek ook een coördinator met dat onderdeel (CK-226).
+      // en bij activiteiten, projecten, samenwerkingen en de bibliotheek ook een coördinator met dat onderdeel (CK-226),
+      // bij activiteiten eventueel alleen voor de eigen commissies (CK-228).
       // Daarmee kan ook alleen een beheerder 'bevat' op een domein zetten of weghalen.
 
       // Clubprofiel (naam, afkorting, maildomein, logo als data:image/-URL)
@@ -908,19 +927,32 @@ service cloud.firestore {
       // Activiteiten (CK-170): naam, soort, één vermogen, en een commissie
       match /activiteiten/{id} {
         allow read: if isLid(clubId);
-        allow delete: if magOnderdeel(clubId, 'activiteiten');
-        allow create, update: if magOnderdeel(clubId, 'activiteiten') && geldigeActiviteit(clubId, request.resource.data);
+        allow delete: if magOnderdeel(clubId, 'activiteiten') || vanEigenCommissie(clubId, resource.data.get('commissieId', ''));
+        allow create: if (magOnderdeel(clubId, 'activiteiten') || vanEigenCommissie(clubId, request.resource.data.commissieId))
+          && geldigeActiviteit(clubId, request.resource.data);
+        // Overzetten kan alleen tussen eigen commissies: de oude én de nieuwe tellen
+        allow update: if (magOnderdeel(clubId, 'activiteiten')
+            || (vanEigenCommissie(clubId, resource.data.get('commissieId', '')) && vanEigenCommissie(clubId, request.resource.data.commissieId)))
+          && geldigeActiviteit(clubId, request.resource.data);
       }
 
       // Uitvoeringen (CK-172): de keren dat een activiteit plaatsvindt; een uitvoering verhuist nooit naar een andere activiteit
       match /uitvoeringen/{uid} {
         allow read: if isLid(clubId);
-        allow delete: if magOnderdeel(clubId, 'activiteiten');
-        allow create: if magOnderdeel(clubId, 'activiteiten') && geldigeUitvoering(request.resource.data)
+        // De commissie staat bij de activiteit (CK-228): bij weghalen de stand ervoor (de activiteit kan in dezelfde batch weg),
+        // bij toevoegen en wijzigen de stand erna (de activiteit kan in dezelfde batch nieuw zijn)
+        function eigenVoor(id) {
+          return vanEigenCommissie(clubId, get(activiteitPad(clubId, id)).data.get('commissieId', ''));
+        }
+        function eigenNa(id) {
+          return vanEigenCommissie(clubId, getAfter(activiteitPad(clubId, id)).data.get('commissieId', ''));
+        }
+        allow delete: if magOnderdeel(clubId, 'activiteiten') || eigenVoor(resource.data.activiteitId);
+        allow create: if (magOnderdeel(clubId, 'activiteiten') || eigenNa(request.resource.data.activiteitId)) && geldigeUitvoering(request.resource.data)
           && existsAfter(activiteitPad(clubId, request.resource.data.activiteitId));
         // Alleen andere datums bij een gekoppelde uitvoering (het seizoen verschuift, CK-225): zonder existsAfter, want één
         // schrijfactie mag maar 20 documenten opzoeken en het seizoen kan uitvoeringen van veel meer activiteiten raken
-        allow update: if magOnderdeel(clubId, 'activiteiten') && geldigeUitvoering(request.resource.data)
+        allow update: if (magOnderdeel(clubId, 'activiteiten') || eigenNa(resource.data.activiteitId)) && geldigeUitvoering(request.resource.data)
           && request.resource.data.activiteitId == resource.data.activiteitId
           && (('koppeling' in resource.data && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['begindatum', 'einddatum']))
             || existsAfter(activiteitPad(clubId, request.resource.data.activiteitId)));

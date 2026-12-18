@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-228; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-229; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1528,5 +1528,18 @@ Vraag van Paul (18-12-2026): gebruikers in de applicatie aanmaken in plaats van 
 - [x] Toegang intrekken is terug te draaien (rol `geen`); account echt weghalen doet SVN10
 - [ ] Tekst en afzender van de e-mail instellen in de Firebase-console (Paul)
 - [x] Regels in test (18-12-2026)
+- [x] Zelfregistratie in Firebase weer aan in test (Paul, 18-12-2026); stond bewust uit sinds 29-11-2026, maar de plusknop heeft het nodig. Toevoegen werkt daarna
+- [ ] Besluit Paul: zelfregistratie ook aan in productie, of accounts aanmaken via een eigen server (dan blijft het uit)
 - [ ] Testlijst (Paul), regels in productie, dan live
 - [ ] Idee: "Wachtwoord vergeten" op het inlogscherm, is er nog niet
+
+### CK-228 — Coördinator voor één of meer commissies
+**Status:** gebouwd (18 december 2026), nog niet live · doc: `.claude/docs/CK-226.md` · route groot (Firestore-regels), voorstel: samen live met CK-226 en CK-227
+
+Vraag van Paul (18-12-2026): een commissie toewijzen aan een coördinator, die dan alleen gegevens van die commissie wijzigt. Eén of meer commissies (Paul, 18-12-2026).
+- [x] Bij een coördinator kies je Hele club of Alleen voor commissies
+- [x] Alleen activiteiten en uitvoeringen van de eigen commissies; overzetten alleen tussen eigen commissies; de regels bewaken dit
+- [x] Een activiteit zonder commissie is voor een beheerder of een coördinator voor de hele club
+- [ ] Besluit Paul: ook projecten een commissie geven (nieuw veld, zelf invullen)? Samenwerkingen en Bibliotheek gelden voor de hele club
+- [x] Regels in test (18-12-2026)
+- [ ] Testlijst (Paul), regels in productie, dan live
