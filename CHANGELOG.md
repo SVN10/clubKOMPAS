@@ -1,5 +1,21 @@
 # Changelog
 
+## Nog niet uitgebracht
+
+Nieuwe Firestore-regels nodig (periode Naseizoen): eerst de regels, dan de app.
+
+### Toegevoegd
+- Naseizoen: de juli na het seizoen, voor een toernooi of evenement dat nog bij het aflopende seizoen hoort. Je past de datums aan bij Seizoenen en kiest het bij een uitvoering onder Wanneer (Paul, 18-12-2026).
+- Seizoenen: twee seizoenen overlappen elkaar alleen in het naseizoen. Dagen die bij geen enkel seizoen horen, geven een melding.
+
+### Gewijzigd
+- Seizoensplan: loopt van juli tot en met juli, met het naseizoen als groen vlak. Een uitvoering staat in precies één seizoen; projecten mogen over seizoenen heen (Paul, 18-12-2026).
+
+### Opgelost
+- Seizoen verwijderen kan niet meer als er nog uitvoeringen met een eigen datum in vallen.
+- Seizoensdatums wijzigen kan niet meer als daardoor uitvoeringen buiten het seizoen vallen; de melding noemt ze.
+- Club: de oude waarde van Huidig seizoen gaat bij Opslaan uit de gegevens.
+
 ## [0.53.3] – 2026-12-18
 
 ### Gewijzigd
