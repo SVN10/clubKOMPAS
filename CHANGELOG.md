@@ -1,5 +1,28 @@
 # Changelog
 
+## [Nog niet uitgebracht]
+
+Nieuwe Firestore-regels (concepten afschermen, CK-233). Deze regels zijn strenger: de oude app geeft aan wie geen beheerder is dan een laadfout bij Missie, Waarden, Kaders en Visie en strategie. Zie de uitrol bij CK-233 in de backlog.
+
+### Toegevoegd
+- Home: de eerstvolgende activiteiten en mijlpalen, en voor wie iets mag beheren een lijst met wat nog gedaan moet worden (CK-232).
+- Inlogscherm: Wachtwoord vergeten (CK-229).
+- Organogram: klik op een commissie voor de rollen en het e-mailadres van de commissie (CK-232; Paul, 19-12-2026).
+- Samenwerkingen: de thema's staan in de tabel. Projecten: klik op een project voor alle mijlpalen. Seizoensplan als lijst: klik voor de details (CK-232).
+- Zoekveld bij beheerlijsten vanaf 8 regels, en een knop Seizoenen bij Activiteiten beheren (CK-232).
+- Elke pagina een eigen adres: Terug in de browser werkt en verversen blijft op de pagina. Keuzes bij Organogram en Seizoensplan worden onthouden (CK-231).
+
+### Gewijzigd
+- Concepten van missie, waarden, kaders, en visie en strategie zijn alleen nog te lezen voor beheerders (CK-233; Paul, 19-12-2026).
+- Verwijderen gaat overal met de prullenbak in de regel en dezelfde vraag; meldingen noemen wat je opsloeg of verwijderde; lege pagina's hebben een link om iets toe te voegen (CK-230).
+- Kaders beheren heette Onze documenten beheren (CK-230).
+
+### Opgelost
+- Beheertabellen passen op de telefoon (CK-178).
+- Een venster met niet-opgeslagen tekst vraagt eerst of je wilt sluiten (CK-229).
+- Zonder verbinding een foutmelding in plaats van een lege lijst (CK-230).
+- Een melding met Opnieuw laden als je rechten niet geladen konden worden (CK-229).
+
 ## [0.55.0] – 2026-12-18
 
 Nieuwe Firestore-regels nodig (rollen): eerst de regels, dan de app.

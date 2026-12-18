@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-229; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-234; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -739,6 +739,7 @@ Bij een toegankelijkheidscontrole of klacht dit besluit opnieuw bekijken.
 ---
 
 ### CK-178 — Rij-kaartjes op de telefoon passen niet
+**Opgelost in CK-229 (19-12-2026), wacht op de testlijst van Paul.**
 **Status:** nieuw (26 november 2026) · route klein · bestond al in v0.17.0, niet veroorzaakt door CK-177
 
 - [ ] Op een telefoon (375px) zijn de rijen in Domeinen, Activiteiten, Projecten en Bestuursfuncties breder dan het scherm (bijv. 390px in een ruimte van 303px); de prullenbak valt half buiten beeld.
@@ -1531,7 +1532,7 @@ Vraag van Paul (18-12-2026): gebruikers in de applicatie aanmaken in plaats van 
 - [x] Zelfregistratie in Firebase weer aan in test (Paul, 18-12-2026); stond bewust uit sinds 29-11-2026, maar de plusknop heeft het nodig. Toevoegen werkt daarna
 - [x] Besluit Paul (18-12-2026): zelfregistratie ook aan in productie, geen eigen server
 - [x] Testlijst (Paul), regels in productie, dan live (18-12-2026)
-- [ ] Idee: "Wachtwoord vergeten" op het inlogscherm, is er nog niet
+- [x] "Wachtwoord vergeten" op het inlogscherm: CK-229
 
 ### CK-228 — Coördinator voor één of meer commissies
 **Status:** live in v0.55.0 (18 december 2026) · doc: `.claude/docs/CK-226.md` · route groot (Firestore-regels), voorstel: samen live met CK-226 en CK-227
@@ -1543,3 +1544,42 @@ Vraag van Paul (18-12-2026): een commissie toewijzen aan een coördinator, die d
 - [ ] Besluit Paul: ook projecten een commissie geven (nieuw veld, zelf invullen)? Samenwerkingen en Bibliotheek gelden voor de hele club
 - [x] Regels in test (18-12-2026)
 - [x] Testlijst (Paul), regels in productie, dan live (18-12-2026)
+
+## Analyse van v0.55.0: vijf pakketten (19 december 2026)
+
+Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit, nog niet pushen en niet live. Gebouwd door Claude zonder aparte beveiligings- of beoordelingsronde. Gecontroleerd met nepgegevens (telefoon, tablet, computer; beheerder, coördinator, lezer) en met de regeltests (351 geslaagd).
+
+### CK-229 — Telefoon en inloggen
+**Status:** gebouwd op `test`, wacht op de testlijst van Paul
+- [x] Beheertabellen stapelen op de telefoon (sluit CK-178)
+- [x] Wachtwoord vergeten op het inlogscherm; de melding verraadt niet of een adres bestaat
+- [x] Vraag bij sluiten met niet-opgeslagen invoer
+- [x] Melding met Opnieuw laden als de rechten niet laden
+
+### CK-230 — Schermen gelijkgetrokken
+**Status:** gebouwd op `test`, wacht op de testlijst van Paul
+- [x] Woordkeuze (Paul, 19-12-2026): Eindverantwoordelijke bij een domein; Eerste aanspreekpunt bij projecten, samenwerkingen en thema's; Eigenaar bij Kaders en bij Visie en strategie
+- [x] Prullenbak in de regel, één vorm voor de bevestigvraag, meldingen en venstertitels met de naam
+- [x] Kolom # in elke beheertabel, één streepje voor leeg, lege pagina's met een link
+- [x] Altijd van de server laden: zonder verbinding een foutmelding, geen lege lijst
+
+### CK-231 — Navigeren
+**Status:** gebouwd op `test`, wacht op de testlijst van Paul
+- [x] Eigen adres per pagina (`#/organogram`), Terug en Vooruit van de browser, verversen blijft op de pagina
+- [x] Keuzes onthouden: Organogram en Seizoensplan Jaar/Lijst op dit apparaat, het domeinfilter in dit tabblad
+
+### CK-232 — Home en lezers
+**Status:** gebouwd op `test`, wacht op de testlijst van Paul
+- [x] Home: Binnenkort (8 eerstvolgende) en Nog te doen (alleen onderdelen die je mag beheren)
+- [x] Organogram: rollen en e-mailadres van een commissie in een venster, geen personen (Paul, 19-12-2026)
+- [x] Thema's bij Samenwerkingen, alle mijlpalen bij Projecten, details in de lijst van het Seizoensplan
+- [x] Zoekveld bij beheerlijsten vanaf 8 regels; knop Seizoenen bij Activiteiten beheren
+- [ ] Contrast van petrol op het invoervlak is 4,22 waar 4,5 nodig is: kleurkeuze voor Paul
+
+### CK-233 — Concepten afschermen
+**Status:** gebouwd op `test`, regels nog niet gepubliceerd · nieuwe Firestore-regels
+- [x] Alleen een beheerder leest concepten van missie, waarden, kaderversies en koers, en vervallen kaderversies; andere leden alleen wat is vastgesteld (Paul, 19-12-2026)
+- [x] De app vraagt voor wie geen beheerder is alleen om vastgestelde stukken
+- [ ] Uitrol, besluit Paul over de volgorde: deze regels zijn strenger, dus bij "eerst regels, dan app" ziet wie geen beheerder is tijdelijk een laadfout. De nieuwe app werkt ook met de oude regels.
+- [ ] Bekend: titel, soort en eigenaar van een kader met alleen een concept blijven technisch leesbaar (niet zichtbaar in de app); afschermen vraagt een extra veld bij elk kader
+- [ ] Bekend: wijzigt een beheerder een vastgestelde ambitie, dan is die voor lezers weg (met de doelen eronder) tot de visie opnieuw is vastgesteld
