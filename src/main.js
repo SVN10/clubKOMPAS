@@ -1737,7 +1737,7 @@ async function renderOnderdeelOverzicht(gebruiker, soort) {
       const komend = extra ? [...extra.values()].flat().filter(m => typeof m.datum === 'string' && m.datum >= vandaag).length : NIET_GELADEN
       cijfers = kerncijferHTML(tel('lopend'), 'Lopend') + kerncijferHTML(tel('in-voorbereiding'), 'In voorbereiding')
         + kerncijferHTML(tel('afgerond'), 'Afgerond') + kerncijferHTML(komend, 'Komende mijlpaal', 'Komende mijlpalen')
-      kop = '<span role="columnheader">Project</span><span role="columnheader">Status</span><span role="columnheader">Looptijd</span><span role="columnheader">Eerstvolgende mijlpaal</span><span role="columnheader">Eerste aanspreekpunt</span>'
+      kop = '<span role="columnheader">Project</span><span role="columnheader">Status</span><span role="columnheader">Doorlooptijd</span><span role="columnheader">Eerstvolgende mijlpaal</span><span role="columnheader">Eerste aanspreekpunt</span>'
       rijen = lijst.map(x => {
         const m = extra ? eerstvolgendeMijlpaal(extra.get(x.id) || [], vandaag) : null
         const mijlpaal = !extra ? leeg('niet geladen') : m ? esc(mijlpaalTekst(m)) : `<span class="geen">${(extra.get(x.id) || []).length ? 'Geen komende' : 'Geen mijlpalen'}</span>`
@@ -1746,7 +1746,7 @@ async function renderOnderdeelOverzicht(gebruiker, soort) {
               <div class="structuur-rij beheer-rij ov-rij" role="row">
                 <span class="cel-naam" role="cell">${esc(x.naam)}</span>
                 ${cel('Status', Object.hasOwn(STATUS_LABEL, x.status) ? STATUS_LABEL[x.status] : leeg('geen status'))}
-                ${cel('Looptijd', periode ? esc(periode) : leeg('geen looptijd'))}
+                ${cel('Doorlooptijd', periode ? esc(periode) : leeg('geen doorlooptijd'))}
                 ${cel('Eerstvolgende mijlpaal', mijlpaal)}
                 ${cel('Eerste aanspreekpunt', aanspreekpunt(x))}
               </div>`
@@ -1988,7 +1988,7 @@ async function renderSeizoensplanner(gebruiker) {
   function toonProject(r) {
     const p = r.project
     infoVenster(p.naam, [
-      ['Looptijd', datumTekst(p.begindatum, p.einddatum) || (p.einddatum ? `tot ${datumTekst(p.einddatum)}` : 'Niet ingevuld')],
+      ['Doorlooptijd', datumTekst(p.begindatum, p.einddatum) || (p.einddatum ? `tot ${datumTekst(p.einddatum)}` : 'Niet ingevuld')],
       ['Status', STATUS_LABEL[p.status]],
       ['Eerste aanspreekpunt', gegevens.functieNaam?.get(p.bestuursfunctieId) || ''],
       r.alleMijlpalen.length ? ['Mijlpalen', mijlpalenTekst(r.alleMijlpalen.length)] : null,
@@ -2428,9 +2428,9 @@ const zichtbaar = x => x.zichtbaar ? x.zichtbaar() : true
 // Instellingen (CK-193) staat onderaan het menu, bij Mijn account; 'rollen' is de oude naam en leidt daarheen
 // CK-212: beheerders komen in het beheer via de knop Beheren op de pagina; de oude adressen van het menu Beheer
 // (beheer, domeinen, commissies, activiteiten) leiden naar hetzelfde beheer binnen de pagina (CK-217)
-const BEHEER_PAGINAS = new Set(['beheer', 'domeinen', 'commissies', 'activiteiten', 'rollen', 'instellingen', 'instellingen-seizoenen', 'instellingen-beheer', 'clubbeheer', 'projectenbeheer', 'identiteitbeheer', 'identiteit-waardenbeheer', 'identiteit-kadersbeheer', 'identiteit-afsprakenbeheer', 'bibliotheekbeheer', 'koers-visiebeheer', ...Object.values(VM_BEHEER)])
+const BEHEER_PAGINAS = new Set(['beheer', 'domeinen', 'commissies', 'activiteiten', 'rollen', 'instellingen', 'instellingen-keuzelijsten', 'instellingen-seizoenen', 'instellingen-beheer', 'clubbeheer', 'projectenbeheer', 'identiteitbeheer', 'identiteit-waardenbeheer', 'identiteit-kadersbeheer', 'identiteit-afsprakenbeheer', 'bibliotheekbeheer', 'koers-visiebeheer', ...Object.values(VM_BEHEER)])
 const magNaar = id => !BEHEER_PAGINAS.has(id) || isBeheerder()
-const PAGINA_NAAM = { 'instellingen-seizoenen': 'Seizoenen', 'koers-projecten': 'Projecten', domeinen: 'Domeinen beheren', commissies: 'Commissies beheren', activiteiten: 'Activiteiten beheren', projecten: 'Projecten', samenwerkingen: 'Samenwerkingen', 'koers-visie': 'Visie en strategie', 'koers-visiebeheer': 'Visie en strategie beheren', projectenbeheer: 'Projecten beheren', samenwerkingenbeheer: 'Samenwerkingen beheren', club: 'Club', clubbeheer: 'Club beheren', 'identiteit-missie': 'Missie', domeinenoverzicht: 'Domeinoverzicht', vermogens: 'Domeinoverzicht', organogram: 'Organogram', seizoensplanner: 'Seizoensplan', 'identiteit-waarden': 'Waarden', 'identiteit-kaders': 'Kaders', 'identiteit-afspraken': 'Kaders', beheer: 'Domeinen beheren', identiteitbeheer: 'Missie beheren', 'identiteit-waardenbeheer': 'Waarden beheren', 'identiteit-kadersbeheer': 'Documenten beheren', 'identiteit-afsprakenbeheer': 'Documenten beheren', bibliotheekbeheer: 'Bibliotheek beheren', domeinenoverzichtbeheer: 'Domeinen beheren', organogrambeheer: 'Commissies beheren', seizoensplannerbeheer: 'Activiteiten beheren', account: 'Mijn account', instellingen: 'Instellingen', 'instellingen-beheer': 'Beheer', rollen: 'Instellingen' }
+const PAGINA_NAAM = { 'instellingen-keuzelijsten': 'Keuzelijsten', 'instellingen-seizoenen': 'Seizoenen', 'koers-projecten': 'Projecten', domeinen: 'Domeinen beheren', commissies: 'Commissies beheren', activiteiten: 'Activiteiten beheren', projecten: 'Projecten', samenwerkingen: 'Samenwerkingen', 'koers-visie': 'Visie en strategie', 'koers-visiebeheer': 'Visie en strategie beheren', projectenbeheer: 'Projecten beheren', samenwerkingenbeheer: 'Samenwerkingen beheren', club: 'Club', clubbeheer: 'Club beheren', 'identiteit-missie': 'Missie', domeinenoverzicht: 'Domeinoverzicht', vermogens: 'Domeinoverzicht', organogram: 'Organogram', seizoensplanner: 'Seizoensplan', 'identiteit-waarden': 'Waarden', 'identiteit-kaders': 'Kaders', 'identiteit-afspraken': 'Kaders', beheer: 'Domeinen beheren', identiteitbeheer: 'Missie beheren', 'identiteit-waardenbeheer': 'Waarden beheren', 'identiteit-kadersbeheer': 'Documenten beheren', 'identiteit-afsprakenbeheer': 'Documenten beheren', bibliotheekbeheer: 'Bibliotheek beheren', domeinenoverzichtbeheer: 'Domeinen beheren', organogrambeheer: 'Commissies beheren', seizoensplannerbeheer: 'Activiteiten beheren', account: 'Mijn account', instellingen: 'Instellingen', 'instellingen-beheer': 'Instellingen', rollen: 'Keuzelijsten' }
 
 const navNaam = id => ZIJMENU.flatMap(g => g.items).find(i => i.id === id)?.naam || PAGINA_NAAM[id] || id
 
@@ -2468,10 +2468,11 @@ const NAV_DOEL = new Map([
   ['identiteit-kadersbeheer', renderKadersBeheer],
   ['identiteit-afsprakenbeheer', renderKadersBeheer],                         // oude adres (CK-219)
   ['bibliotheekbeheer', renderBibliotheekBeheer],
-  ['rollen', renderInstellingen],
-  ['instellingen', renderInstellingen],
+  ['rollen', renderKeuzelijsten],
+  ['instellingen', renderBeheerpaginas],
+  ['instellingen-keuzelijsten', renderKeuzelijsten],
   ['instellingen-seizoenen', renderSeizoenenBeheer],
-  ['instellingen-beheer', renderInstellingenBeheer],
+  ['instellingen-beheer', renderBeheerpaginas],   // oude adres van het tabblad Beheer
   ['club', g => renderIdentiteit(g, 'identiteit')],   // oude adres van Beheer → Club (CK-215)
   ['clubbeheer', renderClubBeheer],
   ['account', renderMijnAccount],
@@ -4943,6 +4944,11 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
     const eigenaar = functieNaam(x.bestuursfunctieId)
     const statusCel = cfg.status ? `
           <span class="cel-status" role="cell">${Object.hasOwn(STATUS_LABEL, x.status) ? STATUS_LABEL[x.status] : leeg('geen status')}</span>` : ''
+    // Projecten: alleen project, status, doorlooptijd en eerstvolgende mijlpaal; het aanspreekpunt staat in het venster (Paul, 18-12-2026)
+    const looptijdCel = cfg.status ? `
+          <span class="cel-looptijd" role="cell"><span class="cel-label" aria-hidden="true">Doorlooptijd: </span>${periode ? esc(periode) : leeg('geen doorlooptijd')}</span>` : ''
+    const eigenaarCel = cfg.status ? '' : `
+          <span class="cel-eigenaar" role="cell"><span class="cel-label" aria-hidden="true">${functieLabel}: </span>${eigenaar ? esc(eigenaar) : leeg('nog niet gekozen')}</span>`
     const mijlpaalCel = cfg.mijlpalen ? `
           <span class="cel-mijlpaal" role="cell">${mijlpaalCelHTML(x)}</span>` : ''
     // Pijlknoppen alleen in het volledige overzicht (zonder filter); anders weg (Paul, 23-11-2026)
@@ -4952,8 +4958,7 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
     return `
         <div class="structuur-rij beheer-rij ${rijKlasse}" role="row" data-id="${esc(x.id)}">
           <span class="cel-nr" role="cell">${plaats}</span>
-          <span class="cel-project" role="cell"><span class="cel-naam">${korteNaamHTML(x, { smal: true })}</span>${periode ? `<span class="cel-periode"><span class="sr-only">, periode </span>${esc(periode)}</span>` : ''}</span>${statusCel}${mijlpaalCel}${mailCel}${rollenCel}
-          <span class="cel-eigenaar" role="cell"><span class="cel-label" aria-hidden="true">${functieLabel}: </span>${eigenaar ? esc(eigenaar) : leeg('nog niet gekozen')}</span>
+          <span class="cel-project" role="cell"><span class="cel-naam">${korteNaamHTML(x, { smal: true })}</span></span>${statusCel}${looptijdCel}${mijlpaalCel}${mailCel}${rollenCel}${eigenaarCel}
           <div class="kaart-acties cel-acties" role="cell">${pijlen}
             ${actieKnopHTML('bewerk', x.id, 'bewerk', x.naam)}${actieKnopHTML('verwijder', x.id, 'verwijder', x.naam)}
           </div>
@@ -4979,7 +4984,7 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
       return
     }
     const kop = cfg.status
-      ? '<span role="columnheader">#</span><span role="columnheader">Project</span><span role="columnheader">Status</span><span role="columnheader">Eerstvolgende mijlpaal</span><span role="columnheader">Eerste aanspreekpunt</span>'
+      ? '<span role="columnheader">#</span><span role="columnheader">Project</span><span role="columnheader">Status</span><span role="columnheader">Doorlooptijd</span><span role="columnheader">Eerstvolgende mijlpaal</span>'
       : `<span role="columnheader">#</span><span role="columnheader">${cfg.Enkel}</span>${cfg.email ? '<span role="columnheader">E-mailadres</span>' : ''}${cfg.rollen ? '<span role="columnheader">Rollen</span>' : ''}${cfg.themas ? '<span role="columnheader">Thema\'s</span>' : ''}<span role="columnheader">${functieLabel}</span>`
     lijstEl.innerHTML = `
           <div role="table" aria-label="${cfg.Meer}">
@@ -6487,17 +6492,18 @@ const ROL_FOUT_REGEL = {
   'rol-dubbel-vers': 'Er is al een rol met deze naam. Kies een andere naam, of haal deze regel weg.',
 }
 
-// Instellingen met tabbladen Keuzelijsten en Beheer (Paul, 14-12-2026). Beheer is een lijst van alle onderdelen die je
-// kunt beheren, zoals vroeger het menu Beheer; elke regel leidt naar het beheer binnen de pagina (CK-212, CK-217).
-const INST_TABBLADEN = [['instellingen', 'Keuzelijsten'], ['instellingen-seizoenen', 'Seizoenen'], ['instellingen-beheer', 'Beheer']]
-const instShell = (tab, inhoud) => {
+// Instellingen met tabbladen Beheerpagina's en Keuzelijsten (Paul, 18-12-2026; eerst Keuzelijsten, Seizoenen en Beheer).
+// Beheerpagina's is een lijst van alle onderdelen die je kunt beheren, zoals vroeger het menu Beheer; elke regel leidt
+// naar het beheer binnen de pagina (CK-212, CK-217). Seizoenen heeft geen eigen pagina en opent daarom hier, met Terug.
+const INST_TABBLADEN = [['instellingen', "Beheerpagina's"], ['instellingen-keuzelijsten', 'Keuzelijsten']]
+const instShell = (tab, inhoud, onderdeel = '') => {
   const naam = INST_TABBLADEN.find(([id]) => id === tab)[1]
   return appShellHTML({
     actief: 'instellingen',
-    kruimels: [['Home', 'home'], ['Instellingen', 'instellingen'], [naam]],
+    kruimels: [['Home', 'home'], ['Instellingen', 'instellingen'], ...(onderdeel ? [[naam, tab], [onderdeel]] : [[naam]])],
     inhoud: `
         <div class="pagina-kop">
-          <h1 class="pagina-titel">Instellingen</h1>
+          <h1 class="pagina-titel">Instellingen</h1>${onderdeel ? terugKnop(tab, naam) : ''}
         </div>
         <nav class="tabbladen" aria-label="Instellingen">${INST_TABBLADEN.map(([id, t]) =>
           `<a href="#" class="tabblad" data-nav="${id}"${id === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
@@ -6881,10 +6887,10 @@ async function renderKoersVisieBeheer(gebruiker) {
 // verwijderen kan zolang er geen uitvoering aan gekoppeld is.
 async function renderSeizoenenBeheer(gebruiker) {
   if (geenBeheer(gebruiker)) return
-  document.querySelector('#app').innerHTML = instShell('instellingen-seizoenen', `
+  document.querySelector('#app').innerHTML = instShell('instellingen', `
         <div class="sectie" data-meldblok role="region" aria-labelledby="seizoen-kop">
           <div class="sectie-kop">
-            <h2 id="seizoen-kop">Seizoenen</h2>
+            <h2 id="seizoen-kop">Seizoenen beheren</h2>
           </div>
           <div class="sectie-lijf">
             ${meldingenHTML('seizoen-ok', 'seizoen-fout')}
@@ -6892,7 +6898,7 @@ async function renderSeizoenenBeheer(gebruiker) {
             ${toevoegRegelHTML('seizoen-plus', 'Seizoen toevoegen')}
           </div>
         </div>
-`)
+`, 'Seizoenen')
   bindAppShell(gebruiker)
   bindMeldblokken()
 
@@ -7093,21 +7099,21 @@ const BEHEER_ONDERDELEN = [
   ['Domeinen en vermogens', 'Verenigingsmodel → Domeinoverzicht', 'domeinenoverzichtbeheer'],
   ['Commissies', 'Verenigingsmodel → Organogram', 'organogrambeheer'],
   ['Activiteiten', 'Verenigingsmodel → Seizoensplan', 'seizoensplannerbeheer'],
-  ['Seizoenen', 'Instellingen → Seizoenen', 'instellingen-seizoenen'],
+  ['Seizoenen', 'Instellingen', 'instellingen-seizoenen'],
   ['Samenwerkingen', 'Verenigingsmodel → Samenwerkingen', 'samenwerkingenbeheer'],
   ['Documenten', 'Bibliotheek', 'bibliotheekbeheer'],
 ]
 
-function renderInstellingenBeheer(gebruiker) {
+function renderBeheerpaginas(gebruiker) {
   if (geenBeheer(gebruiker)) return
-  document.querySelector('#app').innerHTML = instShell('instellingen-beheer', `
+  document.querySelector('#app').innerHTML = instShell('instellingen', `
         <div class="sectie" role="region" aria-labelledby="inst-beheer-kop">
           <div class="sectie-kop">
-            <h2 id="inst-beheer-kop">Beheer</h2>
+            <h2 id="inst-beheer-kop">Beheerpagina's</h2>
           </div>
           <div class="sectie-lijf">
             <div id="beheer-lijst">
-              <div role="table" aria-label="Beheer">
+              <div role="table" aria-label="Beheerpagina's">
                 <div class="beheer-rij beheer-kop keuzelijst-rij" role="row"><span role="columnheader">#</span><span role="columnheader">Onderdeel</span><span role="columnheader">Te vinden op</span><span role="columnheader"><span class="sr-only">Openen</span></span></div>${BEHEER_ONDERDELEN.map(([naam, waar, doel], i) => `
                 <div class="structuur-rij beheer-rij keuzelijst-rij" role="row">
                   <span class="cel-nr" role="cell">${i + 1}</span>
@@ -7123,9 +7129,9 @@ function renderInstellingenBeheer(gebruiker) {
   bindAppShell(gebruiker)
 }
 
-async function renderInstellingen(gebruiker) {
+async function renderKeuzelijsten(gebruiker) {
   if (geenBeheer(gebruiker)) return
-  document.querySelector('#app').innerHTML = instShell('instellingen', `
+  document.querySelector('#app').innerHTML = instShell('instellingen-keuzelijsten', `
         <div class="sectie" data-meldblok role="region" aria-labelledby="sectie-kop-12">
           <div class="sectie-kop">
             <h2 id="sectie-kop-12">Keuzelijsten</h2>

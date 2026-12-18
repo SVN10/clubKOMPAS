@@ -1120,7 +1120,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
   .project-rij { grid-template-columns: 24px auto 1fr; row-gap: 6px; column-gap: 10px; }
   .project-rij .cel-project  { grid-column: 2 / -1; }
   .project-rij .cel-status   { grid-column: 2; grid-row: 2; }
-  .project-rij .cel-eigenaar { grid-column: 3; grid-row: 2; font-size: var(--fs-toelichting); }
+  .project-rij .cel-looptijd { grid-column: 3; grid-row: 2; font-size: var(--fs-toelichting); }
   .project-rij .cel-mijlpaal { grid-column: 2 / -1; grid-row: 3; font-size: var(--fs-toelichting); white-space: normal; } /* CK-191: mag afbreken op de telefoon */
   .project-rij .cel-acties   { grid-column: 1 / -1; justify-content: flex-start; flex-wrap: wrap; }
   .project-rij .cel-label    { display: inline; }
