@@ -58,7 +58,7 @@ import {
   uitvoeringNaam,
 } from '../src/activiteiten.js'
 import {
-  MOMENTEN, PERIODES, VAKANTIES, aantalIngevuld, seizoenFouten, geldigeKoppeling, hoeWaarde, vanHoe, hoeOpties, koppelingTekst,
+  PERIODES, VAKANTIES, aantalIngevuld, peildagen, leegSeizoen, telSeizoenGebruik, verwijderSeizoen, seizoenFouten, geldigeKoppeling, deelVan, hoeWaarde, vanHoe, hoeOpties, koppelingTekst,
   datumsUitKoppeling, binnenPeriode, seizoenGevolgen, laadSeizoenen, bewaarSeizoen,
 } from '../src/seizoenen.js'
 import {
@@ -4152,8 +4152,9 @@ describe('CK-225 seizoenen', () => {
   const rs = (fs, jaar = '2026') => doc(fs, ...pad('seizoenen', jaar))
   const ru = (fs, id = 'u1') => doc(fs, ...pad('uitvoeringen', id))
   const ra = (fs, id = 'a1') => doc(fs, ...pad('activiteiten', id))
+  const NAJAAR = 'eerste-competitiehelft'   // heet Najaarscompetitie
   const ACT = { naam: 'Clubdag', soort: 'evenement', vermogenIds: ['v1'], commissieId: '' }
-  const DATA = { momenten: { 'eerste-competitiedag': '2026-09-06' }, periodes: { zaalseizoen: { begin: '2026-12-05', eind: '2027-02-21' }, meivakantie: { begin: '2027-04-24', eind: '2027-05-09' } } }
+  const DATA = { periodes: { [NAJAAR]: { begin: '2026-09-06', eind: '2026-11-29' }, zaalseizoen: { begin: '2026-12-05', eind: '2027-02-21' }, meivakantie: { begin: '2027-04-24', eind: '2027-05-09' } } }
   const S = { jaar: 2026, ...DATA }
   const k = (sleutel, vorm = 'volgt', weken = 0, seizoen = 2026) => ({ seizoen, sleutel, vorm, weken })
   const VANDAAG = '2026-08-01'
@@ -4163,8 +4164,9 @@ describe('CK-225 seizoenen', () => {
   }))
 
   test('datums uit een koppeling: weken, duur, hele periode en zomertijd', () => {
-    assert.deepEqual(datumsUitKoppeling(k('eerste-competitiedag', 'volgt', -2), S), { begindatum: '2026-08-23', einddatum: '' })
-    assert.deepEqual(datumsUitKoppeling(k('eerste-competitiedag', 'volgt', 8), S, { begindatum: '2026-01-01', einddatum: '2026-01-02' }), { begindatum: '2026-11-01', einddatum: '2026-11-02' })
+    assert.deepEqual(datumsUitKoppeling(k(NAJAAR, 'begin', -2), S), { begindatum: '2026-08-23', einddatum: '' })
+    assert.deepEqual(datumsUitKoppeling(k(NAJAAR, 'begin', 8), S, { begindatum: '2026-01-01', einddatum: '2026-01-02' }), { begindatum: '2026-11-01', einddatum: '2026-11-02' })
+    assert.deepEqual(datumsUitKoppeling(k(NAJAAR, 'eind', 1), S), { begindatum: '2026-12-06', einddatum: '' })
     assert.deepEqual(datumsUitKoppeling(k('zaalseizoen'), S), { begindatum: '2026-12-05', einddatum: '2027-02-21' })
     assert.equal(datumsUitKoppeling(k('zaalseizoen', 'dag'), S), null)
     assert.equal(datumsUitKoppeling(k('zomerstop'), S), null)
@@ -4173,11 +4175,15 @@ describe('CK-225 seizoenen', () => {
     assert.ok(!binnenPeriode(k('meivakantie', 'dag'), S, { begindatum: '2027-05-09', einddatum: '2027-05-10' }))
   })
   test('keuzes en teksten', () => {
-    assert.equal(hoeOpties('start-seizoen').length, 25)
-    assert.deepEqual(hoeOpties('zomerstop').map(([w]) => w), ['heel', 'dag'])
-    assert.deepEqual(hoeOpties('geen'), [])
-    for (const x of [k('start-seizoen', 'volgt', -3), k('zomerstop'), k('zomerstop', 'dag')]) assert.deepEqual({ seizoen: 2026, ...vanHoe(x.sleutel, hoeWaarde(x)) }, x)
-    assert.equal(koppelingTekst(k('eerste-competitiedag', 'volgt', -1)), 'Eerste competitiedag, 1 week ervoor')
+    assert.equal(hoeOpties('begin').length, 25)
+    assert.deepEqual(hoeOpties('periode').map(([w]) => w), ['heel', 'dag'])
+    assert.deepEqual(peildagen(S).slice(0, 4), [[NAJAAR, 'begin'], [NAJAAR, 'eind'], ['zaalseizoen', 'begin'], ['zaalseizoen', 'eind']])
+    assert.deepEqual(peildagen(null), [])
+    assert.deepEqual(leegSeizoen(2027).periodes, { seizoen: { begin: '2027-07-01', eind: '2028-06-30' } })
+    for (const x of [k('zomerstop', 'begin', -3), k('zomerstop', 'eind'), k('zomerstop'), k('zomerstop', 'dag')]) assert.deepEqual({ seizoen: 2026, ...vanHoe(x.sleutel, deelVan(x), hoeWaarde(x)) }, x)
+    assert.equal(koppelingTekst(k(NAJAAR, 'begin', -1)), '1 week voor begin najaarscompetitie')
+    assert.equal(koppelingTekst(k('tweede-competitiehelft', 'eind', 2)), '2 weken na einde lentecompetitie')
+    assert.equal(koppelingTekst(k('zaalseizoen', 'eind')), 'Einde zaalseizoen')
     assert.equal(koppelingTekst(k('zaalseizoen', 'dag')), 'Een dag in: Zaalseizoen')
     assert.equal(koppelingTekst(undefined), '')
     assert.equal(aantalIngevuld(S), 3)
@@ -4185,41 +4191,40 @@ describe('CK-225 seizoenen', () => {
   test('seizoenFouten: leeg mag, half of buiten het seizoen niet', () => {
     assert.deepEqual(seizoenFouten(2026, DATA), {})
     assert.deepEqual(seizoenFouten(2026, {}), {})
-    assert.ok(seizoenFouten(2026, { momenten: { 'start-seizoen': '2026-06-30' } })['start-seizoen'].begin)
-    assert.ok(seizoenFouten(2026, { momenten: { 'start-seizoen': '2027-02-30' } })['start-seizoen'].begin)
+    assert.ok(seizoenFouten(2026, { periodes: { seizoen: { begin: '2027-02-30', eind: '2027-03-01' } } }).seizoen.begin)
     assert.ok(seizoenFouten(2026, { periodes: { zomerstop: { begin: '2026-07-01', eind: '' } } }).zomerstop.eind)
     assert.ok(seizoenFouten(2026, { periodes: { zomerstop: { begin: '2026-07-10', eind: '2026-07-01' } } }).zomerstop.eind)
     assert.ok(seizoenFouten(2026, { periodes: { zomerstop: { begin: '2027-07-01', eind: '2027-08-01' } } }).zomerstop.begin)
     assert.deepEqual(seizoenFouten(2026, { periodes: { zomerstop: { begin: '2026-06-15', eind: '2026-08-01' } } }), {})
-    assert.ok(seizoenFouten(2026, { momenten: { 'eerste-competitiedag': '2027-05-01', 'laatste-competitiedag': '2026-09-01' } })['laatste-competitiedag'].begin)
   })
-  test('regels seizoen: alleen beheerder, vaste sleutels, geldige datums, nooit weg', async () => {
+  test('regels seizoen: alleen beheerder, vaste sleutels, geldige datums', async () => {
     await assertSucceeds(setDoc(rs(db), DATA))
-    await assertSucceeds(setDoc(rs(db, '2027'), { momenten: {}, periodes: {} }))
-    const vol = { momenten: Object.fromEntries(MOMENTEN.map(([x]) => [x, '2027-01-01'])), periodes: Object.fromEntries([...PERIODES, ...VAKANTIES].map(([x]) => [x, { begin: '2027-01-01', eind: '2027-01-02' }])) }
+    await assertSucceeds(setDoc(rs(db, '2027'), { periodes: {} }))
+    const vol = { periodes: Object.fromEntries([...PERIODES, ...VAKANTIES].map(([x]) => [x, { begin: '2027-01-01', eind: '2027-01-02' }])) }
     await assertSucceeds(setDoc(rs(db, '2028'), vol))
-    await assertFails(deleteDoc(rs(db)))
     await assertFails(setDoc(rs(buiten), DATA))
     await assertFails(getDoc(rs(buiten)))
     await admin(a => setDoc(doc(a, ...pad('leden', 'lid')), { rol: 'lid' }))
     const lid = env.authenticatedContext('lid').firestore()
     await assertSucceeds(getDoc(rs(lid)))
     await assertFails(setDoc(rs(lid), DATA))
+    for (const wie of [lid, buiten]) await assertFails(deleteDoc(rs(wie)))
+    await assertSucceeds(deleteDoc(rs(db, '2028')))
     for (const jaar of ['26', 'abcd', '1999', '2026-2027']) await assertFails(setDoc(rs(db, jaar), DATA))
-    for (const d of [{ ...DATA, x: 1 }, { momenten: {} }, { momenten: [], periodes: {} }, { momenten: { weg: '2026-09-06' }, periodes: {} },
-      { momenten: { 'start-seizoen': '' }, periodes: {} }, { momenten: { 'start-seizoen': '2026-13-01' }, periodes: {} }, { momenten: { 'start-seizoen': 1 }, periodes: {} }, { momenten: { 'start-seizoen': '2026-09-06|2026-09-07' }, periodes: {} }, { momenten: {}, periodes: { zomerstop: { begin: 1, eind: 2 } } },
-      { momenten: {}, periodes: { zomerstop: '2026-07-01' } }, { momenten: {}, periodes: { zomerstop: { begin: '2026-07-01' } } }, { momenten: {}, periodes: { zomerstop: { begin: '2026-07-01', eind: '' } } },
-      { momenten: {}, periodes: { zomerstop: { begin: '2026-07-02', eind: '2026-07-01' } } }, { momenten: {}, periodes: { zomervakantie: { begin: '2026-07-01', eind: '2026-07-02', x: 1 } } }]) {
+    for (const d of [{ ...DATA, x: 1 }, { ...DATA, momenten: {} }, {}, { periodes: [] }, { periodes: { weg: { begin: '2026-07-01', eind: '2026-07-02' } } }, { periodes: { zomerstop: { begin: 1, eind: 2 } } },
+      { periodes: { seizoen: { begin: '2026-13-01', eind: '2027-01-01' } } }, { periodes: { seizoen: { begin: '2026-07-01|2026-07-02', eind: '2027-01-01' } } },
+      { periodes: { zomerstop: '2026-07-01' } }, { periodes: { zomerstop: { begin: '2026-07-01' } } }, { periodes: { zomerstop: { begin: '2026-07-01', eind: '' } } },
+      { periodes: { zomerstop: { begin: '2026-07-02', eind: '2026-07-01' } } }, { periodes: { zomervakantie: { begin: '2026-07-01', eind: '2026-07-02', x: 1 } } }]) {
       await assertFails(setDoc(rs(db, '2029'), d))
     }
   })
   test('regels uitvoering: geldige en ongeldige koppeling', async () => {
     const U = { activiteitId: 'a1', begindatum: '2026-12-05', einddatum: '' }
-    for (const koppeling of [k('zaalseizoen'), k('zaalseizoen', 'dag'), k('start-seizoen', 'volgt', -12)]) {
+    for (const koppeling of [k('zaalseizoen'), k('zaalseizoen', 'dag'), k('zaalseizoen', 'begin', -12), k('seizoen', 'eind', 12)]) {
       assert.ok(geldigeUitvoering({ ...U, koppeling }))
       await assertSucceeds(setDoc(ru(db), { ...U, koppeling }))
     }
-    for (const koppeling of [null, 'x', {}, k('geen', 'dag'), k('start-seizoen', 'dag'), k('start-seizoen', 'volgt', 13), k('zaalseizoen', 'volgt', 1), k('zaalseizoen', 'volgt', 0, '2026'), k('zaalseizoen', 'volgt', 0, 1999), { ...k('zaalseizoen'), x: 1 }]) {
+    for (const koppeling of [null, 'x', {}, k('geen', 'dag'), k('eerste-competitiedag'), k('zaalseizoen', 'midden'), k('zaalseizoen', 'begin', 13), k('zaalseizoen', 'eind', -13), k('zaalseizoen', 'begin', 1.5), k('zaalseizoen', 'dag', 1), k('zaalseizoen', 'volgt', 1), k('zaalseizoen', 'volgt', 0, '2026'), k('zaalseizoen', 'volgt', 0, 1999), { ...k('zaalseizoen'), x: 1 }]) {
       assert.ok(!geldigeKoppeling(koppeling), JSON.stringify(koppeling))
       await assertFails(setDoc(ru(db, 'u2'), { ...U, koppeling }))
     }
@@ -4251,7 +4256,7 @@ describe('CK-225 seizoenen', () => {
   test('gevolgen: voorbij en een ander seizoen blijven staan', () => {
     const u = (id, koppeling, begindatum, einddatum = '') => ({ id, koppeling, begindatum, einddatum })
     const g = seizoenGevolgen([
-      u('a', k('eerste-competitiedag'), '2026-09-01'), u('voorbij', k('eerste-competitiedag'), '2026-07-01'), u('ander', k('eerste-competitiedag', 'volgt', 0, 2027), '2027-09-01'),
+      u('a', k(NAJAAR, 'begin'), '2026-09-01'), u('voorbij', k(NAJAAR, 'begin'), '2026-07-01'), u('ander', k(NAJAAR, 'begin', 0, 2027), '2027-09-01'),
       u('gelijk', k('zaalseizoen'), '2026-12-05', '2027-02-21'), u('dag', k('meivakantie', 'dag'), '2027-05-20'), u('los', undefined, '2026-10-01'), u('weg', k('zomerstop'), '2026-08-10'),
     ], S, VANDAAG)
     assert.deepEqual(g, { verschoven: [{ id: 'a', begindatum: '2026-09-06', einddatum: '' }], buiten: ['dag'], zonderDatum: ['zomerstop'] })
@@ -4262,21 +4267,37 @@ describe('CK-225 seizoenen', () => {
       const b = writeBatch(a)
       for (let i = 0; i < 45; i++) b.set(ra(a, `m${i}`), { ...ACT, naam: `Activiteit ${i}` })
       for (let i = 0; i < 399; i++) {
-        b.set(ru(a, `m${i}`), { activiteitId: `m${i % 45}`, begindatum: '2026-09-06', einddatum: '2026-09-07', titel: 'T', koppeling: k('eerste-competitiedag') })
+        b.set(ru(a, `m${i}`), { activiteitId: `m${i % 45}`, begindatum: '2026-09-06', einddatum: '2026-09-07', titel: 'T', koppeling: k(NAJAAR, 'begin') })
       }
       await b.commit()
-      await setDoc(ru(a, 'oud'), { activiteitId: 'a1', begindatum: '2026-07-05', einddatum: '', koppeling: k('eerste-competitiedag') })
+      await setDoc(ru(a, 'oud'), { activiteitId: 'a1', begindatum: '2026-07-05', einddatum: '', koppeling: k(NAJAAR, 'begin') })
     })
-    const velden = { ...DATA, momenten: { 'eerste-competitiedag': '2026-09-13' } }
+    const velden = { periodes: { ...DATA.periodes, [NAJAAR]: { begin: '2026-09-13', eind: '2026-11-29' } } }
     assert.deepEqual(await assertSucceeds(bewaarSeizoen(db, CLUB, 2026, { oud: DATA, velden, vandaag: VANDAAG })), { verschoven: 399, buiten: 0 })
-    assert.deepEqual(await lees('uitvoeringen', 'm44'), { activiteitId: 'm44', begindatum: '2026-09-13', einddatum: '2026-09-14', titel: 'T', koppeling: k('eerste-competitiedag') })
+    assert.deepEqual(await lees('uitvoeringen', 'm44'), { activiteitId: 'm44', begindatum: '2026-09-13', einddatum: '2026-09-14', titel: 'T', koppeling: k(NAJAAR, 'begin') })
     assert.equal((await lees('uitvoeringen', 'oud')).begindatum, '2026-07-05')
     assert.deepEqual(await laadSeizoenen(db, CLUB), [{ jaar: 2026, ...velden }])
     // verouderd venster, en een datum weghalen die nog gebruikt wordt: niets opgeslagen
     assert.equal((await fout(bewaarSeizoen(db, CLUB, 2026, { oud: DATA, velden: DATA, vandaag: VANDAAG }))).code, 'seizoen-intussen-gewijzigd')
-    const e = await fout(bewaarSeizoen(db, CLUB, 2026, { oud: velden, velden: { ...DATA, momenten: {} }, vandaag: VANDAAG }))
-    assert.deepEqual([e.code, e.sleutels], ['moment-in-gebruik', ['eerste-competitiedag']])
+    const e = await fout(bewaarSeizoen(db, CLUB, 2026, { oud: velden, velden: { periodes: { zaalseizoen: DATA.periodes.zaalseizoen } }, vandaag: VANDAAG }))
+    assert.deepEqual([e.code, e.sleutels], ['periode-in-gebruik', [NAJAAR]])
     assert.deepEqual(await lees('seizoenen', '2026'), velden)
     await assertFails(bewaarSeizoen(buiten, CLUB, 2026, { oud: velden, velden, vandaag: VANDAAG }))
+  })
+  test('seizoen toevoegen en verwijderen: niet dubbel, en niet weg zolang het gebruikt wordt', async () => {
+    const nieuw = { oud: null, velden: DATA, vandaag: VANDAAG }
+    assert.deepEqual(await assertSucceeds(bewaarSeizoen(db, CLUB, 2026, nieuw)), { verschoven: 0, buiten: 0 })
+    assert.equal((await fout(bewaarSeizoen(db, CLUB, 2026, nieuw))).code, 'seizoen-bestaat')
+    // ook een uitvoering die al voorbij is, houdt het seizoen vast
+    await admin(a => setDoc(ru(a), { activiteitId: 'a1', begindatum: '2026-07-05', einddatum: '', koppeling: k('zaalseizoen', 'dag') }))
+    assert.equal(await telSeizoenGebruik(db, CLUB, 2026), 1)
+    const e = await fout(verwijderSeizoen(db, CLUB, 2026))
+    assert.deepEqual([e.code, e.aantal], ['seizoen-in-gebruik', 1])
+    assert.deepEqual(await lees('seizoenen', '2026'), DATA)
+    await admin(a => deleteDoc(ru(a)))
+    await assertSucceeds(verwijderSeizoen(db, CLUB, 2026))
+    assert.deepEqual(await laadSeizoenen(db, CLUB), [])
+    // intussen verwijderd: een oud venster maakt het niet opnieuw aan
+    assert.equal((await fout(bewaarSeizoen(db, CLUB, 2026, { oud: DATA, velden: DATA, vandaag: VANDAAG }))).code, 'seizoen-intussen-gewijzigd')
   })
 })

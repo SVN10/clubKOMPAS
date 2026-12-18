@@ -223,13 +223,10 @@ service cloud.firestore {
         && tekstTot(d.commissieId, 100)
         && (d.commissieId == '' || exists(commissiePad(clubId, d.commissieId)));
     }
-    // ── Seizoenen (CK-225): momenten, periodes en schoolvakanties met hun datums; de lijsten liggen vast ──
-    // Spiegel van MOMENTEN, PERIODES en VAKANTIES in src/seizoenen.js
-    function momentSleutels() {
-      return ['start-seizoen', 'eerste-competitiedag', 'laatste-competitiedag', 'einde-seizoen'];
-    }
+    // ── Seizoenen (CK-225): periodes en schoolvakanties met hun datums; de lijst ligt vast ──
+    // Spiegel van PERIODES en VAKANTIES in src/seizoenen.js
     function periodeSleutels() {
-      return ['voorseizoen', 'eerste-competitiehelft', 'zaalseizoen', 'tweede-competitiehelft', 'zomerstop',
+      return ['seizoen', 'voorseizoen', 'eerste-competitiehelft', 'zaalseizoen', 'tweede-competitiehelft', 'zomerstop',
         'herfstvakantie', 'kerstvakantie', 'voorjaarsvakantie', 'meivakantie', 'zomervakantie'];
     }
     // Datums samengevoegd en in één patroon getoetst: per veld toetsen gaat over de grens van 1000 uitdrukkingen per verzoek
@@ -238,28 +235,25 @@ service cloud.firestore {
         && (p[k].begin + '|' + p[k].eind).matches('[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])[|][0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])'));
     }
     function geldigSeizoen(d) {
-      return d.keys().hasOnly(['momenten', 'periodes']) && d.keys().hasAll(['momenten', 'periodes'])
-        && d.momenten is map && d.momenten.keys().hasOnly(momentSleutels())
-        && (d.momenten.size() == 0
-          || (d.momenten.values().join('|').matches('[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])([|][0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01]))*')
-            && d.momenten.values().join('|').split('[|]').size() == d.momenten.size()))
+      return d.keys().hasOnly(['periodes']) && d.keys().hasAll(['periodes'])
         && d.periodes is map && d.periodes.keys().hasOnly(periodeSleutels())
+        && periodeOk(d.periodes, 'seizoen')
         && periodeOk(d.periodes, 'voorseizoen') && periodeOk(d.periodes, 'eerste-competitiehelft')
         && periodeOk(d.periodes, 'zaalseizoen') && periodeOk(d.periodes, 'tweede-competitiehelft')
         && periodeOk(d.periodes, 'zomerstop') && periodeOk(d.periodes, 'herfstvakantie')
         && periodeOk(d.periodes, 'kerstvakantie') && periodeOk(d.periodes, 'voorjaarsvakantie')
         && periodeOk(d.periodes, 'meivakantie') && periodeOk(d.periodes, 'zomervakantie');
     }
-    // Moment: de datum volgt altijd, met hooguit 12 weken ervoor of erna. Periode: de hele periode of een eigen dag erin.
-    function geldigeMomentkeuze(k) {
-      return k.weken is int
-        && ((k.sleutel in momentSleutels() && k.vorm == 'volgt' && k.weken >= -12 && k.weken <= 12)
-          || (k.sleutel in periodeSleutels() && k.vorm in ['volgt', 'dag'] && k.weken == 0));
+    // Peildag (begin of eind van een periode): hooguit 12 weken ervoor of erna. Anders de hele periode (volgt) of een eigen dag erin
+    function geldigePeriodekeuze(k) {
+      return k.weken is int && k.sleutel in periodeSleutels()
+        && ((k.vorm in ['begin', 'eind'] && k.weken >= -12 && k.weken <= 12)
+          || (k.vorm in ['volgt', 'dag'] && k.weken == 0));
     }
     function geldigeKoppeling(k) {
       return k is map && k.keys().hasOnly(['seizoen', 'sleutel', 'vorm', 'weken']) && k.keys().hasAll(['seizoen', 'sleutel', 'vorm', 'weken'])
         && k.seizoen is int && k.seizoen >= 2000 && k.seizoen <= 2100
-        && geldigeMomentkeuze(k);
+        && geldigePeriodekeuze(k);
     }
     // Of de activiteit bestaat, staat bij match /uitvoeringen
     function geldigeUitvoering(d) {
@@ -892,7 +886,8 @@ service cloud.firestore {
       match /seizoenen/{jaar} {
         allow read: if isLid(clubId);
         allow create, update: if isBeheerder(clubId) && jaar.matches('20[0-9]{2}') && geldigSeizoen(request.resource.data);
-        allow delete: if false;
+        // Of er nog uitvoeringen aan hangen, controleert de app: regels kunnen niet zoeken
+        allow delete: if isBeheerder(clubId);
       }
 
       // Naamdocumenten: alleen aanmaken (nooit wijzigen); weg alleen als de naam niet meer bij dat vermogen hoort

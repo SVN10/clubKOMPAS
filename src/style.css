@@ -1535,12 +1535,11 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 }
 /* CK-225: Instellingen → Seizoenen: per groep een tabel met naam en datums */
 .venster-lijf .seizoen-blok :is(.uv-kop, .uv-regel) { grid-template-columns: 24px minmax(0, 1fr) 11rem 11rem; column-gap: 16px; }
-.venster-lijf .seizoen-blok.moment :is(.uv-kop, .uv-regel) { grid-template-columns: 24px minmax(0, 1fr) 11rem; }
 .seizoen-naam { line-height: 32px; overflow-wrap: anywhere; }
 @container uv-blok (max-width: 599px) {
   .venster-lijf .seizoen-blok .uv-kop { display: none; }
   .seizoen-blok .uv-regel:first-child { border-top: 1px solid var(--border); }
-  .venster-lijf .seizoen-blok .uv-regel, .venster-lijf .seizoen-blok.moment .uv-regel { grid-template-columns: 24px minmax(0, 1fr); column-gap: 8px; row-gap: 6px; }
+  .venster-lijf .seizoen-blok .uv-regel { grid-template-columns: 24px minmax(0, 1fr); column-gap: 8px; row-gap: 6px; }
   .seizoen-blok .uv-regel > .uv-veld { grid-column: 2; }
   .seizoen-blok .uv-label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; }
 }

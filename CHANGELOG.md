@@ -3,8 +3,8 @@
 ## Nog niet uitgebracht
 
 ### Toegevoegd (CK-225)
-- Instellingen → Seizoenen: per seizoen de datums van momenten, periodes en schoolvakanties.
-- Uitvoeringen: kies een moment of periode; de datum volgt uit het seizoen en schuift mee zolang de uitvoering niet voorbij is.
+- Instellingen → Seizoenen: seizoenen toevoegen en verwijderen, met per seizoen de datums van periodes en schoolvakanties.
+- Uitvoeringen: kies een peildag (begin of einde van een periode, tot 12 weken ervoor of erna) of een hele periode; de datum volgt uit het seizoen en schuift mee zolang de uitvoering niet voorbij is.
 - Firestore-regels: nieuwe collectie `seizoenen`. Eerst de regels publiceren, dan de app.
 
 ### Toegevoegd (CK-224)

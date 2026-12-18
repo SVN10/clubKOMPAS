@@ -1478,6 +1478,9 @@ Zo gebouwd, als voorstel aan Paul voorgelegd (nog te bevestigen bij het testen):
 - [x] Verandert het seizoen, dan schuiven uitvoeringen mee die nog niet voorbij zijn
 - [x] De lijsten liggen vast; later eventueel zelf aan te passen
 - [x] Het scherm staat bij Instellingen → Seizoenen
+- [x] Peildagen in plaats van momenten: elk begin en einde van een periode (Paul, 18-12-2026)
+- [x] Seizoen toevoegen en verwijderen; competitiehelften heten Najaarscompetitie en Lentecompetitie (Paul, 18-12-2026)
+- [ ] Later, als Paul het mist: zelf extra peildagen toevoegen
 - [x] Regels in test, dan de app op test (18-12-2026)
 - [ ] Testlijst door Paul; daarna regels in productie en live, samen met CK-223 en CK-224
 - Hangt samen met CK-161 (seizoensdatums instelbaar).

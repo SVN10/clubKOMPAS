@@ -1,36 +1,35 @@
-// Seizoensbeheer (CK-225), modellaag: per seizoen de datums van momenten, periodes en schoolvakanties, en de
-// koppeling van een uitvoering daaraan. Zonder DOM: gedeeld door Instellingen → Seizoenen, het formulier van een
-// activiteit, het Seizoensplan en de regeltests.
+// Seizoensbeheer (CK-225), modellaag: per seizoen de datums van periodes en schoolvakanties, en de koppeling van een
+// uitvoering daaraan. Zonder DOM: gedeeld door Instellingen → Seizoenen, het formulier van een activiteit, het
+// Seizoensplan en de regeltests.
 //
-// seizoenen/{jaar} (jaar = startjaar als tekst, "2026" = seizoen 2026–2027):
-//   { momenten: { sleutel: 'JJJJ-MM-DD' }, periodes: { sleutel: { begin, eind } } }
-//   Een onderdeel zonder datum staat er niet in. Schoolvakanties staan bij periodes.
+// seizoenen/{jaar} (jaar = startjaar als tekst, "2026" = seizoen 2026–2027): { periodes: { sleutel: { begin, eind } } }
+//   Een periode zonder datums staat er niet in. Schoolvakanties staan er ook bij.
+// Het begin en het eind van elke periode zijn de peildagen van het seizoen (Paul, 18-12-2026).
 // Koppeling op een uitvoering: { seizoen, sleutel, vorm, weken }
-//   vorm 'volgt': de datum volgt uit het seizoen (een moment, met weken ervoor of erna; of de hele periode)
+//   vorm 'begin' of 'eind': een peildag, met 0 tot 12 weken ervoor (negatief) of erna
+//   vorm 'volgt': de hele periode
 //   vorm 'dag':   een zelfgekozen dag binnen de periode
 // begindatum en einddatum blijven altijd op de uitvoering staan: het Seizoensplan en de sortering lezen alleen die.
-import { collection, doc, getDocsFromServer, getDocs, query, where, runTransaction } from 'firebase/firestore'
+import { collection, doc, getDocsFromServer, getDocs, query, where, runTransaction, deleteDoc } from 'firebase/firestore'
 import { geldigeDatum } from './onderdelen.js'
 
-export const MOMENTEN = [
-  ['start-seizoen', 'Start seizoen'], ['eerste-competitiedag', 'Eerste competitiedag'],
-  ['laatste-competitiedag', 'Laatste competitiedag'], ['einde-seizoen', 'Einde seizoen'],
-]
+// De sleutels liggen vast in de gegevens; de namen mogen veranderen (de competitiehelften heten sinds 18-12-2026 zo)
 export const PERIODES = [
-  ['voorseizoen', 'Voorseizoen'], ['eerste-competitiehelft', 'Eerste competitiehelft'], ['zaalseizoen', 'Zaalseizoen'],
-  ['tweede-competitiehelft', 'Tweede competitiehelft'], ['zomerstop', 'Zomerstop'],
+  ['seizoen', 'Seizoen'], ['voorseizoen', 'Voorseizoen'], ['eerste-competitiehelft', 'Najaarscompetitie'], ['zaalseizoen', 'Zaalseizoen'],
+  ['tweede-competitiehelft', 'Lentecompetitie'], ['zomerstop', 'Zomerstop'],
 ]
 export const VAKANTIES = [
   ['herfstvakantie', 'Herfstvakantie'], ['kerstvakantie', 'Kerstvakantie'], ['voorjaarsvakantie', 'Voorjaarsvakantie'],
   ['meivakantie', 'Meivakantie'], ['zomervakantie', 'Zomervakantie'],
 ]
-export const ANKERGROEPEN = [['Momenten', MOMENTEN], ['Periodes', PERIODES], ['Schoolvakanties', VAKANTIES]]
+export const ANKERGROEPEN = [['Periodes', PERIODES], ['Schoolvakanties', VAKANTIES]]
 export const MAX_WEKEN = 12
 const NAAM = new Map(ANKERGROEPEN.flatMap(([, lijst]) => lijst))
-const MOMENT = new Set(MOMENTEN.map(([k]) => k))
 export const AANTAL_ANKERS = NAAM.size
 export const ankerNaam = sleutel => NAAM.get(sleutel) || ''
-export const isMoment = sleutel => MOMENT.has(sleutel)
+export const isPeildag = vorm => vorm === 'begin' || vorm === 'eind'
+// "Begin najaarscompetitie", "Einde zaalseizoen"
+export const peildagNaam = (sleutel, vorm) => (kent(sleutel) ? `${vorm === 'begin' ? 'Begin' : 'Einde'} ${ankerNaam(sleutel).toLowerCase()}` : '')
 const kent = sleutel => NAAM.has(sleutel)
 
 export const seizoenNaam = jaar => `${jaar}–${jaar + 1}`
@@ -44,24 +43,25 @@ export const plusDagen = (datum, n) => vanDagNr(dagNr(datum) + n)
 const echteDatum = d => typeof d === 'string' && d !== '' && geldigeDatum(d) && vanDagNr(dagNr(d)) === d
 
 // ── Het seizoen ──
-export const leegSeizoen = jaar => ({ jaar, momenten: {}, periodes: {} })
+// Een nieuw seizoen begint met 1 juli tot en met 30 juni
+export const leegSeizoen = jaar => ({ jaar, periodes: { seizoen: { begin: seizoenBegin(jaar), eind: seizoenEind(jaar) } } })
 
-// { begin, eind } van een onderdeel in een seizoen, of null zonder datum. Een moment heeft begin = eind.
+// { begin, eind } van een periode in een seizoen, of null zonder datums
 export function ankerDatums(seizoen, sleutel) {
   if (!seizoen || !kent(sleutel)) return null
-  if (isMoment(sleutel)) {
-    const d = seizoen.momenten?.[sleutel]
-    return echteDatum(d) ? { begin: d, eind: d } : null
-  }
   const p = seizoen.periodes?.[sleutel]
   return p && echteDatum(p.begin) && echteDatum(p.eind) && p.eind >= p.begin ? { begin: p.begin, eind: p.eind } : null
 }
+// De peildagen van een seizoen op datum: [[sleutel, vorm]]
+export const peildagen = seizoen => [...NAAM.keys()].flatMap(k => {
+  const d = ankerDatums(seizoen, k)
+  return d ? [[k, 'begin', d.begin], [k, 'eind', d.eind]] : []
+}).sort((a, b) => (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0)).map(([k, vorm]) => [k, vorm])
 export const aantalIngevuld = seizoen => [...NAAM.keys()].filter(k => ankerDatums(seizoen, k)).length
 
 // Alleen ingevulde onderdelen, in vaste volgorde
-export function seizoenVelden({ momenten = {}, periodes = {} }) {
-  const uit = { momenten: {}, periodes: {} }
-  for (const [k] of MOMENTEN) if (momenten[k]) uit.momenten[k] = momenten[k]
+export function seizoenVelden({ periodes = {} }) {
+  const uit = { periodes: {} }
   for (const [k] of [...PERIODES, ...VAKANTIES]) {
     const p = periodes[k]
     if (p && (p.begin || p.eind)) uit.periodes[k] = { begin: p.begin || '', eind: p.eind || '' }
@@ -70,17 +70,11 @@ export function seizoenVelden({ momenten = {}, periodes = {} }) {
 }
 
 // Fouten per onderdeel: { sleutel: { begin?, eind? } }. Leeg laten mag altijd.
-export function seizoenFouten(jaar, { momenten = {}, periodes = {} }) {
+export function seizoenFouten(jaar, { periodes = {} }) {
   const fout = {}
   const zet = (k, veld, tekst) => { (fout[k] ||= {})[veld] ||= tekst }
   const van = seizoenBegin(jaar)
   const tot = seizoenEind(jaar)
-  for (const [k] of MOMENTEN) {
-    const d = momenten[k]
-    if (!d) continue
-    if (!echteDatum(d)) zet(k, 'begin', 'Vul een hele datum in, of maak het veld leeg.')
-    else if (d < van || d > tot) zet(k, 'begin', `Kies een datum in het seizoen ${seizoenNaam(jaar)} (1 juli tot en met 30 juni).`)
-  }
   for (const [k] of [...PERIODES, ...VAKANTIES]) {
     const { begin = '', eind = '' } = periodes[k] || {}
     if (!begin && !eind) continue
@@ -92,16 +86,12 @@ export function seizoenFouten(jaar, { momenten = {}, periodes = {} }) {
     if (eind < begin) zet(k, 'eind', 'De einddatum ligt vóór de begindatum.')
     else if (eind < van || begin > tot) zet(k, 'begin', `Deze periode valt buiten het seizoen ${seizoenNaam(jaar)}.`)
   }
-  const volgorde = (a, b, tekst) => { if (momenten[a] && momenten[b] && !fout[a] && !fout[b] && momenten[b] < momenten[a]) zet(b, 'begin', tekst) }
-  volgorde('eerste-competitiedag', 'laatste-competitiedag', 'De laatste competitiedag ligt vóór de eerste.')
-  volgorde('start-seizoen', 'einde-seizoen', 'Het einde van het seizoen ligt vóór de start.')
   return fout
 }
 
 // ── Koppeling van een uitvoering ──
-const geldigeVorm = k => (isMoment(k.sleutel)
-  ? k.vorm === 'volgt' && Number.isInteger(k.weken) && Math.abs(k.weken) <= MAX_WEKEN
-  : kent(k.sleutel) && (k.vorm === 'volgt' || k.vorm === 'dag') && k.weken === 0)
+const geldigeVorm = k => kent(k.sleutel) && Number.isInteger(k.weken)
+  && (isPeildag(k.vorm) ? Math.abs(k.weken) <= MAX_WEKEN : (k.vorm === 'volgt' || k.vorm === 'dag') && k.weken === 0)
 const sleutelsZijn = (d, lijst) => !!d && typeof d === 'object' && !Array.isArray(d)
   && Object.keys(d).length === lijst.length && lijst.every(k => k in d)
 
@@ -112,33 +102,38 @@ export const geldigeKoppeling = k => sleutelsZijn(k, ['seizoen', 'sleutel', 'vor
 export const koppelingGelijk = (a, b) => (!a && !b) || (!!a && !!b
   && ['seizoen', 'sleutel', 'vorm', 'weken'].every(v => a[v] === b[v]))
 
-// De tweede keuze in het formulier: bij een moment het aantal weken, bij een periode de hele periode of een eigen dag
-export const hoeWaarde = k => (isMoment(k?.sleutel) ? String(k.weken) : k?.vorm === 'dag' ? 'dag' : 'heel')
-export const vanHoe = (sleutel, hoe) => (isMoment(sleutel)
-  ? { sleutel, vorm: 'volgt', weken: Number.isInteger(Number(hoe)) ? Number(hoe) : 0 }
+// De twee keuzes in het formulier. Deel: 'begin' of 'eind' (peildag) of 'periode'. Hoe: bij een peildag het aantal weken,
+// bij een periode de hele periode of een eigen dag
+export const deelVan = k => (isPeildag(k?.vorm) ? k.vorm : 'periode')
+export const hoeWaarde = k => (isPeildag(k?.vorm) ? String(k.weken) : k?.vorm === 'dag' ? 'dag' : 'heel')
+export const vanHoe = (sleutel, deel, hoe) => (isPeildag(deel)
+  ? { sleutel, vorm: deel, weken: Number.isInteger(Number(hoe)) ? Number(hoe) : 0 }
   : { sleutel, vorm: hoe === 'dag' ? 'dag' : 'volgt', weken: 0 })
 const wekenTekst = n => `${Math.abs(n)} ${Math.abs(n) === 1 ? 'week' : 'weken'} ${n < 0 ? 'ervoor' : 'erna'}`
-export function hoeOpties(sleutel) {
-  if (!kent(sleutel)) return []
-  if (!isMoment(sleutel)) return [['heel', 'De hele periode'], ['dag', 'Een dag in deze periode']]
+export function hoeOpties(deel) {
+  if (!isPeildag(deel)) return [['heel', 'De hele periode'], ['dag', 'Een dag in deze periode']]
   return Array.from({ length: MAX_WEKEN * 2 + 1 }, (_, i) => i - MAX_WEKEN).map(n => [String(n), n ? wekenTekst(n) : 'Op de dag zelf'])
 }
 
-// "Eerste competitiedag, 2 weken ervoor" · "Zaalseizoen" · "Een dag in: Meivakantie"
+// "2 weken voor begin lentecompetitie" · "Einde zaalseizoen" · "Zaalseizoen" · "Een dag in: Meivakantie"
 export function koppelingTekst(k) {
-  if (!k || !kent(k.sleutel)) return ''
-  if (isMoment(k.sleutel)) return k.weken ? `${ankerNaam(k.sleutel)}, ${wekenTekst(k.weken)}` : ankerNaam(k.sleutel)
+  if (!geldigeKoppeling(k)) return ''
+  if (isPeildag(k.vorm)) {
+    const dag = peildagNaam(k.sleutel, k.vorm)
+    const n = Math.abs(k.weken)
+    return n ? `${n} ${n === 1 ? 'week' : 'weken'} ${k.weken < 0 ? 'voor' : 'na'} ${dag.toLowerCase()}` : dag
+  }
   return k.vorm === 'dag' ? `Een dag in: ${ankerNaam(k.sleutel)}` : ankerNaam(k.sleutel)
 }
 
 // De datums die uit de koppeling volgen, of null (geen datum in het seizoen, of een eigen dag).
-// Bij een moment blijft de duur van de uitvoering gelijk (een toernooi van twee dagen blijft twee dagen).
+// Bij een peildag blijft de duur van de uitvoering gelijk (een toernooi van twee dagen blijft twee dagen).
 export function datumsUitKoppeling(k, seizoen, { begindatum = '', einddatum = '' } = {}) {
-  if (!k || k.vorm !== 'volgt') return null
+  if (!k || k.vorm === 'dag') return null
   const d = ankerDatums(seizoen, k.sleutel)
   if (!d) return null
-  if (!isMoment(k.sleutel)) return { begindatum: d.begin, einddatum: d.eind > d.begin ? d.eind : '' }
-  const begin = plusDagen(d.begin, k.weken * 7)
+  if (!isPeildag(k.vorm)) return { begindatum: d.begin, einddatum: d.eind > d.begin ? d.eind : '' }
+  const begin = plusDagen(d[k.vorm], k.weken * 7)
   const duur = echteDatum(begindatum) && echteDatum(einddatum) && einddatum > begindatum ? dagNr(einddatum) - dagNr(begindatum) : 0
   return { begindatum: begin, einddatum: duur ? plusDagen(begin, duur) : '' }
 }
@@ -183,7 +178,8 @@ export async function laadSeizoenen(db, clubId) {
 }
 
 // Seizoen opslaan en de gekoppelde uitvoeringen die nog komen mee laten schuiven: alles of niets.
-// oud: het seizoen bij het openen van het venster. Fouten: 'seizoen-intussen-gewijzigd', 'moment-in-gebruik' (met
+// oud: het seizoen bij het openen van het venster, of null bij een nieuw seizoen. Fouten: 'seizoen-bestaat',
+// 'seizoen-intussen-gewijzigd' (ook: intussen verwijderd), 'periode-in-gebruik' (met
 // sleutels) en 'te-veel-uitvoeringen'. Geeft { verschoven, buiten } als aantallen.
 export async function bewaarSeizoen(db, clubId, jaar, { oud, velden, vandaag }) {
   const data = seizoenVelden(velden)
@@ -195,13 +191,26 @@ export async function bewaarSeizoen(db, clubId, jaar, { oud, velden, vandaag }) 
   return runTransaction(db, async t => {
     const r = ref(db, clubId, jaar)
     const s = await t.get(r)
-    if (!gelijk(s.exists() ? s.data() : {}, oud)) throw { code: 'seizoen-intussen-gewijzigd' }
+    if (!oud && s.exists()) throw { code: 'seizoen-bestaat' }
+    if (oud && (!s.exists() || !gelijk(s.data(), oud))) throw { code: 'seizoen-intussen-gewijzigd' }
     // Opnieuw lezen in de transactie: intussen verwijderd of losgekoppeld telt niet meer mee
     const vers = (await Promise.all(gekoppeld.map(u => t.get(doc(kolom, u.id))))).filter(d => d.exists()).map(d => ({ id: d.id, ...d.data() }))
     const { verschoven, buiten, zonderDatum } = seizoenGevolgen(vers, seizoen, vandaag)
-    if (zonderDatum.length) throw { code: 'moment-in-gebruik', sleutels: zonderDatum }
+    if (zonderDatum.length) throw { code: 'periode-in-gebruik', sleutels: zonderDatum }
     t.set(r, data)
     for (const { id, ...datums } of verschoven) t.update(doc(kolom, id), datums)
     return { verschoven: verschoven.length, buiten: buiten.length }
   })
+}
+
+// Aantal uitvoeringen, ook voorbije, die aan dit seizoen gekoppeld zijn
+export async function telSeizoenGebruik(db, clubId, jaar) {
+  return (await getDocsFromServer(query(collection(db, 'clubs', clubId, 'uitvoeringen'), where('koppeling.seizoen', '==', jaar)))).size
+}
+
+// Seizoen verwijderen; alleen als er geen uitvoering aan gekoppeld is ('seizoen-in-gebruik', met het aantal)
+export async function verwijderSeizoen(db, clubId, jaar) {
+  const aantal = await telSeizoenGebruik(db, clubId, jaar)
+  if (aantal) throw { code: 'seizoen-in-gebruik', aantal }
+  await deleteDoc(ref(db, clubId, jaar))
 }
