@@ -1513,8 +1513,10 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 @container uv-blok (min-width: 480px) {
   .venster-lijf .uv-kop, .venster-lijf .uv-regel { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr) 64px 32px; column-gap: 30px; } /* # en afstanden als in de beheertabellen */
 }
-/* CK-225: een uitvoering staat op twee regels: wanneer, hoe precies en titel; daaronder de datums. Met labels, zonder kopregel */
-.venster-lijf .uitvoering-blok .uv-regel { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 32px; grid-template-areas: "nr wanneer hoe titel weg" ". begin eind stand stand"; column-gap: 16px; row-gap: 8px; }
+/* CK-225: een uitvoering staat op twee regels die beide de hele breedte vullen (Paul, 18-12-2026): wanneer en hoe precies (samen,
+   of wanneer alleen); daaronder begindatum, einddatum en titel in drie gelijke kolommen. Met labels, zonder kopregel */
+.venster-lijf .uitvoering-blok .uv-regel { grid-template-columns: 24px repeat(6, minmax(0, 1fr)) 48px; grid-template-areas: "nr wanneer wanneer wanneer hoe hoe hoe weg" ". begin begin eind eind titel titel stand"; column-gap: 16px; row-gap: 10px; }
+.venster-lijf .uitvoering-blok .uv-regel:has(> .uv-hoe[hidden]) { grid-template-areas: "nr wanneer wanneer wanneer wanneer wanneer wanneer weg" ". begin begin eind eind titel titel stand"; }
 .uitvoering-blok .uv-regel:first-child { border-top: 1px solid var(--border); }
 .uitvoering-blok .uv-nr { grid-area: nr; }
 .uitvoering-blok .uv-wanneer { grid-area: wanneer; }
@@ -1522,14 +1524,14 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .uitvoering-blok .uv-begin { grid-area: begin; }
 .uitvoering-blok .uv-eind { grid-area: eind; }
 .uitvoering-blok .uv-titel { grid-area: titel; }
-.uitvoering-blok .uv-stand { grid-area: stand; align-self: center; }
+.uitvoering-blok .uv-regel > .uv-stand { grid-area: stand; align-self: end; justify-self: end; }
 .uitvoering-blok .uv-weg { grid-area: weg; }
 .uitvoering-blok .uv-label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; }
 /* Een datum die uit het seizoen volgt, staat vast: wit met een dunne rand, zonder kalenderknop */
 .uitvoering-blok .eigen-datum-tekst:disabled { background: var(--card); border: 1px solid var(--border); color: var(--text); -webkit-text-fill-color: var(--text); opacity: 1; cursor: default; }
 .uitvoering-blok .eigen-datum-knop:disabled { display: none; }
 @container uv-blok (max-width: 599px) {
-  .venster-lijf .uitvoering-blok .uv-regel { grid-template-columns: 24px minmax(0, 1fr) 44px; grid-template-areas: "nr wanneer wanneer" ". hoe hoe" ". begin begin" ". eind eind" ". titel titel" ". stand weg"; column-gap: 8px; row-gap: 6px; }
+  .venster-lijf .uitvoering-blok .uv-regel, .venster-lijf .uitvoering-blok .uv-regel:has(> .uv-hoe[hidden]) { grid-template-columns: 24px minmax(0, 1fr) 44px; grid-template-areas: "nr wanneer wanneer" ". hoe hoe" ". begin begin" ". eind eind" ". titel titel" ". stand weg"; column-gap: 8px; row-gap: 6px; }
 }
 /* CK-225: Instellingen → Seizoenen: per groep een tabel met naam en datums */
 .venster-lijf .seizoen-blok :is(.uv-kop, .uv-regel) { grid-template-columns: 24px minmax(0, 1fr) 11rem 11rem; column-gap: 16px; }
