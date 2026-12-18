@@ -1,5 +1,24 @@
 # Changelog
 
+## Nog niet uitgebracht
+
+### Toegevoegd (CK-225)
+- Instellingen → Seizoenen: per seizoen de datums van momenten, periodes en schoolvakanties.
+- Uitvoeringen: kies een moment of periode; de datum volgt uit het seizoen en schuift mee zolang de uitvoering niet voorbij is.
+- Activiteiten: Standaard in het seizoen, een moment of periode die bij een nieuwe uitvoering vast is ingevuld (verplicht).
+- Firestore-regels: nieuwe collectie `seizoenen`. Eerst de regels publiceren, dan de app.
+
+### Toegevoegd (CK-224)
+- Commissies: korte naam (optioneel) voor het organogram, het Seizoensplan en de telefoon; de volledige naam bij muisover.
+- Uitvoeringen: eigen titel (optioneel), zichtbaar in het beheer en het Seizoensplan.
+
+### Gewijzigd (CK-224)
+- Commissies: "Eerste aanspreekpunt" heet Bestuursfunctie en is verplicht, net als het algemene e-mailadres.
+- Activiteiten: een commissie is verplicht.
+
+### Gewijzigd (CK-223)
+- Organogram: toont standaard de commissies; met de keuze Domeinen zie je de domeinen (Paul, 18-12-2026).
+
 ## [0.52.1] – 2026-12-14
 
 ### Gewijzigd

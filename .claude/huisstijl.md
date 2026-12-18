@@ -129,3 +129,6 @@ Tijden met dubbele punt (15:30 uur), datum voluit (zaterdag 9 januari 2027), jeu
 
 Contrast tekst minimaal 4,5:1, `lang="nl"`, alles met het toetsenbord bereikbaar.
 - Visie en strategie (CK-222a, Paul 14-12-2026): kerncijfers Ambities, Strategische doelen, Tactieken, Concepten. Daaronder één lichtgroen blok met de besluitregel (cursief grijs) en de boom: elke ambitie een wit vlak met de titel als vaktitel (petrol hoofdletters, lijn eronder), daarboven klein "Ambitie 1"; doelen eronder met dunne lijnen, tactieken ingesprongen met een lijn links. Label Concept cursief grijs. Meta (eigenaar, periode, domeinen) klein grijs.
+- Korte naam van een commissie (CK-224, 18-12-2026): waar weinig ruimte is (organogram, Seizoensplan; in tabellen alleen op de telefoon) staat de korte naam, zonder korte naam de volledige. De volledige naam staat bij muisover in het petrol labeltje en is er voor de schermlezer. Keuzelijsten en meldingen gebruiken de volledige naam.
+- Uitvoering met titel (CK-224): "Clubtoernooi – Voorronde", zoals een mijlpaal bij een project.
+- Uitvoeringen in het venster (CK-225, 18-12-2026): twee regels per uitvoering met een label boven elk veld, zonder kopregel. Een datum die uit het seizoen volgt, staat vast: wit met een dunne rand, zonder kalenderknop.

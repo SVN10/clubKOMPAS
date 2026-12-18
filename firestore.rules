@@ -201,8 +201,8 @@ service cloud.firestore {
     }
 
     // ── Activiteiten en uitvoeringen (CK-170, CK-172) ──
-    // CK-224: maanden (Standaard in het seizoen), maandenToelichting en de titel van een uitvoering mogen ontbreken, en
-    // commissieId mag leeg zijn: oudere documenten en de vorige versie van de app. De app dwingt maanden en commissie af.
+    // CK-224, CK-225: standaard (het moment in het seizoen), en titel en koppeling van een uitvoering mogen ontbreken, en
+    // commissieId mag leeg zijn: oudere documenten en de vorige versie van de app. De app dwingt standaard en commissie af.
     // Precies één vermogen (lijst, zodat later meer kan zonder migratie) en eventueel één commissie; beide
     // moeten bestaan bij het schrijven. Een vermogen of commissie met activiteiten weghalen blokkeert de app.
     // De datums staan per keer in uitvoeringen (CK-172), niet meer op de activiteit.
@@ -213,7 +213,7 @@ service cloud.firestore {
       return /databases/$(database)/documents/clubs/$(clubId)/activiteiten/$(id);
     }
     function geldigeActiviteit(clubId, d) {
-      return d.keys().hasOnly(['naam', 'soort', 'vermogenIds', 'commissieId', 'maanden', 'maandenToelichting'])
+      return d.keys().hasOnly(['naam', 'soort', 'vermogenIds', 'commissieId', 'standaard'])
         && d.keys().hasAll(['naam', 'soort', 'vermogenIds', 'commissieId'])
         && geldigeOnderdeelnaam(d.naam)
         && soortInLijst(clubId, 'activiteitsoorten', d.soort, ['toernooi', 'clinic', 'evenement', 'bijeenkomst', 'opleiding', 'actie', 'overig'])
@@ -222,25 +222,60 @@ service cloud.firestore {
         && exists(vermogenPad(clubId, d.vermogenIds[0]))
         && tekstTot(d.commissieId, 100)
         && (d.commissieId == '' || exists(commissiePad(clubId, d.commissieId)))
-        && (!('maanden' in d) || geldigeMaanden(d.maanden))
-        && (!('maandenToelichting' in d) || koersTekst(d.maandenToelichting, false, 80));
+        && (!('standaard' in d) || geldigeStandaard(d.standaard));
     }
-    // Eén of meer maanden, 1 t/m 12, elk hooguit één keer
-    function geldigeMaanden(l) {
-      return l is list && l.size() >= 1 && l.size() <= 12
-        && l.hasOnly([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
-        && l.toSet().size() == l.size();
+    // ── Seizoenen (CK-225): momenten, periodes en schoolvakanties met hun datums; de lijsten liggen vast ──
+    // Spiegel van MOMENTEN, PERIODES en VAKANTIES in src/seizoenen.js
+    function momentSleutels() {
+      return ['start-seizoen', 'eerste-competitiedag', 'laatste-competitiedag', 'einde-seizoen'];
     }
-    // existsAfter: een nieuwe activiteit en haar eerste uitvoering gaan samen in één batch
-    function geldigeUitvoering(clubId, d) {
-      return d.keys().hasOnly(['activiteitId', 'begindatum', 'einddatum', 'titel'])
+    function periodeSleutels() {
+      return ['voorseizoen', 'eerste-competitiehelft', 'zaalseizoen', 'tweede-competitiehelft', 'zomerstop',
+        'herfstvakantie', 'kerstvakantie', 'voorjaarsvakantie', 'meivakantie', 'zomervakantie'];
+    }
+    // Datums samengevoegd en in één patroon getoetst: per veld toetsen gaat over de grens van 1000 uitdrukkingen per verzoek
+    function periodeOk(p, k) {
+      return !(k in p) || (p[k].keys().hasAll(['begin', 'eind']) && p[k].size() == 2 && p[k].eind >= p[k].begin
+        && (p[k].begin + '|' + p[k].eind).matches('[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])[|][0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])'));
+    }
+    function geldigSeizoen(d) {
+      return d.keys().hasOnly(['momenten', 'periodes']) && d.keys().hasAll(['momenten', 'periodes'])
+        && d.momenten is map && d.momenten.keys().hasOnly(momentSleutels())
+        && (d.momenten.size() == 0
+          || (d.momenten.values().join('|').matches('[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])([|][0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01]))*')
+            && d.momenten.values().join('|').split('[|]').size() == d.momenten.size()))
+        && d.periodes is map && d.periodes.keys().hasOnly(periodeSleutels())
+        && periodeOk(d.periodes, 'voorseizoen') && periodeOk(d.periodes, 'eerste-competitiehelft')
+        && periodeOk(d.periodes, 'zaalseizoen') && periodeOk(d.periodes, 'tweede-competitiehelft')
+        && periodeOk(d.periodes, 'zomerstop') && periodeOk(d.periodes, 'herfstvakantie')
+        && periodeOk(d.periodes, 'kerstvakantie') && periodeOk(d.periodes, 'voorjaarsvakantie')
+        && periodeOk(d.periodes, 'meivakantie') && periodeOk(d.periodes, 'zomervakantie');
+    }
+    // Moment: de datum volgt altijd, met hooguit 12 weken ervoor of erna. Periode: de hele periode of een eigen dag erin.
+    function geldigeMomentkeuze(k) {
+      return k.weken is int
+        && ((k.sleutel in momentSleutels() && k.vorm == 'volgt' && k.weken >= -12 && k.weken <= 12)
+          || (k.sleutel in periodeSleutels() && k.vorm in ['volgt', 'dag'] && k.weken == 0));
+    }
+    function geldigeStandaard(k) {
+      return k is map && k.keys().hasOnly(['sleutel', 'vorm', 'weken']) && k.keys().hasAll(['sleutel', 'vorm', 'weken'])
+        && (geldigeMomentkeuze(k) || (k.sleutel == 'geen' && k.vorm == 'dag' && k.weken is int && k.weken == 0));
+    }
+    function geldigeKoppeling(k) {
+      return k is map && k.keys().hasOnly(['seizoen', 'sleutel', 'vorm', 'weken']) && k.keys().hasAll(['seizoen', 'sleutel', 'vorm', 'weken'])
+        && k.seizoen is int && k.seizoen >= 2000 && k.seizoen <= 2100
+        && geldigeMomentkeuze(k);
+    }
+    // Of de activiteit bestaat, staat bij match /uitvoeringen
+    function geldigeUitvoering(d) {
+      return d.keys().hasOnly(['activiteitId', 'begindatum', 'einddatum', 'titel', 'koppeling'])
         && d.keys().hasAll(['activiteitId', 'begindatum', 'einddatum'])
         && d.activiteitId is string && d.activiteitId.size() > 0 && d.activiteitId.size() <= 100
         && geldigeDatum(d.begindatum) && d.begindatum != ''
         && geldigeDatum(d.einddatum)
         && (d.einddatum == '' || d.einddatum >= d.begindatum)
         && (!('titel' in d) || koersTekst(d.titel, false, 60))
-        && existsAfter(activiteitPad(clubId, d.activiteitId));
+        && (!('koppeling' in d) || geldigeKoppeling(d.koppeling));
     }
 
     // ── Commissies, commissierollen en rolkoppelingen (CK-041, CK-182) ──
@@ -837,7 +872,7 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
-      // Activiteiten (CK-170): naam, soort, één vermogen, een commissie en de maanden in het seizoen (CK-224)
+      // Activiteiten (CK-170): naam, soort, één vermogen, een commissie en het standaardmoment in het seizoen (CK-225)
       match /activiteiten/{id} {
         allow read: if isLid(clubId);
         allow delete: if isBeheerder(clubId);
@@ -848,9 +883,21 @@ service cloud.firestore {
       match /uitvoeringen/{uid} {
         allow read: if isLid(clubId);
         allow delete: if isBeheerder(clubId);
-        allow create: if isBeheerder(clubId) && geldigeUitvoering(clubId, request.resource.data);
-        allow update: if isBeheerder(clubId) && geldigeUitvoering(clubId, request.resource.data)
-          && request.resource.data.activiteitId == resource.data.activiteitId;
+        allow create: if isBeheerder(clubId) && geldigeUitvoering(request.resource.data)
+          && existsAfter(activiteitPad(clubId, request.resource.data.activiteitId));
+        // Alleen andere datums bij een gekoppelde uitvoering (het seizoen verschuift, CK-225): zonder existsAfter, want één
+        // schrijfactie mag maar 20 documenten opzoeken en het seizoen kan uitvoeringen van veel meer activiteiten raken
+        allow update: if isBeheerder(clubId) && geldigeUitvoering(request.resource.data)
+          && request.resource.data.activiteitId == resource.data.activiteitId
+          && (('koppeling' in resource.data && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['begindatum', 'einddatum']))
+            || existsAfter(activiteitPad(clubId, request.resource.data.activiteitId)));
+      }
+
+      // Seizoenen (CK-225): document-id = startjaar; nooit weghalen, want uitvoeringen verwijzen ernaar
+      match /seizoenen/{jaar} {
+        allow read: if isLid(clubId);
+        allow create, update: if isBeheerder(clubId) && jaar.matches('20[0-9]{2}') && geldigSeizoen(request.resource.data);
+        allow delete: if false;
       }
 
       // Naamdocumenten: alleen aanmaken (nooit wijzigen); weg alleen als de naam niet meer bij dat vermogen hoort

@@ -1161,15 +1161,6 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 }
 .cel-activiteit .cel-periode.met-titel { white-space: normal; }
 
-/* Standaard in het seizoen (CK-224): twaalf maanden als vinkjes, juli t/m juni van links naar rechts */
-fieldset.maanden-veld { border: 0; margin: 0; padding: 0; min-width: 0; }
-fieldset.maanden-veld legend { padding: 0; }
-.venster-lijf > .form-groep:is(.maanden-veld, .maanden-toelichting):not([hidden]) { grid-column: 1 / -1; }   /* over beide kolommen van het venster */
-.maanden-vinken { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 20px; }
-.maanden-vinken .soort-optie { min-height: 32px; }
-.maanden-veld:has(.form-fout:not(:empty)) input[type="checkbox"] { border-color: var(--fout); }
-@media (max-width: 700px) { .maanden-vinken { grid-template-columns: repeat(2, minmax(0, 1fr)); } .maanden-vinken .soort-optie { min-height: 44px; } }
-
 /* Uitvoeringen in het formulier (CK-174) */
 .uv-blok { border: 0; padding: 0; margin: 4px 0 0; min-width: 0; width: 100%; max-width: 640px;
   container: uv-blok / inline-size; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
@@ -1522,19 +1513,34 @@ fieldset.maanden-veld legend { padding: 0; }
 @container uv-blok (min-width: 480px) {
   .venster-lijf .uv-kop, .venster-lijf .uv-regel { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr) 64px 32px; column-gap: 30px; } /* # en afstanden als in de beheertabellen */
 }
-/* CK-224: uitvoering met titel. Onder 680px staan de velden onder elkaar, met hun label erboven */
-.venster-lijf .uitvoering-blok :is(.uv-kop, .uv-regel) { grid-template-columns: 24px 10rem 10rem minmax(0, 1fr) 60px 32px; column-gap: 16px; }
-@container uv-blok (max-width: 679px) {
-  .venster-lijf .uitvoering-blok .uv-kop { display: none; }
-  .uitvoering-blok .uv-regel:first-child { border-top: 1px solid var(--border); }
-  .venster-lijf .uitvoering-blok .uv-regel { grid-template-columns: 24px minmax(0, 1fr) 44px; grid-template-areas: "nr begin begin" ". eind eind" ". titel titel" ". stand weg"; column-gap: 8px; row-gap: 6px; }
-  .uitvoering-blok .uv-nr { grid-area: nr; }
-  .uitvoering-blok .uv-begin { grid-area: begin; }
-  .uitvoering-blok .uv-eind { grid-area: eind; }
-  .uitvoering-blok .uv-titel { grid-area: titel; }
-  .uitvoering-blok .uv-stand { grid-area: stand; align-self: center; }
-  .uitvoering-blok .uv-weg { grid-area: weg; }
-  .uitvoering-blok .uv-label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; }
+/* CK-225: een uitvoering staat op twee regels: wanneer, hoe precies en titel; daaronder de datums. Met labels, zonder kopregel */
+.venster-lijf .uitvoering-blok .uv-regel { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 32px; grid-template-areas: "nr wanneer hoe titel weg" ". begin eind stand stand"; column-gap: 16px; row-gap: 8px; }
+.uitvoering-blok .uv-regel:first-child { border-top: 1px solid var(--border); }
+.uitvoering-blok .uv-nr { grid-area: nr; }
+.uitvoering-blok .uv-wanneer { grid-area: wanneer; }
+.uitvoering-blok .uv-hoe { grid-area: hoe; }
+.uitvoering-blok .uv-begin { grid-area: begin; }
+.uitvoering-blok .uv-eind { grid-area: eind; }
+.uitvoering-blok .uv-titel { grid-area: titel; }
+.uitvoering-blok .uv-stand { grid-area: stand; align-self: center; }
+.uitvoering-blok .uv-weg { grid-area: weg; }
+.uitvoering-blok .uv-label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; }
+/* Een datum die uit het seizoen volgt, staat vast: wit met een dunne rand, zonder kalenderknop */
+.uitvoering-blok .eigen-datum-tekst:disabled { background: var(--card); border: 1px solid var(--border); color: var(--text); -webkit-text-fill-color: var(--text); opacity: 1; cursor: default; }
+.uitvoering-blok .eigen-datum-knop:disabled { display: none; }
+@container uv-blok (max-width: 599px) {
+  .venster-lijf .uitvoering-blok .uv-regel { grid-template-columns: 24px minmax(0, 1fr) 44px; grid-template-areas: "nr wanneer wanneer" ". hoe hoe" ". begin begin" ". eind eind" ". titel titel" ". stand weg"; column-gap: 8px; row-gap: 6px; }
+}
+/* CK-225: Instellingen → Seizoenen: per groep een tabel met naam en datums */
+.venster-lijf .seizoen-blok :is(.uv-kop, .uv-regel) { grid-template-columns: 24px minmax(0, 1fr) 11rem 11rem; column-gap: 16px; }
+.venster-lijf .seizoen-blok.moment :is(.uv-kop, .uv-regel) { grid-template-columns: 24px minmax(0, 1fr) 11rem; }
+.seizoen-naam { line-height: 32px; overflow-wrap: anywhere; }
+@container uv-blok (max-width: 599px) {
+  .venster-lijf .seizoen-blok .uv-kop { display: none; }
+  .seizoen-blok .uv-regel:first-child { border-top: 1px solid var(--border); }
+  .venster-lijf .seizoen-blok .uv-regel, .venster-lijf .seizoen-blok.moment .uv-regel { grid-template-columns: 24px minmax(0, 1fr); column-gap: 8px; row-gap: 6px; }
+  .seizoen-blok .uv-regel > .uv-veld { grid-column: 2; }
+  .seizoen-blok .uv-label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; }
 }
 .venster-lijf:not(:has(> .form-groep ~ .form-groep)) { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 701px) {
@@ -1613,15 +1619,15 @@ fieldset.maanden-veld legend { padding: 0; }
 }
 
 /* CK-193: Instellingen → Keuzelijsten: één regel per lijst, en in het venster per optie het vinkje */
-#keuzelijst-lijst, #beheer-lijst { container-type: inline-size; }
-:is(#keuzelijst-lijst, #beheer-lijst) > [role="table"] { display: grid; column-gap: 30px; row-gap: 0; grid-template-columns: 28px auto minmax(0, 1fr) auto; }
-:is(#keuzelijst-lijst, #beheer-lijst) > [role="table"] > * { grid-column: 1 / -1; }
-:is(#keuzelijst-lijst, #beheer-lijst) .beheer-rij.keuzelijst-rij { grid-template-columns: subgrid; column-gap: 30px; }
+#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst { container-type: inline-size; }
+:is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst) > [role="table"] { display: grid; column-gap: 30px; row-gap: 0; grid-template-columns: 28px auto minmax(0, 1fr) auto; }
+:is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst) > [role="table"] > * { grid-column: 1 / -1; }
+:is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst) .beheer-rij.keuzelijst-rij { grid-template-columns: subgrid; column-gap: 30px; }
 .beheer-link { color: var(--petrol); text-decoration: none; }   /* Instellingen → Beheer: naam leidt naar het beheer */
 .beheer-link:hover { text-decoration: underline; }
 .cel-aantal .geen { color: var(--muted); font-style: italic; }
 @container (max-width: 520px) {
-  :is(#keuzelijst-lijst, #beheer-lijst) > [role="table"], :is(#keuzelijst-lijst, #beheer-lijst) .beheer-rij.keuzelijst-rij { column-gap: 12px; }
+  :is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst) > [role="table"], :is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst) .beheer-rij.keuzelijst-rij { column-gap: 12px; }
   .keuzelijst-rij .cel-naam, .keuzelijst-rij .cel-aantal { min-width: 0; overflow-wrap: anywhere; }
 }
 .keuze-functie { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; row-gap: 2px; min-width: 0; }

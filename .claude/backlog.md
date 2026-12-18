@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-223; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-226; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1436,3 +1436,48 @@ Besluiten van Paul (14-12-2026):
 - [x] Besluit Paul (14-12-2026): op KOERS2030 staat Visie en strategie vóór Projecten; het menu opent Visie en strategie.
 - [ ] **CK-222b** tactieken koppelen aan projecten
 - [ ] **CK-222c** generator voor een visie- en strategiedocument
+
+### CK-223 — Organogram standaard op Commissies
+**Status:** gebouwd (18 december 2026), wacht op Paul · route klein
+
+- [x] Vraag van Paul (18-12-2026): het organogram opent op Commissies, Domeinen is de keuze ernaast (Commissies staat nu vooraan)
+
+### CK-224 — Commissies, activiteiten en uitvoeringen: nieuwe en verplichte velden
+**Status:** op test (18 december 2026, commit b21d28d), regels in test; wacht op Paul · route groot · **de maanden ("Standaard in het seizoen") niet live zetten: CK-225 vervangt ze**
+
+Besluiten van Paul (18-12-2026, akkoord op het voorstel):
+- **Commissie:** volledige naam (verplicht; de huidige naam) en korte naam (niet verplicht; gebruikt waar weinig ruimte is, anders de volledige naam). "Eerste aanspreekpunt" heet bij commissies **Bestuursfunctie** en is verplicht; bij projecten en samenwerkingen verandert niets. Algemeen e-mailadres verplicht.
+- **Activiteit:** **Standaard in het seizoen** verplicht: één of meer maanden, met eventueel een korte toelichting. Commissie verplicht ("Geen commissie" vervalt).
+- **Uitvoering:** titel, niet verplicht; leeg = de naam van de activiteit.
+- **Bestaande gegevens** blijven zichtbaar; wat ontbreekt vul je in bij de eerstvolgende bewerking. De app controleert de verplichte velden; de regels laten de oude vorm voorlopig toe, zodat de live-app blijft werken tussen regels en app.
+
+- [x] Ontwerp, bouw, controles en beoordelaar (doc: `.claude/docs/CK-224.md`)
+- [x] Regels en app op test (18-12-2026)
+- [ ] Regels in productie, dan de app (samen met CK-225)
+- [ ] Vóór een tweede beheerder: gelijktijdig bewerken van een activiteit (nu wint de laatste), samen met CK-019
+- [ ] Later: regels aanscherpen als alle gegevens compleet zijn; tonen welke uitvoeringen nog niet gepland zijn
+
+### CK-225 — Seizoensbeheer: momenten, periodes en vakanties, en uitvoeringen daaraan koppelen
+**Status:** op test (18 december 2026), regels in test; wacht op de testlijst van Paul · doc: `.claude/docs/CK-225.md` · route groot (nieuwe gegevens en Firestore-regels)
+
+Vraag van Paul (18-12-2026): maanden zeggen niet zoveel. Leg per seizoen de momenten en periodes met hun datums vast en koppel de uitvoeringen daaraan.
+
+Besluiten van Paul (18-12-2026):
+- **Seizoensbeheer:** een beheerscherm waarin je per seizoen de datums vastlegt. Drie soorten:
+  - **Momenten** (één datum): start seizoen, eerste competitiedag, laatste competitiedag, einde seizoen.
+  - **Periodes** (begin en eind): voorseizoen, eerste competitiehelft, zaalseizoen, tweede competitiehelft, zomerstop.
+  - **Schoolvakanties** (begin en eind): herfst, kerst, voorjaar, mei, zomer.
+- Nieuwjaarsreceptie, ALV en seizoensopening zijn activiteiten, geen momenten.
+- **Uitvoering:** per uitvoering kies je in een keuzelijst het gewenste moment of de gewenste periode; de datum volgt uit het seizoensbeheer.
+- **Activiteit:** hooguit een standaardkeuze die bij een nieuwe uitvoering vooraf is ingevuld. De maanden uit CK-224 vervallen, vóórdat die live gaan.
+
+Zo gebouwd, als voorstel aan Paul voorgelegd (nog te bevestigen bij het testen):
+- [x] Een uitvoering mag ook een eigen datum houden
+- [x] Bij een periode kies je de hele periode of zelf een dag erin
+- [x] Bij een moment kies je 0 tot 12 weken ervoor of erna
+- [x] Verandert het seizoen, dan schuiven uitvoeringen mee die nog niet voorbij zijn
+- [x] De lijsten liggen vast; later eventueel zelf aan te passen
+- [x] Het scherm staat bij Instellingen → Seizoenen
+- [x] Regels in test, dan de app op test (18-12-2026)
+- [ ] Testlijst door Paul; daarna regels in productie en live, samen met CK-223 en CK-224
+- Hangt samen met CK-161 (seizoensdatums instelbaar).
