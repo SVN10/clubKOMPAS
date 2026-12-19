@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-234; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-235; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1584,3 +1584,16 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Regels in productie (Paul, 19-12-2026)
 - [ ] Bekend: titel, soort en eigenaar van een kader met alleen een concept blijven technisch leesbaar (niet zichtbaar in de app); afschermen vraagt een extra veld bij elk kader
 - [ ] Bekend: wijzigt een beheerder een vastgestelde ambitie, dan is die voor lezers weg (met de doelen eronder) tot de visie opnieuw is vastgesteld
+
+---
+
+### CK-234 — Knoppen en tabbladen op elke pagina gelijk
+
+**Besluiten (Paul, 19-12-2026):**
+- [x] Knoppen in de rijen van beheertabellen zonder lijn eromheen, overal 6px ertussen.
+- [x] Elke rij heeft dezelfde knoppen, tegen de rechterkant. Wat in een rij niet kan, is inactief, met de reden in de tooltip (ook bij Activiteiten, Gebruikers en Mijn account).
+- [x] Beheren en Terug: pictogram met tekst, rechts op de regel van de tabbladen; op de telefoon naast de paginatitel.
+- [x] Elke pagina heeft minstens één tabblad: Home Overzicht, Bibliotheek Documenten, Mijn account Mijn gegevens.
+- [x] Opgelost: de ruimte tussen de tabbladen en de kerncijfers bij het Domeinoverzicht was te klein (sinds v0.56.0).
+
+**Open:** plusregel bij Commissies beheren staat los van de tabel; welkomstzin op Home weghalen? (go/no-go Paul)

@@ -620,8 +620,8 @@ async function verwijderUitLijst(knop, actie, { lijstEl, ok, fout, tekst, laad, 
     meldingInBeeld(fout)
   }
 }
-// Prullenbak in de rij; mag het niet weg, dan een lege plek zodat de potloden onder elkaar blijven
-const wegKnopHTML = (kan, id, naam) => (kan ? actieKnopHTML('verwijder', id, 'verwijder', naam) : '<span class="actie-leeg" aria-hidden="true"></span>')
+// Prullenbak in de rij. Elke rij heeft dezelfde knoppen; wat niet kan is inactief, met de reden in de tooltip (Paul, 19-12-2026)
+const wegKnopHTML = (kan, id, naam, reden) => actieKnopHTML('verwijder', id, 'verwijder', naam, '', kan ? '' : reden)
 // Nog niets om te tonen (CK-230): één vak met wat er komt; wie mag beheren krijgt een link, anderen lezen wie het doet.
 // tekst en extra zijn vaste, eigen HTML; doel = de beheerpagina
 const leegBlok = (tekst, { doel = '', link = '', ander = 'Een beheerder voegt ze toe.', extra = '' } = {}) => `
@@ -717,9 +717,10 @@ function meldingInBeeld(el) {
 
 // Pictogramknop in een beheerrij (besluit 19): naam per rij voor de schermlezer, tooltip = het zichtbare label
 const ACTIEKNOP = { bewerk: ['Bewerken', 'potlood', ''], verwijder: ['Verwijderen', 'prullenbak', ' gevaar'], intrekken: ['Toegang intrekken', 'prullenbak', ' gevaar'] }
-function actieKnopHTML(actie, id, soort, naam, extra = '') {
+// reden: waarom deze knop in deze rij niet kan; de knop is dan inactief
+function actieKnopHTML(actie, id, soort, naam, extra = '', reden = '') {
   const [label, ico, klasse] = ACTIEKNOP[soort]
-  return `<button class="btn-kaart-actie btn-icoon${klasse}" type="button" data-actie="${esc(actie)}" data-id="${esc(id)}" aria-label="${label}: ${esc(naam)}"${extra}>${menuIcoon(ico)}<span class="tip" aria-hidden="true">${label}</span></button>`
+  return `<button class="btn-kaart-actie btn-icoon${klasse}" type="button" data-actie="${esc(actie)}" data-id="${esc(id)}" aria-label="${label}: ${esc(naam)}${reden ? ` (${esc(reden)})` : ''}"${reden ? ' disabled' : ''}${extra}>${menuIcoon(ico)}<span class="tip" aria-hidden="true">${reden ? esc(reden) : label}</span></button>`
 }
 
 // Toevoegregel onder een beheertabel: een pictogramknop met een plus, net als de prullenbak (26-11-2026).
@@ -1203,9 +1204,7 @@ const HOME_MAX = 8
 async function renderHome(gebruiker) {
   const clubNaam = huidigProfiel?.naam
   document.querySelector('#app').innerHTML = appShellHTML({ actief: 'home', kruimels: [[navNaam('home')]], inhoud: `
-        <div class="pagina-kop">
-          <h1 class="pagina-titel">Welkom, ${esc(gebruikersNaam())}</h1>
-        </div>
+${enkelTabKop(`Welkom, ${esc(gebruikersNaam())}`, 'Home', 'home', 'Overzicht')}
         <p class="welkom-tekst">Bij het clubKOMPAS${clubNaam ? ` van ${esc(clubNaam)}` : ''}.</p>
         <div id="home-binnenkort"><p class="lijst-laden">De agenda wordt geladen...</p></div>
         <div id="home-taken"></div>
@@ -1355,9 +1354,15 @@ const ID_BEHEER = { identiteit: 'clubbeheer', 'identiteit-missie': 'identiteitbe
 const ID_WAT = { missie: { de: 'de missie', Naam: 'Missie' }, waarden: { de: 'de waarden', Naam: 'Waarden' } }
 // CK-212: knop Beheren rechts in de paginakop, alleen voor wie dat onderdeel mag beheren (CK-226); opent het beheerscherm van deze pagina
 const beherenKnop = (doel, pagina) => magNaar(doel)
-  ? `<a href="#/${doel}" class="btn pagina-actie" data-nav="${doel}" aria-label="Beheren: ${pagina}">Beheren</a>` : ''
+  ? `<a href="#/${doel}" class="pagina-actie" data-nav="${doel}" aria-label="Beheren: ${pagina}">${menuIcoon('potlood')}Beheren</a>` : ''
 // In het beheerblok blijven titel en tabbladen staan; Terug gaat naar de gewone pagina (Paul, 13-12-2026)
-const terugKnop = (doel, pagina) => `<a href="#/${doel}" class="btn pagina-actie" data-nav="${doel}" aria-label="Terug naar ${pagina}">Terug</a>`
+const terugKnop = (doel, pagina) => `<a href="#/${doel}" class="pagina-actie" data-nav="${doel}" aria-label="Terug naar ${pagina}">${menuIcoon('pijl-links')}Terug</a>`
+// Elke pagina heeft minstens één tabblad (Paul, 19-12-2026): de kop van een pagina die er maar één heeft
+const enkelTabKop = (titelHTML, pagina, doel, tab, knop = '') => `
+        <div class="tab-kop">
+          <h1 class="pagina-titel">${titelHTML}</h1>
+          <nav class="tabbladen" aria-label="${pagina}"><a href="#/${doel}" class="tabblad" data-nav="${doel}" aria-current="page">${tab}</a></nav>${knop}
+        </div>`
 
 // beheer: true = het beheerblok van dit tabblad; de tabbladen leiden dan naar het beheer van dat tabblad (als dat er is)
 const idShell = (tab, inhoud, beheer = false) => {
@@ -1367,11 +1372,11 @@ const idShell = (tab, inhoud, beheer = false) => {
     actief: 'identiteit',
     kruimels: [['Home', 'home'], ['Onze identiteit', 'identiteit'], ...(beheer ? [[naam, tab], ['Beheren']] : [[naam]])],
     inhoud: `
-        <div class="pagina-kop">
-          <h1 class="pagina-titel">Onze identiteit</h1>${knop}
-        </div>
+        <div class="tab-kop">
+          <h1 class="pagina-titel">Onze identiteit</h1>
         <nav class="tabbladen" aria-label="Onze identiteit">${ID_TABBLADEN.map(([id, t]) =>
-          `<a href="#/${beheer && ID_BEHEER[id] ? ID_BEHEER[id] : id}" class="tabblad" data-nav="${beheer && ID_BEHEER[id] ? ID_BEHEER[id] : id}"${id === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
+          `<a href="#/${beheer && ID_BEHEER[id] ? ID_BEHEER[id] : id}" class="tabblad" data-nav="${beheer && ID_BEHEER[id] ? ID_BEHEER[id] : id}"${id === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>${knop}
+        </div>
 ${inhoud}`,
   })
 }
@@ -1576,10 +1581,8 @@ async function renderKaders(gebruiker) {
 }
 
 async function renderBibliotheek(gebruiker) {
-  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'bibliotheek', kruimels: [['Home', 'home'], [navNaam('bibliotheek')]], inhoud: `
-        <div class="pagina-kop">
-          <h1 class="pagina-titel">Bibliotheek</h1>${beherenKnop('bibliotheekbeheer', 'Bibliotheek')}
-        </div>
+  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'bibliotheek', kruimels: [['Home', 'home'], ['Bibliotheek', 'bibliotheek'], ['Documenten']], inhoud: `
+${enkelTabKop('Bibliotheek', 'Bibliotheek', 'bibliotheek', 'Documenten', beherenKnop('bibliotheekbeheer', 'Documenten'))}
         <div class="sectie" role="region" aria-labelledby="bib-kop">
           <div class="sectie-kop">
             <h2 id="bib-kop">Documenten</h2>
@@ -1658,11 +1661,11 @@ const koersShell = (tab, inhoud, beheer = false) => {
     actief: 'koers2030',
     kruimels: [['Home', 'home'], ['KOERS2030', 'koers2030'], ...(beheer ? [[naam, tab], ['Beheren']] : [[naam]])],
     inhoud: `
-        <div class="pagina-kop">
-          <h1 class="pagina-titel">KOERS2030</h1>${knop}
-        </div>
+        <div class="tab-kop">
+          <h1 class="pagina-titel">KOERS2030</h1>
         <nav class="tabbladen" aria-label="KOERS2030">${KOERS_TABBLADEN.map(([id, t]) =>
-          `<a href="#/${beheer && KOERS_BEHEER[id] && magNaar(KOERS_BEHEER[id]) ? KOERS_BEHEER[id] : id}" class="tabblad" data-nav="${beheer && KOERS_BEHEER[id] && magNaar(KOERS_BEHEER[id]) ? KOERS_BEHEER[id] : id}"${id === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
+          `<a href="#/${beheer && KOERS_BEHEER[id] && magNaar(KOERS_BEHEER[id]) ? KOERS_BEHEER[id] : id}" class="tabblad" data-nav="${beheer && KOERS_BEHEER[id] && magNaar(KOERS_BEHEER[id]) ? KOERS_BEHEER[id] : id}"${id === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>${knop}
+        </div>
 ${inhoud}`,
   })
 }
@@ -1674,11 +1677,11 @@ const vmShell = (tab, inhoud, beheer = false) => {
     actief: 'verenigingsmodel',
     kruimels: [['Home', 'home'], ['Verenigingsmodel', 'verenigingsmodel'], ...(beheer ? [[naam, tab], ['Beheren']] : [[naam]])],
     inhoud: `
-        <div class="pagina-kop">
-          <h1 class="pagina-titel">Verenigingsmodel</h1>${knop}
-        </div>
+        <div class="tab-kop">
+          <h1 class="pagina-titel">Verenigingsmodel</h1>
         <nav class="tabbladen" aria-label="Verenigingsmodel">${VM_TABBLADEN.map(([id, t]) =>
-          `<a href="#/${beheer && magNaar(VM_BEHEER[id]) ? VM_BEHEER[id] : id}" class="tabblad" data-nav="${beheer && magNaar(VM_BEHEER[id]) ? VM_BEHEER[id] : id}"${id === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
+          `<a href="#/${beheer && magNaar(VM_BEHEER[id]) ? VM_BEHEER[id] : id}" class="tabblad" data-nav="${beheer && magNaar(VM_BEHEER[id]) ? VM_BEHEER[id] : id}"${id === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>${knop}
+        </div>
 ${inhoud}`,
   })
 }
@@ -2652,6 +2655,7 @@ const MENU_ICOON = {
   kalender: '<rect x="8" y="11" width="32" height="29"/><path d="M8 20 L40 20 M16 6 L16 14 M32 6 L32 14"/>',
   puzzel: '<path d="M9 15 H19 A4 4 0 1 1 27 15 H37 V25 A4 4 0 1 1 37 33 V39 H9 Z"/>',
   // Volgorde-knoppen (CK-046): pijl in dezelfde lijnstijl als potlood en prullenbak
+  'pijl-links': '<path d="M38 24 H10"/><path d="M21 13 L10 24 L21 35"/>',
   'pijl-omhoog': '<path d="M24 38 V10"/><path d="M13 21 L24 10 L35 21"/>',
   'pijl-omlaag': '<path d="M24 10 V38"/><path d="M13 27 L24 38 L35 27"/>',
   // Verplaatsen naar een ander domein (CK-185): pijl naar rechts, in dezelfde lijnstijl
@@ -3453,7 +3457,7 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles', vm } =
   const lijstEl = document.getElementById('structuur-lijst')
   const toevoegKnop = document.getElementById('structuur-toevoegen-knop')
   const terugval = () => toevoegKnop
-  const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"][data-id="${CSS.escape(id)}"]`)
+  const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"]:not(:disabled)[data-id="${CSS.escape(id)}"]`)
   const volgordeStatus = document.getElementById('structuur-volgorde')
   const sectieOk = document.getElementById('structuur-ok')
   const sectieFout = document.getElementById('structuur-fout')
@@ -3770,7 +3774,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
 
   const getoond = () => (actiefFilter === 'alle' ? activiteiten : activiteiten.filter(x => activiteitSoort(x) === actiefFilter))
   const terugval = () => toevoegKnop
-  const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"][data-id="${CSS.escape(id)}"]`)
+  const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"]:not(:disabled)[data-id="${CSS.escape(id)}"]`)
   const uitvoeringenVan = id => (perActiviteit?.get(id) || [])
   const weg = '<span class="leeg-streep">bestaat niet meer</span>'
   const vermogenVan = x => (Array.isArray(x.vermogenIds) ? x.vermogenIds[0] : '') || ''
@@ -4157,7 +4161,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
           <span class="cel-vermogen" role="cell"><span class="cel-label" aria-hidden="true">Vermogen: </span>${verwijzingHTML(vermogens, vermogenVan(x), 'geen vermogen')}</span>
           <span class="cel-commissie" role="cell"><span class="cel-label" aria-hidden="true">Commissie: </span>${verwijzingHTML(commissies, x.commissieId, 'geen commissie')}</span>
           <div class="kaart-acties cel-acties" role="cell">
-            ${magX(x) ? `${actieKnopHTML('bewerk', x.id, 'bewerk', x.naam)}${actieKnopHTML('verwijder', x.id, 'verwijder', x.naam)}` : ''}
+            ${['bewerk', 'verwijder'].map(a => actieKnopHTML(a, x.id, a, x.naam, '', magX(x) ? '' : 'Van een andere commissie')).join('')}
           </div>
         </div>`
   }
@@ -4581,7 +4585,7 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
   const aantalTekst = n => `${n} ${n === 1 ? cfg.enkel : cfg.meer}`
   const getoond = () => (actiefFilter === 'alle' ? onderdelen : onderdelen.filter(x => x.status === actiefFilter))
   const terugval = () => toevoegKnop
-  const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"][data-id="${CSS.escape(id)}"]`)
+  const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"]:not(:disabled)[data-id="${CSS.escape(id)}"]`)
   const functieNaam = id => functies?.find(f => f.id === id)?.naam || ''
   const idsVoor = id => ({ naam: `on-${id}`, kort: `ok-${id}`, status: `os-${id}`, begin: `ob-${id}`, eind: `oe-${id}`, eigenaar: `ow-${id}`, email: `om-email-${id}`, rollen: `rol-${id}`, themas: `th-${id}`, mijlpalen: `mp-${id}` })
   const NIEUW = { naam: 'onderdeel-naam', kort: 'onderdeel-kort', status: 'onderdeel-status', begin: 'onderdeel-begin', eind: 'onderdeel-eind', eigenaar: 'onderdeel-eigenaar', email: 'onderdeel-email', rollen: 'rol-nieuw', themas: 'th-nieuw', mijlpalen: 'mp-nieuw' }
@@ -5804,7 +5808,7 @@ async function renderIdentiteitBeheer(gebruiker, paginaSoort = 'missie') {
   let waardeTeller = 0
 
   const plus = soort => el(`identiteit-plus-${soort}`)
-  const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"][data-id="${CSS.escape(id)}"]`)
+  const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"]:not(:disabled)[data-id="${CSS.escape(id)}"]`)
   const conceptMelding = soort => `Er is al een concept van ${ID_WAT[soort].de}; open dat.`
 
   // ── Tabel ──
@@ -5817,7 +5821,7 @@ async function renderIdentiteitBeheer(gebruiker, paginaSoort = 'missie') {
         <div class="structuur-rij beheer-rij identiteit-rij" role="row" data-id="${esc(x.id)}">
           <span class="cel-nr" role="cell">${i + 1}</span>
           <span class="identiteit-status ${stand}" role="cell">${esc(versieStandTekst(x, lijst, vandaag))}</span>${cel('Geldig vanaf', x.geldigVanaf ? esc(datumVoluit(x.geldigVanaf)) : leeg('geen datum'))}${cel('Vastgesteld door', x.vastgesteldDoor ? esc(doorLabel(x.vastgesteldDoor)) : leeg('nog niet gekozen'))}${cel('Besluitdatum', x.besluitdatum ? esc(datumVoluit(x.besluitdatum)) : leeg('geen datum'))}${cel('Openbaar', x.openbaar ? 'Ja' : leeg('nee'))}
-          <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', x.id, 'bewerk', naam)}${wegKnopHTML(x.status !== 'vastgesteld', x.id, naam)}</div>
+          <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', x.id, 'bewerk', naam)}${wegKnopHTML(x.status !== 'vastgesteld', x.id, naam, 'Alleen een concept kan weg')}</div>
         </div>`
   }
 
@@ -6219,7 +6223,7 @@ async function renderKadersBeheer(gebruiker) {
   let vandaag = vandaagTekst()
   let open = null        // { soort: 'kader', k (of null = nieuw) } of { soort: 'versie', k, v (of null = nieuwe versie) }
 
-  const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"][data-id="${CSS.escape(id)}"]`)
+  const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"]:not(:disabled)[data-id="${CSS.escape(id)}"]`)
   const conceptMelding = n => `Er is al een concept (versie ${n}); open dat.`
   const bestaand = () => ({ rollen: new Set(rollen.map(r => r.id)), commissies: new Set(commissies.map(c => c.id)) })
   const statusKlasse = s => `identiteit-status ${s === 'vastgesteld' ? 'geldend' : s === 'vervallen' ? 'vervangen' : 'concept'}`
@@ -6234,7 +6238,7 @@ async function renderKadersBeheer(gebruiker) {
         <div class="structuur-rij beheer-rij afspraak-rij" role="row" data-id="${esc(k.id)}">
           <span class="cel-nr" role="cell">${i + 1}</span>
           <span class="cel-naam" role="cell">${esc(k.titel)}</span>${cel('Soort', esc(kaderSoortLabel(k.soort)))}${cel('Versie', laatste ? String(laatste.nummer) : leeg('geen versie'))}${cel('Status', laatste ? esc(VERSIE_STATUS_LABEL[laatste.status] || '') : leeg('geen versie'), laatste ? statusKlasse(laatste.status) : '')}${cel('Herzien op', afsHerzienHTML(geldend, vandaag))}${cel('Openbaar', k.openbaar ? 'Ja' : leeg('nee'))}
-          <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', k.id, 'bewerk', k.titel)}${wegKnopHTML(kaderKanWeg(k), k.id, k.titel)}</div>
+          <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', k.id, 'bewerk', k.titel)}${wegKnopHTML(kaderKanWeg(k), k.id, k.titel, 'Heeft al een vastgestelde versie')}</div>
         </div>`
   }
 
@@ -6548,10 +6552,8 @@ async function renderKadersBeheer(gebruiker) {
 
 async function renderBibliotheekBeheer(gebruiker) {
   if (geenBeheer(gebruiker, 'bibliotheek')) return
-  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'bibliotheek', kruimels: [['Home', 'home'], ['Bibliotheek', 'bibliotheek'], ['Beheren']], inhoud: `
-        <div class="pagina-kop">
-          <h1 class="pagina-titel">Bibliotheek</h1>${terugKnop('bibliotheek', 'Bibliotheek')}
-        </div>
+  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'bibliotheek', kruimels: [['Home', 'home'], ['Bibliotheek', 'bibliotheek'], ['Documenten', 'bibliotheek'], ['Beheren']], inhoud: `
+${enkelTabKop('Bibliotheek', 'Bibliotheek', 'bibliotheekbeheer', 'Documenten', terugKnop('bibliotheek', 'Documenten'))}
         <div class="sectie" data-meldblok role="region" aria-labelledby="sectie-kop-bibliotheek">
           <div class="sectie-kop">
             <h2 id="sectie-kop-bibliotheek">Documenten beheren</h2>
@@ -6580,7 +6582,7 @@ async function renderBibliotheekBeheer(gebruiker) {
   let domeinen = []
   let open = null        // het opgeslagen document of null (nieuw)
 
-  const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"][data-id="${CSS.escape(id)}"]`)
+  const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"]:not(:disabled)[data-id="${CSS.escape(id)}"]`)
   const domeinNaam = id => domeinen.find(d => d.id === id)?.naam || ''
 
   // ── Tabel ──
@@ -6797,11 +6799,11 @@ const instShell = (tab, inhoud, onderdeel = '') => {
     actief: 'instellingen',
     kruimels: [['Home', 'home'], ['Instellingen', 'instellingen'], ...(onderdeel ? [[naam, tab], [onderdeel]] : [[naam]])],
     inhoud: `
-        <div class="pagina-kop">
-          <h1 class="pagina-titel">Instellingen</h1>${onderdeel ? terugKnop(tab, naam) : ''}
-        </div>
+        <div class="tab-kop">
+          <h1 class="pagina-titel">Instellingen</h1>
         <nav class="tabbladen" aria-label="Instellingen">${INST_TABBLADEN.map(([id, t]) =>
-          `<a href="#/${id}" class="tabblad" data-nav="${id}"${id === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
+          `<a href="#/${id}" class="tabblad" data-nav="${id}"${id === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>${onderdeel ? terugKnop(tab, naam) : ''}
+        </div>
 ${inhoud}`,
   })
 }
@@ -6865,7 +6867,7 @@ async function renderKoersVisieBeheer(gebruiker) {
   let open = null          // { soort: 'onderdeel', x (of null = nieuw) } | { soort: 'visie', v (of null = vaststellen) }
   let volgordeAangeraakt = false
 
-  const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"][data-id="${CSS.escape(id)}"]`)
+  const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"]:not(:disabled)[data-id="${CSS.escape(id)}"]`)
   const visieKnop = n => visieEl.querySelector(`[data-visie="${n}"]`)
   const bestaand = () => ({ rollen: new Set(rollen.map(r => r.id)), commissies: new Set(commissies.map(c => c.id)), domeinen: new Set(domeinen.map(d => d.id)) })
   const statusKlasse = s => `identiteit-status ${s === 'vastgesteld' ? 'geldend' : s === 'vervallen' ? 'vervangen' : 'concept'}`
@@ -6881,7 +6883,7 @@ async function renderKoersVisieBeheer(gebruiker) {
         <div class="structuur-rij beheer-rij koers-rij" role="row" data-id="${esc(x.id)}">
           <span class="cel-nr" role="cell">${x.nr ? esc(x.nr) : leeg('geen nummer')}</span>
           <span class="cel-naam koers-diepte-${x.diepte}" role="cell">${esc(x.titel)}${x.los ? ' <span class="geen">(hoort nergens bij)</span>' : ''}</span>${cel('Laag', esc(LAAG_LABEL[x.laag]))}${cel('Status', esc(KOERS_STATUS_LABEL[x.status] || ''), statusKlasse(x.status))}${cel('Eigenaar', eigenaar ? esc(eigenaar) : leeg('onbekend'))}${cel('Periode', periode ? esc(periode) : leeg('geen periode'))}
-          <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', x.id, 'bewerk', x.titel)}${wegKnopHTML(kanWeg(x, onderdelen), x.id, x.titel)}</div>
+          <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', x.id, 'bewerk', x.titel)}${wegKnopHTML(kanWeg(x, onderdelen), x.id, x.titel, x.status === 'concept' ? 'Er hangt nog iets onder' : 'Alleen een concept kan weg')}</div>
         </div>`
   }
   function visieRijHTML(v) {
@@ -7462,8 +7464,8 @@ async function renderGebruikers(gebruiker) {
   let lijst = []
   let commissies = []
   const naamVan = g => g.email || 'gebruiker zonder e-mailadres'
-  const potlood = uid => lijstEl.querySelector(`[data-actie="bewerk"][data-id="${CSS.escape(uid)}"]`)
-  const terugval = () => lijstEl.querySelector('[data-actie="bewerk"]') || plus
+  const potlood = uid => lijstEl.querySelector(`[data-actie="bewerk"]:not(:disabled)[data-id="${CSS.escape(uid)}"]`)
+  const terugval = () => lijstEl.querySelector('[data-actie="bewerk"]:not(:disabled)') || plus
 
   async function laadEnRender() {
     try {
@@ -7487,7 +7489,7 @@ async function renderGebruikers(gebruiker) {
               <span class="cel-nr" role="cell">${i + 1}</span>
               <span class="cel-naam" role="cell">${g.email ? esc(g.email) : '<span class="geen">Geen e-mailadres</span>'}${zelf ? ' (jij)' : ''}</span>
               <span class="cel-aantal" role="cell">${esc(toegangTekst(g, commissies))}</span>
-              <div class="kaart-acties cel-acties" role="cell">${zelf ? '' : `${actieKnopHTML('bewerk', g.uid, 'bewerk', naamVan(g))}${g.rol === 'geen' ? '' : actieKnopHTML('verwijder', g.uid, 'intrekken', naamVan(g))}`}</div>
+              <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', g.uid, 'bewerk', naamVan(g), '', zelf ? 'Je eigen rol wijzig je niet zelf' : '')}${actieKnopHTML('verwijder', g.uid, 'intrekken', naamVan(g), '', zelf ? 'Je eigen rol wijzig je niet zelf' : g.rol === 'geen' ? 'Heeft geen toegang meer' : '')}</div>
             </div>`
             }).join('')}
           </div>`
@@ -8305,10 +8307,8 @@ function renderMijnAccount(gebruiker, { succes = '', focus = '' } = {}) {
                   ${actieKnopHTML('bewerk', id, 'bewerk', knopNaam, ` id="acc-${id}"`)}
                 </div>
               </div>`
-  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'account', kruimels: [['Home', 'home'], [navNaam('account')]], inhoud: `
-        <div class="pagina-kop">
-          <h1 class="pagina-titel">Mijn account</h1>
-        </div>
+  document.querySelector('#app').innerHTML = appShellHTML({ actief: 'account', kruimels: [['Home', 'home'], [navNaam('account'), 'account'], ['Mijn gegevens']], inhoud: `
+${enkelTabKop('Mijn account', 'Mijn account', 'account', 'Mijn gegevens')}
         <div class="sectie" data-meldblok role="region" aria-labelledby="sectie-kop-8">
           <div class="sectie-kop">
             <h2 id="sectie-kop-8">Mijn gegevens</h2>
@@ -8324,7 +8324,7 @@ function renderMijnAccount(gebruiker, { succes = '', focus = '' } = {}) {
               <div class="structuur-rij beheer-rij account-rij" role="row">
                 <span class="cel-naam" role="cell">Rol</span>
                 <span role="cell" id="acc-rol">${esc(huidigeToegang ? toegangTekst(huidigeToegang) : 'Onbekend')}</span>
-                <span role="cell"></span>
+                <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', 'rol', 'bewerk', 'Rol', '', 'Je eigen rol wijzig je niet zelf')}</div>
               </div>
             </div></div>
           </div>

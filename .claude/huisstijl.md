@@ -116,7 +116,9 @@ Focus met het toetsenbord: alleen een oranje rand van 2px, zonder zwarte of witt
 
 ## Vaste patronen (CK-230 en CK-232, 19-12-2026)
 
-- Elke beheertabel: kolom #, potlood en prullenbak in de regel. Mag iets niet weg, dan blijft de plek van de prullenbak leeg. Verwijderen staat niet in het venster, behalve bij een versie van een kader.
+- Knop Beheren (Paul, 19-12-2026): potlood met tekst in petrol, zonder rand, rechts op de regel van de tabbladen, want hij hoort bij het gekozen tabblad. In het beheerscherm staat daar Terug met een pijl naar links. Op de telefoon staat hij naast de paginatitel.
+- Elke pagina heeft minstens één tabblad onder de paginatitel (Paul, 19-12-2026): Home Overzicht, Bibliotheek Documenten, Mijn account Mijn gegevens. Is er maar één, dan staat dat altijd gekozen.
+- Elke beheertabel: kolom #, potlood en prullenbak in de regel. Elke rij in een tabel heeft dezelfde knoppen, tegen de rechterkant; wat in een rij niet kan, is inactief (vervaagd), met de reden in de tooltip (Paul, 19-12-2026; was een lege plek). Overal 6px ertussen en geen lijn om de knoppen (pijltjes, potlood, prullenbak, plus): alleen het pictogram, bij aanwijzen een lichtgroen vlak met het pictogram in petrol, de prullenbak in donkerrood (Paul, 19-12-2026). Op de telefoon staat de prullenbak apart, helemaal rechts. Verwijderen staat niet in het venster, behalve bij een versie van een kader.
 - Bevestigvraag: "Document X verwijderen? Dit kan niet ongedaan worden gemaakt.", met zo nodig één extra zin ertussen. Melding: "Document X verwijderd." Venstertitel: "Document bewerken: X".
 - Leeg veld in een tabel: een kort streepje (–) met uitleg voor de schermlezer (`leeg()`). Lege pagina: `leegBlok()`, één zin en een link om iets toe te voegen voor wie dat mag.
 - Een naam die een detailvenster opent: petrol met een dunne lijn eronder (`.detail-knop`). In het organogram petrol zonder lijn.
