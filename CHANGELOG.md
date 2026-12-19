@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.61.0] – 2026-12-19
+
+Missie schrijven en vaststellen in twee stappen (CK-249; Paul, 19-12-2026). Met een nieuwe Firestore-regel (test en productie).
+
+### Gewijzigd
+- Missie beheren toont de tekst zelf in blokken: Geldt nu, Gaat in op, Nieuwe missie (concept) en Eerdere versies. Schrijven, vaststellen en een typefout herstellen hebben elk een eigen venster.
+- Een beheerder mag ook een vastgestelde missie of set waarden verwijderen; de bevestigvraag zegt wat er daarna geldt.
+- Heeft iemand anders de missie intussen gewijzigd, dan wordt dat niet overschreven.
+
+## [0.60.3] – 2026-12-19
+
+Alleen een nieuw versienummer, niet apart live gezet.
+
 ## [0.60.2] – 2026-12-19
 
 Alleen een nieuw versienummer en bijgewerkte notities (0.60.1 is niet apart live gezet). Geen wijziging in de app of in de Firestore-regels.

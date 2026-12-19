@@ -1717,7 +1717,7 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [ ] Testen door Paul: een echt bestand downloaden, kiezen en iets herstellen in test.
 
 ### CK-249 — Missie schrijven en vaststellen in twee stappen
-**Status:** op test (19 december 2026) · go van Paul, 19-12-2026
+**Status:** live in v0.61.0 (19 december 2026) · go van Paul, 19-12-2026
 
 - [x] Missie beheren toont de tekst zelf in blokken: Geldt nu, Gaat in op, Nieuwe missie (concept) en Eerdere versies. De tabel is weg.
 - [x] Schrijven (alleen de tekst) en Vaststellen (wie, wanneer, vanaf wanneer, reden) zijn aparte vensters. Een nieuwe missie begint met de tekst van nu.
@@ -1726,7 +1726,7 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Heeft iemand de tekst intussen gewijzigd, dan wordt dat niet overschreven.
 - [x] Het vinkje Openbaar is bij Missie uit beeld; wat was aangevinkt, blijft bewaard.
 - [x] Regels gepubliceerd in test (Paul, 19-12-2026).
-- [ ] Regels publiceren in productie (Paul), vóór de app.
+- [x] Regels gepubliceerd in productie (Paul, 19-12-2026).
 
 ### CK-250 — Waarden per stuk vaststellen (voorstel)
 **Status:** wacht op go van Paul · groot (andere gegevens en Firestore-regels)
