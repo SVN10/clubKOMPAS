@@ -1763,7 +1763,8 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 **Status:** live in v0.63.0 (20 december 2026) · vraag van Paul, 20-12-2026
 
 - [x] Het kruisje, de "?", Annuleren en de andere knoppen in de kop en de onderste balk van elk venster hebben geen omlijning; bij aanwijzen een licht vlak. Opslaan blijft een petrol vlak.
-- [ ] Meenemen in de volgende huisstijlronde (Richtlijn, Huisstijlboek, ontwerpsysteem).
+- [x] Richtlijn en Huisstijlboek v0.19 (20-12-2026).
+- [x] Ontwerpsysteem Huisstijl HCA bijgewerkt (20-12-2026).
 
 ### CK-254 — Ambities per stuk schrijven en vaststellen
 **Status:** live in v0.63.0 (20 december 2026) · besluit van Paul, 20-12-2026: elke ambitie apart vaststellen (was: de visie in één keer)
@@ -1776,4 +1777,5 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Regels gepubliceerd in test (Paul, 20-12-2026).
 - [x] Regels gepubliceerd in productie (Paul, 20-12-2026).
 - [ ] Ambities omzetten in test en productie (Paul), in productie eerst een back-up.
-- [ ] Meenemen in de volgende huisstijlronde.
+- [x] Richtlijn en Huisstijlboek v0.19 (20-12-2026).
+- [x] Ontwerpsysteem Huisstijl HCA bijgewerkt (20-12-2026).
