@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.58.3] – 2026-12-19
+
+Alleen een nieuw versienummer en de notities over 0.58.2. Geen wijziging in de app of in de Firestore-regels.
+
 ## [0.58.2] – 2026-12-19
 
 Alleen een nieuw versienummer en de notities over 0.58.1. Geen wijziging in de app of in de Firestore-regels.
