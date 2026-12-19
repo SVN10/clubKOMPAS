@@ -1609,7 +1609,7 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Regels gepubliceerd in test en productie (19-12-2026).
 - [ ] Donkere logo uploaden in productie (Paul).
 - [x] Ruimte boven en onder het logo in het venster gelijk (8px).
-- [ ] Akkoord van Communicatie: de Richtlijn zegt nu nog dat er één logoversie is.
+- [ ] Akkoord van Communicatie: de donkere versie staat als voorstel in Richtlijn en Huisstijlboek v0.16 (in Teams sinds 19-12-2026).
 
 ### CK-236 — Oprichtingsdatum in het clubprofiel
 **Status:** live in v0.58.0 (19 december 2026)
