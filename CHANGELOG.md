@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.57.0] – 2026-12-19
+
+Knoppen en tabbladen op elke pagina gelijk (CK-234; Paul, 19-12-2026). Geen wijziging in de Firestore-regels.
+
+### Gewijzigd
+- Knoppen in de rijen van beheertabellen: geen lijn eromheen, gelijke afstand en altijd tegen de rechterkant.
+- Elke rij heeft dezelfde knoppen. Wat in een rij niet kan, is vervaagd, met de reden in de tooltip.
+- Beheren en Terug staan rechts op de regel van de tabbladen, met een pictogram en zonder rand; op de telefoon naast de paginatitel.
+- Elke pagina heeft minstens één tabblad: Home (Overzicht), Bibliotheek (Documenten) en Mijn account (Mijn gegevens).
+- Home: het welkomstzinnetje onder de titel is weg.
+
+### Opgelost
+- Domeinoverzicht: de ruimte tussen de tabbladen en de kerncijfers was te klein.
+- Beheerlijsten met een zoekveld: de plusregel stond los van de tabel.
+
 ## [0.56.0] – 2026-12-19
 
 Nieuwe, strengere Firestore-regels (concepten afschermen, CK-233): deze keer eerst de app, dan de regels, zodat lezers geen laadfout krijgen.

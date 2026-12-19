@@ -1588,6 +1588,7 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 ---
 
 ### CK-234 — Knoppen en tabbladen op elke pagina gelijk
+**Status:** live in v0.57.0 (19 december 2026)
 
 **Besluiten (Paul, 19-12-2026):**
 - [x] Knoppen in de rijen van beheertabellen zonder lijn eromheen, overal 6px ertussen.
