@@ -1697,21 +1697,26 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 }
 
 /* CK-193: Instellingen → Keuzelijsten: één regel per lijst, en in het venster per optie het vinkje */
-#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst, #gebruiker-lijst { container-type: inline-size; }
-:is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst, #gebruiker-lijst) > [role="table"] { display: grid; column-gap: 30px; row-gap: 0; grid-template-columns: 28px auto minmax(0, 1fr) auto; }
-:is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst, #gebruiker-lijst) > [role="table"] > * { grid-column: 1 / -1; }
-:is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst, #gebruiker-lijst) .beheer-rij.keuzelijst-rij { grid-template-columns: subgrid; column-gap: 30px; }
+#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst, #gebruiker-lijst, #herstel-lijst { container-type: inline-size; }
+:is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst, #gebruiker-lijst, #herstel-lijst) > [role="table"] { display: grid; column-gap: 30px; row-gap: 0; grid-template-columns: 28px auto minmax(0, 1fr) auto; }
+:is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst, #gebruiker-lijst, #herstel-lijst) > [role="table"] > * { grid-column: 1 / -1; }
+:is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst, #gebruiker-lijst, #herstel-lijst) .beheer-rij.keuzelijst-rij { grid-template-columns: subgrid; column-gap: 30px; }
 .beheer-link { color: var(--petrol); text-decoration: none; }   /* Instellingen → Beheer: naam leidt naar het beheer */
 .beheer-link:hover { text-decoration: underline; }
 .cel-aantal .geen { color: var(--muted); font-style: italic; }
 @container (max-width: 520px) {
   /* CK-178: naam met de toelichting eronder, knoppen rechts; de kop alleen voor de schermlezer */
-  :is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst, #gebruiker-lijst) > [role="table"] { grid-template-columns: minmax(0, 1fr); }
-  :is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst, #gebruiker-lijst) .beheer-rij.keuzelijst-rij { grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 4px; }
+  :is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst, #gebruiker-lijst, #herstel-lijst) > [role="table"] { grid-template-columns: minmax(0, 1fr); }
+  :is(#keuzelijst-lijst, #beheer-lijst, #seizoen-lijst, #gebruiker-lijst, #herstel-lijst) .beheer-rij.keuzelijst-rij { grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 4px; }
   .beheer-rij.beheer-kop.keuzelijst-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   .keuzelijst-rij :is(.cel-naam, .cel-aantal) { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
   .keuzelijst-rij .cel-acties { grid-column: 3; grid-row: 1 / span 2; }
 }
+/* Herstellen uit een back-up (CK-248): een regel kan meer verschillen hebben, het vinkje staat bovenaan */
+#herstel-lijst .structuur-rij { align-items: start; padding-top: 12px; padding-bottom: 12px; }
+.herstel-datum { margin-bottom: 12px; }
+.herstel-soort, .herstel-regel { display: block; overflow-wrap: anywhere; }
+.herstel-soort { color: var(--muted); font-size: var(--fs-toelichting); }
 .keuze-functie { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; row-gap: 2px; min-width: 0; }
 .keuze-functie .form-fout { flex-basis: 100%; }
 .keuze-functie .soort-optie { min-height: 32px; }                            /* vinkje recht onder de kolomtitel, midden in de regel */

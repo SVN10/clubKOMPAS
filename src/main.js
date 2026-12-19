@@ -1,8 +1,10 @@
 import './style.css'
 import { startEigenVelden, werkDatumLabelBij } from './keuzelijst.js'
 import { startMeldingen } from './meldingen.js'
+import { maakBackup, backupTekst } from './backup.js'
+import { MAX_BACKUP_BYTES, leesBackup, maakPlan, metNodig, planGelijk, herstel } from './herstel.js'
 import { beheerVenster, stilFocus, bevestig, infoVenster, vraagOnopgeslagen, sluitVensters } from './venster.js'
-import { auth, db, maakAccount, stuurWachtwoordmail, projectId, configFout, SOORT, OMGEVING_LABEL, VERCEL_ENV } from './firebase.js'
+import { auth, db, maakAccount, stuurWachtwoordmail, projectId, PRODUCTIE_PROJECT_ID, configFout, SOORT, OMGEVING_LABEL, VERCEL_ENV } from './firebase.js'
 import { version } from '../package.json'
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile, verifyBeforeUpdateEmail, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from 'firebase/auth'
 import { collection, getDocsFromServer, doc, getDoc, writeBatch } from 'firebase/firestore'
@@ -2699,11 +2701,11 @@ const zichtbaar = x => x.zichtbaar ? x.zichtbaar() : true
 // Instellingen (CK-193) staat onderaan het menu, bij Mijn account; 'rollen' is de oude naam en leidt daarheen
 // CK-212: beheerders komen in het beheer via de knop Beheren op de pagina; de oude adressen van het menu Beheer
 // (beheer, domeinen, commissies, activiteiten) leiden naar hetzelfde beheer binnen de pagina (CK-217)
-const BEHEER_PAGINAS = new Set(['beheer', 'domeinen', 'commissies', 'activiteiten', 'rollen', 'instellingen', 'instellingen-keuzelijsten', 'instellingen-seizoenen', 'instellingen-gebruikers', 'instellingen-beheer', 'clubbeheer', 'projectenbeheer', 'identiteitbeheer', 'identiteit-waardenbeheer', 'identiteit-kadersbeheer', 'identiteit-afsprakenbeheer', 'bibliotheekbeheer', 'koers-visiebeheer', ...Object.values(VM_BEHEER)])
+const BEHEER_PAGINAS = new Set(['beheer', 'domeinen', 'commissies', 'activiteiten', 'rollen', 'instellingen', 'instellingen-keuzelijsten', 'instellingen-seizoenen', 'instellingen-gebruikers', 'instellingen-backup', 'instellingen-beheer', 'clubbeheer', 'projectenbeheer', 'identiteitbeheer', 'identiteit-waardenbeheer', 'identiteit-kadersbeheer', 'identiteit-afsprakenbeheer', 'bibliotheekbeheer', 'koers-visiebeheer', ...Object.values(VM_BEHEER)])
 // Beheerpagina's waar ook een coördinator met dat onderdeel in mag (CK-226); de andere zijn alleen voor beheerders
 const PAGINA_ONDERDEEL = { seizoensplannerbeheer: 'activiteiten', activiteiten: 'activiteiten', projectenbeheer: 'projecten', samenwerkingenbeheer: 'samenwerkingen', bibliotheekbeheer: 'bibliotheek' }
 const magNaar = id => !BEHEER_PAGINAS.has(id) || magOnderdeel(huidigeToegang, PAGINA_ONDERDEEL[id])
-const PAGINA_NAAM = { 'instellingen-gebruikers': 'Gebruikers', 'instellingen-keuzelijsten': 'Keuzelijsten', 'instellingen-seizoenen': 'Seizoenen', 'koers-projecten': 'Projecten', domeinen: 'Domeinen beheren', commissies: 'Commissies beheren', activiteiten: 'Activiteiten beheren', projecten: 'Projecten', samenwerkingen: 'Samenwerkingen', 'koers-visie': 'Visie en strategie', 'koers-visiebeheer': 'Visie en strategie beheren', projectenbeheer: 'Projecten beheren', samenwerkingenbeheer: 'Samenwerkingen beheren', club: 'Club', clubbeheer: 'Club beheren', 'identiteit-missie': 'Missie', domeinenoverzicht: 'Domeinoverzicht', vermogens: 'Domeinoverzicht', organogram: 'Organogram', seizoensplanner: 'Seizoensplan', 'identiteit-waarden': 'Waarden', 'identiteit-kaders': 'Kaders', 'identiteit-afspraken': 'Kaders', beheer: 'Domeinen beheren', identiteitbeheer: 'Missie beheren', 'identiteit-waardenbeheer': 'Waarden beheren', 'identiteit-kadersbeheer': 'Kaders beheren', 'identiteit-afsprakenbeheer': 'Kaders beheren', bibliotheekbeheer: 'Bibliotheek beheren', domeinenoverzichtbeheer: 'Domeinen beheren', organogrambeheer: 'Commissies beheren', seizoensplannerbeheer: 'Activiteiten beheren', account: 'Mijn account', instellingen: 'Instellingen', 'instellingen-beheer': 'Instellingen', rollen: 'Keuzelijsten' }
+const PAGINA_NAAM = { 'instellingen-backup': 'Back-up', 'instellingen-gebruikers': 'Gebruikers', 'instellingen-keuzelijsten': 'Keuzelijsten', 'instellingen-seizoenen': 'Seizoenen', 'koers-projecten': 'Projecten', domeinen: 'Domeinen beheren', commissies: 'Commissies beheren', activiteiten: 'Activiteiten beheren', projecten: 'Projecten', samenwerkingen: 'Samenwerkingen', 'koers-visie': 'Visie en strategie', 'koers-visiebeheer': 'Visie en strategie beheren', projectenbeheer: 'Projecten beheren', samenwerkingenbeheer: 'Samenwerkingen beheren', club: 'Club', clubbeheer: 'Club beheren', 'identiteit-missie': 'Missie', domeinenoverzicht: 'Domeinoverzicht', vermogens: 'Domeinoverzicht', organogram: 'Organogram', seizoensplanner: 'Seizoensplan', 'identiteit-waarden': 'Waarden', 'identiteit-kaders': 'Kaders', 'identiteit-afspraken': 'Kaders', beheer: 'Domeinen beheren', identiteitbeheer: 'Missie beheren', 'identiteit-waardenbeheer': 'Waarden beheren', 'identiteit-kadersbeheer': 'Kaders beheren', 'identiteit-afsprakenbeheer': 'Kaders beheren', bibliotheekbeheer: 'Bibliotheek beheren', domeinenoverzichtbeheer: 'Domeinen beheren', organogrambeheer: 'Commissies beheren', seizoensplannerbeheer: 'Activiteiten beheren', account: 'Mijn account', instellingen: 'Instellingen', 'instellingen-beheer': 'Instellingen', rollen: 'Keuzelijsten' }
 
 const navNaam = id => ZIJMENU.flatMap(g => g.items).find(i => i.id === id)?.naam || PAGINA_NAAM[id] || id
 
@@ -2746,6 +2748,7 @@ const NAV_DOEL = new Map([
   ['instellingen-keuzelijsten', renderKeuzelijsten],
   ['instellingen-seizoenen', renderSeizoenenBeheer],
   ['instellingen-gebruikers', renderGebruikers],
+  ['instellingen-backup', renderBackup],
   ['instellingen-beheer', renderBeheerpaginas],   // oude adres van het tabblad Beheer
   ['club', g => renderIdentiteit(g, 'identiteit')],   // oude adres van Beheer → Club (CK-215)
   ['clubbeheer', renderClubBeheer],
@@ -6807,7 +6810,7 @@ const ROL_FOUT_REGEL = {
 // Instellingen met tabbladen Beheerpagina's en Keuzelijsten (Paul, 18-12-2026; eerst Keuzelijsten, Seizoenen en Beheer).
 // Beheerpagina's is een lijst van alle onderdelen die je kunt beheren, zoals vroeger het menu Beheer; elke regel leidt
 // naar het beheer binnen de pagina (CK-212, CK-217). Seizoenen heeft geen eigen pagina en opent daarom hier, met Terug.
-const INST_TABBLADEN = [['instellingen', "Beheerpagina's"], ['instellingen-keuzelijsten', 'Keuzelijsten'], ['instellingen-gebruikers', 'Gebruikers']]
+const INST_TABBLADEN = [['instellingen', "Beheerpagina's"], ['instellingen-keuzelijsten', 'Keuzelijsten'], ['instellingen-gebruikers', 'Gebruikers'], ['instellingen-backup', 'Back-up']]
 const instShell = (tab, inhoud, onderdeel = '') => {
   const naam = INST_TABBLADEN.find(([id]) => id === tab)[1]
   return appShellHTML({
@@ -7440,6 +7443,179 @@ function renderBeheerpaginas(gebruiker) {
         </div>
 `)
   bindAppShell(gebruiker)
+}
+
+// ── Back-up (CK-247) en herstellen (CK-248) ────────────────────────────────────
+// Maken: alle clubgegevens in één bestand dat de browser downloadt. Alles of niets.
+// Herstellen: een bestand vergelijken met nu en alleen terugzetten wat is aangevinkt (src/herstel.js). Vooraf downloadt de
+// browser een back-up van de stand van nu.
+const BACKUP_FOUT = {
+  'geen-backup': 'Dit is geen back-up van clubKOMPAS. Kies een bestand dat met Back-up maken is gemaakt.',
+  'andere-omgeving': 'Deze back-up hoort bij een andere omgeving (test of productie). Kies een back-up van deze omgeving.',
+  'andere-club': 'Deze back-up is van een andere club.',
+  'nieuwere-versie': 'Deze back-up is met een andere versie van clubKOMPAS gemaakt en kan hier niet worden gelezen.',
+}
+const backupFoutTekst = e => BACKUP_FOUT[e?.code] || (VERBINDING_CODES.has(e?.code) ? 'Controleer je internet en probeer het opnieuw.'
+  : e?.code === 'permission-denied' ? 'Je mag niet alle gegevens lezen. Herlaad de pagina en probeer het opnieuw.'
+    : 'Probeer het opnieuw. Blijft dit gebeuren, neem dan contact op met SVN10.')
+
+function downloadBackup({ naam, inhoud }) {
+  const adres = URL.createObjectURL(new Blob([backupTekst(inhoud)], { type: 'application/json' }))
+  Object.assign(document.createElement('a'), { href: adres, download: naam }).click()
+  setTimeout(() => URL.revokeObjectURL(adres), 60000)
+}
+
+function herstelRijHTML(e) {
+  const naam = `${e.soort} ${e.titel}`
+  const verschil = v => (v.nu === undefined ? `${esc(v.veld)} is anders` : `${esc(v.veld)}: ${esc(v.nu)} → ${esc(v.wordt)}`)
+  const regels = e.wijzigingen.flatMap(w => [
+    ...(w.titel && w.weg ? [`${esc(w.titel)} is weg`] : w.verschillen.map(v => `${w.titel ? `${esc(w.titel)}: ` : ''}${verschil(v)}`)),
+    ...(w.reden && !e.reden ? [`<em>Kan niet terug: ${esc(w.reden)}</em>`] : []),
+  ])
+  return `
+                <div class="structuur-rij beheer-rij keuzelijst-rij" role="row">
+                  <span class="cel-nr herstel-vink" role="cell"><label class="soort-optie"><input type="checkbox" value="${esc(e.sleutel)}" aria-label="Herstellen: ${esc(naam)}"${e.reden ? ' disabled' : ''}></label></span>
+                  <span class="cel-naam" role="cell">${esc(e.titel)}<span class="herstel-soort">${esc(e.soort)}</span></span>
+                  <span class="cel-aantal" role="cell">${regels.map(t => `<span class="herstel-regel">${t}</span>`).join('')}${e.reden ? `<span class="herstel-regel"><em>Kan niet terug: ${esc(e.reden)}</em></span>` : ''}</span>
+                  <span class="cel-acties" role="cell">${e.weg ? 'Weg' : 'Gewijzigd'}</span>
+                </div>`
+}
+
+function renderBackup(gebruiker) {
+  if (geenBeheer(gebruiker)) return
+  document.querySelector('#app').innerHTML = instShell('instellingen-backup', `
+        ${meldingenHTML('backup-ok', 'backup-fout', meldingHTML('backup-info', 'info'))}
+        <div class="sectie" data-meldblok role="region" aria-labelledby="backup-kop">
+          <div class="sectie-kop">
+            <h2 id="backup-kop">Back-up maken</h2>
+          </div>
+          <div class="sectie-lijf">
+            <p>Met een back-up bewaar je alle gegevens van de club in één bestand op je eigen computer. In clubKOMPAS verandert er niets.</p>
+            <p>Het bestand bevat de e-mailadressen van gebruikers. Bewaar het op een veilige plek, deel het niet en gooi oude back-ups weg. Wachtwoorden en de documenten achter de links staan er niet in.</p>
+            <div><button class="btn opslaan" type="button" id="backup-maak">Back-up maken</button></div>
+          </div>
+        </div>
+        <div class="sectie" data-meldblok role="region" aria-labelledby="herstel-kop">
+          <div class="sectie-kop">
+            <h2 id="herstel-kop">Herstellen uit een back-up</h2>
+          </div>
+          <div class="sectie-lijf">
+            <p>Kies een back-upbestand. Je ziet dan wat sinds die back-up weg of gewijzigd is en vinkt aan wat je terug wilt. Wat nieuwer is dan de back-up, blijft staan. Gebruikers en vastgestelde visies doen niet mee.</p>
+            <div><button class="btn" type="button" id="herstel-kies">Back-upbestand kiezen</button><input type="file" id="herstel-bestand" accept=".json,application/json" hidden></div>
+            <div id="herstel-lijst" hidden></div>
+            <div id="herstel-actie" hidden><button class="btn opslaan" type="button" id="herstel-doe" aria-disabled="true">Aangevinkte herstellen</button></div>
+          </div>
+        </div>
+`)
+  bindAppShell(gebruiker)
+  bindMeldblokken()
+
+  const clubId = huidigClubId
+  const el = id => document.getElementById(id)
+  const maak = el('backup-maak'), kies = el('herstel-kies'), doe = el('herstel-doe'), bestand = el('herstel-bestand')
+  const lijstEl = el('herstel-lijst')
+  const okEl = el('backup-ok'), foutEl = el('backup-fout'), infoEl = el('backup-info')
+  const stand = () => maakBackup(db, clubId, { projectId, omgeving: projectId === PRODUCTIE_PROJECT_ID ? 'productie' : 'test' })
+  const gekozen = () => [...lijstEl.querySelectorAll('input:checked')].map(i => i.value)
+  let oud = null      // { gemaaktOp, documenten } uit het gekozen bestand
+  let plan = []
+  let bezig = false
+
+  // Eén actie tegelijk; mislukt: een melding die met wat begint. Geeft true als de actie klaar is en de pagina er nog staat.
+  async function doeActie(knop, tekst, wat, actie) {
+    if (bezig) return
+    bezig = true
+    for (const m of [okEl, foutEl, infoEl]) m.replaceChildren()
+    const was = knop.textContent
+    const knoppen = [maak, kies, doe]
+    knoppen.forEach(k => k.setAttribute('aria-disabled', 'true'))
+    lijstEl.inert = true
+    knop.textContent = tekst
+    try {
+      await actie()
+    } catch (e) {
+      console.error(wat, e?.code || e?.message)
+      if (knop.isConnected) foutEl.textContent = `${wat} ${backupFoutTekst(e)}`
+    } finally {
+      bezig = false
+      lijstEl.inert = false
+      knop.textContent = was
+      for (const k of [maak, kies]) k.removeAttribute('aria-disabled')
+      werkKnopBij()
+    }
+  }
+  const werkKnopBij = () => { if (gekozen().length) doe.removeAttribute('aria-disabled'); else doe.setAttribute('aria-disabled', 'true') }
+
+  function toonPlan(nieuw) {
+    plan = nieuw
+    const datum = new Date(oud.gemaaktOp).toLocaleString('nl-NL', { dateStyle: 'long', timeStyle: 'short' })
+    lijstEl.hidden = !plan.length
+    el('herstel-actie').hidden = !plan.length
+    lijstEl.innerHTML = plan.length ? `
+              <p class="herstel-datum">Verschillen met de back-up van ${esc(datum)}. Bij een wijziging staat eerst hoe het nu is en dan wat het wordt.</p>
+              <div role="table" aria-label="Verschillen met de back-up">
+                <div class="beheer-rij beheer-kop keuzelijst-rij" role="row"><span role="columnheader"><span class="sr-only">Herstellen</span></span><span role="columnheader">Onderdeel</span><span role="columnheader">Verschil</span><span role="columnheader">Stand</span></div>${plan.map(herstelRijHTML).join('')}
+              </div>` : ''
+    return datum
+  }
+
+  maak.addEventListener('click', () => doeActie(maak, 'Back-up wordt gemaakt...', 'Er is geen back-up gemaakt.', async () => {
+    const b = await stand()
+    if (!maak.isConnected) return   // intussen naar een andere pagina of uitgelogd: geen bestand
+    downloadBackup(b)
+    toonOk(okEl, `Back-up van ${b.totaal} gegevens gemaakt. Je browser downloadt het bestand ${b.naam}. Verplaats het naar een veilige plek.`, { blijft: true })
+  }))
+
+  kies.addEventListener('click', () => { if (!bezig) bestand.click() })
+  bestand.addEventListener('change', () => {
+    const file = bestand.files[0]
+    bestand.value = ''
+    if (!file) return
+    doeActie(kies, 'Back-up wordt vergeleken...', 'De back-up kan niet worden gebruikt.', async () => {
+      oud = null
+      plan = []
+      lijstEl.replaceChildren()
+      lijstEl.hidden = el('herstel-actie').hidden = true
+      if (file.size > MAX_BACKUP_BYTES) throw { code: 'geen-backup' }
+      const gelezen = leesBackup(await file.text(), { projectId, clubId })
+      const nu = (await stand()).inhoud.documenten
+      if (!kies.isConnected) return
+      oud = gelezen
+      const datum = toonPlan(maakPlan(oud.documenten, nu, { clubId, vandaag: vandaagTekst() }))
+      if (!plan.length) infoEl.textContent = `Er is niets te herstellen: alles uit de back-up van ${datum} staat er nog zo in.`
+    })
+  })
+  lijstEl.addEventListener('change', werkKnopBij)
+
+  doe.addEventListener('click', () => {
+    if (doe.getAttribute('aria-disabled') === 'true') return
+    doeActie(doe, 'Bezig met herstellen...', 'Het herstellen is niet afgemaakt.', async () => {
+      const sleutels = gekozen()
+      const vandaag = vandaagTekst()
+      const herlees = async () => (await stand()).inhoud.documenten
+      const voor = await stand()
+      if (!doe.isConnected) return
+      const vers = maakPlan(oud.documenten, voor.inhoud.documenten, { clubId, vandaag })
+      const keuze = metNodig(vers, sleutels)
+      if (!planGelijk(metNodig(plan, sleutels), keuze)) {
+        toonPlan(vers)
+        foutEl.textContent = 'Er is niets hersteld. Iemand anders heeft intussen iets gewijzigd. Kijk de lijst na en kies opnieuw.'
+        return
+      }
+      const extra = keuze.filter(e => !sleutels.includes(e.sleutel)).map(e => `${e.soort} ${e.titel}`)
+      const wat = sleutels.length === 1 ? `${keuze.at(-1).soort} ${keuze.at(-1).titel}` : `${sleutels.length} onderdelen`
+      if (!(await bevestig(`${wat} herstellen? Wat er nu staat, wordt vervangen door wat er in de back-up staat.${extra.length ? ` Dit is ook nodig en gaat mee terug: ${extra.join(', ')}.` : ''} Je browser downloadt eerst een back-up van de stand van nu.`, { titel: 'Herstellen', ja: 'Herstellen' }))) return
+      if (!doe.isConnected) return
+      downloadBackup({ ...voor, naam: voor.naam.replace('.json', '-voor-herstel.json') })
+      const uit = await herstel(db, clubId, { stand: oud.documenten, keuze, vandaag, herlees })
+      const nu = await herlees()
+      if (!doe.isConnected) return
+      toonPlan(maakPlan(oud.documenten, nu, { clubId, vandaag }))
+      const n = uit.gelukt.length
+      if (n) toonOk(okEl, `${n === 1 ? `${uit.gelukt[0].soort} ${uit.gelukt[0].titel}` : `${n} onderdelen`} hersteld.${uit.gelukt.some(e => e.naam === 'instellingen') ? ' Herlaad de pagina om de naam en het logo bovenaan te zien.' : ''}`, { blijft: uit.gelukt.some(e => e.naam === 'instellingen') })
+      if (uit.mislukt.length) foutEl.textContent = `Niet hersteld: ${uit.mislukt.map(m => `${m.eenheid.soort} ${m.eenheid.titel} (${m.reden.replace(/\.$/, '')})`).join(', ')}.`
+    })
+  })
 }
 
 // ── Gebruikers (CK-226) ────────────────────────────────────────────────────────

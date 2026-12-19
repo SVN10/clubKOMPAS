@@ -33,6 +33,7 @@ Vercel publiceert automatisch vanaf GitHub: `main` naar live (Production), elke 
 | Regels publiceren | `npm run regels:test`, daarna `npm run regels:productie` | eerst test, dan productie (zie "Firestore-regels") |
 | Regels lokaal testen (emulator, geen login) | `npm run test:regels` | niets online: Firestore-emulator met project `demo-clubkompas` (Java nodig) |
 | Vermogens van HCA inrichten (CK-020) | `npm run vermogens:import -- --droog`, daarna zonder `--droog` | **Test** (standaard); `-- --omgeving=productie` vraagt de projectnaam (met `--droog` niet) |
+| Back-up maken van alle clubgegevens (CK-247) | `npm run backup:productie` (of `backup:test`) | leest alleen; het bestand komt in `clubKOMPAS-back-ups` in je persoonlijke map. Zie "Back-up" |
 | Vermogens, naamdocumenten en tellers controleren | `npm run vermogens:controle -- --droog`, daarna zonder `--droog` om naamdocumenten te herstellen | **Test** (standaard) |
 
 Elk script toont als eerste regel waar het naartoe schrijft, bijvoorbeeld `DOEL: TEST — project svn10-clubkompas-test`. Met `--droog` laat een script alleen zien wat het zou doen. Het seed-script `scripts/seed-testclub.mjs` draait nooit tegen productie. Eenmalige scripts die klaar zijn, staan in `scripts/archief/`.
@@ -115,6 +116,21 @@ Elke melding zegt wat er aan de hand is, dat er niets is geschreven of gepublice
 | `GESTOPT  Firestore weigert het schrijven in svn10-clubkompas-test.` | Meestal zijn de regels nog niet gepubliceerd (`npm run regels:test`), of de testgebruiker is geen beheerder. |
 | `GESTOPT  je bent op deze computer nog niet ingelogd bij Firebase.` | `npx firebase login` draaien. |
 | `GESTOPT  het Google-account … heeft geen toegang tot dit project.` | Verkeerd Google-account; zie `npx firebase login:list`. |
+
+## Back-up
+
+In de app: Instellingen → Back-up → **Back-up maken** (alleen beheerders); de browser downloadt het bestand. Als reserve, bijvoorbeeld als de app niet werkt, is er een script.
+
+`npm run backup:productie` leest alle gegevens van de club en zet ze in één bestand op je eigen computer. Log in met een account dat beheerder is; andere gebruikers mogen niet alles lezen. Het script schrijft nooit in de database.
+
+- **Waar:** `clubKOMPAS-back-ups/clubkompas-productie-<datum>-<tijd>.json` in je persoonlijke map. Andere map: `npm run backup:productie -- --map=/pad/naar/map` (nooit in de projectmap; dan stopt het script).
+- **Eerst proberen:** `npm run backup:productie -- --droog` telt alleen en bewaart niets.
+- **Wanneer:** vóór een datascript of een grote wijziging, en verder bijvoorbeeld elke maand.
+- **Let op:** het bestand bevat e-mailadressen van gebruikers. Niet delen, en oude back-ups zelf weggooien.
+- **Niet in de back-up:** inlogaccounts en wachtwoorden (Firebase), de documenten achter de links (Teams) en de Firestore-regels (die staan in git).
+- **Herstellen:** Instellingen → Back-up → **Back-upbestand kiezen**. De app toont wat sinds de back-up weg of gewijzigd is; je vinkt aan wat terug moet. Er wordt nooit iets verwijderd, en vooraf downloadt de browser een back-up van de stand van nu. Gebruikers en vastgestelde visies doen niet mee.
+
+Een nieuwe collectie in `firestore.rules` hoort ook in `COLLECTIES` in `src/backup.js`; het script stopt als er een ontbreekt. Testen: `npm run test:backup` (emulator).
 
 ## Firestore-regels
 

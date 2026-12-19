@@ -1692,3 +1692,25 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Is de pagina naar beneden gescrold, dan komt een melding dat iets gelukt of mislukt is in beeld.
 - [x] "Je rechten konden niet worden geladen" staat ook onder de tabbladen (was boven de paginatitel).
 - [x] Uitzonderingen: in een venster onderaan boven de knoppen; "laden mislukt" met de knop Opnieuw laden op de plek van de inhoud die ontbreekt; bij Home in het blok waar de melding bij hoort.
+
+### CK-247 — Back-up van de clubgegevens
+**Status:** op test (19 december 2026) · gevraagd door Paul, 19-12-2026
+
+- [x] Knop Back-up maken bij Instellingen → Back-up, alleen voor beheerders: de browser downloadt één bestand (Paul, 19-12-2026).
+- [x] Als reserve een script, `npm run backup:productie` en `backup:test`: alle gegevens van de club in één bestand op Pauls computer, buiten de projectmap. Leest alleen, alleen voor een beheerder, met `--droog` om te tellen.
+- [x] Alles of niets: mislukt één onderdeel of ontbreekt een nieuwe collectie, dan komt er geen bestand.
+- [x] Test in de emulator (`npm run test:backup`): volledig, en teruggezet precies gelijk.
+- [ ] Eerste echte back-up van test en productie (Paul draait het zelf).
+- [ ] Bewaartermijn van back-ups vastleggen (CK-049).
+
+### CK-248 — Gegevens herstellen uit een back-up
+**Status:** op test (19 december 2026) · go van Paul, 19-12-2026
+
+- [x] Instellingen → Back-up: een back-upbestand kiezen, alleen van dezelfde club en omgeving.
+- [x] De app vergelijkt het bestand met nu en toont wat weg of gewijzigd is. Je vinkt aan wat terug moet; er is geen knop om alles aan te vinken.
+- [x] Herstellen verwijdert niets: wat nieuwer is dan de back-up blijft staan. Vooraf downloadt de browser een back-up van de stand van nu.
+- [x] Wat bij elkaar hoort gaat samen terug, en wat nodig is (zoals de commissie bij een activiteit) gaat mee; de bevestigvraag noemt dat.
+- [x] Wat niet kan, krijgt een reden, bijvoorbeeld als de naam nu door iets anders wordt gebruikt. Heeft iemand intussen iets gewijzigd, dan wordt dat niet overschreven.
+- [x] Niet te herstellen: gebruikers en hun rechten, en vastgestelde visies. Die kunnen in de app ook niet worden verwijderd.
+- [x] Geen nieuwe Firestore-regels; getest in de emulator met de echte regels (`npm run test:backup`).
+- [ ] Testen door Paul: een echt bestand downloaden, kiezen en iets herstellen in test.
