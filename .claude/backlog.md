@@ -1665,7 +1665,7 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] De vier pictogrammen zijn even hoog als breed en even groot (Paul, 19-12-2026).
 - [x] Let op heeft een driehoek in plaats van een ruit, ook bij Kaders als de herziening aan de beurt is (Paul, 19-12-2026).
 - [x] Ontwerpsysteem Huisstijl HCA op claude.ai bijgewerkt (19-12-2026).
-- [ ] Richtlijn en Huisstijlboek in Teams bijwerken (volgende ronde).
+- [x] Richtlijn en Huisstijlboek v0.17 in Teams (CK-237 t/m CK-246; 19-12-2026).
 
 ### CK-244 — Opslaan pas actief na een wijziging
 **Status:** live in v0.59.0 (19 december 2026)
