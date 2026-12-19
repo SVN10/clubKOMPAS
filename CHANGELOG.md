@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.58.0] – 2026-12-19
+
+Clubprofiel uitgebreid (CK-235, CK-236; Paul, 19-12-2026). Gewijzigde Firestore-regels: eerst de regels in test en productie, dan de app.
+
+### Toegevoegd
+- Clubprofiel: een tweede logo, voor donkere modus. Staat het apparaat op donker, dan staat dat logo rechtsboven; zonder tweede logo blijft het gewone logo staan (CK-235).
+- Clubprofiel: oprichtingsdatum (optioneel), op de pagina Club als Opgericht (CK-236).
+
+### Gewijzigd
+- Clubprofiel bewerken: evenveel ruimte boven en onder het logo; zonder logo een leeg vak van dezelfde hoogte.
+
+### Opgelost
+- Logo verwijderen stond er ook als er geen logo was.
+- Club beheren op de telefoon: de tabel stak rechts buiten het vak.
+
 ## [0.57.0] – 2026-12-19
 
 Knoppen en tabbladen op elke pagina gelijk (CK-234; Paul, 19-12-2026). Geen wijziging in de Firestore-regels.
