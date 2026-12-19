@@ -1729,7 +1729,7 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Regels gepubliceerd in productie (Paul, 19-12-2026).
 
 ### CK-250 — Waarden per stuk vaststellen
-**Status:** op test (19 december 2026) · go van Paul, 19-12-2026
+**Status:** live in v0.62.0 (20 december 2026) · go van Paul, 19-12-2026
 
 - [x] Elke waarde staat op zichzelf, met een eigen concept, besluit en eerdere versies (soort `waarde` in `identiteit`, versies bij elkaar via `waardeId`).
 - [x] Vaststellen per waarde, met een knop in de rij (Paul, 19-12-2026; was: concepten aanvinken en samen vaststellen). Bij de volgende waarde staan wie en wanneer al ingevuld.
@@ -1738,12 +1738,12 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Leden: zijn de waarden niet samen vastgesteld, dan staat het besluit bij elke waarde.
 - [x] Home ("Nog te doen") en herstellen uit een back-up kennen losse waarden. Missie en Waarden delen de vensters.
 - [x] Regels gepubliceerd in test (Paul, 19-12-2026).
-- [ ] Regels publiceren in productie (Paul), vóór de app.
-- [ ] Na de uitrol: waarden omzetten in test en productie (Paul), vooraf een back-up.
+- [x] Regels gepubliceerd in productie (Paul, 20-12-2026).
+- [ ] Na de uitrol: waarden omzetten in productie (Paul; test is gedaan), vooraf een back-up.
 - [ ] Nieuw patroon (rijen in groepen) meenemen in de volgende huisstijlronde.
 
 ### CK-251 — Pictogrammen bij Missie en Waarden beheren
-**Status:** op test (19 december 2026) · vraag van Paul, 19-12-2026
+**Status:** live in v0.62.0 (20 december 2026) · vraag van Paul, 19-12-2026
 
 - [x] Typefout herstellen, Wijzigen en Verder schrijven zijn pictogrammen met een tooltip, zoals in de tabellen; nieuw schrijven via de plusregel.
 - [x] Rijen in groepen, met de kop op het lichtgroene vlak en zo min mogelijk lijnen; in de rij de tekst boven, het besluit eronder en de pictogrammen rechts (Paul, 19-12-2026).
@@ -1752,9 +1752,9 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [ ] Nieuw pictogram (letter A met golflijn, vinkje) meenemen in de volgende huisstijlronde.
 
 ### CK-252 — Besluit wijzigen zolang een missie of waarde nog niet is ingegaan
-**Status:** op test (19 december 2026) · vraag van Paul, 19-12-2026
+**Status:** live in v0.62.0 (20 december 2026) · vraag van Paul, 19-12-2026
 
 - [x] Bij Gaan nog in (Waarden) en Gaat in op (Missie) een vinkje Besluit wijzigen (Paul, 19-12-2026: vinkje, geen potlood): wie, wanneer, geldig vanaf en reden. Zodra de versie geldt, ligt het besluit vast, zoals eerst.
 - [x] Nieuwe regel in `firestore.rules`, met tests.
 - [x] Regels gepubliceerd in test (Paul, 19-12-2026).
-- [ ] Regels publiceren in productie (Paul), samen met die van CK-250, vóór de app.
+- [x] Regels gepubliceerd in productie (Paul, 20-12-2026).

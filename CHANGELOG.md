@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.62.0] – 2026-12-20
+
+Waarden per stuk, en Missie en Waarden beheren met dezelfde opzet (CK-250, CK-251, CK-252; Paul, 19-12-2026). Met nieuwe Firestore-regels (test en productie).
+
+### Toegevoegd
+- Elke waarde staat op zichzelf, met een eigen concept, besluit en eerdere versies. Een beheerder zet de bestaande set één keer om met een knop bij Waarden beheren (CK-250).
+- Het besluit over een missie of waarde wijzigen zolang die nog niet is ingegaan; daarna ligt het vast (CK-252).
+
+### Gewijzigd
+- Missie en Waarden beheren: rijen in groepen (geldt nu, gaat nog in, concept, eerdere versies), pictogrammen met een tooltip en de plus vast onder de concepten (CK-251).
+- Het potlood bij de missie begint een concept met de tekst van nu; de plus begint met een leeg veld.
+
 ## [0.61.0] – 2026-12-19
 
 Missie schrijven en vaststellen in twee stappen (CK-249; Paul, 19-12-2026). Met een nieuwe Firestore-regel (test en productie).
