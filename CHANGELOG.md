@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.58.1] – 2026-12-19
+
+Alleen een nieuw versienummer en bijgewerkte notities. Geen wijziging in de app of in de Firestore-regels.
+
+### Gewijzigd
+- CLAUDE.md en backlog: huisstijlronde v0.16 (Richtlijn, Huisstijlboek en donkere logo's in Teams).
+
 ## [0.58.0] – 2026-12-19
 
 Clubprofiel uitgebreid (CK-235, CK-236; Paul, 19-12-2026). Gewijzigde Firestore-regels: eerst de regels in test en productie, dan de app.
