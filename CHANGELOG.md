@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.59.0] – 2026-12-19
+
+Meldingen, vensters en clubprofiel verfijnd (CK-237 t/m CK-246; Paul, 19-12-2026). Geen wijziging in de Firestore-regels.
+
+### Toegevoegd
+- Elke melding heeft een kruisje. Een groene melding verdwijnt na 8 seconden vanzelf, behalve als er nog iets te doen is (CK-245).
+
+### Gewijzigd
+- Meldingen staan op elke pagina tussen de tabbladen en de inhoud (CK-246).
+- Meldingen hebben een gekleurd vlak en een eigen pictogram: groen gelukt, oranje let op, rood fout, blauw uitleg; geen los vinkje meer in de tekst (CK-242, CK-243).
+- Bewerken: Opslaan is vervaagd zolang er niets is gewijzigd (CK-244).
+- Clubprofiel: vaste volgorde van de gegevens, en pictogrammen naast het logo in plaats van knoppen eronder (CK-238, CK-240).
+- Beheren en Terug worden oranje bij aanwijzen (CK-239).
+- Tooltips die alleen herhalen wat het pictogram al zegt, zijn weg (CK-237).
+
+### Opgelost
+- Het venster van het clubprofiel sloot als je de bestandskiezer annuleerde (CK-241).
+- Een ander logo of een andere volgorde telde niet als wijziging bij het sluiten van een venster (CK-244).
+
+## [0.58.4] – 2026-12-19
+
+Alleen een nieuw versienummer. Geen wijziging in de app of in de Firestore-regels.
+
 ## [0.58.3] – 2026-12-19
 
 Alleen een nieuw versienummer en de notities over 0.58.2. Geen wijziging in de app of in de Firestore-regels.

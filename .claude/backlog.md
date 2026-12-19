@@ -1618,7 +1618,7 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Regels gepubliceerd in test en productie (19-12-2026).
 
 ### CK-237 — Vanzelfsprekende tooltips weg
-**Status:** gebouwd op `test`, nog niet live (19 december 2026)
+**Status:** live in v0.59.0 (19 december 2026)
 
 - [x] Geen tooltip meer bij Bewerken, Verwijderen, Toevoegen (ook Nieuwe versie) en Beheren: het pictogram zegt genoeg (Paul, 19-12-2026). De namen voor schermlezers blijven.
 - [x] Tooltips met extra informatie blijven, zoals de reden bij een inactieve knop.
@@ -1627,36 +1627,36 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Ontwerpsysteem Huisstijl HCA op claude.ai bijgewerkt (19-12-2026).
 
 ### CK-238 — Vaste volgorde in het clubprofiel
-**Status:** gebouwd op `test`, nog niet live (19 december 2026)
+**Status:** live in v0.59.0 (19 december 2026)
 
 - [x] Club beheren, het bewerkvenster en de pagina Club: clubnaam, afkorting, opgericht, maildomein, logo (Paul, 19-12-2026). De pagina Club toont geen maildomein, zoals eerder.
 - [x] Op de telefoon staan de gegevens bij Club beheren onder elkaar.
 
 ### CK-239 — Beheren en Terug oranje bij aanwijzen
-**Status:** gebouwd op `test`, nog niet live (19 december 2026)
+**Status:** live in v0.59.0 (19 december 2026)
 
 - [x] Geen vlak meer achter Beheren en Terug bij muisover; tekst en pictogram worden oranje (Paul, 19-12-2026). In rust blijven ze petrol.
 - [x] Bewuste uitzondering op de regel "nooit oranje tekst": oranje op wit haalt het contrast voor tekst (4,5:1) niet.
 - [x] Ontwerpsysteem Huisstijl HCA op claude.ai bijgewerkt (19-12-2026).
 
 ### CK-240 — Pictogrammen naast het logo
-**Status:** gebouwd op `test`, nog niet live (19 december 2026)
+**Status:** live in v0.59.0 (19 december 2026)
 
 - [x] Clubprofiel bewerken: geen knoppen meer onder het logo, maar pictogrammen ernaast zoals in de tabellen: potlood (vervangen) en prullenbak (verwijderen), zonder logo een plus (Paul, 19-12-2026).
 - [x] Logo en pictogrammen staan samen in een vlak zo hoog en breed als een invoerveld, in lijn met de velden erboven (Paul, 19-12-2026).
 
 ### CK-241 — Venster blijft open bij annuleren van de bestandskiezer
-**Status:** gebouwd op `test`, nog niet live (19 december 2026)
+**Status:** live in v0.59.0 (19 december 2026)
 
 - [x] Opgelost: koos je een logo en drukte je in de bestandskiezer op Annuleren, dan sloot het hele venster van het clubprofiel (gemeld door Paul, 19-12-2026).
 
 ### CK-242 — Geen ✓ meer in de tekst van meldingen
-**Status:** gebouwd op `test`, nog niet live (19 december 2026)
+**Status:** live in v0.59.0 (19 december 2026)
 
 - [x] Meldingen dat iets gelukt is tonen alleen nog het standaardpictogram; het losse teken ✓ in de tekst is weg (Paul, 19-12-2026).
 
 ### CK-243 — Meldingen met een gekleurd vlak
-**Status:** gebouwd op `test`, nog niet live (19 december 2026)
+**Status:** live in v0.59.0 (19 december 2026)
 
 - [x] Meldingen hebben een achtergrondkleur: groen = gelukt, oranje = let op, rood = fout (Paul, 19-12-2026). De tekst is zwart (donkere modus: lichtgrijs), de lijn en het pictogram hebben de kleur van de soort.
 - [x] Uitleg (info) is blauw, met een i in een ruit (Paul, 19-12-2026).
@@ -1668,7 +1668,7 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [ ] Richtlijn en Huisstijlboek in Teams bijwerken (volgende ronde).
 
 ### CK-244 — Opslaan pas actief na een wijziging
-**Status:** gebouwd op `test`, nog niet live (19 december 2026)
+**Status:** live in v0.59.0 (19 december 2026)
 
 - [x] In een venster om te bewerken is Opslaan inactief zolang er niets is gewijzigd; zet je alles terug, dan wordt de knop weer inactief (Paul, 19-12-2026).
 - [x] Bij toevoegen, vaststellen, toegang teruggeven en het wijzigen van e-mailadres of wachtwoord blijft Opslaan actief: een klik laat zien welke velden nog ontbreken.
@@ -1676,7 +1676,7 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Een seizoen waarvan begin of einde nog een voorstel is, kun je zonder wijziging opslaan.
 
 ### CK-245 — Meldingen sluiten
-**Status:** gebouwd op `test`, nog niet live (19 december 2026)
+**Status:** live in v0.59.0 (19 december 2026)
 
 - [x] Elke melding heeft rechts een kruisje om hem zelf te sluiten (Paul, 19-12-2026).
 - [x] Een groene melding verdwijnt na 8 seconden vanzelf (Paul, 19-12-2026). Zolang de muis of de toetsenbordfocus erop staat, blijft hij staan.
@@ -1685,7 +1685,7 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Foutmelding in een venster weggeklikt en weer op Opslaan: dezelfde fout komt terug.
 
 ### CK-246 — Meldingen op één vaste plek
-**Status:** gebouwd op `test`, nog niet live (19 december 2026)
+**Status:** live in v0.59.0 (19 december 2026)
 
 - [x] Meldingen staan op elke pagina tussen de tabbladen en de inhoud, ook op Domeinoverzicht en Seizoensplan (Paul, 19-12-2026; was onder de filterbalk en boven de tabel).
 - [x] Visie en strategie beheren: de twee tabellen delen één plek voor meldingen.
