@@ -1975,32 +1975,34 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .id-missie { margin: 0; padding: 20px; background: var(--card); font-size: var(--fs-paragraaf); line-height: 28px; color: var(--text); overflow-wrap: anywhere; }
 .id-besluit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
 .id-besluit-tekst { margin: 0; font-size: var(--fs-toelichting); font-style: italic; color: var(--muted); }
-/* Missie beheren (CK-249): witte blokken met de tekst zelf; het concept heeft een gestippelde rand */
-.missie-blok { background: var(--card); border: 1px solid transparent; padding: 20px; }
+/* Missie en Waarden beheren (CK-249 t/m CK-251): rijen in groepen. Alleen het blok om de
+   oude set om te zetten staat los, met een stippellijn */
+.sectie-lijf[data-id-tabel] { gap: 0; container-type: inline-size; }
+/* Rustig (Paul, 19-12-2026): de kop van een groep staat op het lichtgroene vlak, zoals bij Kaders en de Bibliotheek, zonder
+   lijnen; alleen tussen rijen van dezelfde groep een dunne lijn */
+.id-groep + .id-groep, .toevoeg-regel + .id-groep { margin-top: 20px; }
+.id-groep-kop { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 0 0 10px; }
+.id-groep-uitleg { font-size: var(--fs-toelichting); letter-spacing: 0; text-transform: none; color: var(--muted); }
+.id-groep + .toevoeg-regel { border-top: 1px solid var(--border); }   /* de plus zit vast aan de groep erboven, meestal Concepten (Paul, 19-12-2026) */
+.id-rijen { list-style: none; margin: 0; padding: 0; background: var(--card); }
+.id-rij { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 20px; padding: 12px; }   /* tekst over de hele breedte, daaronder het besluit met rechts de acties */
+.id-rij + .id-rij { border-top: 1px solid var(--border); }
+.id-rij > :is(.waarde-naam, .missie-nu) { grid-column: 1 / -1; }
+.id-acties { display: flex; gap: 4px; }
+.id-acties .btn-kaart-actie:not(:hover) { color: var(--muted); }
+@container (max-width: 560px) {
+  .id-rij > .id-acties { grid-column: 1 / -1; }
+  .id-rij > .id-besluit-tekst { grid-column: 1 / -1; }
+}
+.missie-blok { background: var(--card); padding: 20px; }
 .missie-blok.concept { border: 1px dashed var(--petrol); }
+.missie-blok + .missie-blok { margin-top: 20px; }
 .missie-tekst { margin: 12px 0 0; font-size: var(--fs-lopend); line-height: 24px; color: var(--text); overflow-wrap: anywhere; }
-.missie-voet { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 16px; }
-.missie-knoppen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.missie-knoppen .btn:disabled { opacity: .5; cursor: not-allowed; }
-.missie-blok .btn-kaart-actie { border-color: transparent; }   /* zoals in een tabelrij (CK-234) */
-.missie-eerder { list-style: none; margin: 0; padding: 0; }
-.missie-eerder li { display: flex; align-items: start; justify-content: space-between; gap: 20px; }
-.missie-eerder li + li { border-top: 1px solid var(--border); margin-top: 12px; }
-.missie-eerder .id-besluit-tekst { margin-top: 4px; }
-.missie-eerder .btn-kaart-actie { margin-top: 8px; }
+.missie-voet { display: flex; justify-content: flex-end; margin-top: 16px; }
 .missie-nu { margin: 0; line-height: 24px; color: var(--text); overflow-wrap: anywhere; }
 .missie-teller, .missie-let-op { margin: 4px 0 0; font-size: var(--fs-toelichting); color: var(--muted); }
-/* Waarden beheren (CK-250): per blok een lijst met waarden, dunne lijn ertussen */
-.waarde-regels, .waarde-keuze { list-style: none; margin: 0; padding: 0; }
-.waarde-regels > li { display: flex; gap: 12px; padding-top: 12px; }
-.waarde-regels > li + li { border-top: 1px solid var(--border); margin-top: 12px; }
-.waarde-tekst { flex: 1; min-width: 0; }
 .waarde-naam { margin: 0; font-size: var(--fs-lopend); line-height: 24px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
-.waarde-tekst .missie-voet { margin-top: 4px; }
-.waarde-vink { align-self: start; min-height: 24px; }
-.waarde-vast { border-top: 1px solid var(--petrol); margin-top: 12px; padding-top: 20px; }
 .waarde-set-besluit { margin-top: 12px; }
-.waarde-keuze > li + li { margin-top: 8px; }
 .missie-blok .id-waarden { margin-top: 12px; }
 .missie-blok .id-waarde { border: 1px solid var(--border); }
 .id-waarde-besluit { margin-top: auto; padding: 0 12px 12px; }

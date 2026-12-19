@@ -1732,11 +1732,29 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 **Status:** op test (19 december 2026) · go van Paul, 19-12-2026
 
 - [x] Elke waarde staat op zichzelf, met een eigen concept, besluit en eerdere versies (soort `waarde` in `identiteit`, versies bij elkaar via `waardeId`).
-- [x] Eén of meer concepten aanvinken en samen vaststellen met één besluit (alles of niets).
+- [x] Vaststellen per waarde, met een knop in de rij (Paul, 19-12-2026; was: concepten aanvinken en samen vaststellen). Bij de volgende waarde staan wie en wanneer al ingevuld.
 - [x] De oude set zet een beheerder zelf om met één knop; elke waarde houdt het besluit. De oude sets blijven bewaard en gelden alleen zolang er geen losse waarde is vastgesteld.
 - [x] Volgorde met pijlen, typefout herstellen en verwijderen per waarde; de bevestigvraag zegt wat er daarna geldt. Twee waarden met dezelfde naam kan niet; hoogstens 10 waarden.
 - [x] Leden: zijn de waarden niet samen vastgesteld, dan staat het besluit bij elke waarde.
 - [x] Home ("Nog te doen") en herstellen uit een back-up kennen losse waarden. Missie en Waarden delen de vensters.
-- [ ] Regels publiceren in test en productie (Paul), vóór de app.
+- [x] Regels gepubliceerd in test (Paul, 19-12-2026).
+- [ ] Regels publiceren in productie (Paul), vóór de app.
 - [ ] Na de uitrol: waarden omzetten in test en productie (Paul), vooraf een back-up.
-- [ ] Nieuw patroon (concept met stippellijn, concepten aanvinken) meenemen in de volgende huisstijlronde.
+- [ ] Nieuw patroon (rijen in groepen) meenemen in de volgende huisstijlronde.
+
+### CK-251 — Pictogrammen bij Missie en Waarden beheren
+**Status:** op test (19 december 2026) · vraag van Paul, 19-12-2026
+
+- [x] Typefout herstellen, Wijzigen en Verder schrijven zijn pictogrammen met een tooltip, zoals in de tabellen; nieuw schrijven via de plusregel.
+- [x] Rijen in groepen, met de kop op het lichtgroene vlak en zo min mogelijk lijnen; in de rij de tekst boven, het besluit eronder en de pictogrammen rechts (Paul, 19-12-2026).
+- [x] Vaststellen is een vinkje met tooltip (Paul, 19-12-2026); daarna komt altijd eerst het venster met het besluit. Alleen Omzetten (eenmalig) is een knop met tekst.
+- [x] Missie beheren heeft dezelfde opzet als Waarden beheren (Paul, 19-12-2026): groepen Geldt nu, Gaat nog in, Concept en Eerdere versies. Het potlood begint met de tekst van nu, de plus met een leeg veld; staat er al een concept, dan zijn beide inactief.
+- [ ] Nieuw pictogram (letter A met golflijn, vinkje) meenemen in de volgende huisstijlronde.
+
+### CK-252 — Besluit wijzigen zolang een missie of waarde nog niet is ingegaan
+**Status:** op test (19 december 2026) · vraag van Paul, 19-12-2026
+
+- [x] Bij Gaan nog in (Waarden) en Gaat in op (Missie) een vinkje Besluit wijzigen (Paul, 19-12-2026: vinkje, geen potlood): wie, wanneer, geldig vanaf en reden. Zodra de versie geldt, ligt het besluit vast, zoals eerst.
+- [x] Nieuwe regel in `firestore.rules`, met tests.
+- [x] Regels gepubliceerd in test (Paul, 19-12-2026).
+- [ ] Regels publiceren in productie (Paul), samen met die van CK-250, vóór de app.

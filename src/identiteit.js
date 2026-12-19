@@ -5,7 +5,7 @@
 // mogen alleen de teksten, volgorde en openbaar veranderen. Een beheerder mag elke versie verwijderen, ook een
 // vastgestelde (CK-249). Welke versie geldt, bepaalt alleen de app. Pure functies met db en clubId als parameter, zonder DOM.
 
-import { collection, doc, getDoc, getDocsFromServer, setDoc, deleteDoc, query, where, writeBatch, runTransaction } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocsFromServer, setDoc, deleteDoc, query, where, writeBatch } from 'firebase/firestore'
 import { geldigeDatum } from './onderdelen.js'
 
 export const MAX_TEKST = 500
@@ -58,12 +58,12 @@ export function geldigeIdentiteit(d) {
 
 // Spiegel van de update-regel: een concept mag alles (behalve de soort), een vastgestelde versie alleen tekst of
 // naam/uitleg (bij een oude set: aantal gelijk), volgorde en openbaar (besluit Paul, 13-12-2026). Bij welke waarde een
-// versie hoort, wijzigt nooit (CK-250)
-export function toegestaneWijziging(oud, nieuw) {
+// versie hoort, wijzigt nooit (CK-250). Het besluit mag nog wijzigen zolang de versie niet is ingegaan (CK-252)
+export function toegestaneWijziging(oud, nieuw, vandaag) {
   if (!geldigeIdentiteit(nieuw) || nieuw.soort !== oud.soort || nieuw.waardeId !== oud.waardeId) return false
   if (oud.status === 'concept') return true
   return nieuw.status === 'vastgesteld'
-    && ['geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden'].every(k => nieuw[k] === oud[k])
+    && (oud.geldigVanaf > vandaag || ['geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden'].every(k => nieuw[k] === oud[k]))
     && (nieuw.soort !== 'waarden' || nieuw.waarden.length === oud.waarden.length)
 }
 
@@ -277,19 +277,6 @@ export async function zetSetOm(db, clubId, vandaag) {
   const batch = writeBatch(db)
   for (const { id, ...velden } of setNaarStuks(lijst, vandaag).nieuw) batch.set(doc(kolom(db, clubId), id), velden)
   await batch.commit()
-}
-
-// Eén of meer concepten vaststellen met één besluit: alles of niets. besluit: { besluitdatum, geldigVanaf, vastgesteldDoor, reden }
-export async function stelWaardenVast(db, clubId, concepten, besluit) {
-  await runTransaction(db, async t => {
-    const nu = []
-    for (const x of concepten) nu.push(await t.get(doc(kolom(db, clubId), x.id)))
-    nu.forEach((d, i) => {
-      if (!d.exists()) throw { code: 'not-found' }
-      if (!zelfdeIdentiteit(concepten[i], d.data())) throw { code: 'intussen-gewijzigd' }
-    })
-    nu.forEach(d => t.set(d.ref, identiteitVelden('waarde', { ...d.data(), ...besluit, status: 'vastgesteld' })))
-  })
 }
 
 // Volgorde van de waarden: elke versie van een waarde krijgt dezelfde plaats

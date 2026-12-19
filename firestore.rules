@@ -443,13 +443,17 @@ service cloud.firestore {
             && d.besluitdatum <= d.geldigVanaf));
     }
     // Na vaststellen alleen typefouten herstellen: tekst, of naam en uitleg van de waarden (oude set: aantal gelijk), volgorde en openbaar
-    // (besluit Paul, 13-12-2026). Status, datums, vastgesteldDoor en reden liggen vast.
+    // (besluit Paul, 13-12-2026). Het besluit (datums, vastgesteldDoor, reden) mag nog wijzigen zolang de versie niet is
+    // ingegaan (CK-252, 19-12-2026); daarna ligt het vast. De status gaat nooit terug naar concept.
+    function nogNietIngegaan(d) {
+      return timestamp.date(int(d.geldigVanaf[0:4]), int(d.geldigVanaf[5:7]), int(d.geldigVanaf[8:10])) > request.time;
+    }
     function ongewijzigdNaVaststellen(oud, nieuw) {
       return nieuw.status == 'vastgesteld'
-        && nieuw.geldigVanaf == oud.geldigVanaf
-        && nieuw.vastgesteldDoor == oud.vastgesteldDoor
-        && nieuw.besluitdatum == oud.besluitdatum
-        && nieuw.reden == oud.reden
+        && ((nieuw.geldigVanaf == oud.geldigVanaf
+          && nieuw.vastgesteldDoor == oud.vastgesteldDoor
+          && nieuw.besluitdatum == oud.besluitdatum
+          && nieuw.reden == oud.reden) || nogNietIngegaan(oud))
         && (nieuw.soort != 'waarden' || nieuw.waarden.size() == oud.waarden.size());
     }
 

@@ -37,7 +37,7 @@ import {
 } from '../src/mijlpalen.js'
 import {
   geldigeIdentiteit, toegestaneWijziging, normaliseerTekst, datumVoluit, besluitTekst, geldendeVersie, eerdereVersies, komendeVersie,
-  versieStand, identiteitFouten, waardenNu, waardenPerStuk, setNaarStuks, zelfdeNaam, zetSetOm, stelWaardenVast, schrijfWaardeVolgorde, laadIdentiteit, bewaarIdentiteit, verwijderIdentiteit, naVerwijderen,
+  versieStand, identiteitFouten, waardenNu, waardenPerStuk, setNaarStuks, zelfdeNaam, zetSetOm, schrijfWaardeVolgorde, laadIdentiteit, bewaarIdentiteit, verwijderIdentiteit, naVerwijderen,
 } from '../src/identiteit.js'
 import {
   DOCUMENT_SOORTEN, geldigDocument, geldigeLink, documentVelden, documentFouten, documentenPerDomein, zoekDocumenten,
@@ -3522,22 +3522,42 @@ describe('CK-250 waarden per stuk', () => {
     assert.deepEqual([a2.uitleg, a2.volgorde], ['Nog nieuwer.', 5])
   })
 
-  test('samen vaststellen: alles of niets, één besluit, ook tien tegelijk', async () => {
-    const besluit = { besluitdatum: NU, geldigVanaf: '2027-01-01', vastgesteldDoor: 'bestuur', reden: '' }
-    const concepten = async () => (await laadIdentiteit(db, CLUB)).filter(x => x.status === 'concept')
-    const oud = await concepten()
-    await updateDoc(ref(db, 'b1'), { uitleg: 'Iemand anders.' })
-    assert.equal((await fout(stelWaardenVast(db, CLUB, oud, besluit))).code, 'intussen-gewijzigd')
-    assert.equal((await lees('identiteit', 'a2')).status, 'concept')
-    for (let i = 0; i < 8; i++) await setDoc(ref(db, `t${i}`), { ...WAARDE, waardeId: `t${i}`, naam: `T${i}`, uitleg: 'y'.repeat(200) })
-    const alle = await concepten()
-    assert.equal(alle.length, 10)
-    await assertSucceeds(stelWaardenVast(db, CLUB, alle, besluit))
-    assert.equal((await concepten()).length, 0)
-    const { status, geldigVanaf, vastgesteldDoor } = await lees('identiteit', 'b1')
-    assert.deepEqual([status, geldigVanaf, vastgesteldDoor], ['vastgesteld', '2027-01-01', 'bestuur'])
-    const w = waardenPerStuk(await laadIdentiteit(db, CLUB), NU).find(x => x.waardeId === 'a')
+  test('vaststellen per waarde: de andere concepten blijven concept', async () => {
+    const besluit = { status: 'vastgesteld', besluitdatum: NU, geldigVanaf: '2027-01-01', vastgesteldDoor: 'bestuur', reden: '' }
+    const oud = (await laadIdentiteit(db, CLUB)).find(x => x.id === 'a2')
+    await updateDoc(ref(db, 'a2'), { uitleg: 'Iemand anders.' })
+    assert.equal((await fout(bewaarIdentiteit(db, CLUB, { id: 'a2', oud, velden: { ...oud, ...besluit } }))).code, 'intussen-gewijzigd')
+    const nu = { ...oud, uitleg: 'Iemand anders.' }
+    await assertSucceeds(bewaarIdentiteit(db, CLUB, { id: 'a2', oud: nu, velden: { ...nu, ...besluit } }))
+    const lijst = await laadIdentiteit(db, CLUB)
+    assert.deepEqual(lijst.filter(x => x.status === 'concept').map(x => x.id), ['b1'])
+    const w = waardenPerStuk(lijst, NU).find(x => x.waardeId === 'a')
     assert.deepEqual([w.geldend.id, w.komend.map(x => x.id)], ['a1', ['a2']])
+  })
+
+  test('CK-252 besluit wijzigen: alleen zolang de versie niet is ingegaan', async () => {
+    const dag = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)
+    const [gisteren, vandaag, morgen] = [dag(-1), dag(0), dag(1)]
+    const maak = geldigVanaf => ({ ...WAARDE, ...VAST, geldigVanaf })
+    const missie = { soort: 'missie', tekst: 'Straks.', ...VAST, geldigVanaf: morgen }
+    await admin(async x => {
+      for (const [id, d] of [['k1', maak(morgen)], ['k2', maak(vandaag)], ['k3', maak(gisteren)], ['k4', missie]]) await setDoc(ref(x, id), d)
+    })
+    const anders = { vastgesteldDoor: 'bestuur', besluitdatum: '2026-07-01', reden: 'Andere datum' }
+    for (const [id, oud, mag] of [['k1', maak(morgen), true], ['k4', missie, true], ['k2', maak(vandaag), false], ['k3', maak(gisteren), false]]) {
+      const nieuw = { ...oud, ...anders, geldigVanaf: dag(30) }
+      assert.equal(toegestaneWijziging(oud, nieuw, vandaag), mag, id)
+      await (mag ? assertSucceeds : assertFails)(setDoc(ref(db, id), nieuw))
+    }
+    // terug naar concept, een onmogelijk besluit, een andere waarde of een gewoon lid: nooit
+    await assertFails(setDoc(ref(db, 'k1'), { ...WAARDE }))
+    await assertFails(updateDoc(ref(db, 'k1'), { geldigVanaf: '2026-06-30' }))
+    await assertFails(updateDoc(ref(db, 'k1'), { geldigVanaf: '' }))
+    await assertFails(updateDoc(ref(db, 'k1'), { waardeId: 'b' }))
+    await assertFails(updateDoc(ref(kees, 'k1'), { reden: 'x' }))
+    // meteen laten ingaan mag; daarna ligt het besluit vast
+    await assertSucceeds(updateDoc(ref(db, 'k1'), { geldigVanaf: vandaag }))
+    await assertFails(updateDoc(ref(db, 'k1'), { geldigVanaf: morgen }))
   })
 
   test('volgorde: alle versies van een waarde schuiven mee', async () => {
