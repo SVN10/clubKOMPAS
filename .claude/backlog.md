@@ -1598,3 +1598,20 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Opgelost: de ruimte tussen de tabbladen en de kerncijfers bij het Domeinoverzicht was te klein (sinds v0.56.0).
 - [x] Welkomstzin op Home weg; de clubnaam staat al in de balk.
 - [x] Plusregel overal tegen de tabel aan, ook bij lijsten met een zoekveld.
+
+### CK-235 — Clublogo voor donkere modus
+**Status:** op test (19 december 2026), nog niet live
+
+**Besluiten (Paul, 19-12-2026):**
+- [x] Donkere versie van het logo: wit wordt zwart, groen wordt wit, het mannetje blijft oranje.
+- [x] In het clubprofiel kun je twee logo's uploaden: het gewone en een voor donkere modus (veld `logoDonker`). Zonder tweede logo blijft het gewone logo staan.
+- [x] Regels: zelfde eisen als het gewone logo, samen hooguit 1.000.000 tekens (een document mag 1 MiB zijn).
+- [ ] Regels publiceren in test en productie, vóór de app; daarna het donkere logo uploaden (Paul).
+- [x] Ruimte boven en onder het logo in het venster gelijk (8px).
+- [ ] Akkoord van Communicatie: de Richtlijn zegt nu nog dat er één logoversie is.
+
+### CK-236 — Oprichtingsdatum in het clubprofiel
+**Status:** op test (19 december 2026), nog niet live
+
+- [x] Optioneel veld Oprichtingsdatum (`oprichtingsdatum`), niet in de toekomst; op de pagina Club als Opgericht (Paul, 19-12-2026).
+- [ ] Regels publiceren in test en productie, vóór de app (samen met CK-235).

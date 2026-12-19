@@ -1273,7 +1273,7 @@ describe('P0d: veldcontrole op instellingen, bestuursfuncties en structuurelemen
   const domein = (id = 'x') => doc(db, ...pad('structuurelementen', id))
   const DOMEIN = { type: 'pijler', naam: 'Hockey', hashtag: '#HCASpeelt', bestuursfunctieId: 'vz', icoon: 'hcaspeelt', volgorde: 1 }
 
-  test('clubprofiel: alleen naam, afkorting, maildomein en logo', async () => {
+  test('clubprofiel: alleen naam, afkorting, maildomein, oprichtingsdatum en de twee logo\'s', async () => {
     await assertSucceeds(setDoc(profiel(), P0D_PROFIEL))
     await assertSucceeds(setDoc(profiel(), { naam: 'n'.repeat(100), afkorting: 'a'.repeat(20) }))
     await assertFails(setDoc(profiel(), { ...P0D_PROFIEL, beheerder: 'jan' }))
@@ -1300,7 +1300,30 @@ describe('P0d: veldcontrole op instellingen, bestuursfuncties en structuurelemen
       'DATA:image/png;base64,AAAA', 'http://example.com/x.png', 'javascript:alert(1)', 42,
     ]) {
       await assertFails(setDoc(profiel(), { logo }, { merge: true }), String(logo))
+      await assertFails(setDoc(profiel(), { logoDonker: logo }, { merge: true }), String(logo))
     }
+  })
+
+  test('oprichtingsdatum (CK-236): leeg of een datum als JJJJ-MM-DD', async () => {
+    for (const oprichtingsdatum of ['', '1974-05-01', '2026-12-31']) {
+      await assertSucceeds(setDoc(profiel(), { ...P0D_PROFIEL, oprichtingsdatum }), oprichtingsdatum)
+      assert.equal(controleerProfiel({ oprichtingsdatum }).fouten.length, 0)
+    }
+    for (const oprichtingsdatum of ['1974', '01-05-1974', '1974-13-01', '1974-05-32', ' 1974-05-01', 1974, null]) {
+      await assertFails(setDoc(profiel(), { ...P0D_PROFIEL, oprichtingsdatum }), String(oprichtingsdatum))
+      assert.equal(controleerProfiel({ oprichtingsdatum }).fouten.length, 1)
+    }
+  })
+
+  test('logo voor donkere modus (CK-235): zelfde eisen, en samen met het logo max. 1.000.000 tekens', async () => {
+    const kop = 'data:image/png;base64,'.length
+    await assertSucceeds(setDoc(profiel(), { logoDonker: png(8) }))
+    await assertSucceeds(setDoc(profiel(), { logoDonker: png(LOGO_MAX_TEKENS - kop) }))
+    await assertFails(setDoc(profiel(), { logoDonker: png(LOGO_MAX_TEKENS - kop + 1) }))
+    await assertSucceeds(setDoc(profiel(), { ...P0D_PROFIEL, logo: png(500000 - kop), logoDonker: png(500000 - kop) }))
+    await assertFails(setDoc(profiel(), { ...P0D_PROFIEL, logo: png(500000 - kop), logoDonker: png(500001 - kop) }))
+    assert.equal(controleerProfiel({ logo: png(500000 - kop), logoDonker: png(500000 - kop) }).fouten.length, 0)
+    assert.equal(controleerProfiel({ logo: png(500000 - kop), logoDonker: png(500001 - kop) }).fouten.length, 1)
   })
 
   test('bestuursfuncties: alleen naam en volgorde', async () => {
@@ -4451,6 +4474,17 @@ describe('CK-019: clubprofiel veilig opslaan', () => {
     assert.equal((await fout(bewaarClubprofiel(db, CLUB, { was: START, velden: { ...START, naam: 'Club B', afkorting: 'B2' } }))).code, 'profiel-intussen-gewijzigd')
     assert.deepEqual(await lees('instellingen', 'profiel'), { ...START, naam: 'Club A' })
     await assertSucceeds(bewaarClubprofiel(db, CLUB, { was: START, velden: { ...START, naam: 'Club A' } }))
+  })
+
+  test('logo voor donkere modus (CK-235): toevoegen, weghalen, en samen te groot', async () => {
+    const kop = 'data:image/png;base64,'.length
+    const beide = { ...START, logo: png(8), logoDonker: png(12) }
+    assert.deepEqual(await bewaarClubprofiel(db, CLUB, { was: START, velden: beide }), beide)
+    await bewaarClubprofiel(db, CLUB, { was: beide, velden: { ...START, logoDonker: '' } })
+    assert.deepEqual(await lees('instellingen', 'profiel'), { ...START, logo: png(8) })
+    const groot = { logo: png(500000 - kop), logoDonker: png(500001 - kop) }
+    assert.equal((await fout(bewaarClubprofiel(db, CLUB, { was: { ...START, logo: png(8) }, velden: groot }))).code, 'logos-te-groot')
+    assert.deepEqual(await lees('instellingen', 'profiel'), { ...START, logo: png(8) })
   })
 
   test('logo weghalen, het oude veld seizoen gaat weg, en een eerste profiel', async () => {

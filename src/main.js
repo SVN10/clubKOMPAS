@@ -408,6 +408,7 @@ const FOUTTEKSTEN = {
   'bestand-onleesbaar': 'Dit bestand kan niet als logo worden gebruikt. Kies een PNG-, JPG- of WebP-bestand.',
   'bestand-te-groot': 'Dit bestand is te groot (maximaal 10 MB).',
   'logo-te-groot': 'Dit logo is na het verkleinen nog te groot om op te slaan. Kies een eenvoudiger afbeelding.',
+  'logos-te-groot': 'De twee logo\'s zijn samen te groot om op te slaan. Kies voor een van de twee een eenvoudiger afbeelding.',
   'auth/email-already-in-use': 'Dit e-mailadres wordt al gebruikt door een ander account. Kies een ander adres.',
   'auth/invalid-email': 'Dit is geen geldig e-mailadres. Controleer of er een @ en een punt in staan.',
   'auth/weak-password': 'Dit wachtwoord is te zwak. Gebruik minimaal 8 tekens, liefst met cijfers of leestekens.',
@@ -2835,7 +2836,7 @@ ${groepen}
     </nav>`
 }
 
-function topBarHTML(logoSrc) {
+function topBarHTML(logoSrc, donkerSrc) {
   const titel = huidigProfiel?.naam
     ? `club<b>KOMPAS</b> · ${esc(huidigProfiel.naam)}`
     : `club<b>KOMPAS</b>`
@@ -2844,7 +2845,7 @@ function topBarHTML(logoSrc) {
       <button class="menu-knop" type="button" aria-controls="zijmenu" aria-expanded="false" aria-label="Menu openen">${menuIcoon('menu')}</button>
       ${kompasIconSVG()}
       <span class="app-title">${titel}</span>
-      ${logoSrc ? `<img src="${esc(logoSrc)}" class="club-logo" alt="">` : ''}
+      ${logoSrc ? `<picture>${donkerSrc ? `<source media="(prefers-color-scheme: dark)" srcset="${esc(donkerSrc)}">` : ''}<img src="${esc(logoSrc)}" class="club-logo" alt=""></picture>` : ''}
     </header>`
 }
 
@@ -2863,7 +2864,7 @@ function appShellHTML({ actief, kruimels, inhoud }) {
   return `
   <div class="app-shell${logoSrc ? ' heeft-logo' : ''}">
     <a class="overslaan" href="#inhoud">Direct naar inhoud</a>
-    ${topBarHTML(logoSrc)}
+    ${topBarHTML(logoSrc, veiligLogo(huidigProfiel?.logoDonker))}
     <div class="app-lijf">
       ${zijmenuHTML(actief)}
       <div class="zijmenu-achtergrond" hidden></div>
@@ -3654,7 +3655,8 @@ const EMAIL_VELD_ATTR = 'type="text" inputmode="email" autocomplete="off" autoca
 // Waarschuwingen (zonder namen, geen privéadres) en foutmeldingen blijven bij het veld staan.
 // Gewone tekst, geen vet of kleur (Paul, 11-12-2026). Elke string is een alinea.
 const uitlegTekst = (...alineas) => alineas.map(a => `<p>${a}</p>`).join('')
-const UITLEG_CLUBPROFIEL = uitlegTekst('Maildomein: e-mailadressen bij commissies en rollen moeten hierop eindigen. Laat leeg om niet te controleren.')
+const UITLEG_CLUBPROFIEL = uitlegTekst('Maildomein: e-mailadressen bij commissies en rollen moeten hierop eindigen. Laat leeg om niet te controleren.',
+  'Clublogo voor donkere modus: dit logo zie je rechtsboven als je apparaat op donker staat. Zonder dit logo blijft het gewone logo staan.')
 const UITLEG_DOMEIN = uitlegTekst('Met de pijl naar rechts verplaats je een vermogen naar een ander domein. Zijn activiteiten gaan mee.')
 const UITLEG_PEILDAGEN = 'Peildagen zijn de overgangen in het seizoen: Seizoensstart, Trainingsstart (begin voorseizoen), Competitiestart (begin najaarscompetitie), Zaalstart (begin zaalseizoen), Veldstart (begin lentecompetitie) en Seizoenseinde. Sluiten twee periodes niet op elkaar aan, dan is het einde van de eerste ook een peildag.'
 const UITLEG_ACTIVITEIT = uitlegTekst(
@@ -8122,13 +8124,23 @@ async function renderKeuzelijsten(gebruiker) {
   await laadEnRender()
 }
 
+// De logovelden van het clubprofiel (CK-235). Zonder logo voor donkere modus toont de app ook daar het gewone logo.
+const LOGO_VELDEN = [
+  { veld: 'logo', id: 'club-logo', label: 'Clublogo (optioneel)', alt: 'Clublogo' },
+  { veld: 'logoDonker', id: 'club-logo-donker', label: 'Clublogo voor donkere modus (optioneel)', alt: 'Clublogo voor donkere modus' },
+]
+// Een klein logo in een tabel, op de ondergrond waar het voor bedoeld is; leeg als er geen is
+function kleinLogoHTML(p, { veld, alt }) {
+  const src = veiligLogo(p[veld])
+  return src ? `<img src="${esc(src)}" class="logo-klein${veld === 'logoDonker' ? ' donker' : ''}" alt="${alt}">` : ''
+}
+
 // Club: overzicht van het clubprofiel (met logo) en een venster om te bewerken (26-11-2026, Paul)
-// CK-215: tabblad Club op Onze identiteit, alleen lezen: logo, clubnaam en afkorting. Het seizoen staat bij Instellingen →
+// CK-215: tabblad Club op Onze identiteit, alleen lezen: logo's, clubnaam, afkorting en oprichtingsdatum. Het seizoen staat bij Instellingen →
 // Seizoenen, niet meer als los veld in het clubprofiel (Paul, 18-12-2026). Het maildomein is een
 // instelling voor beheerders en staat alleen in het beheer (Paul, 13-12-2026).
 function renderClub(gebruiker) {
   const p = huidigProfiel || {}
-  const logoSrc = veiligLogo(p.logo)
   const leeg = tekst => `<span class="leeg-streep">${tekst}</span>`
   const regel = (label, waarde) => `
               <div class="structuur-rij beheer-rij clubinfo-rij" role="row">
@@ -8145,7 +8157,7 @@ function renderClub(gebruiker) {
               <div class="beheer-rij beheer-kop clubinfo-rij" role="row">
                 <span role="columnheader">Gegeven</span>
                 <span role="columnheader">Waarde</span>
-              </div>${regel('Logo', logoSrc ? `<img src="${esc(logoSrc)}" class="logo-klein" alt="Clublogo">` : leeg('Geen logo'))}${regel('Clubnaam', p.naam ? esc(p.naam) : leeg('Nog niet ingevuld'))}${regel('Afkorting', p.afkorting ? esc(p.afkorting) : leeg('Nog niet ingevuld'))}
+              </div>${regel('Logo', kleinLogoHTML(p, LOGO_VELDEN[0]) || leeg('Geen logo'))}${regel('Logo donkere modus', kleinLogoHTML(p, LOGO_VELDEN[1]) || leeg('Geen logo'))}${regel('Clubnaam', p.naam ? esc(p.naam) : leeg('Nog niet ingevuld'))}${regel('Afkorting', p.afkorting ? esc(p.afkorting) : leeg('Nog niet ingevuld'))}${regel('Opgericht', datumVoluit(p.oprichtingsdatum) || leeg('Nog niet ingevuld'))}
             </div>
           </div>
         </div>
@@ -8156,7 +8168,6 @@ function renderClub(gebruiker) {
 function renderClubBeheer(gebruiker, { succes = '' } = {}) {
   if (geenBeheer(gebruiker)) return
   const p = huidigProfiel || {}
-  const logoSrc = veiligLogo(p.logo)
   const leeg = tekst => `<span class="leeg-streep">${tekst}</span>`
   // CK-215: binnen Onze identiteit, tabblad Club (was Beheer → Club; Paul, 13-12-2026)
   document.querySelector('#app').innerHTML = idShell('identiteit', `
@@ -8171,13 +8182,15 @@ function renderClubBeheer(gebruiker, { succes = '' } = {}) {
                 <span role="columnheader">Logo</span>
                 <span role="columnheader">Clubnaam</span>
                 <span role="columnheader">Afkorting</span>
+                <span role="columnheader">Opgericht</span>
                 <span role="columnheader">Maildomein</span>
                 <span role="columnheader"><span class="sr-only">Acties</span></span>
               </div>
               <div class="structuur-rij beheer-rij club-rij" role="row">
-                <span class="cel-logo" role="cell">${logoSrc ? `<img src="${esc(logoSrc)}" class="logo-klein" alt="Clublogo">` : leeg('Geen logo')}</span>
+                <span class="cel-logo" role="cell">${LOGO_VELDEN.map(v => kleinLogoHTML(p, v)).join('') || leeg('Geen logo')}</span>
                 <span class="cel-naam" role="cell">${p.naam ? esc(p.naam) : leeg('Nog niet ingevuld')}</span>
                 <span role="cell"><span class="cel-label" aria-hidden="true">Afkorting: </span>${p.afkorting ? esc(p.afkorting) : leeg('Nog niet ingevuld')}</span>
+                <span role="cell"><span class="cel-label" aria-hidden="true">Opgericht: </span>${datumVoluit(p.oprichtingsdatum) || leeg('Nog niet ingevuld')}</span>
                 <span role="cell"><span class="cel-label" aria-hidden="true">Maildomein: </span>${p.maildomein ? `@${esc(p.maildomein)}` : leeg('Geen controle')}</span>
                 <div class="kaart-acties cel-acties" role="cell">
                   ${actieKnopHTML('bewerk', 'profiel', 'bewerk', 'Clubprofiel', ' id="club-bewerk"')}
@@ -8195,16 +8208,54 @@ function renderClubBeheer(gebruiker, { succes = '' } = {}) {
   const venster = maakVenster(lijstEl.parentElement)
   const el = id => document.getElementById(id)
 
-  // Logo in het venster: undefined = ongewijzigd, '' = weghalen, anders het nieuwe logo (pas opgeslagen bij Opslaan)
-  let nieuwLogo
+  // Twee logo's (CK-235): het gewone en dat voor donkere modus. nieuw[veld]: undefined = ongewijzigd, '' = weghalen,
+  // anders het nieuwe logo (pas opgeslagen bij Opslaan)
+  let nieuw = {}
   let opening = 0   // volgnummer per opening: een trage leesactie van een vorige opening telt niet meer
-  function toonLogo() {
-    const src = nieuwLogo === undefined ? logoSrc : veiligLogo(nieuwLogo)
-    el('club-logo-voorbeeld').innerHTML = src
-      ? `<img src="${esc(src)}" class="logo-preview" alt="Clublogo">`
+  function toonLogo({ veld, id, alt }) {
+    const src = veiligLogo(nieuw[veld] === undefined ? p[veld] : nieuw[veld])
+    el(`${id}-voorbeeld`).innerHTML = src
+      ? `<img src="${esc(src)}" class="logo-preview${veld === 'logoDonker' ? ' donker' : ''}" alt="${alt}">`
       : '<div class="logo-leeg">Geen logo</div>'
-    el('club-logo-kiezen').textContent = src ? 'Ander logo kiezen' : 'Logo kiezen'
-    el('club-logo-weg').hidden = !src
+    el(`${id}-kiezen`).textContent = src ? 'Ander logo kiezen' : 'Logo kiezen'
+    el(`${id}-weg`).hidden = !src
+  }
+  const logoVeldHTML = ({ id, label }) => `
+                <div class="form-groep logo-upload-wrap" role="group" aria-labelledby="${id}-label">
+                  <span class="form-label" id="${id}-label">${label}</span>
+                  <div id="${id}-voorbeeld"></div>
+                  <div class="form-rij">
+                    <button type="button" class="btn" id="${id}-kiezen" aria-describedby="${id}-label ${id}-fout">Logo kiezen</button>
+                    <button type="button" class="btn gevaar" id="${id}-weg" aria-describedby="${id}-label" hidden>Logo verwijderen</button>
+                    <input type="file" id="${id}-input" accept="image/png,image/jpeg,image/webp" hidden>
+                  </div>
+                  <span class="form-fout" id="${id}-fout" role="status"></span>
+                </div>`
+  function bindLogoVeld(logoVeld, deze) {
+    const { veld, id } = logoVeld
+    toonLogo(logoVeld)
+    const input = el(`${id}-input`)
+    el(`${id}-kiezen`).addEventListener('click', () => input.click())
+    el(`${id}-weg`).addEventListener('click', () => {
+      nieuw[veld] = ''
+      el(`${id}-fout`).textContent = ''
+      toonLogo(logoVeld)
+      el(`${id}-kiezen`).focus()
+    })
+    input.addEventListener('change', async () => {
+      const file = input.files[0]
+      input.value = ''
+      if (!file) return
+      el(`${id}-fout`).textContent = ''
+      try {
+        const logo = await leesLogoBestand(file)
+        if (deze !== opening || !venster.isOpen) return
+        nieuw[veld] = logo
+        toonLogo(logoVeld)
+      } catch (e) {
+        if (deze === opening && venster.isOpen) el(`${id}-fout`).textContent = foutTekst(e, 'logo')
+      }
+    })
   }
 
   function vensterHTML() {
@@ -8224,60 +8275,38 @@ function renderClubBeheer(gebruiker, { succes = '' } = {}) {
                 <input class="form-input" id="profiel-maildomein" type="text" inputmode="url" placeholder="Bijv. hockeyclubzuidwijk.nl" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254" value="${esc(p.maildomein || '')}" aria-describedby="profiel-maildomein-fout">
                 <span class="form-fout" id="profiel-maildomein-fout"></span>
               </div>
-              <div class="form-groep form-breed logo-upload-wrap">
-                <span class="form-label" id="club-logo-label">Clublogo (optioneel)</span>
-                <div id="club-logo-voorbeeld"></div>
-                <div class="form-rij">
-                  <button type="button" class="btn" id="club-logo-kiezen" aria-describedby="club-logo-label club-logo-fout">Logo kiezen</button>
-                  <button type="button" class="btn gevaar" id="club-logo-weg" hidden>Logo verwijderen</button>
-                  <input type="file" id="club-logo-input" accept="image/png,image/jpeg,image/webp" hidden>
-                </div>
-                <span class="form-fout" id="club-logo-fout" role="status"></span>
+              <div class="form-groep">
+                <label class="form-label" for="profiel-opgericht">Oprichtingsdatum (optioneel)</label>
+                <input class="form-input" id="profiel-opgericht" type="date" value="${esc(p.oprichtingsdatum || '')}" aria-describedby="profiel-opgericht-fout">
+                <span class="form-fout" id="profiel-opgericht-fout"></span>
+              </div>
+              <div class="form-breed logo-paar">${LOGO_VELDEN.map(logoVeldHTML).join('')}
               </div>
               ${meldingenHTML(null, 'club-form-fout')}`
   }
 
   bewerkKnop.addEventListener('click', () => {
-    nieuwLogo = undefined
+    nieuw = {}
     const deze = ++opening
     venster.open({ titel: 'Clubprofiel bewerken', inhoud: vensterHTML(), opslaan: bewaar, terug: () => el('club-bewerk'), uitleg: UITLEG_CLUBPROFIEL })
-    toonLogo()
-    const input = el('club-logo-input')
-    el('club-logo-kiezen').addEventListener('click', () => input.click())
-    el('club-logo-weg').addEventListener('click', () => {
-      nieuwLogo = ''
-      el('club-logo-fout').textContent = ''
-      toonLogo()
-      el('club-logo-kiezen').focus()
-    })
-    input.addEventListener('change', async () => {
-      const file = input.files[0]
-      input.value = ''
-      if (!file) return
-      el('club-logo-fout').textContent = ''
-      try {
-        const logo = await leesLogoBestand(file)
-        if (deze !== opening || !venster.isOpen) return
-        nieuwLogo = logo
-        toonLogo()
-      } catch (e) {
-        if (deze === opening && venster.isOpen) el('club-logo-fout').textContent = foutTekst(e, 'logo')
-      }
-    })
+    for (const logoVeld of LOGO_VELDEN) bindLogoVeld(logoVeld, deze)
   })
 
   async function bewaar(knop) {
     const naam = el('profiel-naam').value.trim()
     const afkorting = el('profiel-afkorting').value.trim()
     const maildomein = normaliseerMaildomein(el('profiel-maildomein').value)
+    const oprichtingsdatum = el('profiel-opgericht').value
     if (!valideerVelden([
       ['profiel-naam', 'profiel-naam-fout', minFout(naam, 2) || maxFout(naam, 100) || (ONZICHTBARE_TEKENS.test(naam) ? ONZICHTBAAR_FOUT : '')],
       ['profiel-afkorting', 'profiel-afkorting-fout', minFout(afkorting, 2) || maxFout(afkorting, 20)],
       ['profiel-maildomein', 'profiel-maildomein-fout', maildomeinFout(maildomein)],
+      ['profiel-opgericht', 'profiel-opgericht-fout', el('profiel-opgericht').validity.badInput ? 'Vul een hele datum in, of maak het veld leeg.'
+        : oprichtingsdatum > vandaagTekst() ? 'De oprichtingsdatum kan niet in de toekomst liggen.' : ''],
     ])) return
-    const velden = { naam, afkorting, maildomein }
-    const logoAnders = nieuwLogo !== undefined
-    if (logoAnders) velden.logo = nieuwLogo
+    const velden = { naam, afkorting, maildomein, oprichtingsdatum }
+    for (const { veld } of LOGO_VELDEN) if (nieuw[veld] !== undefined) velden[veld] = nieuw[veld]
+    const logoAnders = LOGO_VELDEN.some(({ veld }) => veld in velden)
     const sessie = profielSessie()
     const uitkomst = await metOpslaan(knop, () => sessie.schrijf(p, velden), { soort: logoAnders ? 'logo' : 'formulier', fout: el('club-form-fout') })
     if (uitkomst !== 'ok' || !lijstEl.isConnected || !sessie.geldig()) return

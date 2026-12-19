@@ -75,11 +75,16 @@ service cloud.firestore {
 
     // Logo: alleen PNG, JPEG of WebP als base64-data-URL (geen SVG, CK-052), max. 700.000 tekens.
     // De app verkleint naar max. 300 px; een PNG van 300 x 300 is in base64 hooguit ca. 480.000 tekens.
-    function geldigLogo(data) {
-      return !('logo' in data)
-        || (data.logo is string
-            && data.logo.size() <= 700000
-            && data.logo.matches('data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}'));
+    function geldigLogo(data, veld) {
+      return !(veld in data)
+        || (data[veld] is string
+            && data[veld].size() <= 700000
+            && data[veld].matches('data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}'));
+    }
+    // Het logo en het logo voor donkere modus (CK-235) samen max. 1.000.000 tekens: een document mag hooguit 1 MiB zijn
+    function logosPassen(data) {
+      return !('logo' in data) || !('logoDonker' in data)
+        || data.logo.size() + data.logoDonker.size() <= 1000000;
     }
 
     // ── Vermogens (CK-020, CK-185) ──
@@ -664,18 +669,21 @@ service cloud.firestore {
     function geldigeVolgorde(d) {
       return !('volgorde' in d) || (d.volgorde is int && d.volgorde >= 1 && d.volgorde <= 100000);
     }
-    // Clubprofiel: naam, afkorting, logo en maildomein; elk veld mag ontbreken (merge), maar niet leeg zijn
+    // Clubprofiel: naam, afkorting, logo, logoDonker, maildomein en oprichtingsdatum (leeg of JJJJ-MM-DD); elk veld mag ontbreken (merge), maar niet leeg zijn
     // Maildomein (CK-184): leeg of een domein in kleine letters, zoals het deel na de @ in geldigEmail
     function geldigMaildomein(d) {
       return !('maildomein' in d)
         || (tekstTot(d.maildomein, 253) && (d.maildomein == '' || d.maildomein.matches('([a-z0-9]([a-z0-9-]*[a-z0-9])?[.])+[a-z]{2,63}')));
     }
     function geldigProfiel(d) {
-      return d.keys().hasOnly(['naam', 'afkorting', 'logo', 'maildomein'])
+      return d.keys().hasOnly(['naam', 'afkorting', 'logo', 'logoDonker', 'maildomein', 'oprichtingsdatum'])
         && (!('naam' in d) || (nietLeeg(d.naam, 100) && geenStuurtekens(d.naam)))
         && (!('afkorting' in d) || nietLeeg(d.afkorting, 20))
-        && geldigLogo(d)
-        && geldigMaildomein(d);
+        && geldigLogo(d, 'logo')
+        && geldigLogo(d, 'logoDonker')
+        && logosPassen(d)
+        && geldigMaildomein(d)
+        && (!('oprichtingsdatum' in d) || geldigeDatum(d.oprichtingsdatum));
     }
     function geldigeBestuursfunctie(d) {
       return d.keys().hasOnly(['naam', 'volgorde'])
@@ -741,7 +749,7 @@ service cloud.firestore {
       // bij activiteiten eventueel alleen voor de eigen commissies (CK-228).
       // Daarmee kan ook alleen een beheerder 'bevat' op een domein zetten of weghalen.
 
-      // Clubprofiel (naam, afkorting, maildomein, logo als data:image/-URL)
+      // Clubprofiel (naam, afkorting, maildomein, oprichtingsdatum, logo en logoDonker als data:image/-URL)
       match /instellingen/{docId} {
         allow read: if isLid(clubId);
         allow create, update: if isBeheerder(clubId)

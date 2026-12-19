@@ -2,12 +2,13 @@
 // Spiegel van geldigProfiel, geldigeBestuursfunctie en geldigDomein in firestore.rules; de regeltests
 // toetsen beide tegen dezelfde voorbeelden. Wijzig je de regels, wijzig dit bestand mee.
 
-export const PROFIEL_VELDEN = ['naam', 'afkorting', 'logo', 'maildomein']
+export const PROFIEL_VELDEN = ['naam', 'afkorting', 'logo', 'logoDonker', 'maildomein', 'oprichtingsdatum']
 export const FUNCTIE_VELDEN = ['naam', 'volgorde']
 // Geen omschrijving meer (CK-179): een oude telt als onbekend veld en mag weg
 export const DOMEIN_VELDEN = ['type', 'naam', 'hashtag', 'bestuursfunctieId', 'icoon',
   'volgorde', 'aantalVermogens', 'laatsteVermogenId', 'bevat']
 export const LOGO_MAX_TEKENS = 700000
+export const LOGOS_MAX_TEKENS = 1000000   // logo en logoDonker samen (CK-235)
 
 const tekens = v => [...v].length
 const tekst = (v, max) => typeof v === 'string' && tekens(v) <= max
@@ -32,12 +33,16 @@ export function geldigLogoTekst(v) {
 }
 
 export function controleerProfiel(d) {
-  return controleer(d, PROFIEL_VELDEN, [
+  const r = controleer(d, PROFIEL_VELDEN, [
     ['naam', v => nietLeeg(v, 100) && zonderStuurtekens(v), 'tekst van 1 tot 100 tekens, zonder onzichtbare tekens'],
     ['afkorting', v => nietLeeg(v, 20), 'tekst van 1 tot 20 tekens'],
     ['logo', geldigLogoTekst, `PNG, JPEG of WebP als base64, max. ${LOGO_MAX_TEKENS} tekens`],
+    ['logoDonker', geldigLogoTekst, `PNG, JPEG of WebP als base64, max. ${LOGO_MAX_TEKENS} tekens`],
+    ['oprichtingsdatum', v => v === '' || (typeof v === 'string' && /^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/.test(v)), 'leeg of een datum als JJJJ-MM-DD'],
     ['maildomein', v => typeof v === 'string' && (v === '' || (v.length <= 253 && /^([a-z0-9]([a-z0-9-]*[a-z0-9])?[.])+[a-z]{2,63}$/.test(v))), 'leeg of een domein in kleine letters, zoals voorbeeld.nl'],
   ])
+  if (d.logo?.length + d.logoDonker?.length > LOGOS_MAX_TEKENS) r.fouten.push(`logo en logoDonker: samen max. ${LOGOS_MAX_TEKENS} tekens`)
+  return r
 }
 
 export function controleerBestuursfunctie(d) {
