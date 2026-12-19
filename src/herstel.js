@@ -307,6 +307,11 @@ export function maakPlan(stand, standNu, { clubId, vandaag }) {
       plan.set(e.sleutel, e)
     }
   }
+  // Een ambitie die weg is, komt samen met zijn versies terug: zonder tekst heb je er niets aan
+  for (const e of plan.values()) {
+    const ambitie = e.naam === 'identiteit' && e.weg && plan.get(`koers/${e.wijzigingen[0].doel.ambitieId}`)
+    if (ambitie && ambitie.weg) ambitie.nodig.push(e.sleutel)
+  }
   return [...plan.values()]
 }
 
@@ -347,6 +352,13 @@ async function zetTerug(db, clubId, e, vandaag) {
       if (nieuw.exists() && nieuw.data().vermogenId !== e.id) throw { code: 'intussen-gewijzigd' }
       if (nu && naamSleutel(nu.naam) !== naamSleutel(doel.naam)) t.delete(naamRef(nu.naam))
       if (!nieuw.exists()) t.set(naamRef(doel.naam), { vermogenId: e.id })
+    }
+    // Komt een vastgestelde tekst terug bij een ambitie die concept is, dan is die ambitie weer vastgesteld (CK-255)
+    const { soort, status, ambitieId, titel, beschrijving } = delen[0].doel
+    if (e.naam === 'identiteit' && soort === 'ambitie' && status === 'vastgesteld') {
+      const ref = doc(db, 'clubs', clubId, 'koers', ambitieId)
+      const s = await t.get(ref)
+      if (s.exists() && s.data().status === 'concept') t.update(ref, { titel, beschrijving, status })
     }
     delen.forEach(w => t.set(doc(db, w.pad), w.doel))
   })

@@ -70,7 +70,7 @@ import {
 import {
   MAX_TITEL as MAX_KOERS_TITEL, MAX_BESCHRIJVING as MAX_KOERS_TEKST, MAX_AMBITIES, MAX_VOLGORDE, LAGEN, LAAG_LABEL, BOVEN,
   KOERS_STATUS_LABEL, VISIE_DOOR, visieDoorZin, koersVelden, koersFouten, koersBoom, koersPlat, koersTelling,
-  volgendeVolgorde, kanWeg, alleOnder, kinderenVan, metVersies, gedeeldBesluit, laatsteVaste, maakAmbitie, bewaarAmbitieversie, verwijderAmbitieversie, zetVisieOm,
+  volgendeVolgorde, kanWeg, kinderenVan, metVersies, gedeeldBesluit, maakAmbitie, bewaarAmbitieversie, verwijderAmbitieversie, zetVisieOm,
   laadKoers, laadVisie, bewaarOnderdeel as bewaarKoersonderdeel, verwijderOnderdeel as verwijderKoersonderdeel,
 } from './koers.js'
 
@@ -5968,7 +5968,12 @@ function identiteitGevolg(x, lijst, vandaag) {
   if (x.status !== 'vastgesteld') return ''
   const { wijzigt, versie } = naVerwijderen(x, lijst, vandaag)
   const missie = x.soort === 'missie'
-  if (x.soort === 'ambitie') return wijzigt ? `Daarna geldt weer de versie van ${datumVoluit(versie.geldigVanaf)}.` : 'De tekst die nu geldt, verandert niet.'
+  if (x.soort === 'ambitie') {
+    const over = lijst.filter(v => v.ambitieId === x.ambitieId && v.id !== x.id)
+    if (!over.length) return 'Dit is de enige tekst: de hele ambitie gaat weg.'
+    if (over.every(v => v.status === 'concept')) return 'Alleen het concept blijft over. Leden zien deze ambitie pas weer als je dat vaststelt.'
+    return wijzigt ? `Daarna geldt weer de versie van ${datumVoluit(versie.geldigVanaf)}.` : 'De tekst die nu geldt, verandert niet.'
+  }
   // De laatste losse waarde weg: dan geldt een bewaarde oude set weer
   if (!missie && waardenNu(lijst.filter(v => v !== x), vandaag).set) return 'Dit is de laatste losse waarde: daarna gelden de waarden uit de oude set weer.'
   if (!wijzigt) return missie ? 'De missie die nu geldt, verandert niet.' : 'De waarden die nu gelden, veranderen niet.'
@@ -6935,20 +6940,20 @@ ${inhoud}`,
 // ── Visie en strategie beheren (CK-222a, CK-254) ──────────────────────────────────────────────────────────────────────
 // Zelfde opzet als Waarden beheren, maar met een groep per ambitie: de ambitie, een wijziging in concept, en de doelen en
 // tactieken eronder. Elke ambitie heeft eigen versies en wordt apart vastgesteld (Paul, 20-12-2026). Een doel of tactiek
-// heeft alleen een status; die wijzigt met het vinkje en met Laten vervallen in het venster.
+// heeft alleen een status; die wijzigt met het vinkje. Weg is weg: verwijderen kan ook als iets is vastgesteld (CK-255). Wat eerder
+// is vervallen, staat nog onderaan en kun je weer gebruiken of verwijderen.
 const UITLEG_KOERS_GEGEVENS = `Eigenaar: een rol of commissie, nooit een persoon. Volgorde: de plaats onder hetzelfde bovenliggende onderdeel (1 = eerst, tot en met ${MAX_VOLGORDE}).`
-const UITLEG_KOERS_VERVALLEN = 'Laten vervallen: het onderdeel en alles eronder staat niet meer op het tabblad. Je vindt het hier terug bij Vervallen en kunt het daar weer gebruiken.'
 const UITLEG_AMBITIE_TEKST = `Een ambitie zegt waar de club in 2030 staat. Titel: maximaal ${MAX_KOERS_TITEL} tekens. Beschrijving: maximaal ${MAX_KOERS_TEKST} tekens. Alles zonder namen van personen.`
 const UITLEG_AMBITIE_SCHRIJVEN = uitlegTekst(UITLEG_AMBITIE_TEKST,
   'Je slaat een concept op. Alleen beheerders zien het, en je kunt er later aan verder schrijven. Vaststellen is een aparte stap.')
 const UITLEG_AMBITIE_NIEUW = uitlegTekst(UITLEG_AMBITIE_TEKST, 'De titel en beschrijving worden een concept. Vaststellen is een aparte stap.', UITLEG_KOERS_GEGEVENS)
-const UITLEG_AMBITIE_GEGEVENS = uitlegTekst(`${UITLEG_KOERS_GEGEVENS} Deze gegevens gelden meteen; je hoeft ze niet vast te stellen.`, UITLEG_KOERS_VERVALLEN)
+const UITLEG_AMBITIE_GEGEVENS = uitlegTekst(`${UITLEG_KOERS_GEGEVENS} Deze gegevens gelden meteen; je hoeft ze niet vast te stellen.`)
 const UITLEG_AMBITIE_TYPEFOUT = uitlegTekst('Deze ambitie is vastgesteld. Herstel hier alleen een typefout. Verandert de inhoud, kies dan het potlood (Wijzigen).')
 const UITLEG_AMBITIE_VAST = uitlegTekst('Alleen deze ambitie wordt vastgesteld, door de ALV of het bestuur. De andere ambities veranderen niet.',
   'Geldig vanaf: de dag waarop deze ambitie ingaat. Ligt die in de toekomst, dan blijft de huidige tekst tot die dag gelden.', UITLEG_ID_REDEN)
 const UITLEG_KOERS = uitlegTekst('Een strategisch doel hoort bij één ambitie, een tactiek bij één strategisch doel. De laag kies je bij toevoegen; daarna ligt hij vast.',
   `Titel: maximaal ${MAX_KOERS_TITEL} tekens. Beschrijving en meetbaar resultaat: maximaal ${MAX_KOERS_TEKST} tekens. Alles zonder namen van personen.`,
-  UITLEG_KOERS_GEGEVENS, UITLEG_KOERS_VERVALLEN)
+  UITLEG_KOERS_GEGEVENS)
 
 async function renderKoersVisieBeheer(gebruiker) {
   if (geenBeheer(gebruiker)) return
@@ -6995,8 +7000,7 @@ async function renderKoersVisieBeheer(gebruiker) {
   const metaTekst = x => [eigenaarNaam(x.eigenaar, rollen, commissies) || 'geen', periodeTekst(x.vanaf, x.tot)].filter(Boolean).map(esc).join('. Periode: ')
   const versieKnop = (actie, v, reden = '') => actieKnopHTML(actie, v.id, actie, versieNaam(v), '', reden)
   const gegevensKnop = x => actieKnopHTML('gegevens', x.id, 'gegevens', x.titel)
-  const wegReden = (x, v) => laatsteVaste(x.stuk, v) ? 'Dit is de enige vastgestelde tekst. Laat de ambitie vervallen via het tandwiel'
-    : x.stuk.versies.length === 1 && kinderenVan(onderdelen, x.id).length ? 'Er hangt nog iets onder' : ''
+  const wegReden = (x, v) => x.stuk.versies.length === 1 && kinderenVan(onderdelen, x.id).length ? 'Er hangt nog iets onder' : ''
   // Eén versie van een ambitie. gegevens: alleen op de regel van de ambitie zelf, niet bij een tweede versie
   function versieRij(x, v, { gegevens = false } = {}) {
     const concept = v.status !== 'vastgesteld'
@@ -7012,7 +7016,7 @@ async function renderKoersVisieBeheer(gebruiker) {
     const concept = x.status === 'concept'
     return rijHTML(x, `${LAAG_LABEL[x.laag]}. ${concept ? 'Concept' : 'Vastgesteld'}. Eigenaar: ${metaTekst(x)}`,
       actieKnopHTML('bewerk', x.id, 'wijzigen', x.titel) + actieKnopHTML('doelvast', x.id, 'vaststellen', x.titel, '', concept ? '' : 'Is al vastgesteld')
-      + actieKnopHTML('doelweg', x.id, 'verwijder', x.titel, '', kanWeg(x, onderdelen) ? '' : concept ? 'Er hangt nog iets onder' : 'Alleen een concept kan weg. Laat het vervallen via het potlood'),
+      + actieKnopHTML('doelweg', x.id, 'verwijder', x.titel, '', kanWeg(x, onderdelen) ? '' : 'Er hangt nog iets onder'),
       { nr: x.nr, diepte: x.laag === 'tactiek' ? 2 : 1 })
   }
   function groepVan(a, i) {
@@ -7050,7 +7054,8 @@ async function renderKoersVisieBeheer(gebruiker) {
       toevoegRegelHTML('', 'Nieuwe ambitie schrijven', ` data-actie="nieuw"${vol() ? ' disabled' : ''}`, vol() ? `Je hebt al ${MAX_AMBITIES} ambities, het maximum` : 'Nieuwe ambitie schrijven'),
       idGroepHTML('Hoort nergens bij', los.map(onderRij)),
       idGroepHTML('Vervallen', vervallen.map(x => rijHTML(x, `${LAAG_LABEL[x.laag]}. ${x.status === 'vervallen' ? 'Vervallen' : 'Hoort bij een vervallen onderdeel'}`,
-        actieKnopHTML('bewerk', x.id, 'bekijken', x.titel), { diepte: x.diepte })), '', 'Staat niet op het tabblad'),
+        actieKnopHTML('bewerk', x.id, 'bekijken', x.titel)
+          + (x.laag === 'ambitie' ? versieWeg(x, x.versie) : actieKnopHTML('doelweg', x.id, 'verwijder', x.titel, '', kanWeg(x, onderdelen) ? '' : 'Er hangt nog iets onder')), { diepte: x.diepte })), '', 'Staat niet op het tabblad'),
       idGroepHTML('Eerdere versies', eerdere.map(([x, v]) => rijHTML(v, `Geldig vanaf ${esc(datumVoluit(v.geldigVanaf))}. ${besluitMetReden(v)}`, versieWeg(x, v)))),
     ].join('')
   }
@@ -7192,11 +7197,10 @@ async function renderKoersVisieBeheer(gebruiker) {
   }
 
   // ── Venster voor de gegevens van een ambitie, en voor een doel of tactiek ──
-  // x = null: nieuw onder ambitie. Met Laten vervallen of Weer gebruiken links in de onderste balk.
+  // x = null: nieuw onder ambitie. Is x eerder vervallen, dan staat Weer gebruiken links in de onderste balk.
   function openOnderdeel(x, ambitie = null) {
     const isAmbitie = x?.laag === 'ambitie'
     const basis = x || { laag: 'doel', bovenId: ambitie.id, status: 'concept', volgorde: volgendeVolgorde(onderdelen, 'doel', ambitie.id) }
-    const weg = x?.status === 'vervallen'
     const laagKlein = LAAG_LABEL[basis.laag].toLowerCase()
     openTekstVenster(venster, {
       titel: !x ? 'Doel of tactiek toevoegen' : isAmbitie ? `Ambitie: ${x.titel}` : `${LAAG_LABEL[x.laag]} wijzigen`, knop: 'Opslaan',
@@ -7207,18 +7211,18 @@ async function renderKoersVisieBeheer(gebruiker) {
         tekstHTML(basis, 'Meer jeugdleden behouden', 'Jongeren blijven langer lid doordat ze zich thuis voelen.')}${
         alineaHTML('kvb-resultaat', 'Meetbaar resultaat (optioneel)', basis.resultaat || '', MAX_KOERS_TEKST, 2, 'Bijv. Minder dan 10 procent van de jeugdleden stopt per seizoen.')}${gegevensHTML(basis)}`,
       opslaan: k => {
-        if (k.dataset.venster === 'stand') return wijzigStand(x, k)
+        if (k.dataset.venster === 'stand') return weerGebruiken(x, k)
         const w = lees(basis)
         if (w) return bewaarUitVenster(k, () => bewaarKoersonderdeel(db, clubId, { id: x?.id || null, velden: w }),
           { ...bewaarOpties, bestaat: !!x, melding: `${LAAG_LABEL[w.laag]} ${w.titel} ${x ? 'opgeslagen' : 'toegevoegd als concept'}.` })
       },
     })
     venster.el.querySelectorAll('.id-extra').forEach(b => b.remove())
-    if (x) {
+    if (x?.status === 'vervallen') {
       venster.el.querySelector('.venster-knoppen [data-venster="sluit"]').insertAdjacentHTML('beforebegin',
-        `<button class="btn${weg ? '' : ' gevaar'} id-extra" type="button" data-venster="stand" aria-label="${weg ? 'Weer gebruiken' : 'Laten vervallen'}: ${esc(laagKlein)}">${weg ? 'Weer gebruiken' : 'Laten vervallen'}</button>`)
-      return
+        `<button class="btn id-extra" type="button" data-venster="stand" aria-label="Weer gebruiken: ${esc(laagKlein)}">Weer gebruiken</button>`)
     }
+    if (x) return
     // Nieuw: na een andere laag of ouder de keuzes en de volgorde bijwerken, tot je zelf een volgorde invult
     let zelf = false
     const volgorde = () => { if (!zelf) el('kvb-volgorde').value = volgendeVolgorde(onderdelen, el('kvb-laag').value, el('kvb-boven').value) }
@@ -7231,15 +7235,11 @@ async function renderKoersVisieBeheer(gebruiker) {
     el('kvb-boven').addEventListener('change', volgorde)
     el('kvb-volgorde').addEventListener('input', () => { zelf = true })
   }
-  async function wijzigStand(x, k) {
-    const weg = x.status === 'vervallen'
-    const formFout = el('tekst-vfout')
-    if (weg && x.laag === 'ambitie' && vol()) { formFout.textContent = `De visie heeft al ${MAX_AMBITIES} ambities. Laat er eerst een vervallen.`; return }
-    const onder = alleOnder(onderdelen, x.id).filter(o => o.status !== 'vervallen').length
-    if (!weg && !(await bevestig(`"${x.titel}" laten vervallen? Het staat dan niet meer op het tabblad${onder ? `, en ${onder === 1 ? 'het onderdeel' : `de ${onder} onderdelen`} eronder ook niet` : ''}. Je kunt het later weer gebruiken.`, { titel: 'Laten vervallen', ja: 'Laten vervallen' }))) return
-    const status = !weg ? 'vervallen' : x.stuk?.versies.some(v => v.status === 'vastgesteld') ? 'vastgesteld' : 'concept'
+  async function weerGebruiken(x, k) {
+    if (x.laag === 'ambitie' && vol()) { el('tekst-vfout').textContent = `De visie heeft al ${MAX_AMBITIES} ambities. Verwijder er eerst een.`; return }
+    const status = x.stuk?.versies.some(v => v.status === 'vastgesteld') ? 'vastgesteld' : 'concept'
     await bewaarUitVenster(k, () => bewaarKoersonderdeel(db, clubId, { id: x.id, velden: { ...x, status } }),
-      { ...bewaarOpties, bestaat: true, melding: `${LAAG_LABEL[x.laag]} ${x.titel} ${weg ? `staat er weer, als ${status === 'concept' ? 'concept' : 'vastgestelde ambitie'}` : 'is vervallen'}.` })
+      { ...bewaarOpties, bestaat: true, melding: `${LAAG_LABEL[x.laag]} ${x.titel} staat er weer, als ${status === 'concept' ? 'concept' : 'vastgestelde ambitie'}.` })
   }
 
   // ── Acties in de lijst ──
@@ -7251,15 +7251,13 @@ async function renderKoersVisieBeheer(gebruiker) {
       { ...lijstOpties, tekst: `${LAAG_LABEL[x.laag]} ${x.titel} vastgesteld.`, terug: () => knopVan('bewerk', x.id) || terugKnopEl() })
   }
   async function doelWeg(x, k) {
-    if (!(await bevestigVerwijderen(LAAG_LABEL[x.laag], x.titel))) return
+    if (!(await bevestigVerwijderen(LAAG_LABEL[x.laag], x.titel, x.status === 'vastgesteld' ? 'Het is vastgesteld: leden zien het daarna niet meer.' : ''))) return
     await verwijderUitLijst(k, () => verwijderKoersonderdeel(db, clubId, x.id), { ...lijstOpties, tekst: `${LAAG_LABEL[x.laag]} ${x.titel} verwijderd.`, foutTeksten: {
-      'heeft-onderdelen': 'Er is niets verwijderd. Er hangen intussen onderdelen onder. Verwijder of verplaats die eerst.',
-      'niet-concept': 'Er is niets verwijderd. Dit onderdeel is intussen vastgesteld en kan niet meer weg. Laat het vervallen.' } })
+      'heeft-onderdelen': 'Er is niets verwijderd. Er hangen intussen onderdelen onder. Verwijder of verplaats die eerst.' } })
   }
   async function versieVerwijderen(v, k) {
     if (!(await bevestigVerwijderen(versieNaam(v), '', identiteitGevolg(v, versies, vandaag)))) return
     await verwijderUitLijst(k, () => verwijderAmbitieversie(db, clubId, v), { ...lijstOpties, tekst: `${versieNaam(v)} verwijderd.`, foutTeksten: {
-      'laatste-versie': 'Er is niets verwijderd. Dit is intussen de enige vastgestelde tekst van deze ambitie.',
       'heeft-onderdelen': 'Er is niets verwijderd. Er hangen intussen onderdelen onder deze ambitie.' } })
   }
   const omzetten = k => verwijderUitLijst(k, () => zetVisieOm(db, clubId), { ...lijstOpties, tekst: 'Je ambities staan nu los van elkaar.',

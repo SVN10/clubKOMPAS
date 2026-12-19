@@ -4140,7 +4140,7 @@ describe('CK-222a Visie en strategie', () => {
     assert.equal(koersFouten({ ...AMBITIE, volgorde: 1, status: 'vervallen' }, { onderdelen: tien, bestaand }).status, undefined)
     assert.equal(koersFouten({ ...AMBITIE, volgorde: 1 }, { onderdelen: tien, id: 'x0', bestaand }).status, undefined)
     assert.equal(volgendeVolgorde(lijst, 'doel', 'a0'), 1)
-    assert.ok(kanWeg({ id: 't1', ...TACTIEK }, lijst) && !kanWeg({ id: 'a1', ...AMBITIE }, lijst) && !kanWeg({ id: 'x', ...TACTIEK, status: 'vastgesteld' }, lijst))
+    assert.ok(kanWeg({ id: 't1', ...TACTIEK }, lijst) && !kanWeg({ id: 'a1', ...AMBITIE }, lijst) && kanWeg({ id: 'x', ...TACTIEK, status: 'vastgesteld' }, lijst))
     // visie
     assert.ok(geldigeVisieversie(VISIE))
     for (const extra of [{ nummer: 0 }, { vastgesteldOp: '' }, { vastgesteldDoor: 'commissie' }, { ambities: [] },
@@ -4165,7 +4165,7 @@ describe('CK-222a Visie en strategie', () => {
     }
   })
 
-  test('onderdeel: vorm, laag erboven, eigenaar bestaat, laag vast, alleen een concept weg', async () => {
+  test('onderdeel: vorm, laag erboven, eigenaar bestaat, laag vast, een beheerder verwijdert', async () => {
     await assertSucceeds(setDoc(kref(db, 'n1'), AMBITIE))
     await assertSucceeds(setDoc(kref(db, 'n2'), { ...DOEL, status: 'vastgesteld' }))
     await assertSucceeds(setDoc(kref(db, 'n3'), TACTIEK))
@@ -4191,9 +4191,8 @@ describe('CK-222a Visie en strategie', () => {
     await admin(async x => { await setDoc(kref(x, 'd5'), { ...DOEL, eigenaar: { soort: 'rol', id: 'weg' } }) })
     await assertSucceeds(updateDoc(kref(db, 'd5'), { titel: 'Nog steeds' }))
     // verwijderen: alleen een concept
-    await assertFails(deleteDoc(kref(db, 'a1')))
-    await assertFails(deleteDoc(kref(db, 'd1')))   // intussen vervallen
-    await assertSucceeds(deleteDoc(kref(db, 't1')))
+    await assertFails(deleteDoc(kref(kees, 't1')))
+    for (const id of ['t1', 'd1', 'a1']) await assertSucceeds(deleteDoc(kref(db, id)))   // concept, vervallen en vastgesteld (CK-255)
   })
 
   test('CK-233: een concept leest alleen een beheerder, ook geen coördinator', async () => {
@@ -4231,9 +4230,12 @@ describe('CK-222a Visie en strategie', () => {
     assert.equal((await lees('koers', id)).titel, 'Sluitende begroting')
     assert.equal((await fout(bewaarOnderdeel(db, CLUB, { id: 'weg', velden: DOEL }))).code, 'not-found')
     assert.equal((await fout(verwijderKoersonderdeel(db, CLUB, 'd1'))).code, 'heeft-onderdelen')
-    assert.equal((await fout(verwijderKoersonderdeel(db, CLUB, 'a1'))).code, 'niet-concept')
-    await verwijderKoersonderdeel(db, CLUB, 't1')
+    // Ook wat is vastgesteld, mag weg (CK-255), maar alleen door een beheerder
+    await bewaarOnderdeel(db, CLUB, { id: 't1', velden: { ...(await lees('koers', 't1')), status: 'vastgesteld' } })
+    await assertFails(deleteDoc(kref(kees, 't1')))
+    await assertSucceeds(verwijderKoersonderdeel(db, CLUB, 't1'))
     assert.equal(await lees('koers', 't1'), null)
+    assert.equal((await fout(verwijderKoersonderdeel(db, CLUB, 't1'))).code, 'not-found')
   })
 })
 
@@ -4314,11 +4316,16 @@ describe('CK-254 ambities per stuk', () => {
     assert.deepEqual((await zien(kees, false)).filter(x => x.laag === 'ambitie').map(x => x.titel).sort(), ['Beter', 'Groeien'])
     const x = (await zien(db, true)).find(v => v.id === id)
     assert.deepEqual([x.titel, x.stuk.concept.titel, x.stuk.geldend.id], ['Beter', 'Geheim plan', versieId])
-    // verwijderen: het concept wel, de enige vastgestelde versie niet
-    await verwijderAmbitieversie(db, CLUB, x.stuk.concept)
-    assert.equal(await lees('identiteit', c), null)
-    assert.ok(laatsteVaste({ versies: [x.versie] }, x.versie))
-    assert.equal((await fout(verwijderAmbitieversie(db, CLUB, x.versie))).code, 'laatste-versie')
+    // de enige vastgestelde versie weg (CK-255): het concept blijft over en leden zien de ambitie niet meer
+    assert.ok(laatsteVaste(x.stuk, x.versie))
+    await assertSucceeds(verwijderAmbitieversie(db, CLUB, x.versie))
+    assert.deepEqual([(await lees('koers', id)).titel, (await lees('koers', id)).status], ['Geheim plan', 'concept'])
+    assert.deepEqual((await zien(kees, false)).filter(a => a.laag === 'ambitie').map(a => a.titel), ['Groeien'])
+    // weer vastgesteld, en dan als enige tekst weg: de hele ambitie verdwijnt
+    const over = (await versies()).find(v => v.id === c)
+    await bewaarAmbitieversie(db, CLUB, { id: c, oud: over, velden: { ...over, ...BESLUIT } })
+    await assertSucceeds(verwijderAmbitieversie(db, CLUB, over))
+    assert.deepEqual([await lees('koers', id), await lees('identiteit', c)], [null, null])
   })
 
   test('alleen een concept: verwijderen neemt de ambitie mee, behalve als er iets onder hangt', async () => {

@@ -1779,3 +1779,15 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [ ] Ambities omzetten in test en productie (Paul), in productie eerst een back-up.
 - [x] Richtlijn en Huisstijlboek v0.19 (20-12-2026).
 - [x] Ontwerpsysteem Huisstijl HCA bijgewerkt (20-12-2026).
+
+### CK-255 — Visie en strategie: verwijderen in plaats van laten vervallen
+**Status:** op test (20 december 2026) · vraag van Paul, 20-12-2026: de prullenbak is genoeg
+
+- [x] De knop Laten vervallen is weg bij ambities, doelen en tactieken. De prullenbak verwijdert ook wat is vastgesteld, zolang er niets onder hangt; de vraag vooraf zegt wat leden daarna zien.
+- [x] De enige vastgestelde tekst van een ambitie weg: met een concept ernaast wordt de ambitie weer concept, anders gaat de hele ambitie weg.
+- [x] Wat eerder is vervallen, staat nog onder Vervallen en kun je weer gebruiken of verwijderen.
+- [x] Herstellen zet een verwijderde vastgestelde ambitie met zijn tekst terug, ook weer als vastgesteld.
+- [x] Nieuwe regel in `firestore.rules` (een beheerder verwijdert elk onderdeel), met tests.
+- [x] Regels gepubliceerd in test (Paul, 20-12-2026).
+- [ ] Regels publiceren in productie (Paul), vóór de app.
+- [ ] Ontwerpsysteem: onderdelen Venster en Groepenlijst noemen Laten vervallen nog bij Visie en strategie.

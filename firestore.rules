@@ -931,7 +931,7 @@ service cloud.firestore {
       }
 
       // Visie, strategie en tactiek (CK-222a): onderdelen in drie lagen. De laag wijzigt nooit; een ander bovenliggend
-      // onderdeel of een andere eigenaar moet bestaan. Alleen een concept kan weg.
+      // onderdeel of een andere eigenaar moet bestaan. Een beheerder mag ook weghalen wat is vastgesteld (CK-255).
       match /koers/{id} {
         allow read: if magStatusLezen(clubId);
         allow create: if isBeheerder(clubId) && geldigKoersonderdeel(request.resource.data)
@@ -943,7 +943,7 @@ service cloud.firestore {
           && request.resource.data.laag == resource.data.laag
           && (request.resource.data.eigenaar == resource.data.eigenaar || eigenaarBestaat(clubId, request.resource.data.eigenaar))
           && (request.resource.data.bovenId == resource.data.bovenId || bovenKlopt(clubId, request.resource.data));
-        allow delete: if isBeheerder(clubId) && resource.data.status == 'concept';
+        allow delete: if isBeheerder(clubId);
       }
 
       // Visie (CK-222a): vastgestelde versies van de set ambities; alleen toevoegen, daarna vast

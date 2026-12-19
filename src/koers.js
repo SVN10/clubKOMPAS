@@ -105,7 +105,7 @@ export function koersFouten(v, { onderdelen = [], id = null, bestaand = null } =
   else if (bestaand?.domeinen && v.domeinen.some(d => !bestaand.domeinen.has(d))) f.domeinen = 'Een gekozen domein bestaat niet meer. Kijk de keuze na.'
   if (v.laag === 'ambitie' && v.status !== 'vervallen'
     && onderdelen.filter(x => x.laag === 'ambitie' && x.status !== 'vervallen' && x.id !== id).length >= MAX_AMBITIES) {
-    f.status = `De visie heeft al ${MAX_AMBITIES} ambities. Laat er eerst een vervallen.`
+    f.status = `De visie heeft al ${MAX_AMBITIES} ambities. Verwijder er eerst een.`
   }
   if (!Number.isInteger(v.volgorde) || v.volgorde < 1 || v.volgorde > MAX_VOLGORDE) f.volgorde = `Vul een getal in van 1 tot en met ${MAX_VOLGORDE}.`
   if (v.vanafHalf || !geldigeDatum(v.vanaf)) f.vanaf = 'Vul een hele datum in.'
@@ -166,11 +166,8 @@ export function volgendeVolgorde(onderdelen, laag, bovenId) {
   return Math.min(MAX_VOLGORDE, broers.reduce((m, x) => Math.max(m, Number.isInteger(x.volgorde) ? x.volgorde : 0), 0) + 1)
 }
 
-// Alle onderdelen onder dit onderdeel (doelen en hun tactieken)
-export const alleOnder = (onderdelen, id) => kinderenVan(onderdelen, id).flatMap(x => [x, ...alleOnder(onderdelen, x.id)])
-
-// Een onderdeel kan weg als het een concept is en er niets onder hangt
-export const kanWeg = (x, onderdelen) => x.status === 'concept' && !kinderenVan(onderdelen, x.id).length
+// Een onderdeel kan weg als er niets onder hangt, ook als het is vastgesteld (CK-255; Paul, 20-12-2026)
+export const kanWeg = (x, onderdelen) => !kinderenVan(onderdelen, x.id).length
 
 // ── Visie ──
 export const visieDoorZin = v => DOOR_ZIN[v] || ''
@@ -208,7 +205,7 @@ export function gedeeldBesluit(ambities) {
   return b.length && b[0] && b.every(t => t === b[0]) ? ambities[0].versie : null
 }
 
-// Is dit de enige vastgestelde versie, dan kan hij niet weg: de ambitie zou zonder tekst achterblijven
+// Is dit de enige vastgestelde versie? Gaat die weg, dan blijft hoogstens een concept over
 export const laatsteVaste = (stuk, x) => x.status === 'vastgesteld' && stuk.versies.filter(v => v.status === 'vastgesteld').length === 1
 
 // De oude set als losse ambities, voor elke ambitie zonder versies. Herkend aan de titel. Elke andere tekst in een oude visie
@@ -269,13 +266,11 @@ export async function bewaarOnderdeel(db, clubId, { id = null, velden }) {
   return ref.id
 }
 
-// Alleen een concept zonder onderdelen eronder (vers geteld; de regels kunnen niet tellen).
-// Fouten: { code: 'not-found' }, { code: 'niet-concept' }, { code: 'heeft-onderdelen' }.
+// Een doel of tactiek zonder onderdelen eronder (vers geteld; de regels kunnen niet tellen). Een ambitie gaat via
+// verwijderAmbitieversie. Fouten: { code: 'not-found' }, { code: 'heeft-onderdelen' }.
 export async function verwijderOnderdeel(db, clubId, id) {
   const ref = doc(kolom(db, clubId), id)
-  const s = await getDoc(ref)
-  if (!s.exists()) throw { code: 'not-found' }
-  if (s.data().status !== 'concept') throw { code: 'niet-concept' }
+  if (!(await getDoc(ref)).exists()) throw { code: 'not-found' }
   const onder = await getDocsFromServer(query(kolom(db, clubId), where('bovenId', '==', id)))
   if (!onder.empty) throw { code: 'heeft-onderdelen' }
   await deleteDoc(ref)
@@ -307,18 +302,23 @@ export async function bewaarAmbitieversie(db, clubId, { id = null, oud = null, v
   } })
 }
 
-// Een versie verwijderen. Is het concept de enige versie, dan gaat de ambitie zelf mee (niet als er iets onder hangt).
-// Fouten: { code: 'not-found' }, { code: 'laatste-versie' }, { code: 'heeft-onderdelen' }.
+// Een versie verwijderen. Is het de enige versie, dan gaat de ambitie zelf mee (niet als er iets onder hangt). Blijft alleen
+// een concept over, dan is de ambitie weer concept. Fouten: { code: 'not-found' }, { code: 'heeft-onderdelen' }.
 export async function verwijderAmbitieversie(db, clubId, x) {
   const eigen = (await laadIdentiteit(db, clubId)).filter(v => v.soort === 'ambitie' && v.ambitieId === x.ambitieId)
   const nu = eigen.find(v => v.id === x.id)
   if (!nu) throw { code: 'not-found' }
-  if (laatsteVaste({ versies: eigen }, nu)) throw { code: 'laatste-versie' }
+  const ref = doc(kolom(db, clubId), x.ambitieId)
   const batch = writeBatch(db)
   batch.delete(doc(versieKolom(db, clubId), x.id))
   if (eigen.length === 1) {
     if (!(await getDocsFromServer(query(kolom(db, clubId), where('bovenId', '==', x.ambitieId)))).empty) throw { code: 'heeft-onderdelen' }
-    batch.delete(doc(kolom(db, clubId), x.ambitieId))
+    batch.delete(ref)
+  } else if (laatsteVaste({ versies: eigen }, nu)) {
+    const { titel, beschrijving } = eigen.find(v => v.status === 'concept')
+    const s = await getDoc(ref)
+    if (!s.exists()) throw { code: 'not-found' }
+    batch.update(ref, { titel, beschrijving, ...(s.data().status === 'vastgesteld' ? { status: 'concept' } : {}) })
   }
   await batch.commit()
 }

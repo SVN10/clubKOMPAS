@@ -170,6 +170,21 @@ test('CK-254: met versies komt de tekst van een ambitie uit de versie, en een ve
   goed(await terug(['koers/o1', 'identiteit/av']))
 })
 
+test('CK-255: een verwijderde vastgestelde ambitie komt vastgesteld terug, met zijn tekst', async () => {
+  const tekst = { soort: 'ambitie', ambitieId: 'o1', titel: 'Groeien', beschrijving: '', status: 'vastgesteld', geldigVanaf: '2026-12-01', vastgesteldDoor: 'alv', besluitdatum: '2026-12-01', reden: '', openbaar: false }
+  await zet('koers/o1', koers('ambitie', '', 'Groeien', 'vastgesteld')); await zet('identiteit/av', tekst)
+  backup = await stand()
+  // Helemaal weg: de ambitie neemt zijn tekst mee terug
+  await deleteDoc(doc(db, `${C}/identiteit/av`)); await weg('koers/o1')
+  goed(await terug(['koers/o1']))
+  assert.deepEqual(await stand(), backup)
+  // Alleen de vastgestelde tekst weg, een concept bleef over
+  await deleteDoc(doc(db, `${C}/identiteit/av`))
+  await zet('koers/o1', koers('ambitie', '', 'Plan', 'concept'))
+  goed(await terug(['identiteit/av']))
+  assert.deepEqual(await stand(), backup)
+})
+
 test('intussen vastgesteld of vervallen is geen verlies', async () => {
   await zet('identiteit/i1', { ...basis[`${C}/identiteit/i1`], status: 'vastgesteld', geldigVanaf: '2026-12-01', besluitdatum: '2026-12-01', vastgesteldDoor: 'alv' })
   await zet('kaders/q1/versies/1', { ...versie(1, 'vervallen') }); await zet('kaders/q1/versies/2', versie(2, 'vastgesteld'))
