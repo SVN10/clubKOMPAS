@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.64.0] – 2026-12-20
+
+Visie en strategie: verwijderen in plaats van laten vervallen (CK-255; Paul, 20-12-2026). Met nieuwe Firestore-regels (test en productie).
+
+### Gewijzigd
+- De prullenbak bij Visie en strategie beheren verwijdert ook ambities, doelen en tactieken die zijn vastgesteld, zolang er niets onder hangt. De vraag vooraf zegt wat leden daarna zien.
+- Verwijder je de enige vastgestelde tekst van een ambitie, dan blijft een concept over of gaat de hele ambitie weg.
+- Herstellen uit een back-up zet een verwijderde vastgestelde ambitie terug met zijn tekst en besluit.
+
+### Verwijderd
+- De knop Laten vervallen bij ambities, doelen en tactieken. Wat eerder is vervallen, kun je nog weer gebruiken of verwijderen.
+
 ## [0.63.0] – 2026-12-20
 
 Ambities per stuk vaststellen (CK-254; Paul, 20-12-2026) en rustigere vensterknoppen (CK-253). Met nieuwe Firestore-regels (test en productie).

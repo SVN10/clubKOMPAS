@@ -1781,7 +1781,7 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Ontwerpsysteem Huisstijl HCA bijgewerkt (20-12-2026).
 
 ### CK-255 — Visie en strategie: verwijderen in plaats van laten vervallen
-**Status:** op test (20 december 2026) · vraag van Paul, 20-12-2026: de prullenbak is genoeg
+**Status:** live in v0.64.0 (20 december 2026) · vraag van Paul, 20-12-2026: de prullenbak is genoeg
 
 - [x] De knop Laten vervallen is weg bij ambities, doelen en tactieken. De prullenbak verwijdert ook wat is vastgesteld, zolang er niets onder hangt; de vraag vooraf zegt wat leden daarna zien.
 - [x] De enige vastgestelde tekst van een ambitie weg: met een concept ernaast wordt de ambitie weer concept, anders gaat de hele ambitie weg.
@@ -1789,5 +1789,5 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Herstellen zet een verwijderde vastgestelde ambitie met zijn tekst terug, ook weer als vastgesteld.
 - [x] Nieuwe regel in `firestore.rules` (een beheerder verwijdert elk onderdeel), met tests.
 - [x] Regels gepubliceerd in test (Paul, 20-12-2026).
-- [ ] Regels publiceren in productie (Paul), vóór de app.
+- [x] Regels gepubliceerd in productie (Paul, 20-12-2026).
 - [ ] Ontwerpsysteem: onderdelen Venster en Groepenlijst noemen Laten vervallen nog bij Visie en strategie.
