@@ -1713,4 +1713,5 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Wat niet kan, krijgt een reden, bijvoorbeeld als de naam nu door iets anders wordt gebruikt. Heeft iemand intussen iets gewijzigd, dan wordt dat niet overschreven.
 - [x] Niet te herstellen: gebruikers en hun rechten, en vastgestelde visies. Die kunnen in de app ook niet worden verwijderd.
 - [x] Geen nieuwe Firestore-regels; getest in de emulator met de echte regels (`npm run test:backup`).
+- [x] Huisstijl: Richtlijn en Huisstijlboek v0.18 in Teams, ontwerpsysteem bijgewerkt (19-12-2026).
 - [ ] Testen door Paul: een echt bestand downloaden, kiezen en iets herstellen in test.

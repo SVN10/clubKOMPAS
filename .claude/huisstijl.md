@@ -69,6 +69,9 @@ nieuwe kleuren zonder besluit.
 - Tabellen: wit op het lichtgroene vlak, zonder buitenrand; dunne lichte lijnen (1px) tussen de rijen, onder
   de kolomkop en boven de plusregel. Kolomkop, rijen en plusregel elk 46px, binnenruimte
   12px links en rechts; de sectiekop 50px (lijnen meegerekend). (CK-188)
+- Rijen kiezen in een tabel (CK-248, 19-12-2026): vooraan een vinkje in plaats van een rijnummer, de knop voor de gekozen
+  rijen onder de tabel, inactief zolang er niets is aangevinkt. Kan een rij niet: vinkje inactief en de reden cursief in de rij.
+  Een verschil met een pijl, eerst nu en dan wat het wordt: "Naam: Nieuw bord → Scorebord". Bij meer regels staat alles bovenaan.
 - Overzichten (Organogram, Vermogensoverzicht): per onderdeel een wit vlak op lichtgroen, 8px ertussen. Titel van
   een vlak: pictogram en naam in petrol hoofdletters, verantwoordelijke eronder in grijs, dunne lichte lijn eronder; geen
   petrol balk. Regels als tabelrijen: 46px, 12px binnenruimte, dunne lijnen ertussen; in een vlak met lege ruimte
@@ -81,11 +84,13 @@ nieuwe kleuren zonder besluit.
 | Soort | Klasse | Uiterlijk |
 | --- | --- | --- |
 | Gewone knop | `.btn` | Wit, rand petrol-rand, petrol tekst |
-| Opslaanknop | `.btn.opslaan` | Petrol vlak, witte tekst. Eén per venster. Bij bewerken inactief (vervaagd) zolang er niets is gewijzigd; bij toevoegen en vaststellen altijd actief (CK-244, Paul 19-12-2026) |
+| Opslaanknop | `.btn.opslaan` | Petrol vlak, witte tekst. Eén per venster of blok (zoals Back-up maken). Bij bewerken inactief (vervaagd) zolang er niets is gewijzigd; bij toevoegen en vaststellen altijd actief (CK-244, Paul 19-12-2026) |
 | Startknop | `.btn.primary` | Oranje vlak, zwarte tekst. Alleen de enige handeling op een scherm zonder formulier (Inloggen, Opnieuw proberen) |
 | Verwijderknop | `.btn.gevaar` | Als gewone knop; bij aanwijzen rand en tekst donkerrood. Altijd een tweede klik ter bevestiging |
 
 Knoppen zijn 46px hoog, even hoog als velden en tabelrijen (CK-188); de pictogramknopjes in een tabelrij 32×32.
+
+Duurt een handeling even, dan zegt de knop wat er gebeurt ("Back-up wordt gemaakt...") en is hij inactief. Alles wat gegevens vervangt (zoals Herstellen) vraagt om bevestiging met `bevestig()`: de vraag zegt wat er verandert en wat er meegaat, de knop noemt de handeling. Bevat een download persoonsgegevens, dan staat dat bij de knop. (CK-247, CK-248)
 
 Focus met het toetsenbord: alleen een oranje rand van 2px, zonder zwarte of witte rand erbinnen (bewuste WCAG-afwijking, Paul 11-12-2026).
 
