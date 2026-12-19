@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.60.0] – 2026-12-19
+
+Back-up maken en herstellen (CK-247, CK-248; Paul, 19-12-2026). Geen wijziging in de Firestore-regels.
+
+### Toegevoegd
+- Instellingen → Back-up: een beheerder downloadt alle clubgegevens in één bestand (CK-247).
+- Op hetzelfde tabblad herstellen: een back-upbestand vergelijken met nu en aanvinken wat terug moet. Er wordt niets verwijderd, en vooraf downloadt de browser een back-up van de stand van nu (CK-248).
+- Als reserve het script `npm run backup:productie` (of `backup:test`), en `npm run test:backup` voor de tests.
+
+## [0.59.2] – 2026-12-19
+
+Alleen een nieuw versienummer, niet apart live gezet.
+
 ## [0.59.1] – 2026-12-19
 
 Alleen een nieuw versienummer en bijgewerkte notities. Geen wijziging in de app of in de Firestore-regels.

@@ -1694,7 +1694,7 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Uitzonderingen: in een venster onderaan boven de knoppen; "laden mislukt" met de knop Opnieuw laden op de plek van de inhoud die ontbreekt; bij Home in het blok waar de melding bij hoort.
 
 ### CK-247 — Back-up van de clubgegevens
-**Status:** op test (19 december 2026) · gevraagd door Paul, 19-12-2026
+**Status:** live in v0.60.0 (19 december 2026) · gevraagd door Paul, 19-12-2026
 
 - [x] Knop Back-up maken bij Instellingen → Back-up, alleen voor beheerders: de browser downloadt één bestand (Paul, 19-12-2026).
 - [x] Als reserve een script, `npm run backup:productie` en `backup:test`: alle gegevens van de club in één bestand op Pauls computer, buiten de projectmap. Leest alleen, alleen voor een beheerder, met `--droog` om te tellen.
@@ -1704,7 +1704,7 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [ ] Bewaartermijn van back-ups vastleggen (CK-049).
 
 ### CK-248 — Gegevens herstellen uit een back-up
-**Status:** op test (19 december 2026) · go van Paul, 19-12-2026
+**Status:** live in v0.60.0 (19 december 2026) · go van Paul, 19-12-2026
 
 - [x] Instellingen → Back-up: een back-upbestand kiezen, alleen van dezelfde club en omgeving.
 - [x] De app vergelijkt het bestand met nu en toont wat weg of gewijzigd is. Je vinkt aan wat terug moet; er is geen knop om alles aan te vinken.
