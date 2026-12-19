@@ -796,7 +796,6 @@ body:has(> #app > .app-shell) { height: 100dvh; min-height: 0; overflow: hidden;
 }
 
 /* Home: welkomspagina */
-.welkom-tekst { font-size: var(--fs-paragraaf); line-height: 26px; color: var(--text); }   /* volle breedte (Paul, 11-12-2026) */
 
 /* Mobiel: uitschuifpaneel */
 @media (max-width: 700px) {
@@ -1000,7 +999,8 @@ a.btn { text-decoration: none; }
 /* Toevoegregel onder een beheertabel (26-11-2026): een plusknop rechts, op de plek van de prullenbak.
    Sluit aan op de tabel erboven; zonder tabel (lege lijst) krijgt de regel een eigen bovenrand. */
 .toevoeg-regel { display: flex; justify-content: flex-end; align-items: center; box-sizing: border-box; min-height: 46px; padding: 6px 12px; background: var(--card); border-top: 1px solid var(--border); }   /* CK-188: geen buitenrand */
-.sectie-lijf > :is([role="table"], :has(> [role="table"])) + .toevoeg-regel { margin-top: calc(-1 * var(--sectie-gap)); }   /* tegen de tabel aan: de sectie zet 16px tussen blokken */
+.sectie-lijf > :is([role="table"], :has(> [role="table"])) + .toevoeg-regel,
+.sectie-lijf > :is([role="table"], :has(> [role="table"])) + .lijst-leeg[hidden] + .toevoeg-regel { margin-top: calc(-1 * var(--sectie-gap)); }   /* tegen de tabel aan: de sectie zet 16px tussen blokken */
 .beheer-balk[hidden] ~ .toevoeg-regel { display: none; }   /* laden of laadfout: geen toevoegen */
 .beheer-balk:not(:has(*)) { display: none; }               /* Rollen: de balk is leeg sinds de plusregel */
 .btn-plus:disabled { opacity: .35; cursor: not-allowed; }
@@ -1929,7 +1929,6 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .detail-knop:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 .home-lijst { background: var(--card); }
 .home-verder { margin: 0; }
-.app-kolom .welkom-tekst { margin-bottom: 20px; }
 #home-taken:empty { display: none; }
 .pl-ldom { color: var(--text); }
 @media (max-width: 700px) {

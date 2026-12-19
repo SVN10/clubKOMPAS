@@ -1595,5 +1595,5 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Beheren en Terug: pictogram met tekst, rechts op de regel van de tabbladen; op de telefoon naast de paginatitel.
 - [x] Elke pagina heeft minstens één tabblad: Home Overzicht, Bibliotheek Documenten, Mijn account Mijn gegevens.
 - [x] Opgelost: de ruimte tussen de tabbladen en de kerncijfers bij het Domeinoverzicht was te klein (sinds v0.56.0).
-
-**Open:** plusregel bij Commissies beheren staat los van de tabel; welkomstzin op Home weghalen? (go/no-go Paul)
+- [x] Welkomstzin op Home weg; de clubnaam staat al in de balk.
+- [x] Plusregel overal tegen de tabel aan, ook bij lijsten met een zoekveld.

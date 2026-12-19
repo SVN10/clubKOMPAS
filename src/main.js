@@ -1202,10 +1202,8 @@ function toonUitkomst(gebruiker, status) {
 // Home (CK-232): wat er binnenkort is, en voor wie iets mag beheren wat er nog moet gebeuren.
 const HOME_MAX = 8
 async function renderHome(gebruiker) {
-  const clubNaam = huidigProfiel?.naam
   document.querySelector('#app').innerHTML = appShellHTML({ actief: 'home', kruimels: [[navNaam('home')]], inhoud: `
 ${enkelTabKop(`Welkom, ${esc(gebruikersNaam())}`, 'Home', 'home', 'Overzicht')}
-        <p class="welkom-tekst">Bij het clubKOMPAS${clubNaam ? ` van ${esc(clubNaam)}` : ''}.</p>
         <div id="home-binnenkort"><p class="lijst-laden">De agenda wordt geladen...</p></div>
         <div id="home-taken"></div>
 ` })
