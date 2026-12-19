@@ -37,7 +37,7 @@ import {
 } from '../src/mijlpalen.js'
 import {
   geldigeIdentiteit, toegestaneWijziging, normaliseerTekst, datumVoluit, besluitTekst, geldendeVersie, eerdereVersies, komendeVersie,
-  versieStandTekst, versiesVoorBeheer, identiteitFouten, heeftIdentiteitFouten, laadIdentiteit, bewaarIdentiteit, verwijderIdentiteit,
+  versieStandTekst, versiesVoorBeheer, identiteitFouten, heeftIdentiteitFouten, laadIdentiteit, bewaarIdentiteit, verwijderIdentiteit, naVerwijderen,
 } from '../src/identiteit.js'
 import {
   DOCUMENT_SOORTEN, geldigDocument, geldigeLink, documentVelden, documentFouten, documentenPerDomein, zoekDocumenten,
@@ -3427,11 +3427,22 @@ describe('CK-211a missie en waarden', () => {
     }
   })
 
-  test('9: concept verwijderen mag, vastgesteld niet', async () => {
+  test('9: een beheerder verwijdert elke versie, een lid niets (CK-249)', async () => {
+    for (const id of ['mc', 'mv', 'wc', 'wv']) await assertFails(deleteDoc(ref(kees, id)))
     await assertSucceeds(deleteDoc(ref(db, 'mc')))
     await assertSucceeds(deleteDoc(ref(db, 'wc')))
-    await assertFails(deleteDoc(ref(db, 'mv')))
-    await assertFails(deleteDoc(ref(db, 'wv')))
+    await assertSucceeds(deleteDoc(ref(db, 'mv')))
+    await assertSucceeds(deleteDoc(ref(db, 'wv')))
+  })
+
+  test('naVerwijderen: wat er daarna geldt', () => {
+    const m = (id, geldigVanaf) => ({ id, soort: 'missie', status: 'vastgesteld', geldigVanaf, besluitdatum: geldigVanaf })
+    const [oud, nu, straks] = [m('a', '2020-06-01'), m('b', '2026-12-01'), m('c', '2027-01-01')]
+    const lijst = [oud, nu, straks]
+    assert.deepEqual(naVerwijderen(nu, lijst, '2026-12-19'), { wijzigt: true, versie: oud })
+    assert.deepEqual(naVerwijderen(nu, [nu, straks], '2026-12-19'), { wijzigt: true, versie: null })
+    assert.equal(naVerwijderen(straks, lijst, '2026-12-19').wijzigt, false)
+    assert.equal(naVerwijderen(oud, lijst, '2026-12-19').wijzigt, false)
   })
 
   test('10: soort van een concept wijzigt niet', async () => {
@@ -3444,6 +3455,10 @@ describe('CK-211a missie en waarden', () => {
     assert.equal((await fout(bewaarIdentiteit(db, CLUB, { velden: { soort: 'missie', tekst: 'Tweede concept' } }))).code, 'concept-bestaat')
     await assertSucceeds(bewaarIdentiteit(db, CLUB, { id: 'mc', velden: { soort: 'missie', tekst: '  Nieuwe\ntekst ' } }))
     assert.equal((await lees('identiteit', 'mc')).tekst, 'Nieuwe tekst')
+    // CK-249: alleen opslaan als de versie nog is zoals de gebruiker hem zag
+    const mc = { soort: 'missie', tekst: 'Nieuwe tekst' }
+    assert.equal((await fout(bewaarIdentiteit(db, CLUB, { id: 'mc', oud: { ...mc, tekst: 'Oud' }, velden: mc }))).code, 'intussen-gewijzigd')
+    await assertSucceeds(bewaarIdentiteit(db, CLUB, { id: 'mc', oud: mc, velden: mc }))
     const id = await assertSucceeds(bewaarIdentiteit(db, CLUB, { velden: { soort: 'missie', tekst: 'Meteen vast', ...VAST, openbaar: true } }))
     assert.equal((await lees('identiteit', id)).openbaar, true)
     await assertSucceeds(verwijderIdentiteit(db, CLUB, 'mc'))

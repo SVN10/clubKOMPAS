@@ -1,6 +1,7 @@
 // Missie en waarden van de club (CK-211a), modellaag. Elke versie is een eigen document in clubs/{clubId}/identiteit
 // met een vaste set velden per soort: missie heeft tekst, waarden heeft een lijst {naam, uitleg}. Een concept is vrij te
-// wijzigen en te verwijderen; na vaststellen mogen alleen tekst of naam/uitleg (aantal gelijk) en openbaar veranderen.
+// wijzigen; na vaststellen mogen alleen tekst of naam/uitleg (aantal gelijk) en openbaar veranderen. Een beheerder mag
+// elke versie verwijderen, ook een vastgestelde (CK-249).
 // Welke versie geldt, bepaalt alleen de app. Pure functies met db en clubId als parameter, zonder DOM.
 
 import { collection, doc, getDoc, getDocsFromServer, setDoc, deleteDoc, query, where } from 'firebase/firestore'
@@ -169,6 +170,16 @@ export function identiteitFouten(v) {
 
 export const heeftIdentiteitFouten = f => Object.keys(f).some(k => k !== 'regels') || f.regels.some(r => Object.keys(r).length)
 
+const zelfdeIdentiteit = (a, b) => JSON.stringify(identiteitVelden(a.soort, a)) === JSON.stringify(identiteitVelden(b.soort, b))
+
+// Wat er na het verwijderen van een vastgestelde versie geldt, voor de bevestigvraag (CK-249)
+export function naVerwijderen(x, lijst, vandaag) {
+  return {
+    wijzigt: versieStand(x, lijst, vandaag) === 'geldend',
+    versie: geldendeVersie(lijst.filter(v => v !== x), x.soort, vandaag),
+  }
+}
+
 const kolom = (db, clubId) => collection(db, 'clubs', clubId, 'identiteit')
 
 // alleenVast: alleen vastgestelde versies; anders dan een beheerder mag een lid geen concepten lezen (CK-233)
@@ -178,13 +189,16 @@ export async function laadIdentiteit(db, clubId, { alleenVast = false } = {}) {
 }
 
 // id = null: nieuwe versie (concept of meteen vastgesteld); er mag per soort maar één concept zijn (alleen de app).
+// oud: de versie zoals de gebruiker hem zag; is hij intussen veranderd, dan { code: 'intussen-gewijzigd' } (CK-249).
 // Geeft het id.
-export async function bewaarIdentiteit(db, clubId, { id = null, velden }) {
+export async function bewaarIdentiteit(db, clubId, { id = null, velden, oud = null }) {
   const data = identiteitVelden(velden.soort, velden)
   if (data.status === 'concept' && conceptVan(await laadIdentiteit(db, clubId), data.soort, id)) throw { code: 'concept-bestaat' }
   if (id) {
     const ref = doc(kolom(db, clubId), id)
-    if (!(await getDoc(ref)).exists()) throw { code: 'not-found' }
+    const nu = await getDoc(ref)
+    if (!nu.exists()) throw { code: 'not-found' }
+    if (oud && !zelfdeIdentiteit(oud, nu.data())) throw { code: 'intussen-gewijzigd' }
     await setDoc(ref, data)
     return id
   }

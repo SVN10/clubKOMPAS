@@ -863,14 +863,15 @@ service cloud.firestore {
           && request.resource.data.projectId == resource.data.projectId;
       }
 
-      // Missie en waarden (CK-211a): versies; alleen een concept kan weg, de soort wijzigt nooit
+      // Missie en waarden (CK-211a): versies; de soort wijzigt nooit. Een beheerder mag ook een vastgestelde versie
+      // verwijderen (CK-249; Paul, 19-12-2026)
       match /identiteit/{id} {
         allow read: if magStatusLezen(clubId);
         allow create: if isBeheerder(clubId) && geldigeIdentiteit(request.resource.data);
         allow update: if isBeheerder(clubId) && geldigeIdentiteit(request.resource.data)
           && request.resource.data.soort == resource.data.soort
           && (resource.data.status == 'concept' || ongewijzigdNaVaststellen(resource.data, request.resource.data));
-        allow delete: if isBeheerder(clubId) && resource.data.status == 'concept';
+        allow delete: if isBeheerder(clubId);
       }
 
       // Bibliotheek (CK-211b): documenten als link; leden lezen, beheerders schrijven en verwijderen

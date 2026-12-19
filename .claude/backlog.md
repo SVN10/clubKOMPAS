@@ -1715,3 +1715,22 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Geen nieuwe Firestore-regels; getest in de emulator met de echte regels (`npm run test:backup`).
 - [x] Huisstijl: Richtlijn en Huisstijlboek v0.18 in Teams, ontwerpsysteem bijgewerkt (19-12-2026).
 - [ ] Testen door Paul: een echt bestand downloaden, kiezen en iets herstellen in test.
+
+### CK-249 — Missie schrijven en vaststellen in twee stappen
+**Status:** op test (19 december 2026) · go van Paul, 19-12-2026
+
+- [x] Missie beheren toont de tekst zelf in blokken: Geldt nu, Gaat in op, Nieuwe missie (concept) en Eerdere versies. De tabel is weg.
+- [x] Schrijven (alleen de tekst) en Vaststellen (wie, wanneer, vanaf wanneer, reden) zijn aparte vensters. Een nieuwe missie begint met de tekst van nu.
+- [x] Geldig vanaf loopt mee met de besluitdatum. Twee missies met dezelfde ingangsdatum kan niet.
+- [x] Een beheerder mag ook een vastgestelde missie of set waarden verwijderen (Paul, 19-12-2026); de bevestigvraag zegt wat er daarna geldt. Nieuwe regel in `firestore.rules`.
+- [x] Heeft iemand de tekst intussen gewijzigd, dan wordt dat niet overschreven.
+- [x] Het vinkje Openbaar is bij Missie uit beeld; wat was aangevinkt, blijft bewaard.
+- [x] Regels gepubliceerd in test (Paul, 19-12-2026).
+- [ ] Regels publiceren in productie (Paul), vóór de app.
+
+### CK-250 — Waarden per stuk vaststellen (voorstel)
+**Status:** wacht op go van Paul · groot (andere gegevens en Firestore-regels)
+
+- Elke waarde is een eigen onderdeel met concept, vastgesteld en eerdere versies, in plaats van één set (wens Paul, 19-12-2026).
+- Eén of meer concepten aanvinken en samen vaststellen met één besluit.
+- De waarden van nu worden losse waarden met hetzelfde besluit; de oude sets blijven bewaard.

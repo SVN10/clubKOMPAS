@@ -158,6 +158,14 @@ test('intussen vastgesteld of vervallen is geen verlies', async () => {
   assert.deepEqual(await plan(), [])
 })
 
+test('een verwijderde vastgestelde missie komt terug (CK-249)', async () => {
+  await zet('identiteit/i1', { ...basis[`${C}/identiteit/i1`], status: 'vastgesteld', geldigVanaf: '2026-12-01', besluitdatum: '2026-12-01', vastgesteldDoor: 'alv' })
+  backup = await stand()
+  await deleteDoc(doc(db, `${C}/identiteit/i1`))
+  goed(await terug(['identiteit/i1']))
+  assert.deepEqual(await stand(), backup)
+})
+
 test('intussen gewijzigd: niets overschreven', async () => {
   await weg('mijlpalen/m1')
   const p = await plan()

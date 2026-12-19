@@ -1975,6 +1975,20 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .id-missie { margin: 0; padding: 20px; background: var(--card); font-size: var(--fs-paragraaf); line-height: 28px; color: var(--text); overflow-wrap: anywhere; }
 .id-besluit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
 .id-besluit-tekst { margin: 0; font-size: var(--fs-toelichting); font-style: italic; color: var(--muted); }
+/* Missie beheren (CK-249): witte blokken met de tekst zelf; het concept heeft een gestippelde rand */
+.missie-blok { background: var(--card); border: 1px solid transparent; padding: 20px; }
+.missie-blok.concept { border: 1px dashed var(--petrol); }
+.missie-tekst { margin: 12px 0 0; font-size: var(--fs-lopend); line-height: 24px; color: var(--text); overflow-wrap: anywhere; }
+.missie-voet { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 16px; }
+.missie-knoppen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.missie-blok .btn-kaart-actie { border-color: transparent; }   /* zoals in een tabelrij (CK-234) */
+.missie-eerder { list-style: none; margin: 0; padding: 0; }
+.missie-eerder li { display: flex; align-items: start; justify-content: space-between; gap: 20px; }
+.missie-eerder li + li { border-top: 1px solid var(--border); margin-top: 12px; }
+.missie-eerder .id-besluit-tekst { margin-top: 4px; }
+.missie-eerder .btn-kaart-actie { margin-top: 8px; }
+.missie-nu { margin: 0; line-height: 24px; color: var(--text); overflow-wrap: anywhere; }
+.missie-teller, .missie-let-op { margin: 4px 0 0; font-size: var(--fs-toelichting); color: var(--muted); }
 .id-waarden { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 8px; }
 .id-waarde { background: var(--card); display: flex; flex-direction: column; min-width: 0; }
 .id-waarde-naam {
