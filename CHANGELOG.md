@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.60.2] – 2026-12-19
+
+Alleen een nieuw versienummer en bijgewerkte notities (0.60.1 is niet apart live gezet). Geen wijziging in de app of in de Firestore-regels.
+
+### Gewijzigd
+- CLAUDE.md, backlog en huisstijlregels: huisstijlronde v0.18 (Richtlijn en Huisstijlboek in Teams).
+
 ## [0.60.0] – 2026-12-19
 
 Back-up maken en herstellen (CK-247, CK-248; Paul, 19-12-2026). Geen wijziging in de Firestore-regels.
