@@ -1516,7 +1516,7 @@ Vraag van Paul (18-12-2026): meerdere gebruikers in het systeem. Besluiten (Paul
 - [x] CK-019 als eerste stap
 - [ ] Testlijst met drie testaccounts (Paul)
 - [x] Regels in test (18-12-2026)
-- [ ] Regels in productie, dan live
+- [x] Regels in productie, dan live (v0.55.0)
 - [ ] Vóór de eerste echte extra gebruiker (Paul, CK-049): verwerkingsregister, verwerkersovereenkomst, korte privacyverklaring, en wie toegang geeft en intrekt
 - [x] Uitnodigen per e-mail vanuit de app: CK-227
 
@@ -1583,7 +1583,7 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Volgorde: eerst de app, dan de regels, omdat deze regels strenger zijn (Paul, 19-12-2026)
 - [x] Regels in productie (Paul, 19-12-2026)
 - [ ] Bekend: titel, soort en eigenaar van een kader met alleen een concept blijven technisch leesbaar (niet zichtbaar in de app); afschermen vraagt een extra veld bij elk kader
-- [ ] Bekend: wijzigt een beheerder een vastgestelde ambitie, dan is die voor lezers weg (met de doelen eronder) tot de visie opnieuw is vastgesteld
+- [x] Opgelost met CK-254: wijzigt een beheerder een vastgestelde ambitie, dan blijft de tekst van nu zichtbaar tot de nieuwe is vastgesteld
 
 ---
 
@@ -1740,7 +1740,7 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Regels gepubliceerd in test (Paul, 19-12-2026).
 - [x] Regels gepubliceerd in productie (Paul, 20-12-2026).
 - [ ] Na de uitrol: waarden omzetten in productie (Paul; test is gedaan), vooraf een back-up.
-- [ ] Nieuw patroon (rijen in groepen) meenemen in de volgende huisstijlronde.
+- [x] Nieuw patroon (rijen in groepen) in huisstijlronde v0.19 (20-12-2026).
 
 ### CK-251 — Pictogrammen bij Missie en Waarden beheren
 **Status:** live in v0.62.0 (20 december 2026) · vraag van Paul, 19-12-2026
@@ -1749,7 +1749,7 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Rijen in groepen, met de kop op het lichtgroene vlak en zo min mogelijk lijnen; in de rij de tekst boven, het besluit eronder en de pictogrammen rechts (Paul, 19-12-2026).
 - [x] Vaststellen is een vinkje met tooltip (Paul, 19-12-2026); daarna komt altijd eerst het venster met het besluit. Alleen Omzetten (eenmalig) is een knop met tekst.
 - [x] Missie beheren heeft dezelfde opzet als Waarden beheren (Paul, 19-12-2026): groepen Geldt nu, Gaat nog in, Concept en Eerdere versies. Het potlood begint met de tekst van nu, de plus met een leeg veld; staat er al een concept, dan zijn beide inactief.
-- [ ] Nieuw pictogram (letter A met golflijn, vinkje) meenemen in de volgende huisstijlronde.
+- [x] Nieuwe pictogrammen (letter A met golflijn, vinkje) in huisstijlronde v0.19 (20-12-2026).
 
 ### CK-252 — Besluit wijzigen zolang een missie of waarde nog niet is ingegaan
 **Status:** live in v0.62.0 (20 december 2026) · vraag van Paul, 19-12-2026
@@ -1790,4 +1790,4 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Nieuwe regel in `firestore.rules` (een beheerder verwijdert elk onderdeel), met tests.
 - [x] Regels gepubliceerd in test (Paul, 20-12-2026).
 - [x] Regels gepubliceerd in productie (Paul, 20-12-2026).
-- [ ] Ontwerpsysteem: onderdelen Venster en Groepenlijst noemen Laten vervallen nog bij Visie en strategie.
+- [x] Ontwerpsysteem bijgewerkt: Laten vervallen staat niet meer bij Visie en strategie (20-12-2026).
