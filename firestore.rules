@@ -424,11 +424,16 @@ service cloud.firestore {
         && (l.size() <= 8 || geldigeWaarde(l[8]))
         && (l.size() <= 9 || geldigeWaarde(l[9]));
     }
+    // 'waarde' (CK-250): één versie van één waarde. 'waarden' is de oude set; die blijft leesbaar en te herstellen.
     function geldigeIdentiteit(d) {
-      return d.keys().hasOnly(['soort', 'tekst', 'waarden', 'status', 'geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden', 'openbaar'])
+      return d.keys().hasOnly(['soort', 'tekst', 'waarden', 'waardeId', 'volgorde', 'naam', 'uitleg', 'status', 'geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden', 'openbaar'])
         && d.keys().hasAll(['soort', 'status', 'geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden', 'openbaar'])
-        && ((d.soort == 'missie' && !('waarden' in d) && 'tekst' in d && identiteitTekst(d.tekst, 1, 500))
-          || (d.soort == 'waarden' && !('tekst' in d) && 'waarden' in d && geldigeWaarden(d.waarden)))
+        && ((d.soort == 'missie' && d.size() == 8 && 'tekst' in d && identiteitTekst(d.tekst, 1, 500))
+          || (d.soort == 'waarde' && d.size() == 11 && d.keys().hasAll(['waardeId', 'volgorde', 'naam', 'uitleg'])
+            && d.waardeId is string && d.waardeId.matches('[A-Za-z0-9_-]{1,60}')
+            && d.volgorde is int && d.volgorde >= 1 && d.volgorde <= 99
+            && identiteitTekst(d.naam, 1, 40) && identiteitTekst(d.uitleg, 1, 200))
+          || (d.soort == 'waarden' && d.size() == 8 && 'waarden' in d && geldigeWaarden(d.waarden)))
         && geldigeDatum(d.geldigVanaf) && geldigeDatum(d.besluitdatum)
         && d.vastgesteldDoor in ['', 'alv', 'bestuur', 'commissie']
         && identiteitTekst(d.reden, 0, 120)
@@ -437,7 +442,7 @@ service cloud.firestore {
           || (d.status == 'vastgesteld' && d.geldigVanaf != '' && d.besluitdatum != '' && d.vastgesteldDoor != ''
             && d.besluitdatum <= d.geldigVanaf));
     }
-    // Na vaststellen alleen typefouten herstellen: tekst, of naam en uitleg van de waarden (aantal gelijk), en openbaar
+    // Na vaststellen alleen typefouten herstellen: tekst, of naam en uitleg van de waarden (oude set: aantal gelijk), volgorde en openbaar
     // (besluit Paul, 13-12-2026). Status, datums, vastgesteldDoor en reden liggen vast.
     function ongewijzigdNaVaststellen(oud, nieuw) {
       return nieuw.status == 'vastgesteld'
@@ -445,7 +450,7 @@ service cloud.firestore {
         && nieuw.vastgesteldDoor == oud.vastgesteldDoor
         && nieuw.besluitdatum == oud.besluitdatum
         && nieuw.reden == oud.reden
-        && (nieuw.soort == 'missie' || nieuw.waarden.size() == oud.waarden.size());
+        && (nieuw.soort != 'waarden' || nieuw.waarden.size() == oud.waarden.size());
     }
 
     // ── Bibliotheek (CK-211b) ──
@@ -863,13 +868,14 @@ service cloud.firestore {
           && request.resource.data.projectId == resource.data.projectId;
       }
 
-      // Missie en waarden (CK-211a): versies; de soort wijzigt nooit. Een beheerder mag ook een vastgestelde versie
+      // Missie en waarden (CK-211a): versies; de soort en het waardeId wijzigen nooit. Een beheerder mag ook een vastgestelde versie
       // verwijderen (CK-249; Paul, 19-12-2026)
       match /identiteit/{id} {
         allow read: if magStatusLezen(clubId);
         allow create: if isBeheerder(clubId) && geldigeIdentiteit(request.resource.data);
         allow update: if isBeheerder(clubId) && geldigeIdentiteit(request.resource.data)
           && request.resource.data.soort == resource.data.soort
+          && request.resource.data.get('waardeId', '') == resource.data.get('waardeId', '')
           && (resource.data.status == 'concept' || ongewijzigdNaVaststellen(resource.data, request.resource.data));
         allow delete: if isBeheerder(clubId);
       }

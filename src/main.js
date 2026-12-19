@@ -58,8 +58,8 @@ import {
 } from './mijlpalen.js'
 import {
   MAX_TEKST, MAX_WAARDEN, MAX_NAAM, MAX_UITLEG, MAX_REDEN, VASTGESTELD_DOOR, normaliseerTekst, datumVoluit, doorLabel, besluitTekst,
-  geldendeVersie, eerdereVersies, komendeVersie, versieStand, versieStandTekst, versiesVoorBeheer, conceptVan, zelfdeIngang,
-  identiteitFouten, heeftIdentiteitFouten, laadIdentiteit, bewaarIdentiteit, verwijderIdentiteit, naVerwijderen,
+  geldendeVersie, eerdereVersies, komendeVersie, versieStand, conceptVan, zelfdeIngang,
+  identiteitFouten, waardenNu, waardenPerStuk, setNaarStuks, zelfdeNaam, zetSetOm, stelWaardenVast, schrijfWaardeVolgorde, laadIdentiteit, bewaarIdentiteit, verwijderIdentiteit, naVerwijderen,
 } from './identiteit.js'
 import {
   KADER_SOORTEN, MAX_TITEL as MAX_KADER_TITEL, kaderSoortLabel, kaderSoortMeervoud, VERSIE_STATUS_LABEL, kaderVelden, versieVelden,
@@ -1322,7 +1322,7 @@ async function homeTaken(g) {
   }
   if (identiteit) {
     if (!geldendeVersie(identiteit, 'missie', vandaag)) los('Missie', mag.missie, 'Er is nog geen missie vastgesteld')
-    if (!geldendeVersie(identiteit, 'waarden', vandaag)) los('Waarden', mag.waarden, 'Er zijn nog geen waarden vastgesteld')
+    if (!waardenNu(identiteit, vandaag).waarden.length) los('Waarden', mag.waarden, 'Er zijn nog geen waarden vastgesteld')
   }
   if (koers && visie) {
     if (!koers.length) los('Visie en strategie', mag.koers, 'Er zijn nog geen ambities')
@@ -1365,7 +1365,7 @@ const ID_TABBLADEN = [['identiteit', 'Club'], ['identiteit-missie', 'Missie'], [
 const ID_TAB_SOORT = { 'identiteit-missie': 'missie', 'identiteit-waarden': 'waarden' }
 // CK-212: elk tabblad een eigen beheerscherm (besluit Paul, 13-12-2026); Kaders sinds CK-219 (was Afspraken, CK-211c), Club sinds CK-215
 const ID_BEHEER = { identiteit: 'clubbeheer', 'identiteit-missie': 'identiteitbeheer', 'identiteit-waarden': 'identiteit-waardenbeheer', 'identiteit-kaders': 'identiteit-kadersbeheer' }
-const ID_WAT = { missie: { de: 'de missie', Naam: 'Missie' }, waarden: { de: 'de waarden', Naam: 'Waarden' } }
+const ID_WAT = { missie: 'de missie', waarden: 'de waarden' }
 // CK-212: knop Beheren rechts in de paginakop, alleen voor wie dat onderdeel mag beheren (CK-226); opent het beheerscherm van deze pagina
 const beherenKnop = (doel, pagina) => magNaar(doel)
   ? `<a href="#/${doel}" class="pagina-actie" data-nav="${doel}" aria-label="Beheren: ${pagina}">${menuIcoon('potlood')}Beheren</a>` : ''
@@ -1395,8 +1395,9 @@ ${inhoud}`,
   })
 }
 
-const idWaardenHTML = (waarden, kop = 'h3') => `<ol class="id-waarden">${(Array.isArray(waarden) ? waarden : []).map(w => `
-            <li class="id-waarde"><${kop} class="id-waarde-naam">${esc(w?.naam ?? '')}</${kop}><p class="id-waarde-uitleg">${esc(w?.uitleg ?? '')}</p></li>`).join('')}
+// metBesluit: bij elke waarde het eigen besluit, als ze niet samen zijn vastgesteld (CK-250)
+const idWaardenHTML = (waarden, kop = 'h3', metBesluit = false) => `<ol class="id-waarden">${(Array.isArray(waarden) ? waarden : []).map(w => `
+            <li class="id-waarde"><${kop} class="id-waarde-naam">${esc(w?.naam ?? '')}</${kop}><p class="id-waarde-uitleg">${esc(w?.uitleg ?? '')}</p>${metBesluit ? `<p class="id-besluit-tekst id-waarde-besluit">${esc(besluitTekst(w))}</p>` : ''}</li>`).join('')}
           </ol>`
 
 // Venster met de eerdere vastgestelde versies, nieuwste eerst; alleen-lezen
@@ -1408,7 +1409,7 @@ function toonEerdereVersies(soort, versies, terug) {
   d.innerHTML = `
     <div class="venster-kaart">
       <div class="venster-kop">
-        <h2 class="venster-titel form-label" id="id-versies-titel">Eerdere versies van ${ID_WAT[soort].de}</h2>
+        <h2 class="venster-titel form-label" id="id-versies-titel">Eerdere versies van ${ID_WAT[soort]}</h2>
         <button class="venster-sluit" type="button" aria-label="Sluiten" data-sluit><span aria-hidden="true">✕</span></button>
       </div>
       <div class="venster-lijf">
@@ -1420,7 +1421,7 @@ function toonEerdereVersies(soort, versies, terug) {
               <dt>Besluitdatum</dt><dd>${esc(datumVoluit(x.besluitdatum))}</dd>${x.reden ? `
               <dt>Reden</dt><dd>${esc(x.reden)}</dd>` : ''}
             </dl>
-            ${soort === 'missie' ? `<p class="id-versie-tekst">${esc(x.tekst ?? '')}</p>` : idWaardenHTML(x.waarden, 'h4')}
+            ${soort === 'missie' ? `<p class="id-versie-tekst">${esc(x.tekst ?? '')}</p>` : idWaardenHTML(x.waarden || [x], 'h4')}
           </li>`).join('')}
         </ol>
       </div>
@@ -1454,17 +1455,19 @@ async function renderIdentiteit(gebruiker, tab = 'identiteit') {
   let eerdere = []
   function teken(lijst) {
     const vandaag = vandaagTekst()
-    const geldend = geldendeVersie(lijst, soort, vandaag)
-    eerdere = eerdereVersies(lijst, soort, vandaag)
+    const w = soort === 'waarden' ? waardenNu(lijst, vandaag) : null
+    const geldend = w ? w.waarden.length > 0 : geldendeVersie(lijst, soort, vandaag)
+    const besluit = w ? w.besluit : geldend
+    eerdere = w ? w.eerdere : eerdereVersies(lijst, soort, vandaag)
     const knop = eerdere.length ? '<button class="btn" type="button" aria-haspopup="dialog" data-id-versies>Eerdere versies</button>' : ''
     if (geldend) {
       lijf.innerHTML = `
-          ${soort === 'missie' ? `<p class="id-missie">${esc(geldend.tekst ?? '')}</p>` : idWaardenHTML(geldend.waarden)}
-          <div class="id-besluit"><p class="id-besluit-tekst">${esc(besluitTekst(geldend))}</p>${knop}</div>`
+          ${soort === 'missie' ? `<p class="id-missie">${esc(geldend.tekst ?? '')}</p>` : idWaardenHTML(w.waarden, 'h3', !besluit)}
+          <div class="id-besluit"><p class="id-besluit-tekst">${besluit ? esc(besluitTekst(besluit)) : ''}</p>${knop}</div>`
       return
     }
-    const komend = komendeVersie(lijst, soort, vandaag)
-    lijf.innerHTML = leegBlok(`${soort === 'missie' ? 'Er is nog geen missie vastgesteld.' : 'Er zijn nog geen waarden vastgesteld.'}${komend ? ` Gaat in op ${esc(datumVoluit(komend.geldigVanaf))}.` : ''}`,
+    const komend = w ? w.komend : komendeVersie(lijst, soort, vandaag)?.geldigVanaf
+    lijf.innerHTML = leegBlok(`${soort === 'missie' ? 'Er is nog geen missie vastgesteld.' : 'Er zijn nog geen waarden vastgesteld.'}${komend ? ` Gaat in op ${esc(datumVoluit(komend))}.` : ''}`,
       { doel: ID_BEHEER[tab], link: `${soort === 'missie' ? 'Missie' : 'Waarden'} toevoegen`, ander: '', extra: knop })
   }
   async function laad() {
@@ -2739,7 +2742,7 @@ const NAV_DOEL = new Map([
   ['projecten', g => renderOnderdeelOverzicht(g, 'projecten')],            // oude adressen van Beheer (CK-216)
   ['samenwerkingen', g => renderOnderdeelOverzicht(g, 'samenwerkingen')],
   ['identiteitbeheer', renderMissieBeheer],
-  ['identiteit-waardenbeheer', g => renderIdentiteitBeheer(g, 'waarden')],
+  ['identiteit-waardenbeheer', renderWaardenBeheer],
   ['identiteit-kadersbeheer', renderKadersBeheer],
   ['identiteit-afsprakenbeheer', renderKadersBeheer],                         // oude adres (CK-219)
   ['bibliotheekbeheer', renderBibliotheekBeheer],
@@ -3696,16 +3699,17 @@ const UITLEG_MIJLPALEN = uitlegTekst(
   'Een project heeft maximaal één Eindresultaat.',
   'Na Opslaan staan de mijlpalen op datum.')
 // CK-212: uitleg van Missie, Waarden en Bibliotheek achter de "?", net als in de oudere vensters (geen tellers of hints onder het veld)
-const UITLEG_ID_OPENBAAR = 'Openbaar maken kan pas na vaststellen. Het vinkje heeft nog geen effect; dat komt met de openbare plaat.'
-const UITLEG_ID_VERSIE = 'Een concept kun je nog aanpassen. Na vaststellen kun je alleen nog typefouten herstellen; een inhoudelijke wijziging wordt een nieuwe versie.'
 const UITLEG_ID_REDEN = `Reden (optioneel): kort waarom er een nieuwe versie is, zonder namen (maximaal ${MAX_REDEN} tekens).`
 const UITLEG_MISSIE_SCHRIJVEN = uitlegTekst(`De missie is één alinea van maximaal ${MAX_TEKST} tekens, zonder namen.`,
   'Je slaat een concept op. Alleen beheerders zien het, en je kunt er later aan verder schrijven. Vaststellen is een aparte stap.')
 const UITLEG_MISSIE_TYPEFOUT = uitlegTekst('Deze missie is vastgesteld. Herstel hier alleen een typefout. Verandert de inhoud, kies dan Nieuwe missie schrijven.')
 const UITLEG_MISSIE_VAST = uitlegTekst('Geldig vanaf: de dag waarop deze missie ingaat. Ligt die in de toekomst, dan blijft de huidige missie tot die dag gelden.',
   UITLEG_ID_REDEN)
-const UITLEG_WAARDEN = uitlegTekst(`Maximaal ${MAX_WAARDEN} waarden. Per waarde een naam (maximaal ${MAX_NAAM} tekens) en een korte uitleg (maximaal ${MAX_UITLEG} tekens), zonder namen van personen.`, UITLEG_ID_VERSIE, UITLEG_ID_OPENBAAR, UITLEG_ID_REDEN)
-const UITLEG_ID_VAST = uitlegTekst('Deze versie is vastgesteld. Je kunt alleen nog typefouten herstellen en Openbaar aan- of uitzetten.', 'Een inhoudelijke wijziging is een nieuwe versie: kies Nieuwe versie.', 'Het vinkje Openbaar heeft nog geen effect; dat komt met de openbare plaat.')
+const UITLEG_WAARDE_SCHRIJVEN = uitlegTekst(`Een waarde heeft een naam van maximaal ${MAX_NAAM} tekens en een uitleg van maximaal ${MAX_UITLEG} tekens, zonder namen van personen.`,
+  'Je slaat een concept op. Alleen beheerders zien het, en je kunt er later aan verder schrijven. Vaststellen is een aparte stap.')
+const UITLEG_WAARDE_TYPEFOUT = uitlegTekst('Deze waarde is vastgesteld. Herstel hier alleen een typefout. Verandert de inhoud, kies dan Wijzigen.')
+const UITLEG_WAARDE_VAST = uitlegTekst('De gekozen waarden krijgen hetzelfde besluit. De andere waarden veranderen niet.',
+  'Geldig vanaf: de dag waarop de waarden ingaan. Ligt die in de toekomst, dan blijft de huidige tekst tot die dag gelden.', UITLEG_ID_REDEN)
 const UITLEG_DOCUMENT = uitlegTekst(`Titel: zonder namen, maximaal ${MAX_TITEL} tekens.`,
   'Link: alleen SharePoint of OneDrive van de club (https://…sharepoint.com/…). Laat leeg als het document nog niet gedeeld is; dan staat er "Link volgt".',
   'Het vinkje Openbaar heeft nog geen effect; dat komt met de openbare plaat.')
@@ -5829,7 +5833,6 @@ async function renderMissieBeheer(gebruiker) {
               <div class="missie-voet"><p class="id-besluit-tekst">${onder}</p><div class="missie-knoppen">${wegKnopHTML(true, x.id, naamVan(x), '')}${knoppen}</div></div>
             </section>`
   const tekstKnop = (actie, x, label, klasse = '') => `<button class="btn${klasse}" type="button" data-actie="${actie}" data-id="${esc(x.id)}">${label}</button>`
-  const metReden = x => `${esc(besluitTekst(x))}${x.reden ? `. Reden: ${esc(x.reden)}` : ''}`
 
   function teken() {
     if (!lijstEl.isConnected) return
@@ -5838,9 +5841,9 @@ async function renderMissieBeheer(gebruiker) {
     const eerdere = eerdereVersies(lijst, 'missie', vandaag)
     const concept = conceptVan(lijst, 'missie')
     lijstEl.innerHTML = [
-      geldend ? blokHTML('Geldt nu', geldend, metReden(geldend), tekstKnop('typefout', geldend, 'Typefout herstellen'))
+      geldend ? blokHTML('Geldt nu', geldend, besluitMetReden(geldend), tekstKnop('typefout', geldend, 'Typefout herstellen'))
         : `<div class="leeg-blok"><p>Er is ${komend.length ? 'nu' : 'nog'} geen missie die geldt.</p></div>`,
-      ...komend.map(x => blokHTML(`Gaat in op ${esc(datumVoluit(x.geldigVanaf))}`, x, metReden(x), tekstKnop('typefout', x, 'Typefout herstellen'))),
+      ...komend.map(x => blokHTML(`Gaat in op ${esc(datumVoluit(x.geldigVanaf))}`, x, besluitMetReden(x), tekstKnop('typefout', x, 'Typefout herstellen'))),
       concept ? blokHTML('Nieuwe missie, concept', concept, 'Nog niet vastgesteld. Alleen beheerders zien dit.',
         tekstKnop('schrijven', concept, 'Verder schrijven') + tekstKnop('vaststellen', concept, 'Vaststellen', ' opslaan'), ' concept')
         : '<div><button class="btn opslaan" type="button" data-actie="nieuw">Nieuwe missie schrijven</button></div>',
@@ -5848,7 +5851,7 @@ async function renderMissieBeheer(gebruiker) {
             <section class="missie-blok">
               <h3 class="id-versie-kop">Eerdere versies</h3>
               <ol class="missie-eerder">${eerdere.map(x => `
-                <li><div><p class="missie-tekst">${esc(x.tekst ?? '')}</p><p class="id-besluit-tekst">Geldig vanaf ${esc(datumVoluit(x.geldigVanaf))}. ${metReden(x)}</p></div>${wegKnopHTML(true, x.id, naamVan(x), '')}</li>`).join('')}
+                <li><div><p class="missie-tekst">${esc(x.tekst ?? '')}</p><p class="id-besluit-tekst">Geldig vanaf ${esc(datumVoluit(x.geldigVanaf))}. ${besluitMetReden(x)}</p></div>${wegKnopHTML(true, x.id, naamVan(x), '')}</li>`).join('')}
               </ol>
             </section>` : '',
     ].join('')
@@ -5871,44 +5874,10 @@ async function renderMissieBeheer(gebruiker) {
   }
 
   // ── Vensters ──
-  function openVenster({ titel, inhoud, knop, opslaan, uitleg, terug, alleenBijWijziging = false }) {
-    venster.open({
-      titel, klasse: 'pijler-bewerk-form missie-form', uitleg, alleenBijWijziging, terug,
-      inhoud: `${inhoud}${meldingenHTML(null, 'missie-vfout')}`, opslaan,
-      opSluiten: () => { venster.opslaanKnop.textContent = 'Opslaan' },
-    })
-    venster.opslaanKnop.textContent = knop
-  }
-  const tekstVeldHTML = tekst => `
-              <div class="form-groep form-breed">
-                <label class="form-label" for="missie-tekst">Missie</label>
-                <textarea class="form-input id-tekst-veld" id="missie-tekst" maxlength="${MAX_TEKST}" rows="5" placeholder="Bijv. Wij zijn de hockeyclub waar iedereen zich thuis voelt." aria-describedby="missie-tekst-fout missie-teller">${esc(tekst)}</textarea>
-                <span class="form-fout" id="missie-tekst-fout"></span>
-                <p class="missie-teller" id="missie-teller">${tekst.length} van ${MAX_TEKST} tekens</p>
-              </div>`
-
-  // Opslaan en het venster sluiten. oud: de versie zoals die op het scherm stond, zodat werk van een ander blijft staan.
-  async function bewaar(knop, oud, velden, melding) {
-    const formFout = el('missie-vfout')
-    const wegMelding = document.createElement('div')
-    let code = ''
-    const uitkomst = await metOpslaan(knop, async () => {
-      try { await bewaarIdentiteit(db, clubId, { id: oud?.id || null, velden, oud }) } catch (e) { code = e?.code || ''; throw e }
-    }, { fout: formFout, weg: oud ? wegMelding : formFout })
-    if (!lijstEl.isConnected) return
-    if (uitkomst === 'fout') {
-      if (code === 'concept-bestaat') formFout.textContent = 'Er is intussen al een concept. Sluit dit venster en herlaad de pagina.'
-      if (code === 'intussen-gewijzigd') formFout.textContent = 'Iemand anders heeft deze tekst intussen gewijzigd. Kopieer je eigen tekst, herlaad de pagina en probeer het opnieuw.'
-      return
-    }
-    if (uitkomst === 'weg' && !oud) return
-    venster.sluit()
-    await laadEnRender()
-    stilFocus(terugKnopEl())
-    if (uitkomst === 'weg') { zetNaVenster(fout, wegMelding); return }
-    toonOk(ok, melding)
-    meldingInBeeld(ok)
-  }
+  const openVenster = opties => openTekstVenster(venster, opties)
+  const tekstVeldHTML = tekst => alineaHTML('missie-tekst', 'Missie', tekst, MAX_TEKST, 5, 'Bijv. Wij zijn de hockeyclub waar iedereen zich thuis voelt.')
+  const bewaar = (knop, oud, velden, melding) => bewaarUitVenster(knop, () => bewaarIdentiteit(db, clubId, { id: oud?.id || null, velden, oud }),
+    { venster, lijstEl, ok, fout, melding, bestaat: !!oud, laad: laadEnRender, terug: terugKnopEl })
 
   function leesTekst() {
     const tekst = normaliseerTekst(el('missie-tekst').value)
@@ -5943,52 +5912,18 @@ async function renderMissieBeheer(gebruiker) {
   }
 
   function stelVast(x) {
-    const datumVeld = (id, label, waarde) => `
-              <div class="form-groep">
-                <label class="form-label" for="${id}">${label}</label>
-                <input class="form-input" id="${id}" type="date" value="${esc(waarde)}" aria-describedby="${id}-fout">
-                <span class="form-fout" id="${id}-fout"></span>
-              </div>`
-    const besluit = x.besluitdatum || vandaag
-    const vanaf = x.geldigVanaf || besluit
     openVenster({
       titel: 'Missie vaststellen', knop: 'Vaststellen', uitleg: UITLEG_MISSIE_VAST, terug: () => knopVan('vaststellen', x.id),
       inhoud: `
-              <p class="missie-nu form-breed">${esc(x.tekst ?? '')}</p>
-              <div class="form-groep">
-                <label class="form-label" for="missie-door">Vastgesteld door</label>
-                <select class="form-input" id="missie-door" aria-describedby="missie-door-fout"><option value="">Kies wie</option>${VASTGESTELD_DOOR.map(([k, label]) => `<option value="${k}"${k === x.vastgesteldDoor ? ' selected' : ''}>${label}</option>`).join('')}</select>
-                <span class="form-fout" id="missie-door-fout"></span>
-              </div>${datumVeld('missie-besluit', 'Besluitdatum', besluit)}${datumVeld('missie-vanaf', 'Geldig vanaf', vanaf)}
-              <div class="form-groep">
-                <label class="form-label" for="missie-reden">Reden (optioneel)</label>
-                <input class="form-input" id="missie-reden" type="text" value="${esc(x.reden || '')}" maxlength="${MAX_REDEN}" autocomplete="off" placeholder="Bijv. Nieuwe koers vastgesteld" aria-describedby="missie-reden-fout">
-                <span class="form-fout" id="missie-reden-fout"></span>
-              </div>
+              <p class="missie-nu form-breed">${esc(x.tekst ?? '')}</p>${besluitVeldenHTML(x)}
               <p class="form-breed missie-let-op">Na het vaststellen kun je alleen nog een typefout herstellen of de missie verwijderen.</p>`,
       opslaan: knop => {
-        const [b, v] = [el('missie-besluit'), el('missie-vanaf')]
-        const velden = {
-          ...x, status: 'vastgesteld', besluitdatum: b.value, geldigVanaf: v.value,
-          vastgesteldDoor: el('missie-door').value, reden: normaliseerTekst(el('missie-reden').value),
-        }
-        const f = identiteitFouten({ ...velden, besluitHalf: b.validity.badInput, vanafHalf: v.validity.badInput })
         // Twee versies met dezelfde ingangsdatum: dan is niet duidelijk welke geldt
-        if (!f.geldigVanaf && zelfdeIngang(lijst, 'missie', velden.geldigVanaf, x.id)) f.geldigVanaf = 'Er gaat al een missie in op deze datum. Kies een andere datum of verwijder die missie eerst.'
-        if (!valideerVelden([['missie-door', 'missie-door-fout', f.vastgesteldDoor || ''], ['missie-besluit', 'missie-besluit-fout', f.besluitdatum || ''],
-          ['missie-vanaf', 'missie-vanaf-fout', f.geldigVanaf || ''], ['missie-reden', 'missie-reden-fout', f.reden || '']])) return
-        return bewaar(knop, x, velden, velden.geldigVanaf > vandaag ? `Missie vastgesteld. Gaat in op ${datumVoluit(velden.geldigVanaf)}.` : 'Missie vastgesteld.')
+        const besluit = leesBesluit(datum => (zelfdeIngang(lijst, 'missie', datum, x.id) ? 'Er gaat al een missie in op deze datum. Kies een andere datum of verwijder die missie eerst.' : ''))
+        if (besluit) return bewaar(knop, x, { ...x, ...besluit, status: 'vastgesteld' }, vastMelding('Missie', besluit))
       },
     })
-    // Geldig vanaf loopt mee met de besluitdatum, tot je zelf een andere datum kiest
-    let volgt = vanaf === besluit
-    el('missie-vanaf').addEventListener('change', () => { volgt = false })
-    el('missie-besluit').addEventListener('change', e => {
-      const doel = el('missie-vanaf')
-      if (!volgt || !e.target.value || doel.value === e.target.value) return
-      doel.value = e.target.value
-      doel.dispatchEvent(new Event('input', { bubbles: true }))
-    })
+    bindBesluitVelden()
   }
 
   async function verwijder(x, knop) {
@@ -5997,19 +5932,7 @@ async function renderMissieBeheer(gebruiker) {
       lijstEl, ok, fout, tekst: `${naamVan(x)} verwijderd.`, laad: laadEnRender, terug: terugKnopEl })
   }
 
-  // De missie is één alinea: geen regeleinden. Teller onder het veld.
-  venster.el.addEventListener('input', e => {
-    const t = e.target
-    if (t.id !== 'missie-tekst') return
-    if (/[\r\n]/.test(t.value)) {
-      const plek = t.selectionStart
-      t.value = t.value.replace(/\r?\n|\r/g, ' ')
-      t.setSelectionRange(plek, plek)
-    }
-    el('missie-teller').textContent = `${t.value.length} van ${MAX_TEKST} tekens`
-  })
-  venster.el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'missie-tekst') e.preventDefault() })
-
+  bindAlinea(venster)
   lijstEl.addEventListener('click', e => {
     const knop = e.target.closest('[data-actie]')
     if (!knop || knop.getAttribute('aria-disabled') === 'true') return
@@ -6022,427 +5945,363 @@ async function renderMissieBeheer(gebruiker) {
   await laadEnRender()
 }
 
-// Voor de bevestigvraag bij een vastgestelde versie: wat er daarna geldt (CK-249)
+// Voor de bevestigvraag bij een vastgestelde missie of waarde: wat er daarna geldt (CK-249, CK-250)
 function identiteitGevolg(x, lijst, vandaag) {
   if (x.status !== 'vastgesteld') return ''
   const { wijzigt, versie } = naVerwijderen(x, lijst, vandaag)
   const missie = x.soort === 'missie'
+  // De laatste losse waarde weg: dan geldt een bewaarde oude set weer
+  if (!missie && waardenNu(lijst.filter(v => v !== x), vandaag).set) return 'Dit is de laatste losse waarde: daarna gelden de waarden uit de oude set weer.'
   if (!wijzigt) return missie ? 'De missie die nu geldt, verandert niet.' : 'De waarden die nu gelden, veranderen niet.'
-  if (!versie) return missie ? 'Er is daarna geen missie die geldt.' : 'Er zijn daarna geen waarden die gelden.'
-  return `Daarna ${missie ? 'geldt weer de missie' : 'gelden weer de waarden'} van ${datumVoluit(versie.geldigVanaf)}.`
+  if (!versie) return missie ? 'Er is daarna geen missie die geldt.' : 'Deze waarde geldt daarna niet meer.'
+  return missie ? `Daarna geldt weer de missie van ${datumVoluit(versie.geldigVanaf)}.` : `Daarna geldt weer de versie van ${datumVoluit(versie.geldigVanaf)}.`
 }
 
-// ── Identiteit beheren (CK-211a; sinds CK-212 via de knop Beheren op Onze identiteit) ─────────────────────────────────────────────
-// Per soort (missie, waarden) een tabel met alle versies, een venster per versie en een plusregel. Een concept is vrij
-// te wijzigen en te verwijderen; een vastgestelde versie alleen voor typefouten. "Nieuwe versie" begint een concept
-// met de tekst of waarden van die versie. Per soort hoogstens één concept (alleen de app controleert dat).
+// ── Gedeeld door Missie beheren en Waarden beheren ──
+// Tekstvak van één alinea met een teller
+const alineaHTML = (id, label, waarde, max, rijen, voorbeeld) => `
+              <div class="form-groep form-breed">
+                <label class="form-label" for="${id}">${label}</label>
+                <textarea class="form-input id-tekst-veld" id="${id}" data-alinea="${max}" maxlength="${max}" rows="${rijen}" placeholder="${voorbeeld}" aria-describedby="${id}-fout ${id}-teller">${esc(waarde)}</textarea>
+                <span class="form-fout" id="${id}-fout"></span>
+                <p class="missie-teller" id="${id}-teller">${waarde.length} van ${max} tekens</p>
+              </div>`
+// Geen regeleinden in zo'n tekstvak; de teller loopt mee
+function bindAlinea(venster) {
+  venster.el.addEventListener('input', e => {
+    const t = e.target
+    if (!t.dataset.alinea) return
+    if (/[\r\n]/.test(t.value)) {
+      const plek = t.selectionStart
+      t.value = t.value.replace(/\r?\n|\r/g, ' ')
+      t.setSelectionRange(plek, plek)
+    }
+    document.getElementById(`${t.id}-teller`).textContent = `${t.value.length} van ${t.dataset.alinea} tekens`
+  })
+  venster.el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.alinea) e.preventDefault() })
+}
 
-// paginaSoort: 'missie' of 'waarden' — elk tabblad een eigen beheerscherm (CK-212)
-async function renderIdentiteitBeheer(gebruiker, paginaSoort = 'missie') {
+// Het besluit: wie, wanneer, vanaf wanneer en waarom
+function besluitVeldenHTML(x) {
+  const datumVeld = (id, label, waarde) => `
+              <div class="form-groep">
+                <label class="form-label" for="${id}">${label}</label>
+                <input class="form-input" id="${id}" type="date" value="${esc(waarde)}" aria-describedby="${id}-fout">
+                <span class="form-fout" id="${id}-fout"></span>
+              </div>`
+  const besluit = x.besluitdatum || vandaagTekst()
+  return `
+              <div class="form-groep">
+                <label class="form-label" for="besluit-door">Vastgesteld door</label>
+                <select class="form-input" id="besluit-door" aria-describedby="besluit-door-fout"><option value="">Kies wie</option>${VASTGESTELD_DOOR.map(([k, label]) => `<option value="${k}"${k === x.vastgesteldDoor ? ' selected' : ''}>${label}</option>`).join('')}</select>
+                <span class="form-fout" id="besluit-door-fout"></span>
+              </div>${datumVeld('besluit-datum', 'Besluitdatum', besluit)}${datumVeld('besluit-vanaf', 'Geldig vanaf', x.geldigVanaf || besluit)}
+              <div class="form-groep">
+                <label class="form-label" for="besluit-reden">Reden (optioneel)</label>
+                <input class="form-input" id="besluit-reden" type="text" value="${esc(x.reden || '')}" maxlength="${MAX_REDEN}" autocomplete="off" placeholder="Bijv. Nieuwe koers vastgesteld" aria-describedby="besluit-reden-fout">
+                <span class="form-fout" id="besluit-reden-fout"></span>
+              </div>`
+}
+// Geldig vanaf loopt mee met de besluitdatum, tot je zelf een andere datum kiest
+function bindBesluitVelden() {
+  const [datum, vanaf] = ['besluit-datum', 'besluit-vanaf'].map(id => document.getElementById(id))
+  let volgt = vanaf.value === datum.value
+  vanaf.addEventListener('change', () => { volgt = false })
+  datum.addEventListener('change', () => {
+    if (!volgt || !datum.value || vanaf.value === datum.value) return
+    vanaf.value = datum.value
+    vanaf.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+// Het ingevulde besluit, of null met de fouten bij de velden. ingangFout(datum): waarom deze ingangsdatum niet kan, of ''
+function leesBesluit(ingangFout) {
+  const el = id => document.getElementById(id)
+  const [datum, vanaf] = [el('besluit-datum'), el('besluit-vanaf')]
+  const b = { besluitdatum: datum.value, geldigVanaf: vanaf.value, vastgesteldDoor: el('besluit-door').value, reden: normaliseerTekst(el('besluit-reden').value) }
+  const f = identiteitFouten({ soort: 'missie', tekst: 'x', status: 'vastgesteld', ...b, besluitHalf: datum.validity.badInput, vanafHalf: vanaf.validity.badInput })
+  if (!f.geldigVanaf) f.geldigVanaf = ingangFout(b.geldigVanaf)
+  return valideerVelden([['besluit-door', 'besluit-door-fout', f.vastgesteldDoor || ''], ['besluit-datum', 'besluit-datum-fout', f.besluitdatum || ''],
+    ['besluit-vanaf', 'besluit-vanaf-fout', f.geldigVanaf || ''], ['besluit-reden', 'besluit-reden-fout', f.reden || '']]) ? b : null
+}
+const besluitMetReden = x => `${esc(besluitTekst(x))}${x.reden ? `. Reden: ${esc(x.reden)}` : ''}`
+const vastMelding = (wat, b) => `${wat} vastgesteld.${b.geldigVanaf > vandaagTekst() ? ` Gaat in op ${datumVoluit(b.geldigVanaf)}.` : ''}`
+const INTUSSEN_GEWIJZIGD = 'Iemand anders heeft deze tekst intussen gewijzigd. Kopieer je eigen tekst, herlaad de pagina en probeer het opnieuw.'
+
+// Een venster met een eigen tekst op de knop; bij sluiten staat er weer Opslaan
+function openTekstVenster(venster, { inhoud, knop, ...rest }) {
+  venster.open({
+    klasse: 'pijler-bewerk-form missie-form', ...rest, inhoud: `${inhoud}${meldingenHTML(null, 'tekst-vfout')}`,
+    opSluiten: () => { venster.opslaanKnop.textContent = 'Opslaan' },
+  })
+  venster.opslaanKnop.textContent = knop
+}
+// Opslaan vanuit zo'n venster en het sluiten. bestaat: de versie stond al op het scherm; is die weg, dan sluit het venster ook.
+async function bewaarUitVenster(knop, actie, { venster, lijstEl, ok, fout, melding, bestaat, laad, terug }) {
+  const formFout = document.getElementById('tekst-vfout')
+  const wegMelding = document.createElement('div')
+  let code = ''
+  const uitkomst = await metOpslaan(knop, async () => {
+    try { await actie() } catch (e) { code = e?.code || ''; throw e }
+  }, { fout: formFout, weg: bestaat ? wegMelding : formFout })
+  if (!lijstEl.isConnected) return
+  if (uitkomst === 'fout') {
+    if (code === 'concept-bestaat') formFout.textContent = 'Er is intussen al een concept. Sluit dit venster en herlaad de pagina.'
+    if (code === 'intussen-gewijzigd') formFout.textContent = INTUSSEN_GEWIJZIGD
+    return
+  }
+  if (uitkomst === 'weg' && !bestaat) return
+  venster.sluit()
+  await laad()
+  stilFocus(terug())
+  if (uitkomst === 'weg') { zetNaVenster(fout, wegMelding); return }
+  toonOk(ok, melding)
+  meldingInBeeld(ok)
+}
+
+// ── Waarden beheren (CK-250; Paul, 19-12-2026) ───────────────────────────────────────────────────────────────
+// Elke waarde staat op zichzelf: een eigen tekst, besluit, concept en eerdere versies. Concepten stel je samen of apart
+// vast met één besluit. Waarden van vóór CK-250 staan als één set; die zet een beheerder hier om in losse waarden.
+async function renderWaardenBeheer(gebruiker) {
   if (geenBeheer(gebruiker)) return
-  const tab = paginaSoort === 'missie' ? 'identiteit-missie' : 'identiteit-waarden'
-  document.querySelector('#app').innerHTML = idShell(tab, `
-        ${meldingenHTML('identiteit-ok', 'identiteit-fout', meldingHTML('identiteit-letop', 'letop'))}
-        <div class="sectie" data-meldblok role="region" aria-labelledby="sectie-kop-identiteit">
+  document.querySelector('#app').innerHTML = idShell('identiteit-waarden', `
+        ${meldingenHTML('waarden-ok', 'waarden-fout')}
+        <div class="sectie" data-meldblok role="region" aria-labelledby="waarden-kop">
           <div class="sectie-kop">
-            <h2 id="sectie-kop-identiteit">${paginaSoort === 'missie' ? 'Missie' : 'Waarden'} beheren</h2>
+            <h2 id="waarden-kop">Waarden beheren</h2>
           </div>
-          <div class="sectie-lijf">
-            <div id="identiteit-lijst"><p class="lijst-laden">De versies worden geladen...</p></div>
-          </div>
+          <div class="sectie-lijf" id="waarden-lijst"><p class="lijst-laden">De waarden worden geladen...</p></div>
+          <p class="sr-only" id="waarden-volgorde" role="status"></p>
         </div>
 `, true)
-
   bindAppShell(gebruiker)
   bindMeldblokken()
 
   const clubId = huidigClubId
   const el = id => document.getElementById(id)
-  const lijstEl = el('identiteit-lijst')
-  // Buiten het meldblok van de sectie: een klik in het venster wist zo niet de uitleg in het venster
+  const lijstEl = el('waarden-lijst')
   const venster = maakVenster(lijstEl.closest('.sectie').parentElement)
-  const sectieOk = el('identiteit-ok')
-  const sectieFout = el('identiteit-fout')
-  const letop = el('identiteit-letop')
-
+  const ok = el('waarden-ok')
+  const fout = el('waarden-fout')
+  const nietGekozen = new Set()   // concepten waarvan het vinkje uit staat; blijft staan als de lijst opnieuw wordt getekend
   let lijst = []
+  let stuks = []
   let vandaag = vandaagTekst()
-  let open = null        // { soort, x (de opgeslagen versie of null), vast }
-  let waardeTeller = 0
 
-  const plus = soort => el(`identiteit-plus-${soort}`)
-  const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"]:not(:disabled)[data-id="${CSS.escape(id)}"]`)
-  const conceptMelding = soort => `Er is al een concept van ${ID_WAT[soort].de}; open dat.`
+  const knopVan = (actie, id = '') => lijstEl.querySelector(`[data-actie="${actie}"]:not(:disabled)${id ? `[data-id="${CSS.escape(id)}"]` : ''}`)
+  const terugKnopEl = () => knopVan('vaststellen') || knopVan('nieuw') || lijstEl.querySelector('button:not(:disabled)')
+  const bewaarOpties = { venster, lijstEl, ok, fout, laad: () => laadEnRender(), terug: terugKnopEl }
+  const stukVan = x => stuks.find(w => w.waardeId === x.waardeId)
+  const isSet = x => x.soort === 'waarden'
+  const naamVan = x => `${isSet(x) ? 'Oude set' : `Waarde ${x.naam}`}${x.status === 'vastgesteld' ? ` van ${datumVoluit(x.geldigVanaf)}` : ', concept'}`
+  const concepten = () => stuks.map(w => w.concept).filter(Boolean)
+  const gekozen = () => concepten().filter(x => !nietGekozen.has(x.id))
+  // Waarden die nu gelden, nog ingaan of in concept staan; meer dan MAX_WAARDEN kan niet
+  const aantal = () => stuks.filter(w => w.geldend || w.komend.length || w.concept).length
 
-  // ── Tabel ──
-  function rijHTML(x, i) {
-    const stand = versieStand(x, lijst, vandaag)
-    const naam = `${ID_WAT[x.soort].Naam}, ${x.status === 'vastgesteld' ? `geldig vanaf ${datumVoluit(x.geldigVanaf)}` : 'concept'}`
-    const cel = (label, inhoud) => `
-          <span role="cell"><span class="cel-label" aria-hidden="true">${label}: </span>${inhoud}</span>`
-    return `
-        <div class="structuur-rij beheer-rij identiteit-rij" role="row" data-id="${esc(x.id)}">
-          <span class="cel-nr" role="cell">${i + 1}</span>
-          <span class="identiteit-status ${stand}" role="cell">${esc(versieStandTekst(x, lijst, vandaag))}</span>${cel('Geldig vanaf', x.geldigVanaf ? esc(datumVoluit(x.geldigVanaf)) : leeg('geen datum'))}${cel('Vastgesteld door', x.vastgesteldDoor ? esc(doorLabel(x.vastgesteldDoor)) : leeg('nog niet gekozen'))}${cel('Besluitdatum', x.besluitdatum ? esc(datumVoluit(x.besluitdatum)) : leeg('geen datum'))}${cel('Openbaar', x.openbaar ? 'Ja' : leeg('nee'))}
-          <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', x.id, 'bewerk', naam)}${wegKnopHTML(true, x.id, naam, '')}</div>
-        </div>`
-  }
+  // ── Scherm ──
+  const knop = (actie, x, label, reden = '') => `<button class="btn" type="button" data-actie="${actie}" data-id="${esc(x.id)}" aria-label="${label}: ${esc(x.naam)}${reden ? ` (${esc(reden)})` : ''}"${reden ? ` disabled` : ''}>${label}</button>`
+  const pijl = (kant, x, uit) => `<button class="btn-kaart-actie btn-volgorde" type="button" data-actie="${kant}" data-id="${esc(x.id)}" aria-label="${kant === 'omhoog' ? 'Omhoog' : 'Omlaag'}: ${esc(x.naam)}"${uit ? ' disabled' : ''}>${menuIcoon(`pijl-${kant}`)}</button>`
+  const regelHTML = (x, onder, knoppen, vink = '') => `
+                <li>${vink}<div class="waarde-tekst"><h4 class="waarde-naam">${esc(x.naam)}</h4><p class="missie-nu">${esc(x.uitleg)}</p>
+                  <div class="missie-voet"><p class="id-besluit-tekst">${onder}</p><div class="missie-knoppen">${knoppen}${wegKnopHTML(true, x.id, naamVan(x), '')}</div></div></div></li>`
+  const blokHTML = (kop, regels, { klasse = '', extra = '' } = {}) => (regels.length ? `
+            <section class="missie-blok${klasse}">
+              <h3 class="id-versie-kop">${kop}</h3>
+              <ul class="waarde-regels">${regels.join('')}
+              </ul>${extra}
+            </section>` : '')
+  const setHTML = x => `
+                <li><div class="waarde-tekst"><p class="missie-nu">${esc((x.waarden || []).map(w => w.naam).join(', '))}</p>
+                  <div class="missie-voet"><p class="id-besluit-tekst">${x.status === 'vastgesteld' ? `Geldig vanaf ${esc(datumVoluit(x.geldigVanaf))}. ${besluitMetReden(x)}` : 'Concept, nooit vastgesteld.'}</p><div class="missie-knoppen">${wegKnopHTML(true, x.id, naamVan(x), '')}</div></div></div></li>`
 
-  function groepHTML(soort) {
-    const versies = versiesVoorBeheer(lijst, soort)
-    const { de, Naam } = ID_WAT[soort]
-    const tabel = versies.length ? `
-          <div role="table" aria-label="Versies van ${de}">
-            <div class="beheer-rij beheer-kop identiteit-rij" role="row"><span role="columnheader">#</span><span role="columnheader">Status</span><span role="columnheader">Geldig vanaf</span><span role="columnheader">Vastgesteld door</span><span role="columnheader">Besluitdatum</span><span role="columnheader">Openbaar</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>${versies.map(rijHTML).join('')}
-          </div>` : `
-          <p class="lijst-leeg">Nog geen versies van ${de}.</p>`
-    return `
-        <div class="vermogen-groep">${tabel}
-          <div class="toevoeg-regel"><button class="btn-kaart-actie btn-icoon btn-plus" type="button" id="identiteit-plus-${soort}" data-identiteit-plus="${soort}" aria-label="${Naam} toevoegen">${menuIcoon('plus')}</button></div>
-        </div>`
-  }
-
-  function tekenLijst() {
+  function teken() {
     if (!lijstEl.isConnected) return
-    lijstEl.innerHTML = groepHTML(paginaSoort)
+    const sets = lijst.filter(isSet)
+    const { set } = waardenNu(lijst, vandaag)
+    const setNu = set ? `
+            <section class="missie-blok">
+              <h3 class="id-versie-kop">Gelden nu, als één set</h3>
+              ${idWaardenHTML(set.waarden, 'h4')}
+              <p class="id-besluit-tekst waarde-set-besluit">${besluitMetReden(set)}</p>
+            </section>` : ''
+    // Nog niets per stuk: eerst omzetten, zodat er nooit een losse waarde naast een set staat
+    if (sets.length && !stuks.length) {
+      lijstEl.innerHTML = `${setNu}
+            <section class="missie-blok concept">
+              <h3 class="id-versie-kop">Waarden per stuk</h3>
+              <p class="missie-tekst">Je waarden staan nu nog als één set. Zet ze om, dan kun je elke waarde apart wijzigen en vaststellen. De waarden houden hetzelfde besluit en leden zien geen verschil.</p>
+              <div class="missie-voet"><span></span><div class="missie-knoppen"><button class="btn opslaan" type="button" data-actie="omzetten">Omzetten naar losse waarden</button></div></div>
+            </section>`
+      return
+    }
+    const gelden = stuks.filter(w => w.geldend)
+    const heeftVol = aantal() >= MAX_WAARDEN
+    lijstEl.innerHTML = [
+      setNu,
+      blokHTML('Gelden nu', gelden.map((w, i) => regelHTML(w.geldend, `${besluitMetReden(w.geldend)}${w.concept ? '. Er is een concept van deze waarde' : ''}`,
+        pijl('omhoog', w.geldend, i === 0) + pijl('omlaag', w.geldend, i === gelden.length - 1)
+        + knop('typefout', w.geldend, 'Typefout herstellen') + knop('wijzigen', w.geldend, 'Wijzigen', w.concept ? 'Er is al een concept van deze waarde' : '')))),
+      !gelden.length && !set ? '<div class="leeg-blok"><p>Er zijn nog geen waarden die gelden.</p></div>' : '',
+      blokHTML('Gaan nog in', stuks.flatMap(w => w.komend).map(x => regelHTML(x, `Gaat in op ${esc(datumVoluit(x.geldigVanaf))}. ${besluitMetReden(x)}`, knop('typefout', x, 'Typefout herstellen')))),
+      blokHTML('Concepten', concepten().map(x => {
+        const nu = stukVan(x).geldend || stukVan(x).komend[0]
+        return regelHTML(x, nu ? `Wijziging van ${esc(nu.naam)}. Alleen beheerders zien dit.` : 'Nieuwe waarde. Alleen beheerders zien dit.', knop('schrijven', x, 'Verder schrijven'),
+          `<label class="soort-optie waarde-vink"><input type="checkbox" value="${esc(x.id)}" aria-label="Vaststellen: ${esc(x.naam)}"${nietGekozen.has(x.id) ? '' : ' checked'}></label>`)
+      }), {
+        klasse: ' concept',
+        extra: `
+              <div class="missie-voet waarde-vast"><p class="id-besluit-tekst" id="waarden-gekozen" role="status"></p><button class="btn opslaan" type="button" data-actie="vaststellen">Vaststellen</button></div>`,
+      }),
+      `<div><button class="btn${concepten().length ? '' : ' opslaan'}" type="button" data-actie="nieuw"${heeftVol ? ' disabled' : ''}>Nieuwe waarde schrijven</button>${heeftVol ? `<p class="missie-teller">Je hebt al ${MAX_WAARDEN} waarden. Dat is het maximum.</p>` : ''}</div>`,
+      blokHTML('Eerdere versies', stuks.flatMap(w => w.eerdere).map(x => regelHTML(x, `Geldig vanaf ${esc(datumVoluit(x.geldigVanaf))}. ${besluitMetReden(x)}`, ''))),
+      blokHTML('Oude sets', sets.filter(x => x !== set).sort((a, b) => b.geldigVanaf.localeCompare(a.geldigVanaf)).map(setHTML)),
+    ].join('')
+    toonGekozen()
+  }
+  function toonGekozen() {
+    const tekst = el('waarden-gekozen')
+    if (!tekst) return
+    const n = gekozen().length
+    tekst.textContent = n ? `${n} van ${concepten().length} gekozen om vast te stellen.` : 'Vink aan wat je wilt vaststellen.'
+    lijstEl.querySelector('[data-actie="vaststellen"]').disabled = !n
   }
 
   async function laadEnRender() {
     try {
-      lijst = await laadIdentiteit(db, clubId)
+      lijst = (await laadIdentiteit(db, clubId)).filter(x => x.soort !== 'missie')
     } catch (e) {
-      console.error('Identiteit laden mislukt:', e?.code)
+      console.error('Waarden laden mislukt:', e?.code)
       if (lijstEl.isConnected) {
         venster.sluit()
-        lijstEl.innerHTML = laadfoutHTML(`De versies van ${ID_WAT[paginaSoort].de} konden niet worden geladen.`, 'identiteit-herlaad', e, 'de identiteit')
+        lijstEl.innerHTML = laadfoutHTML('De waarden konden niet worden geladen.', 'waarden-herlaad', e, 'de waarden')
       }
       return false
     }
     vandaag = vandaagTekst()
-    tekenLijst()
+    stuks = waardenPerStuk(lijst, vandaag)
+    teken()
     return lijstEl.isConnected
   }
 
-  // ── Venster ──
-  const W_LABEL = { omhoog: 'Hoger', omlaag: 'Lager', weg: 'Waarde verwijderen' }
-  function waardeRegelHTML({ sleutel, naam = '', uitleg = '' }, nr, n, vast) {
-    const r = `idv-w-${sleutel}`
-    const pijl = (actie, uit) => `<button class="btn-kaart-actie btn-volgorde" type="button" data-w-actie="${actie}" aria-label="${W_LABEL[actie]}: waarde ${nr}"${uit ? ' disabled' : ''}>${menuIcoon(`pijl-${actie}`)}</button>`
-    return `
-                <li class="uv-regel" data-sleutel="${esc(sleutel)}">
-                  <span class="uv-nr" aria-hidden="true">${nr}</span>
-                  <div class="uv-veld rol-keuze">
-                    <label class="uv-label" for="${r}-naam">Naam<span class="sr-only"> waarde ${nr}</span></label>
-                    <input class="form-input" id="${r}-naam" type="text" value="${esc(naam)}" maxlength="${MAX_NAAM}" autocomplete="off" placeholder="Bijv. Samen" aria-describedby="${r}-naam-fout">
-                    <span class="form-fout" id="${r}-naam-fout"></span>
-                  </div>
-                  <div class="uv-veld rol-mail">
-                    <label class="uv-label" for="${r}-uitleg">Uitleg<span class="sr-only"> waarde ${nr}</span></label>
-                    <input class="form-input" id="${r}-uitleg" type="text" value="${esc(uitleg)}" maxlength="${MAX_UITLEG}" autocomplete="off" placeholder="Bijv. We doen het met elkaar en voor elkaar." aria-describedby="${r}-uitleg-fout">
-                    <span class="form-fout" id="${r}-uitleg-fout"></span>
-                  </div>${vast ? '' : `
-                  <div class="rol-acties">
-                    ${pijl('omhoog', nr === 1)}${pijl('omlaag', nr === n)}
-                    <button class="btn-kaart-actie btn-icoon gevaar uv-weg" type="button" data-w-actie="weg" aria-label="${W_LABEL.weg} ${nr}">${menuIcoon('prullenbak')}</button>
-                  </div>`}
-                </li>`
-  }
-
-  function waardenBlokHTML(waarden, vast) {
-    const regels = waarden.map(w => ({ ...w, sleutel: `w${++waardeTeller}` }))
-    const n = regels.length
-    return `
-              <fieldset class="uv-blok rol-blok id-waarde-blok${vast ? ' vast' : ''}" id="idv-waarden">
-                <legend class="form-label">Waarden</legend>
-                <div class="uv-tabel">
-                  <div class="uv-kop" aria-hidden="true"${n ? '' : ' hidden'}><span>#</span><span>Naam</span><span>Uitleg</span></div>
-                  <ol class="uv-regels" id="idv-waarden-regels">${regels.map((w, i) => waardeRegelHTML(w, i + 1, n, vast)).join('')}
-                  </ol>
-                  <p class="lijst-leeg uv-leeg" id="idv-waarden-leeg"${n ? ' hidden' : ''}>Geen waarden.</p>${vast ? '' : `
-                  <div class="uv-toevoeg-regel"><button class="btn-kaart-actie btn-icoon btn-plus" type="button" data-w-actie="toevoegen" aria-label="Waarde toevoegen"${n >= MAX_WAARDEN ? ' disabled' : ''}>${menuIcoon('plus')}<span class="tip" aria-hidden="true">${n >= MAX_WAARDEN ? `Hoogstens ${MAX_WAARDEN} waarden` : ''}</span></button></div>`}
-                </div>
-                <span class="form-fout" id="idv-waarden-fout"></span>
-                <div class="sr-only" id="idv-waarden-status" role="status"></div>
-              </fieldset>`
-  }
-
-  function leesWaarden() {
-    return [...(el('idv-waarden-regels')?.children || [])].map(li => {
-      const { sleutel } = li.dataset
-      return { sleutel, naam: el(`idv-w-${sleutel}-naam`)?.value ?? '', uitleg: el(`idv-w-${sleutel}-uitleg`)?.value ?? '' }
-    })
-  }
-
-  // De regels opnieuw tekenen met hun huidige waarden (na toevoegen, ordenen of weghalen)
-  function tekenWaarden(regels, focus) {
-    const vast = el('idv-waarden').classList.contains('vast')
-    const n = regels.length
-    el('idv-waarden-regels').innerHTML = regels.map((w, i) => waardeRegelHTML(w, i + 1, n, vast)).join('')
-    el('idv-waarden-leeg').hidden = n > 0
-    el('idv-waarden').querySelector('.uv-kop').hidden = !n
-    const plusKnop = el('idv-waarden').querySelector('[data-w-actie="toevoegen"]')
-    if (plusKnop) {
-      plusKnop.disabled = n >= MAX_WAARDEN
-      plusKnop.querySelector('.tip').textContent = n >= MAX_WAARDEN ? `Hoogstens ${MAX_WAARDEN} waarden` : ''
-    }
-    if (n) el('idv-waarden-fout').textContent = ''
-    focus?.()
-  }
-
-  function waardeKlik(e) {
-    const knop = e.target.closest?.('[data-w-actie]')
-    if (!knop || knop.disabled || !el('idv-waarden')?.contains(knop)) return
-    if (venster.opslaanKnop.getAttribute('aria-disabled') === 'true') return
-    const regels = leesWaarden()
-    const status = el('idv-waarden-status')
-    const actie = knop.dataset.wActie
-    if (actie === 'toevoegen') {
-      if (regels.length >= MAX_WAARDEN) return
-      const sleutel = `w${++waardeTeller}`
-      tekenWaarden([...regels, { sleutel, naam: '', uitleg: '' }], () => el(`idv-w-${sleutel}-naam`)?.focus())
-      zetStatus(status, `Waarde ${regels.length + 1} toegevoegd.`)
-      return
-    }
-    const i = regels.findIndex(r => r.sleutel === knop.closest('.uv-regel')?.dataset.sleutel)
-    if (i < 0) return
-    if (actie === 'weg') {
-      regels.splice(i, 1)
-      const buur = regels[i] || regels[i - 1]
-      tekenWaarden(regels, () => (buur ? el(`idv-w-${buur.sleutel}-naam`) : el('idv-waarden').querySelector('[data-w-actie="toevoegen"]'))?.focus())
-      zetStatus(status, `Waarde ${i + 1} verwijderd.`)
-      return
-    }
-    const j = actie === 'omhoog' ? i - 1 : i + 1
-    if (j < 0 || j >= regels.length) return
-    ;[regels[i], regels[j]] = [regels[j], regels[i]]
-    const sleutel = regels[j].sleutel
-    tekenWaarden(regels, () => {
-      const zelfde = el(`idv-w-${sleutel}-naam`)?.closest('.uv-regel')?.querySelector(`[data-w-actie="${actie}"]`)
-      ;(zelfde && !zelfde.disabled ? zelfde : el(`idv-w-${sleutel}-naam`))?.focus()
-    })
-    zetStatus(status, `Waarde staat nu op plaats ${j + 1} van ${regels.length}.`)
-  }
-
-  const tekstGroepHTML = tekst => `
-              <div class="form-groep">
-                <label class="form-label" for="idv-tekst">Missie</label>
-                <textarea class="form-input id-tekst-veld" id="idv-tekst" maxlength="${MAX_TEKST}" rows="5" placeholder="Bijv. Wij zijn de hockeyclub waar iedereen zich thuis voelt." aria-describedby="idv-tekst-fout">${esc(tekst)}</textarea>
-                <span class="form-fout" id="idv-tekst-fout"></span>
-              </div>`
-
-  const openbaarHTML = (aan, uit) => `
-              <div class="form-groep">
-                <span class="form-label" id="idv-openbaar-label">Openbaar</span>
-                <div class="vink-veld">
-                  <label class="soort-optie"><input type="checkbox" id="idv-openbaar"${aan ? ' checked' : ''}${uit ? ' disabled' : ''}> Openbaar maken</label>
-                </div>
-              </div>`
-
-  function conceptVeldenHTML(soort, w) {
-    const status = w.status === 'vastgesteld' ? 'vastgesteld' : 'concept'
-    const radio = (k, label) => `<label class="soort-optie"><input type="radio" name="idv-status" value="${k}"${k === status ? ' checked' : ''}> ${label}</label>`
-    const datum = (id, label, waarde) => `
-              <div class="form-groep">
-                <label class="form-label" for="${id}">${label}</label>
-                <input class="form-input" id="${id}" type="date" value="${esc(waarde || '')}" aria-describedby="${id}-fout">
-                <span class="form-fout" id="${id}-fout"></span>
-              </div>`
-    const reden = w.reden || ''
-    return `${soort === 'missie' ? tekstGroepHTML(w.tekst || '') : waardenBlokHTML(w.waarden?.length ? w.waarden : [{ naam: '', uitleg: '' }], false)}
-              <div class="form-groep" role="radiogroup" aria-labelledby="idv-status-label">
-                <span class="form-label" id="idv-status-label">Status</span>
-                <div class="form-rij soort-keuze">${radio('concept', 'Concept')}${radio('vastgesteld', 'Vastgesteld')}</div>
-              </div>${datum('idv-vanaf', 'Geldig vanaf', w.geldigVanaf)}${datum('idv-besluit', 'Besluitdatum', w.besluitdatum)}
-              <div class="form-groep">
-                <label class="form-label" for="idv-door">Vastgesteld door</label>
-                <select class="form-input" id="idv-door" aria-describedby="idv-door-fout"><option value="">Kies wie</option>${VASTGESTELD_DOOR.map(([k, label]) => `<option value="${k}"${k === w.vastgesteldDoor ? ' selected' : ''}>${label}</option>`).join('')}</select>
-                <span class="form-fout" id="idv-door-fout"></span>
-              </div>${openbaarHTML(status === 'vastgesteld' && w.openbaar, status !== 'vastgesteld')}
+  // ── Vensters ──
+  const veldenHTML = x => `
               <div class="form-groep form-breed">
-                <label class="form-label" for="idv-reden">Reden (optioneel)</label>
-                <input class="form-input" id="idv-reden" type="text" value="${esc(reden)}" maxlength="${MAX_REDEN}" autocomplete="off" placeholder="Bijv. Nieuwe koers vastgesteld" aria-describedby="idv-reden-fout">
-                <span class="form-fout" id="idv-reden-fout"></span>
-              </div>`
+                <label class="form-label" for="waarde-naam">Waarde</label>
+                <input class="form-input" id="waarde-naam" type="text" value="${esc(x?.naam || '')}" maxlength="${MAX_NAAM}" autocomplete="off" placeholder="Bijv. Samen" aria-describedby="waarde-naam-fout">
+                <span class="form-fout" id="waarde-naam-fout"></span>
+              </div>${alineaHTML('waarde-uitleg', 'Uitleg', x?.uitleg || '', MAX_UITLEG, 3, 'Bijv. Wij doen het met elkaar.')}`
+  function leesVelden(waardeId) {
+    const naam = normaliseerTekst(el('waarde-naam').value)
+    const uitleg = normaliseerTekst(el('waarde-uitleg').value)
+    const f = identiteitFouten({ soort: 'waarde', status: 'concept', naam, uitleg, geldigVanaf: '', besluitdatum: '', vastgesteldDoor: '', reden: '' })
+    if (!f.naam && zelfdeNaam(stuks, naam, waardeId)) f.naam = 'Er is al een waarde met deze naam.'
+    return valideerVelden([['waarde-naam', 'waarde-naam-fout', f.naam || ''], ['waarde-uitleg', 'waarde-uitleg-fout', f.uitleg || '']]) ? { naam, uitleg } : null
   }
-
-  function vastVeldenHTML(x) {
-    return `
-              ${x.soort === 'missie' ? tekstGroepHTML(x.tekst || '') : waardenBlokHTML(x.waarden || [], true)}
-              <dl class="info-lijst">
-                <dt>Status</dt><dd>${esc(versieStandTekst(x, lijst, vandaag))}</dd>
-                <dt>Geldig vanaf</dt><dd>${esc(datumVoluit(x.geldigVanaf))}</dd>
-                <dt>Vastgesteld door</dt><dd>${esc(doorLabel(x.vastgesteldDoor))}</dd>
-                <dt>Besluitdatum</dt><dd>${esc(datumVoluit(x.besluitdatum))}</dd>
-                <dt>Reden</dt><dd>${x.reden ? esc(x.reden) : '–'}</dd>
-              </dl>${openbaarHTML(x.openbaar === true, false)}`
-  }
-
-  // soort; x = de opgeslagen versie (bewerken) of null (nieuw); start = de inhoud van een nieuwe versie
-  function openVenster({ soort, x = null, start = null }) {
-    const vast = x?.status === 'vastgesteld'
-    const { de, Naam } = ID_WAT[soort]
-    const titel = x ? `${Naam} bewerken${vast ? ' (vastgesteld)' : ''}` : start ? `Nieuwe versie van ${de}` : `${Naam} toevoegen`
-    venster.open({
-      titel, klasse: 'pijler-bewerk-form',
-      inhoud: `${vast ? vastVeldenHTML(x) : conceptVeldenHTML(soort, x || start || {})}
-              ${meldingenHTML(null, 'idv-fout')}`,
-      opslaan: knop => (knop.dataset.venster === 'nieuw' ? nieuweVersie() : bewaar(knop)),
-      uitleg: vast ? UITLEG_ID_VAST : UITLEG_WAARDEN,
-      terug: () => (x && potlood(x.id)) || plus(soort), alleenBijWijziging: !!x,
-      opSluiten: () => { venster.el.querySelectorAll('.id-extra').forEach(k => k.remove()); open = null },
+  // concept: verder schrijven. van: de waarde die je wijzigt; het concept begint met die tekst. Beide leeg = nieuwe waarde.
+  function schrijf(concept, van = null) {
+    const nu = van || (concept && stukVan(concept).geldend)
+    openTekstVenster(venster, {
+      titel: concept ? 'Verder schrijven aan de waarde' : van ? 'Waarde wijzigen' : 'Nieuwe waarde schrijven', knop: 'Concept opslaan',
+      inhoud: `${nu ? `<div class="form-breed"><p class="form-label">Geldt nu</p><p class="missie-nu"><strong>${esc(nu.naam)}:</strong> ${esc(nu.uitleg)}</p></div>` : ''}${veldenHTML(concept || van)}`,
+      uitleg: UITLEG_WAARDE_SCHRIJVEN, alleenBijWijziging: true,
+      terug: () => (concept ? knopVan('schrijven', concept.id) : van ? knopVan('wijzigen', van.id) : knopVan('nieuw')),
+      opslaan: k => {
+        const v = leesVelden((concept || van)?.waardeId)
+        if (!v) return
+        const basis = concept || { soort: 'waarde', status: 'concept', waardeId: van?.waardeId || '', volgorde: van?.volgorde || Math.min(99, Math.max(0, ...stuks.map(w => w.volgorde)) + 1) }
+        return bewaarUitVenster(k, () => bewaarIdentiteit(db, clubId, { id: concept?.id || null, oud: concept, velden: { ...basis, ...v } }),
+          { ...bewaarOpties, bestaat: !!concept, melding: `Concept van ${v.naam} opgeslagen.` })
+      },
     })
-    open = { soort, x, vast }
-    const balk = venster.el.querySelector('.venster-knoppen')
-    balk.querySelectorAll('.id-extra').forEach(k => k.remove())
-    const extra = vast ? '<button class="btn id-extra" type="button" data-venster="nieuw">Nieuwe versie</button>' : ''
-    balk.querySelector('[data-venster="sluit"]').insertAdjacentHTML('beforebegin', extra)
   }
 
-  function leesFormulier() {
-    const { soort, x, vast } = open
-    const v = { soort }
-    if (soort === 'missie') v.tekst = normaliseerTekst(el('idv-tekst')?.value)
-    else {
-      v.regels = leesWaarden()
-      v.waarden = v.regels.map(r => ({ naam: normaliseerTekst(r.naam), uitleg: normaliseerTekst(r.uitleg) }))
-    }
-    v.openbaar = !!el('idv-openbaar')?.checked
-    if (vast) return { ...v, status: 'vastgesteld', geldigVanaf: x.geldigVanaf, besluitdatum: x.besluitdatum, vastgesteldDoor: x.vastgesteldDoor, reden: x.reden }
-    const vanaf = el('idv-vanaf')
-    const besluit = el('idv-besluit')
-    v.status = venster.lijf.querySelector('input[name="idv-status"]:checked')?.value === 'vastgesteld' ? 'vastgesteld' : 'concept'
-    if (v.status === 'concept') v.openbaar = false
-    return {
-      ...v, geldigVanaf: vanaf?.value || '', besluitdatum: besluit?.value || '', vastgesteldDoor: el('idv-door')?.value || '',
-      reden: normaliseerTekst(el('idv-reden')?.value), vanafHalf: !!vanaf?.validity?.badInput, besluitHalf: !!besluit?.validity?.badInput,
-    }
+  function typefout(x) {
+    openTekstVenster(venster, {
+      titel: 'Typefout herstellen', knop: 'Opslaan', inhoud: veldenHTML(x), uitleg: UITLEG_WAARDE_TYPEFOUT, alleenBijWijziging: true,
+      terug: () => knopVan('typefout', x.id),
+      opslaan: k => {
+        const v = leesVelden(x.waardeId)
+        if (v) return bewaarUitVenster(k, () => bewaarIdentiteit(db, clubId, { id: x.id, oud: x, velden: { ...x, ...v } }), { ...bewaarOpties, bestaat: true, melding: `Waarde ${v.naam} opgeslagen.` })
+      },
+    })
   }
 
-  const alsDocument = v => {
-    const { soort, status, geldigVanaf, vastgesteldDoor, besluitdatum, reden, openbaar } = v
-    return { soort, status, geldigVanaf, vastgesteldDoor, besluitdatum, reden, openbaar, ...(soort === 'missie' ? { tekst: v.tekst } : { waarden: v.waarden }) }
+  function stelVast() {
+    const keuze = gekozen()
+    if (!keuze.length) return
+    const een = keuze.length === 1
+    openTekstVenster(venster, {
+      titel: een ? 'Waarde vaststellen' : `${keuze.length} waarden vaststellen`, knop: 'Vaststellen', uitleg: UITLEG_WAARDE_VAST, terug: () => knopVan('vaststellen'),
+      inhoud: `
+              <ul class="form-breed waarde-keuze">${keuze.map(x => `<li class="missie-nu"><strong>${esc(x.naam)}:</strong> ${esc(x.uitleg)}</li>`).join('')}</ul>${besluitVeldenHTML(een ? keuze[0] : {})}
+              <p class="form-breed missie-let-op">Na het vaststellen kun je alleen nog een typefout herstellen of de waarde verwijderen.</p>`,
+      opslaan: k => {
+        // Twee versies van één waarde met dezelfde ingangsdatum: dan is niet duidelijk welke geldt
+        const besluit = leesBesluit(datum => {
+          const x = keuze.find(v => zelfdeIngang(stukVan(v).versies, 'waarde', datum, v.id))
+          return x ? `Van ${x.naam} gaat al een versie in op deze datum. Kies een andere datum of verwijder die versie eerst.` : ''
+        })
+        if (besluit) return bewaarUitVenster(k, () => stelWaardenVast(db, clubId, keuze, besluit), { ...bewaarOpties, bestaat: true, melding: vastMelding(een ? `Waarde ${keuze[0].naam}` : `${keuze.length} waarden`, besluit) })
+      },
+    })
+    bindBesluitVelden()
   }
-  const zelfdeInhoud = (a, b) => JSON.stringify(alsDocument(a)) === JSON.stringify(alsDocument({ ...b, reden: b.reden ?? '', openbaar: b.openbaar === true }))
 
-  async function bewaar(knop) {
-    const { soort, x, vast } = open
-    const formFout = el('idv-fout')
-    const v = leesFormulier()
-    const f = identiteitFouten(v)
-    const regels = soort === 'missie'
-      ? [['idv-tekst', 'idv-tekst-fout', f.tekst || '']]
-      : v.regels.flatMap((r, i) => [
-        [`idv-w-${r.sleutel}-naam`, `idv-w-${r.sleutel}-naam-fout`, f.regels[i]?.naam || ''],
-        [`idv-w-${r.sleutel}-uitleg`, `idv-w-${r.sleutel}-uitleg-fout`, f.regels[i]?.uitleg || ''],
-      ])
-    if (!vast) {
-      regels.push(['idv-vanaf', 'idv-vanaf-fout', f.geldigVanaf || ''], ['idv-besluit', 'idv-besluit-fout', f.besluitdatum || ''],
-        ['idv-door', 'idv-door-fout', f.vastgesteldDoor || ''], ['idv-reden', 'idv-reden-fout', f.reden || ''])
-    }
-    if (el('idv-waarden-fout')) el('idv-waarden-fout').textContent = f.waarden || ''
-    formFout.textContent = ''
-    if (!valideerVelden(regels) || heeftIdentiteitFouten(f)) {
-      if (f.waarden && regels.every(r => !r[2])) el('idv-waarden')?.querySelector('[data-w-actie="toevoegen"]')?.focus()
-      return
-    }
-    if (x && zelfdeInhoud(v, x)) {
-      venster.sluit()
-      stilFocus(potlood(x.id) || plus(soort))
-      return
-    }
-    if (v.status === 'vastgesteld' && !vast && zelfdeIngang(lijst, soort, v.geldigVanaf, x?.id)) {
-      const datum = datumVoluit(v.geldigVanaf)
-      const zin = soort === 'missie' ? `Er is al een vastgestelde missie die op ${datum} ingaat.` : `Er zijn al vastgestelde waarden die op ${datum} ingaan.`
-      if (!(await bevestig(`${zin} Toch opslaan?`, { titel: 'Zelfde ingangsdatum', ja: 'Toch opslaan' }))) return
-    }
+  // ── Acties in de lijst ──
+  async function omzetten(k) {
+    const { weg } = setNaarStuks(lijst, vandaag)
+    const letOp = weg.length ? ` Let op: ${weg.join(', ')} ${weg.length === 1 ? 'staat' : 'staan'} niet meer in je nieuwste set, maar ${weg.length === 1 ? 'blijft' : 'blijven'} na het omzetten gelden tot je ${weg.length === 1 ? 'die waarde' : 'die waarden'} verwijdert.` : ''
+    if (weg.length && !(await bevestig(`Omzetten naar losse waarden?${letOp}`, { ja: 'Omzetten' }))) return
+    await verwijderUitLijst(k, () => zetSetOm(db, clubId, vandaag), {
+      lijstEl, ok, fout, tekst: 'Je waarden staan nu los van elkaar.', laad: laadEnRender, terug: terugKnopEl,
+      foutTeksten: { 'al-omgezet': 'Iemand anders heeft de waarden intussen al omgezet.' } })
+  }
 
-    const wegMelding = document.createElement('div')
-    let id = x?.id || null
-    let code = ''
-    const uitkomst = await metOpslaan(knop, async () => {
-      try {
-        id = await bewaarIdentiteit(db, clubId, { id: x?.id || null, velden: alsDocument(v) })
-      } catch (e) { code = e?.code || ''; throw e }
-    }, { fout: formFout, weg: x ? wegMelding : formFout })
+  async function verplaats(x, kant, k) {
+    const gelden = stuks.filter(w => w.geldend)
+    const i = gelden.findIndex(w => w.geldend === x)
+    const buur = gelden[kant === 'omhoog' ? i - 1 : i + 1]
+    if (!buur) return
+    const nieuw = stuks.map(w => (w === gelden[i] ? buur : w === buur ? gelden[i] : w))
+    const status = el('waarden-volgorde')
+    status.textContent = ''
+    const uitkomst = await metOpslaan(k, () => schrijfWaardeVolgorde(db, clubId, nieuw), { soort: 'lijstactie', lijst: lijstEl, bezig: null, fout })
     if (!lijstEl.isConnected) return
-    if (uitkomst === 'fout') {
-      if (code === 'concept-bestaat') formFout.textContent = conceptMelding(soort)
-      return
-    }
-    if (uitkomst === 'weg' && !x) return
-    venster.sluit()
     await laadEnRender()
-    if (uitkomst === 'weg') {
-      stilFocus(plus(soort))
-      zetNaVenster(sectieFout, wegMelding)
-      return
-    }
-    stilFocus(potlood(id) || plus(soort))
-    toonOk(sectieOk, vast ? `${ID_WAT[soort].Naam} opgeslagen.` : v.status === 'vastgesteld' ? `${ID_WAT[soort].Naam} vastgesteld.` : `Concept van ${ID_WAT[soort].de} opgeslagen.`)
-    meldingInBeeld(sectieOk)
+    focusInLijst(lijstEl, kant, x.id, knopVan(kant === 'omhoog' ? 'omlaag' : 'omhoog', x.id))
+    if (uitkomst === 'ok') status.textContent = `${x.naam} staat nu op plaats ${stuks.filter(w => w.geldend).findIndex(w => w.geldend.id === x.id) + 1} van ${gelden.length}.`
+    else meldingInBeeld(fout)
   }
 
-  async function verwijder(x, knop) {
-    const wat = x.status === 'vastgesteld' ? `${ID_WAT[x.soort].Naam} van ${datumVoluit(x.geldigVanaf)}` : `Concept van ${ID_WAT[x.soort].de}`
-    if (!(await bevestigVerwijderen(wat, '', identiteitGevolg(x, lijst, vandaag)))) return
-    await verwijderUitLijst(knop, () => verwijderIdentiteit(db, clubId, x.id), {
-      lijstEl, ok: sectieOk, fout: sectieFout, tekst: `${wat} verwijderd.`, laad: laadEnRender, terug: () => plus(x.soort) })
+  async function verwijder(x, k) {
+    const meer = isSet(x) ? 'De losse waarden veranderen niet.' : identiteitGevolg(x, lijst, vandaag)
+    if (!(await bevestigVerwijderen(naamVan(x), '', meer))) return
+    await verwijderUitLijst(k, () => verwijderIdentiteit(db, clubId, x.id), {
+      lijstEl, ok, fout, tekst: `${naamVan(x)} verwijderd.`, laad: laadEnRender, terug: terugKnopEl })
   }
 
-  async function nieuweVersie() {
-    const { soort, x } = open
-    if (conceptVan(lijst, soort)) {
-      el('idv-fout').textContent = conceptMelding(soort)
-      return
-    }
-    const v = leesFormulier()
-    if (!zelfdeInhoud(v, x) && !(await bevestig('Je wijziging is nog niet opgeslagen. Toch een nieuwe versie maken?', { ja: 'Nieuwe versie' }))) return
-    openVenster({ soort, start: soort === 'missie' ? { tekst: x.tekst } : { waarden: x.waarden } })
-    venster.el.scrollTop = 0
-    venster.el.focus()
-  }
-
-  // Invoer in het venster: geen regeleinden in de missie, status bepaalt of openbaar kan
-  venster.el.addEventListener('input', e => {
-    const t = e.target
-    if (t.id === 'idv-tekst' && /[\r\n]/.test(t.value)) {
-      const plek = t.selectionStart
-      t.value = t.value.replace(/\r?\n|\r/g, ' ')
-      t.setSelectionRange(plek, plek)
-    }
+  bindAlinea(venster)
+  lijstEl.addEventListener('change', e => {
+    if (!e.target.closest('.waarde-vink')) return
+    nietGekozen[e.target.checked ? 'delete' : 'add'](e.target.value)
+    toonGekozen()
   })
-  venster.el.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && e.target.id === 'idv-tekst') e.preventDefault()
-  })
-  venster.el.addEventListener('change', e => {
-    if (e.target.name !== 'idv-status') return
-    const vast = e.target.value === 'vastgesteld'
-    const vink = el('idv-openbaar')
-    vink.disabled = !vast
-    if (!vast) vink.checked = false
-  })
-  venster.el.addEventListener('click', waardeKlik)
-
-  // ── Plusregels en potloden ──
   lijstEl.addEventListener('click', e => {
-    const nieuw = e.target.closest('[data-identiteit-plus]')
-    if (nieuw) {
-      const soort = nieuw.dataset.identiteitPlus
-      if (conceptVan(lijst, soort)) {
-        letop.textContent = conceptMelding(soort)
-        meldingInBeeld(letop)
-        return
-      }
-      openVenster({ soort })
-      return
-    }
-    const knop = e.target.closest('[data-actie]')
-    if (!knop || knop.getAttribute('aria-disabled') === 'true') return
-    const x = lijst.find(v => v.id === knop.dataset.id)
-    if (x && knop.dataset.actie === 'verwijder') verwijder(x, knop)
-    else if (x) openVenster({ soort: x.soort, x })
+    const k = e.target.closest('[data-actie]')
+    if (!k || k.getAttribute('aria-disabled') === 'true' || lijstEl.getAttribute('aria-busy') === 'true') return
+    const { actie, id } = k.dataset
+    if (actie === 'nieuw') return schrijf(null)
+    if (actie === 'vaststellen') return stelVast()
+    if (actie === 'omzetten') return omzetten(k)
+    const x = lijst.find(v => v.id === id)
+    if (!x) return
+    if (actie === 'schrijven') return schrijf(x)
+    if (actie === 'wijzigen') return schrijf(null, x)
+    if (actie === 'typefout') return typefout(x)
+    if (actie === 'verwijder') return verwijder(x, k)
+    return verplaats(x, actie, k)
   })
-  bindHerlaad(lijstEl, 'identiteit-herlaad', laadEnRender, () => plus(paginaSoort))
+  bindHerlaad(lijstEl, 'waarden-herlaad', laadEnRender, terugKnopEl)
 
   await laadEnRender()
 }

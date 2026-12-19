@@ -1728,9 +1728,15 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Regels gepubliceerd in test (Paul, 19-12-2026).
 - [x] Regels gepubliceerd in productie (Paul, 19-12-2026).
 
-### CK-250 — Waarden per stuk vaststellen (voorstel)
-**Status:** wacht op go van Paul · groot (andere gegevens en Firestore-regels)
+### CK-250 — Waarden per stuk vaststellen
+**Status:** op test (19 december 2026) · go van Paul, 19-12-2026
 
-- Elke waarde is een eigen onderdeel met concept, vastgesteld en eerdere versies, in plaats van één set (wens Paul, 19-12-2026).
-- Eén of meer concepten aanvinken en samen vaststellen met één besluit.
-- De waarden van nu worden losse waarden met hetzelfde besluit; de oude sets blijven bewaard.
+- [x] Elke waarde staat op zichzelf, met een eigen concept, besluit en eerdere versies (soort `waarde` in `identiteit`, versies bij elkaar via `waardeId`).
+- [x] Eén of meer concepten aanvinken en samen vaststellen met één besluit (alles of niets).
+- [x] De oude set zet een beheerder zelf om met één knop; elke waarde houdt het besluit. De oude sets blijven bewaard en gelden alleen zolang er geen losse waarde is vastgesteld.
+- [x] Volgorde met pijlen, typefout herstellen en verwijderen per waarde; de bevestigvraag zegt wat er daarna geldt. Twee waarden met dezelfde naam kan niet; hoogstens 10 waarden.
+- [x] Leden: zijn de waarden niet samen vastgesteld, dan staat het besluit bij elke waarde.
+- [x] Home ("Nog te doen") en herstellen uit een back-up kennen losse waarden. Missie en Waarden delen de vensters.
+- [ ] Regels publiceren in test en productie (Paul), vóór de app.
+- [ ] Na de uitrol: waarden omzetten in test en productie (Paul), vooraf een back-up.
+- [ ] Nieuw patroon (concept met stippellijn, concepten aanvinken) meenemen in de volgende huisstijlronde.

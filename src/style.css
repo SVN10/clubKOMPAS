@@ -1981,6 +1981,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .missie-tekst { margin: 12px 0 0; font-size: var(--fs-lopend); line-height: 24px; color: var(--text); overflow-wrap: anywhere; }
 .missie-voet { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 16px; }
 .missie-knoppen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.missie-knoppen .btn:disabled { opacity: .5; cursor: not-allowed; }
 .missie-blok .btn-kaart-actie { border-color: transparent; }   /* zoals in een tabelrij (CK-234) */
 .missie-eerder { list-style: none; margin: 0; padding: 0; }
 .missie-eerder li { display: flex; align-items: start; justify-content: space-between; gap: 20px; }
@@ -1989,6 +1990,20 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .missie-eerder .btn-kaart-actie { margin-top: 8px; }
 .missie-nu { margin: 0; line-height: 24px; color: var(--text); overflow-wrap: anywhere; }
 .missie-teller, .missie-let-op { margin: 4px 0 0; font-size: var(--fs-toelichting); color: var(--muted); }
+/* Waarden beheren (CK-250): per blok een lijst met waarden, dunne lijn ertussen */
+.waarde-regels, .waarde-keuze { list-style: none; margin: 0; padding: 0; }
+.waarde-regels > li { display: flex; gap: 12px; padding-top: 12px; }
+.waarde-regels > li + li { border-top: 1px solid var(--border); margin-top: 12px; }
+.waarde-tekst { flex: 1; min-width: 0; }
+.waarde-naam { margin: 0; font-size: var(--fs-lopend); line-height: 24px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.waarde-tekst .missie-voet { margin-top: 4px; }
+.waarde-vink { align-self: start; min-height: 24px; }
+.waarde-vast { border-top: 1px solid var(--petrol); margin-top: 12px; padding-top: 20px; }
+.waarde-set-besluit { margin-top: 12px; }
+.waarde-keuze > li + li { margin-top: 8px; }
+.missie-blok .id-waarden { margin-top: 12px; }
+.missie-blok .id-waarde { border: 1px solid var(--border); }
+.id-waarde-besluit { margin-top: auto; padding: 0 12px 12px; }
 .id-waarden { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 8px; }
 .id-waarde { background: var(--card); display: flex; flex-direction: column; min-width: 0; }
 .id-waarde-naam {
@@ -2009,28 +2024,6 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
 @media (min-width: 701px) { .venster-knoppen .id-extra { margin-right: auto; } }
 .identiteit-status.concept, .identiteit-status.vervangen { color: var(--muted); }
 .identiteit-status.concept { font-style: italic; }
-@container uv-blok (min-width: 680px) {
-  .venster-lijf .id-waarde-blok :is(.uv-kop, .uv-regel) { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 2fr) 114px; column-gap: 20px; }
-  .venster-lijf .id-waarde-blok.vast :is(.uv-kop, .uv-regel) { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 2fr); }
-}
-#identiteit-lijst { container-type: inline-size; display: flex; flex-direction: column; gap: 20px; }
-#identiteit-lijst .groep-kop { margin: 0; }
-#identiteit-lijst [role="table"] { display: grid; column-gap: 30px; grid-template-columns: 28px auto auto auto auto auto minmax(0, 1fr) 152px; }
-#identiteit-lijst [role="table"] > * { grid-column: 1 / -1; }
-@container (min-width: 641px) {
-  #identiteit-lijst .beheer-rij.identiteit-rij { grid-template-columns: subgrid; column-gap: 30px; }
-  #identiteit-lijst .identiteit-rij > :last-child { grid-column: -2 / -1; }
-}
-@container (max-width: 640px) {
-  #identiteit-lijst [role="table"] { grid-template-columns: minmax(0, 1fr); }
-  .beheer-rij.beheer-kop.identiteit-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } /* alleen voor de schermlezer */
-  #identiteit-lijst .beheer-rij.identiteit-rij { grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px; }
-  .identiteit-rij > :not(.cel-acties, .cel-nr) { grid-column: 2; }
-  .identiteit-rij .cel-nr { grid-column: 1; grid-row: 1; }
-  .identiteit-rij .cel-acties { grid-column: 3; grid-row: 1 / span 5; align-self: start; }
-  .identiteit-rij .cel-label { display: inline; }
-}
-
 /* CK-211b Bibliotheek: per domein een kleine tabel (titel, soort, Openen); Beheer → Bibliotheek als één tabel */
 .bib-zoek { max-width: 480px; margin-bottom: 20px; }
 .bib-groepen { container-type: inline-size; display: flex; flex-direction: column; gap: 20px; }

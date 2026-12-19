@@ -166,6 +166,20 @@ test('een verwijderde vastgestelde missie komt terug (CK-249)', async () => {
   assert.deepEqual(await stand(), backup)
 })
 
+test('een verwijderde waarde komt terug; een concept van een andere waarde zit niet in de weg (CK-250)', async () => {
+  const w = { ...basis[`${C}/identiteit/i1`], soort: 'waarde', waardeId: 'w1', volgorde: 1, naam: 'Samen', uitleg: 'Met elkaar.' }
+  delete w.tekst
+  await zet('identiteit/w1', w)
+  backup = await stand()
+  await deleteDoc(doc(db, `${C}/identiteit/w1`))
+  await zet('identiteit/w2', { ...w, waardeId: 'w2', naam: 'Open' })
+  const e = zoek(await plan(), 'identiteit/w1')
+  assert.deepEqual([e.soort, e.titel, e.reden], ['Waarde', 'Samen: Concept', ''])
+  goed(await terug(['identiteit/w1']))
+  await deleteDoc(doc(db, `${C}/identiteit/w2`))
+  assert.deepEqual(await stand(), backup)
+})
+
 test('intussen gewijzigd: niets overschreven', async () => {
   await weg('mijlpalen/m1')
   const p = await plan()

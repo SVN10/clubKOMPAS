@@ -37,7 +37,7 @@ import {
 } from '../src/mijlpalen.js'
 import {
   geldigeIdentiteit, toegestaneWijziging, normaliseerTekst, datumVoluit, besluitTekst, geldendeVersie, eerdereVersies, komendeVersie,
-  versieStandTekst, versiesVoorBeheer, identiteitFouten, heeftIdentiteitFouten, laadIdentiteit, bewaarIdentiteit, verwijderIdentiteit, naVerwijderen,
+  versieStand, identiteitFouten, waardenNu, waardenPerStuk, setNaarStuks, zelfdeNaam, zetSetOm, stelWaardenVast, schrijfWaardeVolgorde, laadIdentiteit, bewaarIdentiteit, verwijderIdentiteit, naVerwijderen,
 } from '../src/identiteit.js'
 import {
   DOCUMENT_SOORTEN, geldigDocument, geldigeLink, documentVelden, documentFouten, documentenPerDomein, zoekDocumenten,
@@ -3342,11 +3342,10 @@ describe('CK-211a missie en waarden', () => {
     assert.deepEqual(eerdereVersies(lijst, 'missie', '2026-12-13').map(x => x.id), ['a'])
     assert.equal(komendeVersie(lijst, 'missie', '2026-12-13').id, 'c')
     assert.equal(geldendeVersie(lijst, 'missie', '2022-01-01'), null)
-    assert.deepEqual(lijst.map(x => versieStandTekst(x, lijst, '2026-12-13')), ['Vervangen', 'Geldend', 'Gaat in op 1 september 2027', 'Concept'])
-    assert.deepEqual(versiesVoorBeheer(lijst, 'missie').map(x => x.id), ['d', 'c', 'b', 'a'])
-    const f = identiteitFouten({ soort: 'waarden', status: 'vastgesteld', waarden: [W(''), W('a', '')], geldigVanaf: '2026-01-01', besluitdatum: '2026-02-01', vastgesteldDoor: '', reden: '' })
-    assert.deepEqual(f, { regels: [{ naam: 'Vul een naam in.' }, { uitleg: 'Vul een uitleg in.' }], vastgesteldDoor: 'Maak een keuze.', besluitdatum: 'Mag niet na Geldig vanaf liggen.' })
-    assert.ok(!heeftIdentiteitFouten(identiteitFouten({ soort: 'missie', status: 'concept', tekst: 'x', geldigVanaf: '', besluitdatum: '', vastgesteldDoor: '', reden: '' })))
+    assert.deepEqual(lijst.map(x => versieStand(x, lijst, '2026-12-13')), ['vervangen', 'geldend', 'komend', 'concept'])
+    const f = identiteitFouten({ soort: 'waarde', status: 'vastgesteld', naam: '', uitleg: 'x'.repeat(201), geldigVanaf: '2026-01-01', besluitdatum: '2026-02-01', vastgesteldDoor: '', reden: '' })
+    assert.deepEqual(f, { naam: 'Vul een naam in.', uitleg: 'Gebruik maximaal 200 tekens (nu 201).', vastgesteldDoor: 'Maak een keuze.', besluitdatum: 'Mag niet na Geldig vanaf liggen.' })
+    assert.deepEqual(identiteitFouten({ soort: 'missie', status: 'concept', tekst: 'x', geldigVanaf: '', besluitdatum: '', vastgesteldDoor: '', reden: '' }), {})
   })
 
   test('1-2: lid leest, niet-lid niet; alleen een beheerder schrijft', async () => {
@@ -3465,6 +3464,134 @@ describe('CK-211a missie en waarden', () => {
     assert.equal((await fout(verwijderIdentiteit(db, CLUB, 'mc'))).code, 'not-found')
     assert.equal((await fout(bewaarIdentiteit(db, CLUB, { id: 'mc', velden: { soort: 'missie', tekst: 'x' } }))).code, 'not-found')
     assert.equal((await laadIdentiteit(db, CLUB)).length, 4)
+  })
+})
+
+describe('CK-250 waarden per stuk', () => {
+  let kees
+  const NU = '2026-12-19'
+  const ref = (fs, id) => doc(fs, ...pad('identiteit', id))
+  const BASIS = { status: 'concept', geldigVanaf: '', vastgesteldDoor: '', besluitdatum: '', reden: '', openbaar: false }
+  const VAST = { status: 'vastgesteld', geldigVanaf: '2026-09-01', vastgesteldDoor: 'alv', besluitdatum: '2026-06-12', reden: '', openbaar: false }
+  const WAARDE = { soort: 'waarde', waardeId: 'a', volgorde: 1, naam: 'Samen', uitleg: 'Wij doen het met elkaar.', ...BASIS }
+  const set = (namen, extra) => ({ soort: 'waarden', waarden: namen.map(([naam, uitleg = 'Uitleg.']) => ({ naam, uitleg })), ...VAST, ...extra })
+  beforeEach(async () => {
+    kees = await gemeenschappelijk()
+    await admin(async x => {
+      await setDoc(ref(x, 'a1'), { ...WAARDE, ...VAST })
+      await setDoc(ref(x, 'a2'), { ...WAARDE, uitleg: 'Nieuwe uitleg.' })
+      await setDoc(ref(x, 'b1'), { ...WAARDE, waardeId: 'b', volgorde: 2, naam: 'Sportief' })
+    })
+  })
+
+  test('geldig: model en regels gelijk', async () => {
+    const goed = [{}, VAST, { volgorde: 99 }, { naam: 'x'.repeat(40), uitleg: 'y'.repeat(200) }]
+    const fout = [{ naam: '' }, { naam: ' x' }, { naam: 'x'.repeat(41) }, { uitleg: '' }, { uitleg: 'y'.repeat(201) }, { uitleg: 'a\nb' }, { volgorde: 0 },
+      { volgorde: 1.5 }, { volgorde: 100 }, { volgorde: '1' }, { waardeId: '' }, { waardeId: 'a/b' }, { waardeId: 3 }, { tekst: 'x' }, { waarden: [] }, { openbaar: true }, { status: 'vastgesteld' }]
+    for (const extra of goed) {
+      assert.ok(geldigeIdentiteit({ ...WAARDE, ...extra }), JSON.stringify(extra))
+      await assertSucceeds(setDoc(ref(db, `n${goed.indexOf(extra)}`), { ...WAARDE, ...extra }))
+    }
+    for (const extra of fout) {
+      assert.ok(!geldigeIdentiteit({ ...WAARDE, ...extra }), JSON.stringify(extra))
+      await assertFails(setDoc(ref(db, 'x'), { ...WAARDE, ...extra }), JSON.stringify(extra))
+    }
+    const { waardeId, ...zonder } = WAARDE
+    await assertFails(setDoc(ref(db, 'x'), zonder))
+    await assertFails(setDoc(ref(kees, 'x'), WAARDE))
+    await assertFails(setDoc(ref(db, 'x'), { soort: 'missie', tekst: 'x', naam: 'y', ...BASIS }))
+  })
+
+  test('wijzigen: na vaststellen alleen tekst, volgorde en openbaar; waardeId nooit', async () => {
+    const x = ref(db, 'a1')
+    await assertSucceeds(updateDoc(x, { naam: 'Samen!', uitleg: 'Anders.', volgorde: 3, openbaar: true }))
+    for (const extra of [{ waardeId: 'b' }, { reden: 'x' }, { geldigVanaf: '2026-10-01' }, BASIS]) await assertFails(updateDoc(x, extra), JSON.stringify(extra))
+    await assertFails(updateDoc(ref(db, 'a2'), { waardeId: 'b' }))
+    await assertFails(getDoc(ref(kees, 'a2')))
+    await assertSucceeds(getDoc(ref(kees, 'a1')))
+  })
+
+  test('bewaren: één concept per waarde, nieuwe waarde krijgt eigen waardeId, volgorde blijft', async () => {
+    assert.equal((await fout(bewaarIdentiteit(db, CLUB, { velden: { ...WAARDE } }))).code, 'concept-bestaat')
+    const id = await bewaarIdentiteit(db, CLUB, { velden: { soort: 'waarde', naam: 'Open', uitleg: 'Iedereen hoort erbij.', volgorde: 3 } })
+    assert.equal((await lees('identiteit', id)).waardeId, id)
+    const oud = { id: 'a2', ...WAARDE, uitleg: 'Nieuwe uitleg.' }
+    await updateDoc(ref(db, 'a2'), { volgorde: 5 })
+    await bewaarIdentiteit(db, CLUB, { id: 'a2', oud, velden: { ...oud, uitleg: 'Nog nieuwer.' } })
+    const a2 = await lees('identiteit', 'a2')
+    assert.deepEqual([a2.uitleg, a2.volgorde], ['Nog nieuwer.', 5])
+  })
+
+  test('samen vaststellen: alles of niets, één besluit, ook tien tegelijk', async () => {
+    const besluit = { besluitdatum: NU, geldigVanaf: '2027-01-01', vastgesteldDoor: 'bestuur', reden: '' }
+    const concepten = async () => (await laadIdentiteit(db, CLUB)).filter(x => x.status === 'concept')
+    const oud = await concepten()
+    await updateDoc(ref(db, 'b1'), { uitleg: 'Iemand anders.' })
+    assert.equal((await fout(stelWaardenVast(db, CLUB, oud, besluit))).code, 'intussen-gewijzigd')
+    assert.equal((await lees('identiteit', 'a2')).status, 'concept')
+    for (let i = 0; i < 8; i++) await setDoc(ref(db, `t${i}`), { ...WAARDE, waardeId: `t${i}`, naam: `T${i}`, uitleg: 'y'.repeat(200) })
+    const alle = await concepten()
+    assert.equal(alle.length, 10)
+    await assertSucceeds(stelWaardenVast(db, CLUB, alle, besluit))
+    assert.equal((await concepten()).length, 0)
+    const { status, geldigVanaf, vastgesteldDoor } = await lees('identiteit', 'b1')
+    assert.deepEqual([status, geldigVanaf, vastgesteldDoor], ['vastgesteld', '2027-01-01', 'bestuur'])
+    const w = waardenPerStuk(await laadIdentiteit(db, CLUB), NU).find(x => x.waardeId === 'a')
+    assert.deepEqual([w.geldend.id, w.komend.map(x => x.id)], ['a1', ['a2']])
+  })
+
+  test('volgorde: alle versies van een waarde schuiven mee', async () => {
+    const stuks = waardenPerStuk(await laadIdentiteit(db, CLUB), NU)
+    assert.deepEqual(stuks.map(w => w.waardeId), ['a', 'b'])
+    await assertSucceeds(schrijfWaardeVolgorde(db, CLUB, [stuks[1], stuks[0]]))
+    const na = await laadIdentiteit(db, CLUB)
+    assert.deepEqual(waardenPerStuk(na, NU).map(w => w.waardeId), ['b', 'a'])
+    assert.deepEqual(na.filter(x => x.waardeId === 'a').map(x => x.volgorde), [2, 2])
+  })
+
+  test('waardenNu: set geldt tot de eerste losse vastgestelde waarde; gedeeld besluit', () => {
+    const s = { id: 's', ...set([['Samen'], ['Open']]) }
+    const a = { id: 'a1', ...WAARDE, ...VAST }
+    const c = { id: 'b1', ...WAARDE, waardeId: 'b', volgorde: 2, naam: 'Sportief' }
+    assert.deepEqual(waardenNu([s, c], NU).waarden.map(w => w.naam), ['Samen', 'Open'])
+    assert.equal(waardenNu([s, c], NU).set, s)
+    const n = waardenNu([s, a, c], NU)
+    assert.deepEqual([n.set, n.waarden, n.besluit, n.eerdere], [null, [a], a, []])
+    const b = { ...c, ...VAST, vastgesteldDoor: 'bestuur' }
+    assert.equal(waardenNu([a, b], NU).besluit, null)
+    assert.deepEqual(waardenNu([], NU), { set: null, waarden: [], besluit: null, komend: '', eerdere: [] })
+    const a0 = { ...a, id: 'a0', geldigVanaf: '2020-01-01' }
+    assert.deepEqual(waardenNu([a, a0, b], NU).eerdere, [a0])
+    // Een andere waarde verandert niets aan welke versie geldt
+    const b2 = { ...b, geldigVanaf: '2026-12-01' }
+    assert.equal(versieStand(a, [a, b2], NU), 'geldend')
+    assert.deepEqual(naVerwijderen(a, [a, a0, b2], NU), { wijzigt: true, versie: a0 })
+    const stuks = waardenPerStuk([a, c], NU)
+    assert.ok(zelfdeNaam(stuks, 'samen', 'b') && !zelfdeNaam(stuks, 'Samen', 'a'))
+  })
+
+  test('omzetten: zelfde besluit, latere set en concept worden nieuwe versies, sets blijven', async () => {
+    const sets = [
+      { id: 's1', ...set([['Samen', 'Een.'], ['Open', 'Twee.'], ['Weg', 'Drie.']], { reden: 'Eerste' }) },
+      { id: 's2', ...set([['Samen', 'Een.'], ['Open', 'Twee nieuw.'], ['Extra', 'Vier.']], { geldigVanaf: '2027-01-01' }) },
+      { id: 's3', ...set([['samen', 'Een anders.'], ['Open', 'Twee nieuw.']], BASIS) },
+    ]
+    const { nieuw, weg } = setNaarStuks(sets, NU)
+    assert.ok(nieuw.every(geldigeIdentiteit))
+    assert.deepEqual(nieuw.map(x => [x.id, x.waardeId, x.volgorde, x.status]), [
+      ['s1-1', 's1-1', 1, 'vastgesteld'], ['s1-2', 's1-2', 2, 'vastgesteld'], ['s1-3', 's1-3', 3, 'vastgesteld'],
+      ['s2-2', 's1-2', 2, 'vastgesteld'], ['s2-3', 's2-3', 4, 'vastgesteld'], ['s3-1', 's1-1', 1, 'concept']])
+    assert.equal(nieuw[0].reden, 'Eerste')
+    assert.deepEqual(weg, ['Weg'])
+    assert.equal((await fout(zetSetOm(db, CLUB, NU))).code, 'al-omgezet')
+    for (const id of ['a1', 'a2', 'b1']) await deleteDoc(ref(db, id))
+    const tien = set(Array.from({ length: 10 }, (_, i) => [`Waarde ${i}`, 'y'.repeat(200)]))
+    await setDoc(ref(db, 's'), tien)
+    await assertSucceeds(zetSetOm(db, CLUB, NU))
+    const na = await laadIdentiteit(db, CLUB)
+    assert.equal(na.length, 11)
+    assert.deepEqual(waardenNu(na, NU).waarden.map(({ naam, uitleg }) => ({ naam, uitleg })), tien.waarden)
+    assert.equal(waardenNu(await laadIdentiteit(kees, CLUB, { alleenVast: true }), NU).waarden.length, 10)
   })
 })
 

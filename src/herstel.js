@@ -81,7 +81,7 @@ const VELDNAAM = {
   domeinId: 'Domein', email: 'E-mailadres', rolId: 'Eerste aanspreekpunt', commissierolId: 'Rol', status: 'Status', begindatum: 'Begindatum',
   einddatum: 'Einddatum', soort: 'Soort', datum: 'Datum', beschrijving: 'Beschrijving', vermogenIds: 'Vermogen', commissieId: 'Commissie',
   titel: 'Titel', koppeling: 'Wanneer', link: 'Link', openbaar: 'Openbaar', eigenaar: 'Eigenaar', resultaat: 'Meetbaar resultaat', bovenId: 'Hoort bij',
-  domeinen: 'Domeinen', vanaf: 'Vanaf', tot: 'Tot', tekst: 'Tekst', waarden: 'Waarden', geldigVanaf: 'Geldig vanaf', vastgesteldDoor: 'Vastgesteld door',
+  domeinen: 'Domeinen', vanaf: 'Vanaf', tot: 'Tot', tekst: 'Tekst', uitleg: 'Uitleg', waarden: 'Waarden', geldigVanaf: 'Geldig vanaf', vastgesteldDoor: 'Vastgesteld door',
   besluitdatum: 'Besluitdatum', reden: 'Reden', vastgesteldOp: 'Vastgesteld op', herzienOp: 'Herzien op', namen: 'Lijst', periodes: 'Datums',
 }
 const FUNCTIE_NAAM = { structuurelementen: 'Eindverantwoordelijke', commissies: 'Bestuursfunctie' }
@@ -208,7 +208,7 @@ export function maakPlan(stand, standNu, { clubId, vandaag }) {
         redenen.push(() => ([...nu('koers').values()].filter(d => d.laag === 'ambitie' && d.status !== 'vervallen').length >= MAX_AMBITIES ? `De visie heeft al ${MAX_AMBITIES} ambities.` : ''))
       }
     }
-    if (naam === 'identiteit' && !n && doel.status === 'concept') redenen.push(() => ([...nu('identiteit').values()].some(d => d.soort === doel.soort && d.status === 'concept') ? 'Er is nu al een ander concept.' : ''))
+    if (naam === 'identiteit' && !n && doel.status === 'concept') redenen.push(() => ([...nu('identiteit').values()].some(d => d.soort === doel.soort && (d.waardeId || '') === (doel.waardeId || '') && d.status === 'concept') ? 'Er is nu al een ander concept.' : ''))
     for (const r of redenen) { const tekst = r(); if (tekst) return tekst }
     return ''
   }
@@ -243,7 +243,7 @@ export function maakPlan(stand, standNu, { clubId, vandaag }) {
       const e = { sleutel: `${naam}/${id}`, naam, id, soort: SOORT_NAAM[naam], titel: d.naam || d.titel || '', weg: !n, wijzigingen: [], nodig: [], reden: '' }
       if (naam === 'instellingen') { if (id !== 'profiel') continue; e.titel = 'Clubprofiel' }
       if (naam === 'koers') e.soort = LAAG_LABEL[d.laag] || 'Visie en strategie'
-      if (naam === 'identiteit') { e.soort = d.soort === 'missie' ? 'Missie' : 'Waarden'; e.titel = d.status === 'concept' ? 'Concept' : `Vastgesteld, geldig vanaf ${datum(d.geldigVanaf)}` }
+      if (naam === 'identiteit') { e.soort = { missie: 'Missie', waarde: 'Waarde' }[d.soort] || 'Waarden'; e.titel = `${d.naam ? `${d.naam}: ` : ''}${d.status === 'concept' ? 'Concept' : `Vastgesteld, geldig vanaf ${datum(d.geldigVanaf)}`}` }
 
       if (naam === 'seizoenen') {
         if (!/^20\d\d$/.test(id)) continue
