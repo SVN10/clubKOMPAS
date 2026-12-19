@@ -152,6 +152,24 @@ test('een vastgestelde ambitie met een andere tekst wordt concept, behalve als h
   goed(await terug(['koers/o1']))
 })
 
+test('CK-254: met versies komt de tekst van een ambitie uit de versie, en een verwijderde ambitie komt samen met zijn concept terug', async () => {
+  const oud = koers('ambitie', '', 'Groeien', 'concept')
+  const v = { soort: 'ambitie', ambitieId: 'o1', titel: 'Groeien', beschrijving: '', status: 'concept', geldigVanaf: '', vastgesteldDoor: '', besluitdatum: '', reden: '', openbaar: false }
+  backup = { ...backup, [`${C}/koers/o1`]: oud, [`${C}/identiteit/av`]: v }
+  // Na de back-up anders vastgesteld: alleen de andere gegevens gaan terug
+  await zet('identiteit/av', { ...v, titel: 'Bloeien', status: 'vastgesteld', geldigVanaf: '2026-12-01', besluitdatum: '2026-12-01', vastgesteldDoor: 'alv' })
+  await zet('koers/o1', { ...oud, titel: 'Bloeien', status: 'vastgesteld', vanaf: '2027-01-01' })
+  const w = zoek(await plan(), 'koers/o1').wijzigingen[0]
+  assert.deepEqual([w.doel.titel, w.doel.status, w.doel.vanaf], ['Bloeien', 'vastgesteld', ''])
+  goed(await terug(['koers/o1']))
+  // Helemaal weg: de versie heeft de ambitie nodig
+  await deleteDoc(doc(db, `${C}/identiteit/av`)); await weg('koers/o1')
+  const p = await plan()
+  assert.deepEqual(zoek(p, 'identiteit/av').nodig, ['koers/o1'])
+  assert.equal(zoek(p, 'identiteit/av').soort, 'Ambitie')
+  goed(await terug(['koers/o1', 'identiteit/av']))
+})
+
 test('intussen vastgesteld of vervallen is geen verlies', async () => {
   await zet('identiteit/i1', { ...basis[`${C}/identiteit/i1`], status: 'vastgesteld', geldigVanaf: '2026-12-01', besluitdatum: '2026-12-01', vastgesteldDoor: 'alv' })
   await zet('kaders/q1/versies/1', { ...versie(1, 'vervallen') }); await zet('kaders/q1/versies/2', versie(2, 'vastgesteld'))

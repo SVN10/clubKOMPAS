@@ -425,14 +425,18 @@ service cloud.firestore {
         && (l.size() <= 9 || geldigeWaarde(l[9]));
     }
     // 'waarde' (CK-250): één versie van één waarde. 'waarden' is de oude set; die blijft leesbaar en te herstellen.
+    // 'ambitie' (CK-254): één versie van één ambitie (koers/{ambitieId}); alleen de ALV of het bestuur stelt hem vast.
     function geldigeIdentiteit(d) {
-      return d.keys().hasOnly(['soort', 'tekst', 'waarden', 'waardeId', 'volgorde', 'naam', 'uitleg', 'status', 'geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden', 'openbaar'])
+      return d.keys().hasOnly(['soort', 'tekst', 'waarden', 'waardeId', 'ambitieId', 'volgorde', 'naam', 'uitleg', 'titel', 'beschrijving', 'status', 'geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden', 'openbaar'])
         && d.keys().hasAll(['soort', 'status', 'geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden', 'openbaar'])
         && ((d.soort == 'missie' && d.size() == 8 && 'tekst' in d && identiteitTekst(d.tekst, 1, 500))
           || (d.soort == 'waarde' && d.size() == 11 && d.keys().hasAll(['waardeId', 'volgorde', 'naam', 'uitleg'])
             && d.waardeId is string && d.waardeId.matches('[A-Za-z0-9_-]{1,60}')
             && d.volgorde is int && d.volgorde >= 1 && d.volgorde <= 99
             && identiteitTekst(d.naam, 1, 40) && identiteitTekst(d.uitleg, 1, 200))
+          || (d.soort == 'ambitie' && d.size() == 10 && d.keys().hasAll(['ambitieId', 'titel', 'beschrijving'])
+            && d.ambitieId is string && d.ambitieId.matches('[A-Za-z0-9_-]{1,100}')
+            && identiteitTekst(d.titel, 1, 80) && identiteitTekst(d.beschrijving, 0, 300) && d.vastgesteldDoor != 'commissie')
           || (d.soort == 'waarden' && d.size() == 8 && 'waarden' in d && geldigeWaarden(d.waarden)))
         && geldigeDatum(d.geldigVanaf) && geldigeDatum(d.besluitdatum)
         && d.vastgesteldDoor in ['', 'alv', 'bestuur', 'commissie']
@@ -880,6 +884,7 @@ service cloud.firestore {
         allow update: if isBeheerder(clubId) && geldigeIdentiteit(request.resource.data)
           && request.resource.data.soort == resource.data.soort
           && request.resource.data.get('waardeId', '') == resource.data.get('waardeId', '')
+          && request.resource.data.get('ambitieId', '') == resource.data.get('ambitieId', '')
           && (resource.data.status == 'concept' || ongewijzigdNaVaststellen(resource.data, request.resource.data));
         allow delete: if isBeheerder(clubId);
       }

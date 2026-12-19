@@ -14,13 +14,18 @@ export const MAX_VOLGORDE = 99
 export const MAX_NAAM = 40
 export const MAX_UITLEG = 200
 export const MAX_REDEN = 120
+export const MAX_AMBITIE_TITEL = 80
+export const MAX_AMBITIE_BESCHRIJVING = 300
 
 export const VASTGESTELD_DOOR = [['alv', 'ALV'], ['bestuur', 'Bestuur'], ['commissie', 'Commissie']]
 export const DOOR_LABEL = Object.fromEntries(VASTGESTELD_DOOR)
 const DOOR_ZIN = { alv: 'de ALV', bestuur: 'het bestuur', commissie: 'een commissie' }
 
 const BASIS = ['soort', 'status', 'geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden', 'openbaar']
-const VELDEN = { missie: [...BASIS, 'tekst'], waarden: [...BASIS, 'waarden'], waarde: [...BASIS, 'waardeId', 'volgorde', 'naam', 'uitleg'] }
+const VELDEN = { missie: [...BASIS, 'tekst'], waarden: [...BASIS, 'waarden'], waarde: [...BASIS, 'waardeId', 'volgorde', 'naam', 'uitleg'],
+  ambitie: [...BASIS, 'ambitieId', 'titel', 'beschrijving'] }
+// Waarmee de versies van één waarde of één ambitie (CK-254) bij elkaar horen
+const SLEUTEL = { waarde: 'waardeId', ambitie: 'ambitieId' }
 
 // Stuur-, opmaak- en scheidingstekens (zoals geenStuurtekens in firestore.rules) worden een spatie; één regel, geen dubbele spaties
 const STUUR = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u
@@ -43,6 +48,8 @@ export function geldigeIdentiteit(d) {
   if (!d || typeof d !== 'object' || !Object.hasOwn(VELDEN, d.soort) || !precies(d, VELDEN[d.soort])) return false
   const inhoud = d.soort === 'missie'
     ? schoneTekst(d.tekst, 1, MAX_TEKST)
+    : d.soort === 'ambitie' ? schoneTekst(d.titel, 1, MAX_AMBITIE_TITEL) && schoneTekst(d.beschrijving, 0, MAX_AMBITIE_BESCHRIJVING)
+      && typeof d.ambitieId === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(d.ambitieId) && d.vastgesteldDoor !== 'commissie'
     : d.soort === 'waarde' ? schoneTekst(d.naam, 1, MAX_NAAM) && schoneTekst(d.uitleg, 1, MAX_UITLEG)
       && typeof d.waardeId === 'string' && /^[A-Za-z0-9_-]{1,60}$/.test(d.waardeId) && Number.isInteger(d.volgorde) && d.volgorde >= 1 && d.volgorde <= MAX_VOLGORDE
     : Array.isArray(d.waarden) && d.waarden.length >= 1 && d.waarden.length <= MAX_WAARDEN && d.waarden.every(geldigeWaarde)
@@ -60,7 +67,7 @@ export function geldigeIdentiteit(d) {
 // naam/uitleg (bij een oude set: aantal gelijk), volgorde en openbaar (besluit Paul, 13-12-2026). Bij welke waarde een
 // versie hoort, wijzigt nooit (CK-250). Het besluit mag nog wijzigen zolang de versie niet is ingegaan (CK-252)
 export function toegestaneWijziging(oud, nieuw, vandaag) {
-  if (!geldigeIdentiteit(nieuw) || nieuw.soort !== oud.soort || nieuw.waardeId !== oud.waardeId) return false
+  if (!geldigeIdentiteit(nieuw) || nieuw.soort !== oud.soort || nieuw.waardeId !== oud.waardeId || nieuw.ambitieId !== oud.ambitieId) return false
   if (oud.status === 'concept') return true
   return nieuw.status === 'vastgesteld'
     && (oud.geldigVanaf > vandaag || ['geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden'].every(k => nieuw[k] === oud[k]))
@@ -77,6 +84,7 @@ export function identiteitVelden(soort, v = {}) {
   }
   if (soort === 'missie') return { ...basis, tekst: normaliseerTekst(v.tekst) }
   if (soort === 'waarde') return { ...basis, waardeId: v.waardeId || '', volgorde: v.volgorde || 1, naam: normaliseerTekst(v.naam), uitleg: normaliseerTekst(v.uitleg) }
+  if (soort === 'ambitie') return { ...basis, ambitieId: v.ambitieId || '', titel: normaliseerTekst(v.titel), beschrijving: normaliseerTekst(v.beschrijving) }
   return { ...basis, waarden: (v.waarden || []).map(w => ({ naam: normaliseerTekst(w.naam), uitleg: normaliseerTekst(w.uitleg) })) }
 }
 
@@ -94,8 +102,8 @@ export const doorLabel = v => DOOR_LABEL[v] || ''
 // "Vastgesteld door de ALV op 12 juni 2026"
 export const besluitTekst = x => `Vastgesteld door ${doorZin(x.vastgesteldDoor)} op ${datumVoluit(x.besluitdatum)}`
 
-// Alle versies die bij dezelfde missie, set of waarde horen
-export const familie = (lijst, x) => lijst.filter(v => v.soort === x.soort && (x.soort !== 'waarde' || v.waardeId === x.waardeId))
+// Alle versies die bij dezelfde missie, set, waarde of ambitie horen
+export const familie = (lijst, x) => lijst.filter(v => v.soort === x.soort && (!SLEUTEL[x.soort] || v[SLEUTEL[x.soort]] === x[SLEUTEL[x.soort]]))
 
 // Voor een waarde eerst familie(): deze functies vergelijken alle versies van de soort
 const vastgesteld = (lijst, soort) => lijst.filter(x => x.soort === soort && x.status === 'vastgesteld' && geldigeDatum(x.geldigVanaf) && x.geldigVanaf)
@@ -140,6 +148,10 @@ export function identiteitFouten(v) {
     else if (v[k].length > max) f[k] = `Gebruik maximaal ${max} tekens (nu ${v[k].length}).`
   }
   if (v.soort === 'missie') controleer('tekst', MAX_TEKST, 'Vul de tekst in.')
+  else if (v.soort === 'ambitie') {
+    controleer('titel', MAX_AMBITIE_TITEL, 'Vul een titel in.')
+    if (v.beschrijving) controleer('beschrijving', MAX_AMBITIE_BESCHRIJVING, '')
+  }
   else {
     controleer('naam', MAX_NAAM, 'Vul een naam in.')
     controleer('uitleg', MAX_UITLEG, 'Vul een uitleg in.')
@@ -163,20 +175,24 @@ const zelfdeIdentiteit = (a, b) => vergelijk(a) === vergelijk(b)
 // ── Waarden per stuk (CK-250) ──
 const naamSleutel = t => normaliseerTekst(t).toLocaleLowerCase('nl')
 
-// Eén regel per waarde, in volgorde: { waardeId, volgorde, versies, geldend, komend: [], eerdere: [], concept }
-export function waardenPerStuk(lijst, vandaag) {
-  const ids = [...new Set(lijst.filter(x => x.soort === 'waarde').map(x => x.waardeId))]
-  return ids.map(waardeId => {
-    const versies = familie(lijst, { soort: 'waarde', waardeId })
-    const geldend = geldendeVersie(versies, 'waarde', vandaag)
+// Per waarde of ambitie: { waardeId of ambitieId, versies, geldend, komend: [], eerdere: [], concept }
+export function perStuk(lijst, soort, vandaag) {
+  const k = SLEUTEL[soort]
+  return [...new Set(lijst.filter(x => x.soort === soort).map(x => x[k]))].map(id => {
+    const versies = familie(lijst, { soort, [k]: id })
     return {
-      waardeId, versies, geldend,
-      volgorde: Math.min(...versies.map(x => x.volgorde)),
+      [k]: id, versies,
+      geldend: geldendeVersie(versies, soort, vandaag),
       komend: versies.filter(x => versieStand(x, lijst, vandaag) === 'komend').sort((a, b) => a.geldigVanaf.localeCompare(b.geldigVanaf)),
-      eerdere: eerdereVersies(versies, 'waarde', vandaag),
-      concept: conceptVan(versies, 'waarde'),
+      eerdere: eerdereVersies(versies, soort, vandaag),
+      concept: conceptVan(versies, soort),
     }
-  }).sort((a, b) => a.volgorde - b.volgorde || a.waardeId.localeCompare(b.waardeId))
+  })
+}
+
+// Eén regel per waarde, in volgorde
+export function waardenPerStuk(lijst, vandaag) {
+  return perStuk(lijst, 'waarde', vandaag).map(w => ({ ...w, volgorde: Math.min(...w.versies.map(x => x.volgorde)) })).sort((a, b) => a.volgorde - b.volgorde || a.waardeId.localeCompare(b.waardeId))
 }
 
 // Wat leden zien. De oude set geldt zolang er geen enkele losse waarde is vastgesteld.
@@ -246,7 +262,8 @@ export async function laadIdentiteit(db, clubId, { alleenVast = false } = {}) {
 // Een waarde zonder waardeId is een nieuwe waarde: het id van de eerste versie wordt het waardeId.
 // oud: de versie zoals de gebruiker hem zag; is hij intussen veranderd, dan { code: 'intussen-gewijzigd' } (CK-249).
 // Geeft het id.
-export async function bewaarIdentiteit(db, clubId, { id = null, velden, oud = null }) {
+// mee(batch, data): wat er in dezelfde keer bij hoort (bij een ambitie het onderdeel zelf)
+export async function bewaarIdentiteit(db, clubId, { id = null, velden, oud = null, mee = null }) {
   const data = identiteitVelden(velden.soort, velden)
   if (data.status === 'concept' && conceptVan(familie(await laadIdentiteit(db, clubId), data), data.soort, id)) throw { code: 'concept-bestaat' }
   if (id) {
@@ -254,12 +271,18 @@ export async function bewaarIdentiteit(db, clubId, { id = null, velden, oud = nu
     const nu = await getDoc(ref)
     if (!nu.exists()) throw { code: 'not-found' }
     if (oud && !zelfdeIdentiteit(oud, nu.data())) throw { code: 'intussen-gewijzigd' }
-    await setDoc(ref, { ...data, ...(data.soort === 'waarde' ? { volgorde: nu.data().volgorde } : {}) })
+    const batch = writeBatch(db)
+    batch.set(ref, { ...data, ...(data.soort === 'waarde' ? { volgorde: nu.data().volgorde } : {}) })
+    mee?.(batch, data)
+    await batch.commit()
     return id
   }
   const ref = doc(kolom(db, clubId))
   if (data.soort === 'waarde' && !data.waardeId) data.waardeId = ref.id
-  await setDoc(ref, data)
+  const batch = writeBatch(db)
+  batch.set(ref, data)
+  mee?.(batch, data)
+  await batch.commit()
   return ref.id
 }
 

@@ -1573,7 +1573,7 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Home: Binnenkort (8 eerstvolgende) en Nog te doen (alleen onderdelen die je mag beheren)
 - [x] Organogram: rollen en e-mailadres van een commissie in een venster, geen personen (Paul, 19-12-2026)
 - [x] Thema's bij Samenwerkingen, alle mijlpalen bij Projecten, details in de lijst van het Seizoensplan
-- [x] Zoekveld bij beheerlijsten vanaf 8 regels; knop Seizoenen bij Activiteiten beheren
+- [x] Zoekveld bij beheerlijsten vanaf 8 regels; knop Seizoenen bij Activiteiten beheren (weer weg, Paul, 20-12-2026: Seizoenen staat bij Instellingen)
 - [ ] Contrast van petrol op het invoervlak is 4,22 waar 4,5 nodig is: kleurkeuze voor Paul
 
 ### CK-233 — Concepten afschermen
@@ -1758,3 +1758,22 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Nieuwe regel in `firestore.rules`, met tests.
 - [x] Regels gepubliceerd in test (Paul, 19-12-2026).
 - [x] Regels gepubliceerd in productie (Paul, 20-12-2026).
+
+### CK-253 — Vensterknoppen zonder omlijning
+**Status:** op test (20 december 2026) · vraag van Paul, 20-12-2026
+
+- [x] Het kruisje, de "?", Annuleren en de andere knoppen in de kop en de onderste balk van elk venster hebben geen omlijning; bij aanwijzen een licht vlak. Opslaan blijft een petrol vlak.
+- [ ] Meenemen in de volgende huisstijlronde (Richtlijn, Huisstijlboek, ontwerpsysteem).
+
+### CK-254 — Ambities per stuk schrijven en vaststellen
+**Status:** op test (20 december 2026) · besluit van Paul, 20-12-2026: elke ambitie apart vaststellen (was: de visie in één keer)
+
+- [x] Elke ambitie heeft een eigen concept, besluit en eerdere versies (soort `ambitie` in `identiteit`, versies bij elkaar via `ambitieId`). Alleen de ALV of het bestuur stelt vast.
+- [x] Visie en strategie beheren in de opzet van Waarden beheren: een groep per ambitie, met de doelen en tactieken eronder. Een doel of tactiek vaststellen gaat met het vinkje.
+- [x] Laten vervallen en Weer gebruiken in het venster; het veld Status is weg.
+- [x] Oude visie omzetten met een knop; de oude visies blijven bewaard.
+- [x] Tabblad Visie en strategie, Home en Herstellen aangepast; tests.
+- [x] Regels gepubliceerd in test (Paul, 20-12-2026).
+- [ ] Regels publiceren in productie (Paul), vóór de app.
+- [ ] Ambities omzetten in test en productie (Paul), in productie eerst een back-up.
+- [ ] Meenemen in de volgende huisstijlronde.

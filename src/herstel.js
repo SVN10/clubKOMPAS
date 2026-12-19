@@ -137,11 +137,17 @@ export function maakPlan(stand, standNu, { clubId, vandaag }) {
     if ('volgorde' in n) doel.volgorde = n.volgorde
     return doel
   }
-  function koersDoel(d, n) {
+  function koersDoel(d, n, id) {
     const doel = doelVan('koers', d, n)
     if (!n && doel.status === 'vervallen') doel.status = 'concept'
     if (doel.laag !== 'ambitie') return doel
-    // Een ambitie is alleen vastgesteld als hij zo in de laatste visie staat
+    // Sinds CK-254 staat de tekst in versies: die bepalen of de ambitie is vastgesteld, en de tekst komt daaruit terug
+    const eigen = [...nu('identiteit').values()].filter(v => v.soort === 'ambitie' && v.ambitieId === id)
+    if (n && eigen.length) {
+      const status = doel.status === 'vervallen' ? 'vervallen' : eigen.some(v => v.status === 'vastgesteld') ? 'vastgesteld' : 'concept'
+      return { ...doel, titel: n.titel, beschrijving: n.beschrijving, status }
+    }
+    // Nog niet omgezet: alleen vastgesteld als hij zo in de laatste visie staat
     const inVisie = !!laatsteVisie?.ambities?.some(a => a.titel === doel.titel && a.beschrijving === doel.beschrijving)
     if (!n) doel.status = 'concept'
     else if (doel.status !== 'vervallen') doel.status = n.status !== 'vervallen' && n.titel === doel.titel && n.beschrijving === doel.beschrijving ? n.status : inVisie ? 'vastgesteld' : 'concept'
@@ -208,7 +214,8 @@ export function maakPlan(stand, standNu, { clubId, vandaag }) {
         redenen.push(() => ([...nu('koers').values()].filter(d => d.laag === 'ambitie' && d.status !== 'vervallen').length >= MAX_AMBITIES ? `De visie heeft al ${MAX_AMBITIES} ambities.` : ''))
       }
     }
-    if (naam === 'identiteit' && !n && doel.status === 'concept') redenen.push(() => ([...nu('identiteit').values()].some(d => d.soort === doel.soort && (d.waardeId || '') === (doel.waardeId || '') && d.status === 'concept') ? 'Er is nu al een ander concept.' : ''))
+    if (naam === 'identiteit' && !n && doel.soort === 'ambitie') redenen.push(() => verwijs(e, 'koers', doel.ambitieId, 'De ambitie'))
+    if (naam === 'identiteit' && !n && doel.status === 'concept') redenen.push(() => ([...nu('identiteit').values()].some(d => d.soort === doel.soort && (d.waardeId || d.ambitieId || '') === (doel.waardeId || doel.ambitieId || '') && d.status === 'concept') ? 'Er is nu al een ander concept.' : ''))
     for (const r of redenen) { const tekst = r(); if (tekst) return tekst }
     return ''
   }
@@ -243,7 +250,7 @@ export function maakPlan(stand, standNu, { clubId, vandaag }) {
       const e = { sleutel: `${naam}/${id}`, naam, id, soort: SOORT_NAAM[naam], titel: d.naam || d.titel || '', weg: !n, wijzigingen: [], nodig: [], reden: '' }
       if (naam === 'instellingen') { if (id !== 'profiel') continue; e.titel = 'Clubprofiel' }
       if (naam === 'koers') e.soort = LAAG_LABEL[d.laag] || 'Visie en strategie'
-      if (naam === 'identiteit') { e.soort = { missie: 'Missie', waarde: 'Waarde' }[d.soort] || 'Waarden'; e.titel = `${d.naam ? `${d.naam}: ` : ''}${d.status === 'concept' ? 'Concept' : `Vastgesteld, geldig vanaf ${datum(d.geldigVanaf)}`}` }
+      if (naam === 'identiteit') { e.soort = { missie: 'Missie', waarde: 'Waarde', ambitie: 'Ambitie' }[d.soort] || 'Waarden'; e.titel = `${d.naam || d.titel ? `${d.naam || d.titel}: ` : ''}${d.status === 'concept' ? 'Concept' : `Vastgesteld, geldig vanaf ${datum(d.geldigVanaf)}`}` }
 
       if (naam === 'seizoenen') {
         if (!/^20\d\d$/.test(id)) continue
@@ -268,7 +275,7 @@ export function maakPlan(stand, standNu, { clubId, vandaag }) {
           verschillen: oud.filter(([k, t]) => huidig.find(([x]) => x === k)?.[1] !== t).map(([k, t]) => ({ veld: t, nu: huidig.find(([x]) => x === k)?.[1] || 'weg', wordt: t })),
           reden: dubbel ? 'Er zouden twee soorten met dezelfde naam zijn.' : opties.length > MAX_SOORTEN ? `De lijst zou meer dan ${MAX_SOORTEN} soorten krijgen.` : '' })
       } else {
-        const doel = naam === 'koers' ? koersDoel(d, n) : doelVan(naam, d, n)
+        const doel = naam === 'koers' ? koersDoel(d, n, id) : doelVan(naam, d, n)
         const telt = naam !== 'identiteit' || zelfdeStand(d, n)
         const verschillen = n && telt ? verschilTekst(naam, n, doel) : []
         if (!n || verschillen.length) zet(e, { hoofd: true, pad: pad(naam, id), nu: n, doel, titel: '', weg: !n, verschillen, reden: redenVan(e, naam, id, doel, n) })
