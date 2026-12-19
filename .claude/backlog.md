@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-235; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-247; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1616,3 +1616,79 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 
 - [x] Optioneel veld Oprichtingsdatum (`oprichtingsdatum`), niet in de toekomst; op de pagina Club als Opgericht (Paul, 19-12-2026).
 - [x] Regels gepubliceerd in test en productie (19-12-2026).
+
+### CK-237 — Vanzelfsprekende tooltips weg
+**Status:** gebouwd op `test`, nog niet live (19 december 2026)
+
+- [x] Geen tooltip meer bij Bewerken, Verwijderen, Toevoegen (ook Nieuwe versie) en Beheren: het pictogram zegt genoeg (Paul, 19-12-2026). De namen voor schermlezers blijven.
+- [x] Tooltips met extra informatie blijven, zoals de reden bij een inactieve knop.
+- [x] Opgelost: de plus bij Visie vaststellen toonde "Toevoegen".
+- [x] Opgelost: is het maximum aan soorten bereikt, dan toont de plus nu de reden, en die is niet meer vervaagd.
+- [x] Ontwerpsysteem Huisstijl HCA op claude.ai bijgewerkt (19-12-2026).
+
+### CK-238 — Vaste volgorde in het clubprofiel
+**Status:** gebouwd op `test`, nog niet live (19 december 2026)
+
+- [x] Club beheren, het bewerkvenster en de pagina Club: clubnaam, afkorting, opgericht, maildomein, logo (Paul, 19-12-2026). De pagina Club toont geen maildomein, zoals eerder.
+- [x] Op de telefoon staan de gegevens bij Club beheren onder elkaar.
+
+### CK-239 — Beheren en Terug oranje bij aanwijzen
+**Status:** gebouwd op `test`, nog niet live (19 december 2026)
+
+- [x] Geen vlak meer achter Beheren en Terug bij muisover; tekst en pictogram worden oranje (Paul, 19-12-2026). In rust blijven ze petrol.
+- [x] Bewuste uitzondering op de regel "nooit oranje tekst": oranje op wit haalt het contrast voor tekst (4,5:1) niet.
+- [x] Ontwerpsysteem Huisstijl HCA op claude.ai bijgewerkt (19-12-2026).
+
+### CK-240 — Pictogrammen naast het logo
+**Status:** gebouwd op `test`, nog niet live (19 december 2026)
+
+- [x] Clubprofiel bewerken: geen knoppen meer onder het logo, maar pictogrammen ernaast zoals in de tabellen: potlood (vervangen) en prullenbak (verwijderen), zonder logo een plus (Paul, 19-12-2026).
+- [x] Logo en pictogrammen staan samen in een vlak zo hoog en breed als een invoerveld, in lijn met de velden erboven (Paul, 19-12-2026).
+
+### CK-241 — Venster blijft open bij annuleren van de bestandskiezer
+**Status:** gebouwd op `test`, nog niet live (19 december 2026)
+
+- [x] Opgelost: koos je een logo en drukte je in de bestandskiezer op Annuleren, dan sloot het hele venster van het clubprofiel (gemeld door Paul, 19-12-2026).
+
+### CK-242 — Geen ✓ meer in de tekst van meldingen
+**Status:** gebouwd op `test`, nog niet live (19 december 2026)
+
+- [x] Meldingen dat iets gelukt is tonen alleen nog het standaardpictogram; het losse teken ✓ in de tekst is weg (Paul, 19-12-2026).
+
+### CK-243 — Meldingen met een gekleurd vlak
+**Status:** gebouwd op `test`, nog niet live (19 december 2026)
+
+- [x] Meldingen hebben een achtergrondkleur: groen = gelukt, oranje = let op, rood = fout (Paul, 19-12-2026). De tekst is zwart (donkere modus: lichtgrijs), de lijn en het pictogram hebben de kleur van de soort.
+- [x] Uitleg (info) is blauw, met een i in een ruit (Paul, 19-12-2026).
+- [x] Fout heeft een kruis in een vierkant in plaats van een uitroepteken, zodat het verschilt van let op (Paul, 19-12-2026).
+- [x] Het vinkje bij gelukt staat in een cirkel, zodat elk pictogram een vorm eromheen heeft (Paul, 19-12-2026).
+- [x] De vier pictogrammen zijn even hoog als breed en even groot (Paul, 19-12-2026).
+- [x] Let op heeft een driehoek in plaats van een ruit, ook bij Kaders als de herziening aan de beurt is (Paul, 19-12-2026).
+- [x] Ontwerpsysteem Huisstijl HCA op claude.ai bijgewerkt (19-12-2026).
+- [ ] Richtlijn en Huisstijlboek in Teams bijwerken (volgende ronde).
+
+### CK-244 — Opslaan pas actief na een wijziging
+**Status:** gebouwd op `test`, nog niet live (19 december 2026)
+
+- [x] In een venster om te bewerken is Opslaan inactief zolang er niets is gewijzigd; zet je alles terug, dan wordt de knop weer inactief (Paul, 19-12-2026).
+- [x] Bij toevoegen, vaststellen, toegang teruggeven en het wijzigen van e-mailadres of wachtwoord blijft Opslaan actief: een klik laat zien welke velden nog ontbreken.
+- [x] Een ander logo en een andere volgorde van regels tellen ook als wijziging, ook bij de vraag of je wilt sluiten zonder op te slaan.
+- [x] Een seizoen waarvan begin of einde nog een voorstel is, kun je zonder wijziging opslaan.
+
+### CK-245 — Meldingen sluiten
+**Status:** gebouwd op `test`, nog niet live (19 december 2026)
+
+- [x] Elke melding heeft rechts een kruisje om hem zelf te sluiten (Paul, 19-12-2026).
+- [x] Een groene melding verdwijnt na 8 seconden vanzelf (Paul, 19-12-2026). Zolang de muis of de toetsenbordfocus erop staat, blijft hij staan.
+- [x] Rood, oranje en blauw blijven staan. Ook een groene melding waar nog iets voor te doen of te weten is, blijft staan: wachtwoord vergeten, bevestigingsmail bij een nieuw e-mailadres, en "Let op" na het opslaan van een seizoen.
+- [x] De melding vervaagt en de inhoud eronder schuift zacht omhoog; zonder beweging als dat op de computer zo is ingesteld.
+- [x] Foutmelding in een venster weggeklikt en weer op Opslaan: dezelfde fout komt terug.
+
+### CK-246 — Meldingen op één vaste plek
+**Status:** gebouwd op `test`, nog niet live (19 december 2026)
+
+- [x] Meldingen staan op elke pagina tussen de tabbladen en de inhoud, ook op Domeinoverzicht en Seizoensplan (Paul, 19-12-2026; was onder de filterbalk en boven de tabel).
+- [x] Visie en strategie beheren: de twee tabellen delen één plek voor meldingen.
+- [x] Is de pagina naar beneden gescrold, dan komt een melding dat iets gelukt of mislukt is in beeld.
+- [x] "Je rechten konden niet worden geladen" staat ook onder de tabbladen (was boven de paginatitel).
+- [x] Uitzonderingen: in een venster onderaan boven de knoppen; "laden mislukt" met de knop Opnieuw laden op de plek van de inhoud die ontbreekt; bij Home in het blok waar de melding bij hoort.

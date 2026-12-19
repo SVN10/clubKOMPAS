@@ -21,6 +21,11 @@
   --text:     #111212;
   --muted:    #6F6E6E;
   --fout:     #A33A2A;   /* huisstijl: donkerrood */
+  /* Meldingen (CK-243): vlak, en lijn met pictogram; de tekst is altijd --text */
+  --gelukt: #2A7541;  --gelukt-vlak: #E3F1E6;
+  --letop:  #C46A00;  --letop-vlak:  #FFF0D9;
+  --fout-vlak: #FAE5E1;
+  --uitleg: #1F5F99;  --uitleg-vlak: #E3EEF8;
   --font: "D-DIN", "Barlow Semi Condensed", Arial, sans-serif;   /* huisstijl v0.12: geen DIN Alternate, die is op Apple alleen Bold */
   /* Vaste tekstgroottes volgens de huisstijl HCA */
   --fs-titel: 40px;        /* titel, kernwoord vet */
@@ -57,6 +62,10 @@
     --text:     #E8EEEE;
     --muted:    #A3B0B0;
     --fout:     #FF8A7A;
+    --gelukt: #7CCB93;  --gelukt-vlak: #1C3A28;
+    --letop:  #FFAA33;  --letop-vlak:  #43300F;
+    --fout-vlak: #4A2420;
+    --uitleg: #7FB8EA;  --uitleg-vlak: #16304A;
     color-scheme: dark;
   }
 }
@@ -74,6 +83,10 @@
   --text:     #E8EEEE;
   --muted:    #A3B0B0;
   --fout:     #FF8A7A;
+  --gelukt: #7CCB93;  --gelukt-vlak: #1C3A28;
+  --letop:  #FFAA33;  --letop-vlak:  #43300F;
+  --fout-vlak: #4A2420;
+  --uitleg: #7FB8EA;  --uitleg-vlak: #16304A;
   color-scheme: dark;
 }
 
@@ -407,15 +420,16 @@ footer {
 
 
 /* ── Clublogo uploaden ── */
-.logo-upload-wrap { display: flex; flex-direction: column; gap: 8px; }
-.logo-preview { display: block; height: 80px; width: auto; object-fit: contain; border: 1px solid var(--border); padding: 8px; background: var(--card); }
+.logo-preview { display: block; height: 34px; width: auto; max-width: 100%; box-sizing: border-box; object-fit: contain; padding: 2px; }
+/* Eén veld zoals de invoervelden: logo links, pictogrammen rechts in het vlak (CK-240; Paul, 19-12-2026) */
+.logo-rij { display: flex; align-items: center; gap: 6px; box-sizing: border-box; height: 46px; padding: 0 7px 0 11.5px; background: var(--vlak-invoer); }
+.logo-rij > :first-child { flex: 1; min-width: 0; }
 .logo-paar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px 24px; }
 /* Elk logo op de ondergrond waar het voor is, ongeacht licht of donker (CK-235) */
 .logo-preview, .logo-klein { background: #FFFFFF; }
 .logo-preview.donker, .logo-klein.donker { background: #111212; }
-.logo-upload-wrap [hidden] { display: none; }   /* .btn zet zelf display */
-/* Geen logo: een leeg vak, even hoog als een logo, zodat de knoppen van beide logo's gelijk staan */
-.logo-leeg { display: flex; align-items: center; height: 80px; padding: 0 16px; border: 1px solid var(--border); box-sizing: border-box; font-size: var(--fs-toelichting); color: var(--muted); font-style: italic; }
+.logo-upload-wrap .logo-rij [hidden] { display: none; }   /* de knoppen zetten zelf display */
+.logo-leeg { font-size: var(--fs-lopend); color: color-mix(in srgb, var(--muted) 85%, var(--text)); }
 
 /* ── Gebruikersbeheer helpers ── */
 .geb-info {
@@ -573,7 +587,7 @@ input:is([type="checkbox"], [type="radio"]):focus-visible { outline: 2px solid v
 input:is([type="checkbox"], [type="radio"])[aria-invalid="true"] { border-color: var(--fout); }
 input:is([type="checkbox"], [type="radio"]):disabled { opacity: 0.5; cursor: default; }
 @media (forced-colors: active) {
-  .melding:not(:empty)::before, .eigen-optie[aria-selected="true"]::after { background-color: CanvasText; forced-color-adjust: none; }   /* CK-206/209: pictogram blijft zichtbaar */
+  .melding:not(:empty)::before, .melding-sluit::before, .eigen-optie[aria-selected="true"]::after { background-color: CanvasText; forced-color-adjust: none; }   /* CK-206/209: pictogram blijft zichtbaar */
   input:is([type="checkbox"], [type="radio"]) { -webkit-appearance: auto; appearance: auto; border: 0; }
   input:is([type="checkbox"], [type="radio"])::before { display: none; }
 }
@@ -588,7 +602,7 @@ input:is([type="checkbox"], [type="radio"]):disabled { opacity: 0.5; cursor: def
   font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; text-decoration: none; color: var(--petrol);
 }
 .pagina-actie svg { width: 18px; height: 18px; flex: none; }
-.pagina-actie:hover { background: var(--surface); }
+.pagina-actie:hover { color: var(--orange); }   /* geen vlak, wel oranje (Paul, 19-12-2026); bewuste uitzondering op "nooit oranje tekst" */
 .pagina-actie:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 .tab-kop {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "titel titel" "tabs knop";
@@ -614,10 +628,6 @@ input:is([type="checkbox"], [type="radio"]):disabled { opacity: 0.5; cursor: def
 /* Knoppen overal even hoog: vaste regelhoogte */
 .btn { line-height: 1.2; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 46px; }   /* 46px, even hoog als velden en tabelrijen (Paul, 5-12-2026) */
 .btn.gevaar:hover { border-color: var(--fout); color: var(--fout); }
-
-/* Instellingen: logoblok even breed als de formulieren, links uitgelijnd */
-.logo-upload-wrap { max-width: 480px; align-items: flex-start; }
-.logo-preview { max-width: 100%; }
 
 /* ── App-shell (CK-044) ── */
 :root { --kop-h: 80px; }                              /* hoogte petrol balk incl. oranje rand (= oude balk 52 + omgevingsbalk 28) */
@@ -916,9 +926,9 @@ body.met-omgeving-balk .inlog-wrap {
 .pijler-form        { --meld-gap: 12px; }
 .pijler-bewerk-form { --meld-gap: 10px; }
 .logo-upload-wrap   { --meld-gap: 8px; }
-/* Direct onder de tabbladen (Domeinoverzicht) is er geen flex-gap om op te heffen: 20px onder de tabbladen blijft staan */
-.tab-kop + .meldingen { --meld-gap: 0px; }
-.tab-kop + .meldingen:has(.melding:not(:empty):not([hidden])) { margin-bottom: 20px; }
+/* Vaste plek van de meldingen op elke pagina: tussen de tabbladen en de inhoud (CK-246). Daar is geen flex-gap om op te heffen */
+.tab-kop ~ .meldingen { --meld-gap: 0px; }
+.tab-kop ~ .meldingen:has(.melding:not(:empty):not([hidden])) { margin-bottom: 20px; }
 
 .melding {
   font-size: var(--fs-toelichting);
@@ -926,25 +936,37 @@ body.met-omgeving-balk .inlog-wrap {
   font-weight: 400;
   margin: 0;
   padding: 8px 12px;
-  background: var(--card);            /* huisstijl: wit vlak met links een lijn van 4px */
-  border-left: 4px solid currentColor;
+  color: var(--text);
+  background: var(--melding-vlak);    /* gekleurd vlak met links een lijn van 4px (CK-243; Paul, 19-12-2026) */
+  border-left: 4px solid var(--melding-kleur);
   overflow-wrap: anywhere;
 }
 .melding:empty { border-left: 0; padding: 0; background: none; }
 .melding[hidden] { display: none; }
-.melding-ok, .melding-letop, .melding-info { color: var(--petrol); }
-.melding-fout { color: var(--fout); }
+.melding-ok    { --melding-kleur: var(--gelukt); --melding-vlak: var(--gelukt-vlak); }
+.melding-letop { --melding-kleur: var(--letop);  --melding-vlak: var(--letop-vlak); }
+.melding-fout  { --melding-kleur: var(--fout);   --melding-vlak: var(--fout-vlak); }
+.melding-info  { --melding-kleur: var(--uitleg); --melding-vlak: var(--uitleg-vlak); }
 /* CK-206: pictogram links in de melding, in de kleur van de melding; lijnstijl als de menupictogrammen, rechte hoeken.
-   Gelukt = vinkje, fout = vierkant met !, let op = ruit met !, info = i in een cirkel (Paul, 13-12-2026) */
-.melding:not(:empty) { position: relative; padding-left: 42px; }
+   Gelukt = vinkje in een cirkel, fout = vierkant met kruis (CK-243; was een !), let op = driehoek met !, info = i in een ruit; elke vorm is met lijn en al 40x40 in het vak van 48 (Paul, 13-12-2026) */
+.melding:not(:empty) { position: relative; padding-left: 42px; padding-right: 48px; }
+/* Kruisje rechts in elke melding (CK-245); de knop is 35px hoog, net als een melding van één regel */
+.melding-sluit { position: absolute; top: 0; right: 0; width: 40px; height: 35px; padding: 0; background: none; border: 0; color: var(--text); cursor: pointer; }
+.melding-sluit::before {
+  content: ''; position: absolute; inset: 0; background: currentColor;
+  -webkit-mask: var(--ico-sluit) center / 14px no-repeat; mask: var(--ico-sluit) center / 14px no-repeat;
+  --ico-sluit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='square'%3E%3Cpath d='M2 2 L12 12 M12 2 L2 12'/%3E%3C/svg%3E");
+}
+.melding-sluit:hover { color: var(--melding-kleur); }
+.melding-sluit:focus-visible { outline: 2px solid var(--orange); outline-offset: -2px; }
 .melding:not(:empty)::before {
   content: ''; position: absolute; left: 12px; top: 8px; width: 20px; height: 20px;
-  background-color: currentColor; -webkit-mask: var(--melding-ico) center / contain no-repeat; mask: var(--melding-ico) center / contain no-repeat;
+  background-color: var(--melding-kleur); -webkit-mask: var(--melding-ico) center / contain no-repeat; mask: var(--melding-ico) center / contain no-repeat;
 }
-.melding-ok { --melding-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='3.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M10 25 L20 35 L38 14'/%3E%3C/svg%3E"); }
-.melding-fout { --melding-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='3.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Crect x='8' y='8' width='32' height='32'/%3E%3Cpath d='M24 15 V28'/%3E%3Cpath d='M24 33.5 V34'/%3E%3C/svg%3E"); }
-.melding-letop { --melding-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='3.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M24 5 L43 24 L24 43 L5 24 Z'/%3E%3Cpath d='M24 16 V27'/%3E%3Cpath d='M24 32.5 V33'/%3E%3C/svg%3E"); }
-.melding-info { --melding-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='3.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Ccircle cx='24' cy='24' r='17'/%3E%3Cpath d='M24 22 V33'/%3E%3Cpath d='M24 15.5 V16'/%3E%3C/svg%3E"); }
+.melding-ok { --melding-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='3.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Ccircle cx='24' cy='24' r='18.25'/%3E%3Cpath d='M16 24.5 L22 30.5 L32 18.5'/%3E%3C/svg%3E"); }
+.melding-fout { --melding-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='3.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Crect x='5.75' y='5.75' width='36.5' height='36.5'/%3E%3Cpath d='M17 17 L31 31'/%3E%3Cpath d='M31 17 L17 31'/%3E%3C/svg%3E"); }
+.melding-letop { --melding-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='3.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M24 7.91 L41.17 42.25 L6.83 42.25 Z'/%3E%3Cpath d='M24 21 V30'/%3E%3Cpath d='M24 35.5 V36'/%3E%3C/svg%3E"); }
+.melding-info { --melding-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='3.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M24 6.47 L41.53 24 L24 41.53 L6.47 24 Z'/%3E%3Cpath d='M24 22.5 V32'/%3E%3Cpath d='M24 15.5 V16'/%3E%3C/svg%3E"); }
 .melding .melding-actie { display: flex; width: fit-content; margin-top: 8px; }
 .melding .tussen-link { color: inherit; }
 
@@ -1007,20 +1029,21 @@ a.btn { text-decoration: none; }
 .sectie-lijf > :is([role="table"], :has(> [role="table"])) + .lijst-leeg[hidden] + .toevoeg-regel { margin-top: calc(-1 * var(--sectie-gap)); }   /* tegen de tabel aan: de sectie zet 16px tussen blokken */
 .beheer-balk[hidden] ~ .toevoeg-regel { display: none; }   /* laden of laadfout: geen toevoegen */
 .beheer-balk:not(:has(*)) { display: none; }               /* Rollen: de balk is leeg sinds de plusregel */
-.btn-plus:disabled { opacity: .35; cursor: not-allowed; }
+.btn-plus:disabled { cursor: not-allowed; }
+.btn-plus:disabled svg { opacity: .35; }   /* alleen het pictogram: de tooltip met de reden blijft leesbaar */
 /* Inactieve knop in een rij: alleen het pictogram vervaagt, de tooltip met de reden blijft leesbaar */
 .cel-acties .btn-icoon:disabled { cursor: default; color: var(--muted); }
 .cel-acties .btn-icoon:disabled svg { opacity: .35; }
 .btn-plus:disabled:hover { border-color: var(--border); color: var(--muted); }
 .structuur-rij.beheer-rij *:not(.tip, .tip *) { font-size: inherit; }
-.cel-acties .btn-kaart-actie, .uv-regel .btn-kaart-actie, .toevoeg-regel .btn-kaart-actie, .uv-toevoeg-regel .btn-kaart-actie {
+.cel-acties .btn-kaart-actie, .uv-regel .btn-kaart-actie, .toevoeg-regel .btn-kaart-actie, .uv-toevoeg-regel .btn-kaart-actie, .logo-rij .btn-kaart-actie {
   flex: none; box-sizing: border-box; width: 32px; height: 32px; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
 }
 .btn-icoon.gevaar:focus-visible { color: var(--fout); }
 /* Zonder lijn (Paul, 19-12-2026): alleen het pictogram; bij aanwijzen een lichtgroen vlak. Geldt ook voor bezig en uitgeschakeld */
-:is(.cel-acties, .uv-regel, .toevoeg-regel, .uv-toevoeg-regel) .btn-kaart-actie, :is(.cel-acties, .uv-regel, .toevoeg-regel, .uv-toevoeg-regel) .btn-kaart-actie:hover { border-color: transparent; }
-:is(.cel-acties, .uv-regel, .toevoeg-regel, .uv-toevoeg-regel) .btn-kaart-actie:hover:not(:disabled, [aria-disabled="true"]) { background: var(--surface); }
+:is(.cel-acties, .uv-regel, .toevoeg-regel, .uv-toevoeg-regel, .logo-rij) .btn-kaart-actie, :is(.cel-acties, .uv-regel, .toevoeg-regel, .uv-toevoeg-regel, .logo-rij) .btn-kaart-actie:hover { border-color: transparent; }
+:is(.cel-acties, .uv-regel, .toevoeg-regel, .uv-toevoeg-regel, .logo-rij) .btn-kaart-actie:hover:not(:disabled, [aria-disabled="true"]) { background: var(--surface); }
 .btn-icoon .tip {
   display: none; position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 40;
   padding: 4px 8px; white-space: nowrap;
@@ -1029,7 +1052,7 @@ a.btn { text-decoration: none; }
   border: 1px solid var(--on-petrol);
 }
 .btn-icoon .tip::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 6px; }
-.btn-icoon:hover .tip { display: block; }   /* alleen bij muisover (Paul, 26-11-2026); de knop heeft een aria-label */
+.btn-icoon:hover .tip:not(:empty) { display: block; }   /* alleen bij muisover (Paul, 26-11-2026); de knop heeft een aria-label */
 .tip-uit .btn-icoon .tip { display: none; }
 
 /* CK-194: tooltip bij de versie in de voetregel, in plaats van die van de browser (title). Leesbaar voor een
@@ -1073,17 +1096,16 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
   .domein-rij .cel-acties { grid-column: 1 / -1; justify-content: flex-start; flex-wrap: wrap; }
 }
 
-/* Club: één rij met logo, naam, afkorting en seizoen (26-11-2026) */
+/* Club: één rij met clubnaam, afkorting, opgericht, maildomein en logo (Paul, 19-12-2026) */
 #club-lijst { container-type: inline-size; }
 .club-rij { grid-template-columns: auto auto auto auto auto minmax(0, 1fr) 152px; } /* terugval zonder subgrid */
-.beheer-kop.club-rij > span:first-child { text-align: left; }   /* de logokolom is geen #-kolom: kop links, zoals het logo */
+.beheer-kop.club-rij > span:first-child { text-align: left; }   /* de eerste kolom is geen #-kolom: kop links, zoals de clubnaam */
 .beheer-kop.club-rij > span { white-space: nowrap; }
 .club-rij .cel-logo { display: flex; flex-wrap: wrap; gap: 8px; }
 .logo-klein { display: block; height: 32px; width: auto; max-width: 64px; object-fit: contain; }
 @container (max-width: 760px) {
   .beheer-rij.beheer-kop.club-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-  .club-rij { grid-template-columns: 64px 1fr; row-gap: 4px; }
-  .club-rij > :nth-child(3), .club-rij > :nth-child(4), .club-rij > :nth-child(5) { grid-column: 2; }
+  .club-rij { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }   /* telefoon: alles onder elkaar */
   .club-rij .cel-label { display: inline; }
   .club-rij .cel-acties { grid-column: 1 / -1; justify-content: flex-start; }
 }
@@ -2017,10 +2039,10 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
 .afs-groep .groep-kop { margin: 0; }
 .afs-legenda { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-toelichting); color: var(--muted); }
 .afs-herzien.voorbij { display: inline-flex; align-items: center; gap: 6px; }
-/* Ruit met ! zoals de let-op-melding (CK-206): herzien is aan de beurt */
+/* Driehoek met ! zoals de let-op-melding (CK-206): herzien is aan de beurt */
 .afs-ruit { flex: none; width: 18px; height: 18px; background-color: currentColor;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='3.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M24 5 L43 24 L24 43 L5 24 Z'/%3E%3Cpath d='M24 16 V27'/%3E%3Cpath d='M24 32.5 V33'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='3.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M24 5 L43 24 L24 43 L5 24 Z'/%3E%3Cpath d='M24 16 V27'/%3E%3Cpath d='M24 32.5 V33'/%3E%3C/svg%3E") center / contain no-repeat; }
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='3.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M24 7.91 L41.17 42.25 L6.83 42.25 Z'/%3E%3Cpath d='M24 21 V30'/%3E%3Cpath d='M24 35.5 V36'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='3.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M24 7.91 L41.17 42.25 L6.83 42.25 Z'/%3E%3Cpath d='M24 21 V30'/%3E%3Cpath d='M24 35.5 V36'/%3E%3C/svg%3E") center / contain no-repeat; }
 @container (min-width: 641px) and (max-width: 900px) {   /* CK-219: zes kolommen; de titel houdt ruimte */
   .afs-groep [role="table"], .afs-groep .beheer-rij.afs-rij { column-gap: 20px; }
 }

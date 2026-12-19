@@ -59,6 +59,10 @@ function verzamelVeldfouten(lijf) {
       vlak.replaceChildren(ul)
     } else vlak.replaceChildren(...fouten)
   }
+  // Zelf weggeklikt (CK-245) en daarna weer Opslaan: dezelfde fouten opnieuw tonen
+  lijf.closest('dialog').addEventListener('click', e => {
+    if (e.target.closest('[data-venster]') && !vlak.hasChildNodes()) vorige = ''
+  }, true)
   let gepland = false
   new MutationObserver(lijst => {
     if (gepland || lijst.every(m => vlak.contains(m.target) || m.target === vlak)) return
@@ -77,8 +81,10 @@ export const vraagOnopgeslagen = async () => !heeftOnopgeslagen() || await beves
 export const sluitVensters = () => { for (const v of [...vensters]) v.sluit() }
 // Verversen of het tabblad sluiten: de browser stelt dan zelf de vraag
 window.addEventListener('beforeunload', e => { if (heeftOnopgeslagen()) e.preventDefault() })
-const beeldVan = lijf => JSON.stringify([...lijf.querySelectorAll('input, select, textarea')]
-  .map(x => (x.type === 'checkbox' || x.type === 'radio' ? x.checked : x.type === 'file' ? x.files.length : x.value)))
+// Ook wat geen invoerveld is: de volgorde van de regels (data-sleutel) en een gekozen of weggehaald logo (data-beeld).
+// Het zoekveld van een keuzelijst telt niet mee. (CK-244)
+const beeldVan = lijf => JSON.stringify([...lijf.querySelectorAll('input:not(.eigen-zoek), select, textarea, [data-sleutel], [data-beeld]')]
+  .map(x => (x.dataset.beeld ?? x.dataset.sleutel ?? (x.type === 'checkbox' || x.type === 'radio' ? x.checked : x.type === 'file' ? x.files.length : x.value))))
 
 export function beheerVenster(houder) {
   const id = `beheer-venster-${++teller}`
@@ -123,11 +129,22 @@ export function beheerVenster(houder) {
   let bezig = false
   let begin = ''          // de velden zoals ze waren voordat de gebruiker iets deed
   let geraakt = false
+  let opslaanVast = false // opslaanUit: Opslaan kan in dit venster helemaal niet
+  let wachtOpWijziging = false
   const zelf = { gewijzigd: () => !!huidig && geraakt && beeldVan(lijf) !== begin, sluit: () => sluit() }
   // Tot de eerste wijziging telt ook wat de app er later zelf in zet (geladen gegevens) als beginstand
   const vastleggen = () => { if (huidig && !geraakt) begin = beeldVan(lijf) }
   for (const soort of ['pointerdown', 'keydown', 'focusin']) lijf.addEventListener(soort, vastleggen, true)
   for (const soort of ['input', 'change', 'click']) lijf.addEventListener(soort, () => { geraakt = true }, true)
+
+  // Opslaan is inactief zolang er niets is gewijzigd (CK-244). Pas bijwerken als de eigen code van het venster klaar is.
+  function werkOpslaanBij() {
+    vastleggen()
+    if (huidig && !bezig) opslaanKnop.disabled = opslaanVast || (wachtOpWijziging && !zelf.gewijzigd())
+  }
+  const straksBijwerken = () => setTimeout(werkOpslaanBij)
+  for (const soort of ['input', 'change', 'click']) dialoog.addEventListener(soort, straksBijwerken)
+  new MutationObserver(straksBijwerken).observe(lijf, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-beeld'] })
 
   async function vraagSluit() {
     if (zelf.gewijzigd() && !(await bevestig(...VRAAG_WEG))) return
@@ -140,8 +157,9 @@ export function beheerVenster(houder) {
   }
 
   // Inhoud tonen; staat het venster al open, dan alleen de inhoud vervangen
+  // alleenBijWijziging: Opslaan wordt pas actief als er iets is gewijzigd. Voor bewerken; niet voor toevoegen of vaststellen (CK-244).
   // uitleg: HTML met de tips voor dit venster (alleen vaste, eigen tekst; geen invoer van gebruikers). Leeg: geen knop "?".
-  function open({ titel: tekst, inhoud, klasse = 'pijler-form', opslaan, terug, opSluiten = null, opslaanUit = false, uitleg = '' }) {
+  function open({ titel: tekst, inhoud, klasse = 'pijler-form', opslaan, terug, opSluiten = null, opslaanUit = false, alleenBijWijziging = false, uitleg = '' }) {
     titel.textContent = tekst
     uitlegBlok.innerHTML = uitleg
     uitlegKnop.hidden = !uitleg
@@ -149,10 +167,12 @@ export function beheerVenster(houder) {
     zetUitleg(false)
     lijf.className = `venster-lijf ${klasse}`
     lijf.innerHTML = inhoud
-    opslaanKnop.disabled = opslaanUit
     huidig = { opslaan, terug: huidig && dialoog.open ? huidig.terug : terug, opSluiten }
     geraakt = false
     begin = beeldVan(lijf)
+    opslaanVast = opslaanUit
+    wachtOpWijziging = alleenBijWijziging
+    werkOpslaanBij()
     vensters.add(zelf)
     if (!dialoog.open) {
       dialoog.showModal()
@@ -199,6 +219,7 @@ export function beheerVenster(houder) {
   // Esc: hetzelfde als Annuleren, maar niet tijdens het opslaan
   // Staat de uitleg open, dan sluit Esc eerst de uitleg en staat de focus weer op de knop "?" (zonder focusring, CK-177)
   dialoog.addEventListener('cancel', e => {
+    if (e.target !== dialoog) return   // een geannuleerde bestandskiezer geeft ook 'cancel' door (CK-241)
     e.preventDefault()
     if (!uitlegBlok.hidden) {
       zetUitleg(false)
