@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.63.0] – 2026-12-20
+
+Ambities per stuk vaststellen (CK-254; Paul, 20-12-2026) en rustigere vensterknoppen (CK-253). Met nieuwe Firestore-regels (test en productie).
+
+### Toegevoegd
+- Elke ambitie staat op zichzelf, met een eigen concept, besluit en eerdere versies. Een beheerder zet de bestaande visie één keer om met een knop bij Visie en strategie beheren; de oude visies blijven bewaard.
+- Een doel of tactiek vaststellen met het vinkje in de rij.
+
+### Gewijzigd
+- Visie en strategie beheren: een groep per ambitie, met de doelen en tactieken eronder, in de opzet van Waarden beheren. Laten vervallen en Weer gebruiken zijn knoppen in het venster; het veld Status is weg.
+- Het tabblad Visie en strategie toont het besluit bovenaan als dat voor alle ambities gelijk is, en anders bij elke ambitie.
+- Knoppen in de kop en de onderste balk van een venster hebben geen omlijning meer (CK-253).
+- De knop Seizoenen is weg bij Activiteiten beheren; seizoenen beheer je bij Instellingen.
+
+## [0.62.1] – 2026-12-20
+
+Alleen een nieuw versienummer, niet apart live gezet.
+
 ## [0.62.0] – 2026-12-20
 
 Waarden per stuk, en Missie en Waarden beheren met dezelfde opzet (CK-250, CK-251, CK-252; Paul, 19-12-2026). Met nieuwe Firestore-regels (test en productie).

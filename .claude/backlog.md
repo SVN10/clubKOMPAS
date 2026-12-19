@@ -1760,13 +1760,13 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Regels gepubliceerd in productie (Paul, 20-12-2026).
 
 ### CK-253 — Vensterknoppen zonder omlijning
-**Status:** op test (20 december 2026) · vraag van Paul, 20-12-2026
+**Status:** live in v0.63.0 (20 december 2026) · vraag van Paul, 20-12-2026
 
 - [x] Het kruisje, de "?", Annuleren en de andere knoppen in de kop en de onderste balk van elk venster hebben geen omlijning; bij aanwijzen een licht vlak. Opslaan blijft een petrol vlak.
 - [ ] Meenemen in de volgende huisstijlronde (Richtlijn, Huisstijlboek, ontwerpsysteem).
 
 ### CK-254 — Ambities per stuk schrijven en vaststellen
-**Status:** op test (20 december 2026) · besluit van Paul, 20-12-2026: elke ambitie apart vaststellen (was: de visie in één keer)
+**Status:** live in v0.63.0 (20 december 2026) · besluit van Paul, 20-12-2026: elke ambitie apart vaststellen (was: de visie in één keer)
 
 - [x] Elke ambitie heeft een eigen concept, besluit en eerdere versies (soort `ambitie` in `identiteit`, versies bij elkaar via `ambitieId`). Alleen de ALV of het bestuur stelt vast.
 - [x] Visie en strategie beheren in de opzet van Waarden beheren: een groep per ambitie, met de doelen en tactieken eronder. Een doel of tactiek vaststellen gaat met het vinkje.
@@ -1774,6 +1774,6 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Oude visie omzetten met een knop; de oude visies blijven bewaard.
 - [x] Tabblad Visie en strategie, Home en Herstellen aangepast; tests.
 - [x] Regels gepubliceerd in test (Paul, 20-12-2026).
-- [ ] Regels publiceren in productie (Paul), vóór de app.
+- [x] Regels gepubliceerd in productie (Paul, 20-12-2026).
 - [ ] Ambities omzetten in test en productie (Paul), in productie eerst een back-up.
 - [ ] Meenemen in de volgende huisstijlronde.
