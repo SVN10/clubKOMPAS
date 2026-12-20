@@ -429,12 +429,11 @@ service cloud.firestore {
     function geldigeIdentiteit(d) {
       return d.keys().hasOnly(['soort', 'tekst', 'waarden', 'waardeId', 'ambitieId', 'volgorde', 'naam', 'uitleg', 'titel', 'beschrijving', 'status', 'geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden', 'openbaar', 'gearchiveerd', 'nummer'])
         && d.keys().hasAll(['soort', 'status', 'geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden', 'openbaar'])
-        && ((d.soort == 'missie' && d.size() == 8 && 'tekst' in d && identiteitTekst(d.tekst, 1, 500))
+        && ((d.soort == 'missie' && d.size() == 8 + ('nummer' in d ? 1 : 0) && 'tekst' in d && identiteitTekst(d.tekst, 1, 500))
           || (d.soort == 'waarde' && d.keys().hasAll(['waardeId', 'volgorde', 'naam', 'uitleg'])
             // CK-257, mogen erbij: gearchiveerd (datum) en nummer (volgorde van versies van dezelfde dag)
             && d.size() == 11 + ('gearchiveerd' in d ? 1 : 0) + ('nummer' in d ? 1 : 0)
             && (!('gearchiveerd' in d) || (d.gearchiveerd != '' && geldigeDatum(d.gearchiveerd)))
-            && (!('nummer' in d) || (d.nummer is int && d.nummer >= 1 && d.nummer <= 999))
             && d.waardeId is string && d.waardeId.matches('[A-Za-z0-9_-]{1,60}')
             && d.volgorde is int && d.volgorde >= 1 && d.volgorde <= 99
             && identiteitTekst(d.naam, 1, 40) && identiteitTekst(d.uitleg, 1, 200))
@@ -442,6 +441,7 @@ service cloud.firestore {
             && d.ambitieId is string && d.ambitieId.matches('[A-Za-z0-9_-]{1,100}')
             && identiteitTekst(d.titel, 1, 80) && identiteitTekst(d.beschrijving, 0, 300) && d.vastgesteldDoor != 'commissie')
           || (d.soort == 'waarden' && d.size() == 8 && 'waarden' in d && geldigeWaarden(d.waarden)))
+        && (!('nummer' in d) || (d.nummer is int && d.nummer >= 1 && d.nummer <= 999))
         && geldigeDatum(d.geldigVanaf) && geldigeDatum(d.besluitdatum)
         && d.vastgesteldDoor in ['', 'alv', 'bestuur', 'commissie']
         && identiteitTekst(d.reden, 0, 120)

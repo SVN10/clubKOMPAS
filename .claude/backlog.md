@@ -1818,3 +1818,14 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Fout hersteld: een nieuwe versie vaststellen lukte niet als de vorige later inging dan haar besluit (besluit 19, geldig vanaf 20 december); gemeld door Paul, 20-12-2026.
 - [x] Twee versies van een waarde op dezelfde dag vaststellen mag (Paul, 20-12-2026): veld `nummer` bij het vaststellen, de laatste geldt. Nieuwe regel, met tests.
 - [x] Regels met `nummer` gepubliceerd in test (20-12-2026, go van Paul).
+
+### CK-258 — Missie in dezelfde opzet als Waarden
+**Status:** op test (20 december 2026), nog niet live · vraag en go van Paul, 20-12-2026
+
+- [x] Pagina Missie en Missie beheren: één wit blok met de tekst die nu geldt, een concept met een oranje lijn (alleen bij beheren) en de eerdere versies ingeklapt.
+- [x] Versie 1, 2, 3; alleen de nieuwste vastgestelde versie en een concept kunnen weg.
+- [x] Vaststellen met Vastgesteld (datum van de ALV) en Reden; twee versies op dezelfde dag mag.
+- [x] Nieuwe regel: veld `nummer` ook bij soort `missie`, met tests.
+- [x] Regels gepubliceerd in test (20-12-2026, go van Paul).
+- [ ] Regels publiceren in productie, vóór de app.
+- [ ] Testlijst door Paul op de testomgeving.

@@ -1,7 +1,7 @@
 // Versienummers en de datum van de ALV bij waarden (CK-256). Zonder emulator: npm run test:waarden
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { versieNummer, nieuwsteVast, waardeDatumFout, waardenNu, waardenPerStuk, waardenArchief, zelfdeNaam, identiteitVelden, geldigeIdentiteit } from '../src/identiteit.js'
+import { geldendeVersie, versieNummer, nieuwsteVast, alvDatumFout, waardenNu, waardenPerStuk, waardenArchief, zelfdeNaam, identiteitVelden, geldigeIdentiteit } from '../src/identiteit.js'
 
 const v = (id, datum, meer = {}) => ({ id, ...identiteitVelden('waarde', { waardeId: 'w', naam: 'Samen', uitleg: 'x', volgorde: 1,
   ...(datum ? { status: 'vastgesteld', geldigVanaf: datum, besluitdatum: datum, vastgesteldDoor: 'alv' } : {}), ...meer }) })
@@ -20,7 +20,7 @@ test('alleen de nieuwste vastgestelde versie kan weg', () => {
 })
 
 test('datum van de ALV: niet in de toekomst en niet vóór de vorige versie', () => {
-  const fout = d => waardeDatumFout(d, c, lijst, '2026-12-20')
+  const fout = d => alvDatumFout(d, c, lijst, '2026-12-20')
   assert.match(fout('2026-12-21'), /toekomst/)
   assert.match(fout('2026-06-11'), /Versie 2 geldt vanaf 12 juni 2026/)
   assert.equal(fout('2026-06-12'), '')
@@ -49,7 +49,7 @@ test('een gearchiveerde waarde is weg voor leden en staat in het archief', () =>
 
 test('vorige versie ging later in dan het besluit: op die dag kan een nieuwe versie, en die geldt dan', () => {
   const oud = v('a', '2026-12-19', { geldigVanaf: '2026-12-20' })
-  const fout = (d, o, nu = '2026-12-20') => waardeDatumFout(d, c, [c, o], nu)
+  const fout = (d, o, nu = '2026-12-20') => alvDatumFout(d, c, [c, o], nu)
   assert.equal(fout('2026-12-20', oud), '')
   const nieuw = v('c', '2026-12-20')
   for (const l of [[oud, nieuw], [nieuw, { ...oud, id: 'z' }]]) {
@@ -70,4 +70,15 @@ test('twee versies op dezelfde dag: de laatst vastgestelde geldt, wat het id ook
     assert.equal(nieuwsteVast(lijst, l[0]).id, 'a')
   }
   for (const nummer of [0, 1.5, '2', 1000]) assert.equal(geldigeIdentiteit({ ...l[0], nummer }), false)
+})
+
+test('missie (CK-258): zelfde nummers, datums en dezelfde dag', () => {
+  const m = (id, datum, nummer) => ({ id, ...identiteitVelden('missie', { tekst: 'x', nummer, ...(datum ? { status: 'vastgesteld', geldigVanaf: datum, besluitdatum: datum, vastgesteldDoor: 'alv' } : {}) }) })
+  const l = [m('z', '2026-12-19'), m('y', '2026-12-20'), m('a', '2026-12-20', 3), m('c')]
+  assert.ok(l.every(geldigeIdentiteit))
+  assert.deepEqual(l.map(x => versieNummer(x, [...l, ander])), [1, 2, 3, 4])
+  assert.equal(geldendeVersie(l, 'missie', '2026-12-20').id, 'a')
+  assert.equal(alvDatumFout('2026-12-20', l[3], l, '2026-12-20'), '')
+  assert.match(alvDatumFout('2026-12-19', l[3], l, '2026-12-20'), /Versie 3 geldt vanaf 20 december/)
+  assert.equal(geldigeIdentiteit({ ...l[2], gearchiveerd: '2026-12-20' }), false)
 })

@@ -3576,7 +3576,11 @@ describe('CK-250 waarden per stuk', () => {
   test('CK-257 nummer: bij het vaststellen, daarna ligt het vast', async () => {
     const a2 = { ...WAARDE, ...VAST, nummer: 2 }
     for (const nummer of [0, 1.5, '2', 1000]) await assertFails(setDoc(ref(db, 'a2'), { ...a2, nummer }))
-    await assertFails(setDoc(ref(db, 'm'), { soort: 'missie', tekst: 'x', ...BASIS, nummer: 1 }))
+    const missie = { soort: 'missie', tekst: 'x', ...VAST }
+    for (const nummer of [0, '2']) await assertFails(setDoc(ref(db, 'm'), { ...missie, nummer }))
+    await assertSucceeds(setDoc(ref(db, 'm'), { ...missie, nummer: 2 }))
+    await assertFails(updateDoc(ref(db, 'm'), { nummer: 3 }))
+    await assertSucceeds(updateDoc(ref(db, 'm'), { tekst: 'Typefout hersteld.' }))
     await assertSucceeds(setDoc(ref(db, 'a2'), a2))
     for (const nummer of [3, deleteField()]) await assertFails(updateDoc(ref(db, 'a2'), { nummer }))
     assert.equal(toegestaneWijziging(a2, { ...a2, nummer: 3 }, NU), false)
