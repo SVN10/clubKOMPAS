@@ -2008,9 +2008,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .waarde-set-besluit { margin-top: 12px; }
 .missie-blok .id-waarden { margin-top: 12px; }
 .missie-blok .id-waarde { border: 1px solid var(--border); }
-.id-waarde-voet { margin-top: auto; padding: 0 12px 8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }   /* rechts het pictogram Eerdere versies (CK-257) */
-.id-waarde-voet .btn-kaart-actie:not(:hover) { color: var(--muted); }
-/* Waarden beheren (CK-257): per waarde één wit blok: wat nu geldt, een concept met een oranje lijn links, eerdere versies ingeklapt */
+/* Waarden en Waarden beheren (CK-257): per waarde één wit blok: wat nu geldt, een concept met een oranje lijn links, eerdere versies ingeklapt */
 .waarde-blok { background: var(--card); padding: 0 20px 8px; }
 .waarde-blok + .waarde-blok, .missie-blok + .waarde-blok, .waarde-blok + .toevoeg-regel, .waarde-blok + .id-groep { margin-top: 20px; }
 .waarde-kop { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 46px; padding: 8px 0 0; }

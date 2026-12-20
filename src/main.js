@@ -727,7 +727,6 @@ const ACTIEKNOP = { bewerk: ['Bewerken', 'potlood', ''], verwijder: ['Verwijdere
   typefout: ['Typefout herstellen', 'typefout', '', true], schrijven: ['Verder schrijven', 'potlood', '', true], wijzigen: ['Wijzigen', 'potlood', '', true],
   vaststellen: ['Vaststellen', 'vinkje', '', true], besluit: ['Besluit wijzigen', 'vinkje', '', true],
   archiveren: ['Archiveren', 'archief', '', true], terugzetten: ['Terugzetten', 'terugzetten', '', true],   // hele waarde (CK-257)
-  versies: ['Eerdere versies', 'eerder', '', true],
   gegevens: ['Eigenaar, periode en domeinen', 'tandwiel', '', true], bekijken: ['Bekijken of weer gebruiken', 'potlood', '', true] }
 // reden: waarom deze knop in deze rij niet kan; de knop is dan inactief
 function actieKnopHTML(actie, id, soort, naam, extra = '', reden = '') {
@@ -1404,18 +1403,38 @@ ${inhoud}`,
   })
 }
 
-const idWaardeHTML = (w, kop, onder = '') => `
-            <li class="id-waarde"><${kop} class="id-waarde-naam">${esc(w?.naam ?? '')}</${kop}><p class="id-waarde-uitleg">${esc(w?.uitleg ?? '')}</p>${onder}</li>`
+const idWaardeHTML = (w, kop) => `
+            <li class="id-waarde"><${kop} class="id-waarde-naam">${esc(w?.naam ?? '')}</${kop}><p class="id-waarde-uitleg">${esc(w?.uitleg ?? '')}</p></li>`
 const idWaardenHTML = (waarden, kop = 'h3') => `<ol class="id-waarden">${(Array.isArray(waarden) ? waarden : []).map(w => idWaardeHTML(w, kop)).join('')}
           </ol>`
-// Losse waarden (CK-256): onderin elk kaartje het versienummer en de datum, rechts het pictogram Eerdere versies (CK-257)
-const idWaardeStuksHTML = stuks => `<ol class="id-waarden">${stuks.map(({ waardeId, geldend, eerdere, versies }) => idWaardeHTML(geldend, 'h3', `
-              <div class="id-waarde-voet"><p class="id-besluit-tekst">Versie ${versieNummer(geldend, versies)}, vastgesteld: ${esc(datumVoluit(geldend.besluitdatum))}</p>${eerdere.length ? `
-                <div class="cel-acties">${actieKnopHTML('versies', waardeId, 'versies', geldend.naam, ` aria-haspopup="dialog" data-id-versies="${esc(waardeId)}"`)}</div>` : ''}</div>`)).join('')}
-          </ol>`
+// Losse waarden (CK-257; Paul, 20-12-2026): de pagina en Waarden beheren hebben dezelfde opzet, per waarde één wit blok.
+// Eén versie: de tekst met daaronder het versienummer en het besluit. Had deze versie een andere naam dan die boven het blok
+// (naam), dan staat die erbij. nieuw: nog niet geldig, met een oranje lijn links
+function waardeVersieHTML(x, naam, versies, { knoppen = '', nieuw = false } = {}) {
+  const besluit = x.status !== 'vastgesteld' ? 'concept'
+    : `vastgesteld: ${esc(datumVoluit(x.besluitdatum))}${x.geldigVanaf > vandaagTekst() ? `. Gaat in op ${esc(datumVoluit(x.geldigVanaf))}` : ''}${x.reden ? `. Reden: ${esc(x.reden)}` : ''}`
+  return `
+                <li class="waarde-versie${nieuw ? ' nieuw' : ''}"><div class="waarde-tekst">${x.naam === naam ? '' : `<p class="waarde-naam">${esc(x.naam)}</p>`}<p class="missie-nu">${esc(x.uitleg)}</p><p class="id-besluit-tekst">Versie ${versieNummer(x, versies)}, ${besluit}</p></div>${knoppen ? `
+                  <div class="cel-acties id-acties">${knoppen}</div>` : ''}</li>`
+}
+// De eerdere versies, ingeklapt
+const waardeEerderHTML = (w, naam, open = false) => (w.eerdere.length ? `
+              <details class="waarde-eerder" data-waarde="${esc(w.waardeId)}"${open ? ' open' : ''}>
+                <summary>${menuIcoon('chevron')}${w.eerdere.length === 1 ? '1 eerdere versie' : `${w.eerdere.length} eerdere versies`}<span class="sr-only"> van ${esc(naam)}</span></summary>
+                <ul class="waarde-versies">${w.eerdere.map(x => waardeVersieHTML(x, naam, w.versies)).join('')}
+                </ul>
+              </details>` : '')
+// Op de pagina: alleen wat nu geldt en de eerdere versies
+const idWaardeStuksHTML = stuks => `<div>${stuks.map(w => `
+            <section class="waarde-blok" aria-labelledby="waarde-${esc(w.waardeId)}">
+              <div class="waarde-kop"><h3 id="waarde-${esc(w.waardeId)}">${esc(w.geldend.naam)}</h3></div>
+              <ul class="waarde-versies">${waardeVersieHTML(w.geldend, w.geldend.naam, w.versies)}
+              </ul>${waardeEerderHTML(w, w.geldend.naam)}
+            </section>`).join('')}
+          </div>`
 
-// Venster met de eerdere vastgestelde versies, nieuwste eerst; alleen-lezen. stuk: één losse waarde, met versienummers (CK-256)
-function toonEerdereVersies(soort, versies, terug, stuk = null) {
+// Venster met de eerdere vastgestelde versies, nieuwste eerst; alleen-lezen.
+function toonEerdereVersies(soort, versies, terug) {
   const d = document.createElement('dialog')
   d.className = 'beheer-venster id-versies-venster'
   d.tabIndex = -1
@@ -1423,20 +1442,19 @@ function toonEerdereVersies(soort, versies, terug, stuk = null) {
   d.innerHTML = `
     <div class="venster-kaart">
       <div class="venster-kop">
-        <h2 class="venster-titel form-label" id="id-versies-titel">Eerdere versies van ${stuk ? esc(stuk.geldend.naam) : ID_WAT[soort]}</h2>
+        <h2 class="venster-titel form-label" id="id-versies-titel">Eerdere versies van ${ID_WAT[soort]}</h2>
         <button class="venster-sluit" type="button" aria-label="Sluiten" data-sluit><span aria-hidden="true">✕</span></button>
       </div>
       <div class="venster-lijf">
         <ol class="id-versies">${versies.map(x => `
           <li class="id-versie">
-            <h3 class="id-versie-kop">${stuk ? `Versie ${versieNummer(x, stuk.versies)}` : `Geldig vanaf ${esc(datumVoluit(x.geldigVanaf))}`}</h3>
-            <dl class="info-lijst">${stuk ? `
-              <dt>Vastgesteld</dt><dd>${esc(datumVoluit(x.besluitdatum))}</dd>` : `
+            <h3 class="id-versie-kop">Geldig vanaf ${esc(datumVoluit(x.geldigVanaf))}</h3>
+            <dl class="info-lijst">
               <dt>Vastgesteld door</dt><dd>${esc(doorLabel(x.vastgesteldDoor))}</dd>
-              <dt>Besluitdatum</dt><dd>${esc(datumVoluit(x.besluitdatum))}</dd>`}${x.reden ? `
+              <dt>Besluitdatum</dt><dd>${esc(datumVoluit(x.besluitdatum))}</dd>${x.reden ? `
               <dt>Reden</dt><dd>${esc(x.reden)}</dd>` : ''}
             </dl>
-            ${soort === 'missie' ? `<p class="id-versie-tekst">${esc(x.tekst ?? '')}</p>` : idWaardenHTML(x.waarden || [x], 'h4')}
+            ${soort === 'missie' ? `<p class="id-versie-tekst">${esc(x.tekst ?? '')}</p>` : idWaardenHTML(x.waarden, 'h4')}
           </li>`).join('')}
         </ol>
       </div>
@@ -1468,13 +1486,12 @@ async function renderIdentiteit(gebruiker, tab = 'identiteit') {
 
   const lijf = document.getElementById('id-lijf')
   let eerdere = []
-  let stuks = []
   function teken(lijst) {
     const vandaag = vandaagTekst()
     const w = soort === 'waarden' ? waardenNu(lijst, vandaag) : null
     const geldend = w ? w.waarden.length > 0 : geldendeVersie(lijst, soort, vandaag)
     const besluit = w ? w.set : geldend
-    stuks = w ? w.stuks : []
+    const stuks = w ? w.stuks : []
     eerdere = w ? w.eerdere : eerdereVersies(lijst, soort, vandaag)
     const knop = eerdere.length ? versiesKnop('data-id-versies', stuks.length ? 'Oude sets' : 'Eerdere versies') : ''
     if (geldend) {
@@ -1503,10 +1520,7 @@ async function renderIdentiteit(gebruiker, tab = 'identiteit') {
   bindHerlaad(lijf, 'id-herlaad', laad, () => document.getElementById('inhoud'))
   lijf.addEventListener('click', e => {
     const knop = e.target.closest('[data-id-versies]')
-    if (!knop) return
-    const stuk = stuks.find(w => w.waardeId === knop.dataset.idVersies)
-    if (stuk) toonEerdereVersies(soort, stuk.eerdere, knop, stuk)
-    else if (eerdere.length) toonEerdereVersies(soort, eerdere, knop)
+    if (knop && eerdere.length) toonEerdereVersies(soort, eerdere, knop)
   })
   await laad()
 }
@@ -6158,12 +6172,7 @@ async function renderWaardenBeheer(gebruiker) {
   // ── Scherm ──
   const actieKnop = (actie, x, reden = '') => actieKnopHTML(actie, x.id, actie, x.naam, '', reden)
   const pijl = (kant, x, uit) => `<button class="btn-kaart-actie btn-volgorde" type="button" data-actie="${kant}" data-id="${esc(x.id)}" aria-label="${kant === 'omhoog' ? 'Omhoog' : 'Omlaag'}: ${esc(x.naam)}"${uit ? ' disabled' : ''}>${menuIcoon(`pijl-${kant}`)}</button>`
-  const versieRegel = x => `Versie ${nr(x)}, ${x.status !== 'vastgesteld' ? 'concept'
-    : `vastgesteld: ${esc(datumVoluit(x.besluitdatum))}${x.geldigVanaf > vandaag ? `. Gaat in op ${esc(datumVoluit(x.geldigVanaf))}` : ''}${x.reden ? `. Reden: ${esc(x.reden)}` : ''}`}`
-  // Had deze versie een andere naam dan die boven het blok, dan staat die erbij. nieuw: nog niet geldig, met een oranje lijn links
-  const versieHTML = (x, kop, knoppen = '', nieuw = false) => `
-                <li class="waarde-versie${nieuw ? ' nieuw' : ''}"><div class="waarde-tekst">${x.naam === kop.naam ? '' : `<p class="waarde-naam">${esc(x.naam)}</p>`}<p class="missie-nu">${esc(x.uitleg)}</p><p class="id-besluit-tekst">${versieRegel(x)}</p></div>${knoppen ? `
-                  <div class="cel-acties id-acties">${knoppen}</div>` : ''}</li>`
+  const versieHTML = (x, kop, knoppen, nieuw = false) => waardeVersieHTML(x, kop.naam, lijst, { knoppen, nieuw })
   // Alleen de nieuwste vastgestelde versie kan weg: anders verschuiven de nummers
   const wegKnop = x => wegKnopHTML(x.status !== 'vastgesteld' || nieuwsteVast(lijst, x).id === x.id, x.id, naamVan(x), 'Verwijder eerst de nieuwere versie')
   function blokHTML(w, i) {
@@ -6176,12 +6185,7 @@ async function renderWaardenBeheer(gebruiker) {
               <ul class="waarde-versies">${[w.geldend ? versieHTML(w.geldend, kop, actieKnop('typefout', w.geldend) + actieKnop('wijzigen', w.geldend, bezet) + wegKnop(w.geldend)) : '',
     ...w.komend.map(x => versieHTML(x, kop, actieKnop('typefout', x) + actieKnop('besluit', x) + wegKnop(x), true)),
     w.concept ? versieHTML(w.concept, kop, actieKnop('schrijven', w.concept) + actieKnop('vaststellen', w.concept) + wegKnop(w.concept), true) : ''].join('')}
-              </ul>${w.eerdere.length ? `
-              <details class="waarde-eerder" data-waarde="${esc(w.waardeId)}"${openEerder.has(w.waardeId) ? ' open' : ''}>
-                <summary>${menuIcoon('chevron')}${w.eerdere.length === 1 ? '1 eerdere versie' : `${w.eerdere.length} eerdere versies`}<span class="sr-only"> van ${esc(kop.naam)}</span></summary>
-                <ul class="waarde-versies">${w.eerdere.map(x => versieHTML(x, kop)).join('')}
-                </ul>
-              </details>` : ''}
+              </ul>${waardeEerderHTML(w, kop.naam, openEerder.has(w.waardeId))}
             </section>`
   }
   // Een gearchiveerde waarde (CK-257): alleen nog terugzetten; alle versies blijven bewaard

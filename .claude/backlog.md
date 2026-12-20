@@ -1809,7 +1809,7 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 
 - [x] Waarden beheren: knop Archiveren bij de naam van een waarde. Alle versies gaan mee en blijven bewaard, leden zien de waarde niet meer; onderaan staat de groep Gearchiveerd met Terugzetten (komt dan achteraan).
 - [x] De tekst "Alleen beheerders zien dit" weg bij Waarden beheren.
-- [x] Pagina Waarden: alle kaartjes even hoog; Eerdere versies is alleen nog een pictogram, rechts onderin het kaartje.
+- [x] Pagina Waarden: dezelfde opzet als Waarden beheren, met alleen de huidige tekst en de eerdere versies ingeklapt, zonder concept (Paul, 20-12-2026; was: kaartjes even hoog met een pictogram).
 - [x] Nieuwe regel: veld `gearchiveerd` (datum) bij soort `waarde` in `identiteit`, met tests.
 - [x] Regels gepubliceerd in test (20-12-2026, go van Paul).
 - [ ] Regels publiceren in productie, vóór de app.
