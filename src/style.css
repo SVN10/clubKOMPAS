@@ -2008,25 +2008,33 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .waarde-set-besluit { margin-top: 12px; }
 .missie-blok .id-waarden { margin-top: 12px; }
 .missie-blok .id-waarde { border: 1px solid var(--border); }
-.id-waarde-voet { margin-top: auto; padding: 0 12px 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-.id-waarde-voet .versies-knop { margin: 0 0 -8px -8px; }
-/* Waarden beheren (CK-256): per waarde één wit blok met al haar versies; een dunne lijn boven elke titel, niet tussen de versies */
+.id-waarde-voet { margin-top: auto; padding: 0 12px 8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }   /* rechts het pictogram Eerdere versies (CK-257) */
+.id-waarde-voet .btn-kaart-actie:not(:hover) { color: var(--muted); }
+/* Waarden beheren (CK-257): per waarde één wit blok: wat nu geldt, een concept met een oranje lijn links, eerdere versies ingeklapt */
 .waarde-blok { background: var(--card); padding: 0 20px 8px; }
 .waarde-blok + .waarde-blok, .missie-blok + .waarde-blok, .waarde-blok + .toevoeg-regel, .waarde-blok + .id-groep { margin-top: 20px; }
-.waarde-kop { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 46px; padding: 8px 0; }
+.waarde-kop { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 46px; padding: 8px 0 0; }
 .waarde-kop h3 { margin: 0; font-size: var(--fs-paragraaf); line-height: 24px; font-weight: 600; color: var(--petrol); overflow-wrap: anywhere; min-width: 0; }
-.waarde-blok .id-groep-kop { border-top: 1px solid var(--border); padding: 12px 0 0; }
 .waarde-versies { list-style: none; margin: 0; padding: 0; }
-.waarde-versie { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; align-items: start; column-gap: 20px; padding: 8px 0 12px; }
-.waarde-nr { margin: 0; line-height: 24px; font-weight: 600; color: var(--text); }
+.waarde-versie { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; padding: 4px 0; margin-bottom: 8px; }
+.waarde-versie.nieuw { border-left: 2px solid var(--orange); padding-left: 12px; }
 .waarde-tekst { min-width: 0; }
-.waarde-tekst .id-besluit-tekst { margin-top: 4px; line-height: 24px; }
+.waarde-tekst .id-besluit-tekst { line-height: 24px; overflow-wrap: anywhere; }
 .waarde-versie > .id-acties { align-self: end; margin: -4px 0; }   /* midden van de knoppen (32px) op de onderste regel (24px) */
+.waarde-eerder { border-top: 1px solid var(--border); margin-bottom: -8px; }
+.waarde-eerder summary { list-style: none; display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--fs-toelichting); color: var(--muted); cursor: pointer; }
+.waarde-eerder summary::-webkit-details-marker { display: none; }
+.waarde-eerder summary:hover { color: var(--petrol); }
+.waarde-eerder summary:focus-visible { outline: 2px solid var(--orange); outline-offset: 1px; }
+.waarde-eerder summary svg { width: 14px; height: 14px; flex: none; transition: transform .15s; }
+.waarde-eerder[open] > summary svg { transform: rotate(90deg); }
+.waarde-eerder .waarde-versies { padding: 0 0 8px 22px; }
+@media (prefers-reduced-motion: reduce) { .waarde-eerder summary svg { transition: none; } }
 @container (max-width: 560px) {
   .waarde-versie { grid-template-columns: minmax(0, 1fr); }
   .waarde-versie > .id-acties { margin: 4px 0 0; }
 }
-.id-waarden { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 8px; }
+.id-waarden { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); grid-auto-rows: 1fr; gap: 8px; }   /* alle kaartjes even hoog, ook over de rijen heen (CK-257) */
 .id-waarde { background: var(--card); display: flex; flex-direction: column; min-width: 0; }
 .id-waarde-naam {
   box-sizing: border-box; min-height: 46px; display: flex; align-items: center; margin: 0; padding: 6px 12px;

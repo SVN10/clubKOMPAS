@@ -1,7 +1,7 @@
 // Versienummers en de datum van de ALV bij waarden (CK-256). Zonder emulator: npm run test:waarden
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { versieNummer, nieuwsteVast, waardeDatumFout, waardenNu, identiteitVelden, geldigeIdentiteit } from '../src/identiteit.js'
+import { versieNummer, nieuwsteVast, waardeDatumFout, waardenNu, waardenPerStuk, waardenArchief, zelfdeNaam, identiteitVelden, geldigeIdentiteit } from '../src/identiteit.js'
 
 const v = (id, datum, meer = {}) => ({ id, ...identiteitVelden('waarde', { waardeId: 'w', naam: 'Samen', uitleg: 'x', volgorde: 1,
   ...(datum ? { status: 'vastgesteld', geldigVanaf: datum, besluitdatum: datum, vastgesteldDoor: 'alv' } : {}), ...meer }) })
@@ -34,4 +34,15 @@ test('leden zien per waarde de geldende versie; oude sets staan apart', () => {
   assert.deepEqual(n.stuks.map(w => [w.geldend.id, w.eerdere.length]), [['b', 1], ['z', 0]])
   assert.equal(n.set, null)
   assert.equal(waardenNu([set], '2026-12-20').set.id, 's')
+})
+
+test('een gearchiveerde waarde is weg voor leden en staat in het archief', () => {
+  const weg = lijst.map(x => (x.waardeId === 'w' ? { ...x, gearchiveerd: '2026-12-20' } : x))
+  assert.deepEqual(waardenNu(weg, '2026-12-20').waarden.map(x => x.naam), ['Respect'])
+  assert.deepEqual(waardenPerStuk(weg, '2026-12-20').map(w => w.waardeId), ['q'])
+  assert.deepEqual(waardenArchief(weg, '2026-12-20').map(w => [w.waardeId, w.versies.length, w.gearchiveerd]), [['w', 3, '2026-12-20']])
+  assert.equal(zelfdeNaam(waardenPerStuk(weg, '2026-12-20'), 'Samen', ''), false)
+  assert.ok(weg.every(geldigeIdentiteit))
+  assert.equal(identiteitVelden('waarde', weg[0]).gearchiveerd, '2026-12-20')
+  for (const gearchiveerd of ['', 'x', 3]) assert.equal(geldigeIdentiteit({ ...v1, gearchiveerd }), false)
 })

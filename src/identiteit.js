@@ -5,7 +5,7 @@
 // mogen alleen de teksten, volgorde en openbaar veranderen. Een beheerder mag elke versie verwijderen, ook een
 // vastgestelde (CK-249). Welke versie geldt, bepaalt alleen de app. Pure functies met db en clubId als parameter, zonder DOM.
 
-import { collection, doc, getDoc, getDocsFromServer, setDoc, deleteDoc, query, where, writeBatch } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocsFromServer, setDoc, deleteDoc, deleteField, query, where, writeBatch } from 'firebase/firestore'
 import { geldigeDatum } from './onderdelen.js'
 
 export const MAX_TEKST = 500
@@ -34,7 +34,8 @@ export const normaliseerTekst = v => String(v ?? '').replace(STUUR_ALLE, ' ').re
 
 const schoneTekst = (v, min, max) => typeof v === 'string' && v.length >= min && v.length <= max && v === v.trim() && !STUUR.test(v)
 const precies = (d, velden) => {
-  const eigen = Object.keys(d).filter(k => k !== 'id')
+  // gearchiveerd (CK-257) staat alleen bij een gearchiveerde waarde
+  const eigen = Object.keys(d).filter(k => k !== 'id' && !(d.soort === 'waarde' && k === 'gearchiveerd'))
   return eigen.length === velden.length && velden.every(k => eigen.includes(k))
 }
 
@@ -52,6 +53,7 @@ export function geldigeIdentiteit(d) {
       && typeof d.ambitieId === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(d.ambitieId) && d.vastgesteldDoor !== 'commissie'
     : d.soort === 'waarde' ? schoneTekst(d.naam, 1, MAX_NAAM) && schoneTekst(d.uitleg, 1, MAX_UITLEG)
       && typeof d.waardeId === 'string' && /^[A-Za-z0-9_-]{1,60}$/.test(d.waardeId) && Number.isInteger(d.volgorde) && d.volgorde >= 1 && d.volgorde <= MAX_VOLGORDE
+      && (!Object.hasOwn(d, 'gearchiveerd') || (typeof d.gearchiveerd === 'string' && d.gearchiveerd !== '' && geldigeDatum(d.gearchiveerd)))
     : Array.isArray(d.waarden) && d.waarden.length >= 1 && d.waarden.length <= MAX_WAARDEN && d.waarden.every(geldigeWaarde)
   if (!inhoud) return false
   if (!['concept', 'vastgesteld'].includes(d.status)) return false
@@ -83,7 +85,8 @@ export function identiteitVelden(soort, v = {}) {
     reden: normaliseerTekst(v.reden), openbaar: status === 'vastgesteld' && v.openbaar === true,
   }
   if (soort === 'missie') return { ...basis, tekst: normaliseerTekst(v.tekst) }
-  if (soort === 'waarde') return { ...basis, waardeId: v.waardeId || '', volgorde: v.volgorde || 1, naam: normaliseerTekst(v.naam), uitleg: normaliseerTekst(v.uitleg) }
+  if (soort === 'waarde') return { ...basis, waardeId: v.waardeId || '', volgorde: v.volgorde || 1, naam: normaliseerTekst(v.naam), uitleg: normaliseerTekst(v.uitleg),
+    ...(v.gearchiveerd ? { gearchiveerd: v.gearchiveerd } : {}) }
   if (soort === 'ambitie') return { ...basis, ambitieId: v.ambitieId || '', titel: normaliseerTekst(v.titel), beschrijving: normaliseerTekst(v.beschrijving) }
   return { ...basis, waarden: (v.waarden || []).map(w => ({ naam: normaliseerTekst(w.naam), uitleg: normaliseerTekst(w.uitleg) })) }
 }
@@ -209,9 +212,13 @@ export function perStuk(lijst, soort, vandaag) {
   })
 }
 
-// Eén regel per waarde, in volgorde
-export function waardenPerStuk(lijst, vandaag) {
-  return perStuk(lijst, 'waarde', vandaag).map(w => ({ ...w, volgorde: Math.min(...w.versies.map(x => x.volgorde)) })).sort((a, b) => a.volgorde - b.volgorde || a.waardeId.localeCompare(b.waardeId))
+// Eén regel per waarde, in volgorde. Een waarde is gearchiveerd (CK-257) als een van haar versies die datum heeft; die
+// staan alleen in waardenArchief, het laatst gearchiveerd eerst.
+export const waardenPerStuk = (lijst, vandaag) => alleWaarden(lijst, vandaag).filter(w => !w.gearchiveerd)
+export const waardenArchief = (lijst, vandaag) => alleWaarden(lijst, vandaag).filter(w => w.gearchiveerd)
+  .sort((a, b) => b.gearchiveerd.localeCompare(a.gearchiveerd))
+function alleWaarden(lijst, vandaag) {
+  return perStuk(lijst, 'waarde', vandaag).map(w => ({ ...w, volgorde: Math.min(...w.versies.map(x => x.volgorde)), gearchiveerd: w.versies.find(x => x.gearchiveerd)?.gearchiveerd || '' })).sort((a, b) => a.volgorde - b.volgorde || a.waardeId.localeCompare(b.waardeId))
 }
 
 // Wat leden zien. De oude set geldt zolang er geen enkele losse waarde is vastgesteld.
@@ -324,5 +331,17 @@ export async function zetSetOm(db, clubId, vandaag) {
 export async function schrijfWaardeVolgorde(db, clubId, stuks) {
   const batch = writeBatch(db)
   stuks.forEach((w, i) => w.versies.forEach(x => { if (x.volgorde !== i + 1) batch.update(doc(kolom(db, clubId), x.id), { volgorde: i + 1 }) }))
+  await batch.commit()
+}
+
+// Een hele waarde archiveren of terugzetten (CK-257): alle versies in één keer, vers gelezen. datum '' = terugzetten,
+// dan komt de waarde achteraan. Er gaat niets verloren.
+export async function archiveerWaarde(db, clubId, waardeId, datum) {
+  const lijst = (await laadIdentiteit(db, clubId)).filter(x => x.soort === 'waarde')
+  const versies = lijst.filter(x => x.waardeId === waardeId)
+  if (!versies.length) throw { code: 'not-found' }
+  const achteraan = Math.min(MAX_VOLGORDE, Math.max(0, ...lijst.filter(x => !x.gearchiveerd && x.waardeId !== waardeId).map(x => x.volgorde)) + 1)
+  const batch = writeBatch(db)
+  for (const x of versies) batch.update(doc(kolom(db, clubId), x.id), datum ? { gearchiveerd: datum } : { gearchiveerd: deleteField(), volgorde: achteraan })
   await batch.commit()
 }

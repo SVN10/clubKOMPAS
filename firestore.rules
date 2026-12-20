@@ -427,10 +427,12 @@ service cloud.firestore {
     // 'waarde' (CK-250): één versie van één waarde. 'waarden' is de oude set; die blijft leesbaar en te herstellen.
     // 'ambitie' (CK-254): één versie van één ambitie (koers/{ambitieId}); alleen de ALV of het bestuur stelt hem vast.
     function geldigeIdentiteit(d) {
-      return d.keys().hasOnly(['soort', 'tekst', 'waarden', 'waardeId', 'ambitieId', 'volgorde', 'naam', 'uitleg', 'titel', 'beschrijving', 'status', 'geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden', 'openbaar'])
+      return d.keys().hasOnly(['soort', 'tekst', 'waarden', 'waardeId', 'ambitieId', 'volgorde', 'naam', 'uitleg', 'titel', 'beschrijving', 'status', 'geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden', 'openbaar', 'gearchiveerd'])
         && d.keys().hasAll(['soort', 'status', 'geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden', 'openbaar'])
         && ((d.soort == 'missie' && d.size() == 8 && 'tekst' in d && identiteitTekst(d.tekst, 1, 500))
-          || (d.soort == 'waarde' && d.size() == 11 && d.keys().hasAll(['waardeId', 'volgorde', 'naam', 'uitleg'])
+          || (d.soort == 'waarde' && d.keys().hasAll(['waardeId', 'volgorde', 'naam', 'uitleg'])
+            // gearchiveerd (CK-257): alleen bij een gearchiveerde waarde, met de datum
+            && (d.size() == 11 || (d.size() == 12 && d.gearchiveerd != '' && geldigeDatum(d.gearchiveerd)))
             && d.waardeId is string && d.waardeId.matches('[A-Za-z0-9_-]{1,60}')
             && d.volgorde is int && d.volgorde >= 1 && d.volgorde <= 99
             && identiteitTekst(d.naam, 1, 40) && identiteitTekst(d.uitleg, 1, 200))

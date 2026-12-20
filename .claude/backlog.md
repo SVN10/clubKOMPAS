@@ -1803,3 +1803,15 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Geen nieuwe regels. Tests: `npm run test:waarden`.
 - [ ] Testlijst door Paul op de testomgeving.
 - [ ] Richtlijn, Huisstijlboek en ontwerpsysteem bijwerken (als Paul erom vraagt).
+
+### CK-257 — Waarden: hele waarde archiveren en rustiger leespagina
+**Status:** op test (20 december 2026), nog niet live · vraag en go van Paul, 20-12-2026
+
+- [x] Waarden beheren: knop Archiveren bij de naam van een waarde. Alle versies gaan mee en blijven bewaard, leden zien de waarde niet meer; onderaan staat de groep Gearchiveerd met Terugzetten (komt dan achteraan).
+- [x] De tekst "Alleen beheerders zien dit" weg bij Waarden beheren.
+- [x] Pagina Waarden: alle kaartjes even hoog; Eerdere versies is alleen nog een pictogram, rechts onderin het kaartje.
+- [x] Nieuwe regel: veld `gearchiveerd` (datum) bij soort `waarde` in `identiteit`, met tests.
+- [x] Regels gepubliceerd in test (20-12-2026, go van Paul).
+- [ ] Regels publiceren in productie, vóór de app.
+- [x] Andere opzet van Waarden beheren (Paul koos B, 20-12-2026): per waarde de tekst die nu geldt, een concept met een oranje lijn links, en de eerdere versies ingeklapt.
+- [ ] Testlijst door Paul op de testomgeving.

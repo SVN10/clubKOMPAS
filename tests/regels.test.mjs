@@ -37,7 +37,7 @@ import {
 } from '../src/mijlpalen.js'
 import {
   geldigeIdentiteit, toegestaneWijziging, normaliseerTekst, datumVoluit, besluitTekst, geldendeVersie, eerdereVersies, komendeVersie,
-  versieStand, identiteitFouten, waardenNu, waardenPerStuk, setNaarStuks, zelfdeNaam, zetSetOm, schrijfWaardeVolgorde, laadIdentiteit, bewaarIdentiteit, verwijderIdentiteit, naVerwijderen,
+  versieStand, identiteitFouten, waardenNu, waardenPerStuk, setNaarStuks, zelfdeNaam, zetSetOm, schrijfWaardeVolgorde, archiveerWaarde, laadIdentiteit, bewaarIdentiteit, verwijderIdentiteit, naVerwijderen,
 } from '../src/identiteit.js'
 import {
   DOCUMENT_SOORTEN, geldigDocument, geldigeLink, documentVelden, documentFouten, documentenPerDomein, zoekDocumenten,
@@ -3560,6 +3560,19 @@ describe('CK-250 waarden per stuk', () => {
     await assertFails(updateDoc(ref(db, 'k1'), { geldigVanaf: morgen }))
   })
 
+  test('CK-257 archiveren: alle versies, ook vastgestelde; terugzetten zet achteraan', async () => {
+    await assertSucceeds(archiveerWaarde(db, CLUB, 'a', NU))
+    assert.deepEqual((await laadIdentiteit(db, CLUB)).map(x => x.gearchiveerd || ''), [NU, NU, ''])
+    await assertFails(updateDoc(ref(kees, 'a1'), { gearchiveerd: '2026-01-01' }))
+    for (const gearchiveerd of ['', 'x', 3]) await assertFails(updateDoc(ref(db, 'a1'), { gearchiveerd }))
+    await assertFails(setDoc(ref(db, 'm'), { soort: 'missie', tekst: 'x', ...BASIS, gearchiveerd: NU }))
+    await assertSucceeds(archiveerWaarde(db, CLUB, 'a', ''))
+    const na = await laadIdentiteit(db, CLUB)
+    assert.ok(na.every(x => !('gearchiveerd' in x)))
+    assert.deepEqual(waardenPerStuk(na, NU).map(w => w.waardeId), ['b', 'a'])
+    assert.equal((await fout(archiveerWaarde(db, CLUB, 'weg', NU))).code, 'not-found')
+  })
+
   test('volgorde: alle versies van een waarde schuiven mee', async () => {
     const stuks = waardenPerStuk(await laadIdentiteit(db, CLUB), NU)
     assert.deepEqual(stuks.map(w => w.waardeId), ['a', 'b'])
@@ -3569,19 +3582,18 @@ describe('CK-250 waarden per stuk', () => {
     assert.deepEqual(na.filter(x => x.waardeId === 'a').map(x => x.volgorde), [2, 2])
   })
 
-  test('waardenNu: set geldt tot de eerste losse vastgestelde waarde; gedeeld besluit', () => {
+  test('waardenNu: set geldt tot de eerste losse vastgestelde waarde', () => {
     const s = { id: 's', ...set([['Samen'], ['Open']]) }
     const a = { id: 'a1', ...WAARDE, ...VAST }
     const c = { id: 'b1', ...WAARDE, waardeId: 'b', volgorde: 2, naam: 'Sportief' }
     assert.deepEqual(waardenNu([s, c], NU).waarden.map(w => w.naam), ['Samen', 'Open'])
     assert.equal(waardenNu([s, c], NU).set, s)
     const n = waardenNu([s, a, c], NU)
-    assert.deepEqual([n.set, n.waarden, n.besluit, n.eerdere], [null, [a], a, []])
+    assert.deepEqual([n.set, n.waarden, n.eerdere], [null, [a], []])
     const b = { ...c, ...VAST, vastgesteldDoor: 'bestuur' }
-    assert.equal(waardenNu([a, b], NU).besluit, null)
-    assert.deepEqual(waardenNu([], NU), { set: null, waarden: [], besluit: null, komend: '', eerdere: [] })
+    assert.deepEqual(waardenNu([], NU), { set: null, waarden: [], stuks: [], komend: '', eerdere: [] })
     const a0 = { ...a, id: 'a0', geldigVanaf: '2020-01-01' }
-    assert.deepEqual(waardenNu([a, a0, b], NU).eerdere, [a0])
+    assert.deepEqual(waardenNu([a, a0, b], NU).stuks.map(w => w.eerdere), [[a0], []])
     // Een andere waarde verandert niets aan welke versie geldt
     const b2 = { ...b, geldigVanaf: '2026-12-01' }
     assert.equal(versieStand(a, [a, b2], NU), 'geldend')
