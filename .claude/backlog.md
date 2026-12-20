@@ -1791,3 +1791,14 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Regels gepubliceerd in test (Paul, 20-12-2026).
 - [x] Regels gepubliceerd in productie (Paul, 20-12-2026).
 - [x] Ontwerpsysteem bijgewerkt: Laten vervallen staat niet meer bij Visie en strategie (20-12-2026).
+
+### CK-256 — Waarden met versienummers, alles per waarde bij elkaar
+**Status:** op test (20 december 2026), nog niet live · vraag en go van Paul, 20-12-2026
+
+- [x] Waarden beheren: per waarde één wit blok met de titels Geldt nu, Concept (hoogstens één) en Eerder.
+- [x] Versie 1, 2, 3 per waarde, geteld op datum en niet opgeslagen; een concept krijgt het volgende nummer. Alleen de nieuwste vastgestelde versie en een concept kunnen weg, zodat nummers niet verschuiven.
+- [x] Vaststellen met twee velden: Vastgesteld (datum van de ALV) en Reden (optioneel). Altijd door de ALV, geldig vanaf die datum; niet in de toekomst en na de vorige versie (Paul, 20-12-2026).
+- [x] Pagina Waarden: versienummer en datum in elk kaartje, Eerdere versies per waarde; oude sets achter een eigen knop.
+- [x] Geen nieuwe regels. Tests: `npm run test:waarden`.
+- [ ] Testlijst door Paul op de testomgeving.
+- [ ] Richtlijn, Huisstijlboek en ontwerpsysteem bijwerken (als Paul erom vraagt).

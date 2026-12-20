@@ -12,6 +12,7 @@
     "regels:productie": "node scripts/regels.mjs --omgeving=productie",
     "p0d:controle": "node scripts/controleer-p0d.mjs",
     "test:regels": "firebase emulators:exec --only firestore --project demo-clubkompas \"node --test tests/regels.test.mjs\"",
+    "test:waarden": "node --test tests/waarden.test.mjs",
     "test:backup": "firebase emulators:exec --only firestore --project demo-clubkompas \"node --test --test-concurrency=1 tests/backup.test.mjs tests/herstel.test.mjs\"",
     "backup:test": "node scripts/backup.mjs --omgeving=test",
     "backup:productie": "node scripts/backup.mjs --omgeving=productie",

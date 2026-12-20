@@ -132,6 +132,25 @@ export function versieStand(x, lijst, vandaag) {
   return geldendeVersie(familie(lijst, x), x.soort, vandaag) === x ? 'geldend' : 'vervangen'
 }
 
+// Versie 1, 2, 3 van een waarde (CK-256): geteld op datum, niet opgeslagen. Een concept krijgt het volgende nummer. De app
+// laat alleen de nieuwste vastgestelde versie verwijderen, dus een nummer verschuift niet.
+export function versieNummer(x, lijst) {
+  const vast = vastgesteld(familie(lijst, x), x.soort).sort(nieuwsteEerst).reverse()
+  const i = vast.findIndex(v => v.id === x.id)
+  return (i < 0 ? vast.length : i) + 1
+}
+
+// De nieuwste vastgestelde versie van dezelfde waarde, ook als die nog moet ingaan; null als die er niet is
+export const nieuwsteVast = (lijst, x, behalve = null) =>
+  vastgesteld(familie(lijst, x), x.soort).filter(v => v.id !== behalve).sort(nieuwsteEerst)[0] || null
+
+// Waarom deze datum van de ALV niet kan, of '' (CK-256): niet in de toekomst en na de vorige versie
+export function waardeDatumFout(datum, x, lijst, vandaag) {
+  if (datum > vandaag) return 'De datum mag niet in de toekomst liggen.'
+  const vorige = nieuwsteVast(lijst, x, x.id)
+  return vorige && datum <= vorige.geldigVanaf ? `Kies een datum na ${datumVoluit(vorige.geldigVanaf)}, de datum van versie ${versieNummer(vorige, lijst.filter(v => v.id !== x.id))}.` : ''
+}
+
 export const conceptVan = (lijst, soort, behalve = null) => lijst.find(x => x.soort === soort && x.status !== 'vastgesteld' && x.id !== behalve) || null
 
 // Een andere vastgestelde versie van dezelfde soort met dezelfde ingangsdatum
@@ -196,21 +215,20 @@ export function waardenPerStuk(lijst, vandaag) {
 }
 
 // Wat leden zien. De oude set geldt zolang er geen enkele losse waarde is vastgesteld.
-// { waarden: [versie of {naam, uitleg}], besluit: het gedeelde besluit of null, komend: eerstvolgende datum of '', eerdere: [versie of set] }
+// { set: de oude set of null, waarden: [versie of {naam, uitleg}], stuks: de losse waarden die gelden, komend: eerstvolgende
+// datum of '', eerdere: [oude set] }
 export function waardenNu(lijst, vandaag) {
   const sets = lijst.filter(x => x.soort === 'waarden')
   const set = geldendeVersie(sets, 'waarden', vandaag)
   const eerdereSets = eerdereVersies(sets, 'waarden', vandaag)
   if (!lijst.some(x => x.soort === 'waarde' && x.status === 'vastgesteld')) {
-    return { set, waarden: set?.waarden || [], besluit: set, komend: komendeVersie(sets, 'waarden', vandaag)?.geldigVanaf || '', eerdere: eerdereSets }
+    return { set, waarden: set?.waarden || [], stuks: [], komend: komendeVersie(sets, 'waarden', vandaag)?.geldigVanaf || '', eerdere: eerdereSets }
   }
   const stuks = waardenPerStuk(lijst, vandaag)
-  const waarden = stuks.map(w => w.geldend).filter(Boolean)
-  const zelfde = waarden.length > 0 && waarden.every(w => besluitTekst(w) === besluitTekst(waarden[0]))
+  const gelden = stuks.filter(w => w.geldend)
   return {
-    set: null, waarden, besluit: zelfde ? waarden[0] : null,
-    komend: stuks.flatMap(w => w.komend.map(x => x.geldigVanaf)).sort()[0] || '',
-    eerdere: [...stuks.flatMap(w => w.eerdere), ...eerdereSets].sort(nieuwsteEerst),
+    set: null, waarden: gelden.map(w => w.geldend), stuks: gelden,
+    komend: stuks.flatMap(w => w.komend.map(x => x.geldigVanaf)).sort()[0] || '', eerdere: eerdereSets,
   }
 }
 
