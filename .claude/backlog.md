@@ -1863,3 +1863,9 @@ Besluiten van Paul, 20-12-2026: de ALV stelt altijd vast, en elke ambitie is met
 - [x] Wat al is omgezet, blijft werken; de oude velden vallen weg bij de volgende keer opslaan. Herstellen zet ze niet terug.
 - [x] Nieuwe regels in test, daarna gepusht (20-12-2026).
 - [ ] Nieuwe regels in productie, vóór de app.
+
+### CK-262 — Visie en strategie: minder lijnen en geen dubbele teksten
+**Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
+
+- [x] Geen horizontale lijnen meer binnen een blok; alleen de lijn boven de eerdere versies blijft, zoals bij Missie en Waarden.
+- [x] Een concept herhaalt geen teksten die niet zijn veranderd: alleen de titel, in grijs.

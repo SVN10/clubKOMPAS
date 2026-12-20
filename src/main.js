@@ -2122,16 +2122,18 @@ function toonOudeVisies(visies, terug) {
 const resultaatHTML = x => (x.resultaat ? `<p class="koers-meta"><span class="koers-meta-label">Meetbaar resultaat:</span> ${esc(x.resultaat)}</p>` : '')
 // Eén versie van een ambitie: de tekst, de doelen en tactieken, en het versienummer met het besluit. Op de pagina en in het
 // beheer. knoppen: bij het besluit. In een concept ook knoppen bij de tekst (bijTekst), bij elke regel (bijOnderdeel(o)) en
-// iets onder de lijst (onder). nieuw: nog niet geldig, met een oranje lijn links
-function ambitieVersieHTML(x, naam, versies, { nr, nieuw = false, knoppen = '', bijTekst = '', bijOnderdeel = null, onder = '' }) {
+// iets onder de lijst (onder). nieuw: nog niet geldig, met een oranje lijn links. tov: de versie die nu geldt; wat in het
+// concept hetzelfde is, staat er alleen met zijn titel, in grijs (CK-262; Paul, 20-12-2026)
+function ambitieVersieHTML(x, naam, versies, { nr, nieuw = false, knoppen = '', bijTekst = '', bijOnderdeel = null, onder = '', tov = null }) {
+  const zelfde = (a, b) => !!b && ['titel', 'beschrijving', 'resultaat'].every(k => (a[k] || '') === (b[k] || ''))
   const acties = k => (k ? `<div class="cel-acties id-acties">${k}</div>` : '')
-  const eigen = `${x.titel === naam ? '' : `<p class="waarde-naam">${esc(x.titel)}</p>`}${x.beschrijving ? `<p class="missie-nu">${esc(x.beschrijving)}</p>` : ''}`
-  const delen = onderdelenPlat(x.onderdelen, nr)
+  const eigen = zelfde(x, tov) ? `<p class="id-besluit-tekst">${x.beschrijving ? 'Beschrijving ongewijzigd' : 'Nog geen beschrijving'}</p>` : `${x.titel === naam ? '' : `<p class="waarde-naam">${esc(x.titel)}</p>`}${x.beschrijving ? `<p class="missie-nu">${esc(x.beschrijving)}</p>` : ''}`
+  const delen = onderdelenPlat(x.onderdelen, nr).map(o => ({ ...o, gelijk: zelfde(o, tov?.onderdelen.find(y => y.id === o.id)) }))
   return `
                 <li class="ambitie-versie${nieuw ? ' nieuw' : ''}">${eigen || bijTekst ? `
                   <div class="ambitie-rij"><div class="waarde-tekst">${eigen || '<p class="id-besluit-tekst">Nog geen beschrijving</p>'}</div>${acties(bijTekst)}</div>` : ''}${delen.length ? `
                   <ul class="ambitie-delen" role="list">${delen.map(o => `
-                    <li class="ambitie-rij ambitie-${o.laag}"><div class="waarde-tekst"><p class="waarde-naam"><span class="sr-only">${LAAG_LABEL[o.laag]} </span>${esc(o.nr)} ${esc(o.titel)}</p>${o.beschrijving ? `<p class="missie-nu">${esc(o.beschrijving)}</p>` : ''}${resultaatHTML(o)}</div>${acties(bijOnderdeel?.(o))}</li>`).join('')}
+                    <li class="ambitie-rij ambitie-${o.laag}"><div class="waarde-tekst"><p class="waarde-naam${o.gelijk ? ' ongewijzigd' : ''}"><span class="sr-only">${LAAG_LABEL[o.laag]} </span>${esc(o.nr)} ${esc(o.titel)}${o.gelijk ? '<span class="sr-only">, ongewijzigd</span>' : ''}</p>${o.gelijk ? '' : `${o.beschrijving ? `<p class="missie-nu">${esc(o.beschrijving)}</p>` : ''}${resultaatHTML(o)}`}</div>${acties(bijOnderdeel?.(o))}</li>`).join('')}
                   </ul>` : ''}${onder}
                   <div class="ambitie-rij ambitie-besluit"><p class="id-besluit-tekst">${besluitRegel(x, versies)}</p>${acties(knoppen)}</div></li>`
 }
@@ -7027,7 +7029,7 @@ async function renderKoersVisieBeheer(gebruiker) {
       return (broers.length > 1 ? pijl('deel-omhoog', 'omhoog', x, i === 0, o.id, o.titel) + pijl('deel-omlaag', 'omlaag', x, i === broers.length - 1, o.id, o.titel) : '')
         + actieKnopHTML('deel', x.id, 'bewerk', o.titel, extra) + actieKnopHTML('deel-weg', x.id, 'verwijder', o.titel, extra)
     }
-    return ambitieVersieHTML(x, kop.titel, lijst, { nr: plaats, nieuw: true, knoppen: actieKnop('vaststellen', x) + wegKnop(x),
+    return ambitieVersieHTML(x, kop.titel, lijst, { nr: plaats, nieuw: true, tov: stukVan(x).geldend, knoppen: actieKnop('vaststellen', x) + wegKnop(x),
       bijTekst: actieKnopHTML('schrijven', x.id, 'bewerk', x.titel), bijOnderdeel,
       onder: toevoegRegelHTML('', `Doel of tactiek toevoegen bij ${x.titel}`, ` data-actie="deel-nieuw" data-id="${esc(x.id)}"${heeftVol ? ' disabled' : ''}`, heeftVol ? `Er staan al ${MAX_ONDERDELEN} doelen en tactieken, het maximum` : 'Doel of tactiek toevoegen') })
   }
@@ -7060,7 +7062,7 @@ async function renderKoersVisieBeheer(gebruiker) {
               <div class="missie-voet"><button class="btn opslaan" type="button" data-actie="omzetten">Omzetten naar blokken</button></div>
             </section>
             ${stuks.map((w, i) => ambitieBlokHTML(w, kopVan(w), i + 1, [w.geldend, ...w.komend, w.concept].filter(Boolean).map(x =>
-    ambitieVersieHTML(x, kopVan(w).titel, lijst, { nr: i + 1, nieuw: x !== w.geldend })).join(''), { versies: lijst })).join('')}${idGroepHTML('Gearchiveerd', archief.map(archiefHTML))}`
+    ambitieVersieHTML(x, kopVan(w).titel, lijst, { nr: i + 1, nieuw: x !== w.geldend, tov: x === w.concept ? w.geldend : null })).join(''), { versies: lijst })).join('')}${idGroepHTML('Gearchiveerd', archief.map(archiefHTML))}`
       return
     }
     lijstEl.innerHTML = [

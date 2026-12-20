@@ -2145,13 +2145,13 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
 .ambitie-versie.nieuw { border-left: 2px solid var(--orange); padding-left: 12px; }
 .ambitie-rij { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; align-items: start; }
 .ambitie-rij > .id-acties { margin: -4px 0; }   /* midden van de knoppen (32px) op de eerste regel (24px) */
-.ambitie-delen { list-style: none; margin: 12px 0 0; padding: 0; }
-.ambitie-doel { padding: 8px 0; border-top: 1px solid var(--border); }
-.ambitie-tactiek { margin-left: 20px; padding: 4px 0 8px 12px; }
-.ambitie-besluit { align-items: end; padding-top: 8px; border-top: 1px solid var(--border); }
+.ambitie-delen { list-style: none; margin: 4px 0 0; padding: 0; }
+.ambitie-doel { padding: 8px 0 4px; }
+.ambitie-tactiek { margin-left: 20px; padding: 4px 0 4px 12px; }
+.ambitie-besluit { align-items: end; margin-top: 8px; }
 .ambitie-besluit > .id-besluit-tekst { line-height: 24px; overflow-wrap: anywhere; min-width: 0; }
-.ambitie-versie > .toevoeg-regel { border-top: 1px solid var(--border); padding-right: 0; }   /* de plus onder de prullenbakken */
-.ambitie-versie > .ambitie-rij + :is(.toevoeg-regel, .ambitie-besluit) { margin-top: 12px; }
+.ambitie-versie > .toevoeg-regel { border: 0; min-height: 0; padding: 4px 0; }   /* de plus onder de prullenbakken; geen lijnen binnen een blok (CK-262) */
+.waarde-naam.ongewijzigd { color: var(--muted); font-weight: 400; }
 .koers-meta { margin: 0; font-size: var(--fs-toelichting); line-height: 22px; color: var(--muted); overflow-wrap: anywhere; }
 .koers-meta-label { font-style: italic; }
 .koers-regel { display: contents; }
