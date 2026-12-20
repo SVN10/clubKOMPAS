@@ -2016,6 +2016,10 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .waarde-versie { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; padding: 4px 0; margin-bottom: 8px; }
 .waarde-versie.nieuw { border-left: 2px solid var(--orange); padding-left: 12px; }
 .waarde-tekst { min-width: 0; }
+/* Witruimte tussen de naam, de tekst en het versienummer (CK-264) */
+.waarde-tekst > * + * { margin-top: 4px; }
+.waarde-tekst > * + .id-besluit-tekst { margin-top: 10px; }
+.waarde-kop + .waarde-versies { padding-top: 6px; }
 .waarde-tekst .id-besluit-tekst { line-height: 24px; overflow-wrap: anywhere; }
 .waarde-versie > .id-acties { align-self: end; margin: -4px 0; }   /* midden van de knoppen (32px) op de onderste regel (24px) */
 .waarde-eerder { border-top: 1px solid var(--border); margin-bottom: -8px; }
@@ -2030,6 +2034,8 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 @container (max-width: 560px) {
   .waarde-versie { grid-template-columns: minmax(0, 1fr); }
   .waarde-versie > .id-acties { margin: 4px 0 0; }
+  .waarde-kop { flex-direction: column; align-items: stretch; gap: 0; }   /* zes knoppen passen niet naast de naam (CK-263) */
+  .waarde-kop > .id-acties { gap: 0; }
 }
 .id-waarden { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); grid-auto-rows: 1fr; gap: 8px; }   /* alle kaartjes even hoog, ook over de rijen heen (CK-257) */
 .id-waarde { background: var(--card); display: flex; flex-direction: column; min-width: 0; }
@@ -2145,14 +2151,13 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
 .ambitie-versie.nieuw { border-left: 2px solid var(--orange); padding-left: 12px; }
 .ambitie-rij { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; align-items: start; }
 .ambitie-rij > .id-acties { margin: -4px 0; }   /* midden van de knoppen (32px) op de eerste regel (24px) */
-.ambitie-delen { list-style: none; margin: 4px 0 0; padding: 0; }
+.ambitie-delen { list-style: none; margin: 8px 0 0; padding: 0; }
 .ambitie-doel { padding: 8px 0 4px; }
 .ambitie-tactiek { margin-left: 20px; padding: 4px 0 4px 12px; }
-.ambitie-besluit { align-items: end; margin-top: 8px; }
+.ambitie-besluit { align-items: end; margin-top: 12px; }
 .ambitie-besluit > .id-besluit-tekst { line-height: 24px; overflow-wrap: anywhere; min-width: 0; }
-.ambitie-versie > .toevoeg-regel { border: 0; min-height: 0; padding: 4px 0; }   /* de plus onder de prullenbakken; geen lijnen binnen een blok (CK-262) */
 .waarde-naam.ongewijzigd { color: var(--muted); font-weight: 400; }
-.koers-meta { margin: 0; font-size: var(--fs-toelichting); line-height: 22px; color: var(--muted); overflow-wrap: anywhere; }
+.koers-meta { margin: 4px 0 0; font-size: var(--fs-toelichting); line-height: 22px; color: var(--muted); overflow-wrap: anywhere; }
 .koers-meta-label { font-style: italic; }
 .koers-regel { display: contents; }
 @container (max-width: 560px) {

@@ -720,10 +720,11 @@ function meldingInBeeld(el) {
 
 // Pictogramknop in een beheerrij (besluit 19): naam per rij voor de schermlezer. Tooltip alleen als het pictogram niet genoeg
 // zegt (CK-237): de reden bij een inactieve knop, of een afwijkende actie (4e waarde in ACTIEKNOP)
-const ACTIEKNOP = { bewerk: ['Bewerken', 'potlood', ''], verwijder: ['Verwijderen', 'prullenbak', ' gevaar'], intrekken: ['Toegang intrekken', 'prullenbak', ' gevaar', true],
+const ACTIEKNOP = { bewerk: ['Bewerken', 'potlood', ''], verwijder: ['Verwijderen', 'prullenbak', ' gevaar'], versieweg: ['Deze versie verwijderen', 'prullenbak', ' gevaar', true], intrekken: ['Toegang intrekken', 'prullenbak', ' gevaar', true],
   // Missie en waarden beheren (CK-251)
   typefout: ['Typefout herstellen', 'typefout', '', true], schrijven: ['Verder schrijven', 'potlood', '', true], wijzigen: ['Wijzigen', 'potlood', '', true],
   vaststellen: ['Vaststellen', 'vinkje', '', true], besluit: ['Besluit wijzigen', 'vinkje', '', true],
+  toevoegen: ['Doel of tactiek toevoegen', 'plus', '', true],
   archiveren: ['Archiveren', 'archief', '', true], terugzetten: ['Terugzetten', 'terugzetten', '', true],   // hele waarde (CK-257) of ambitie
 }
 // reden: waarom deze knop in deze rij niet kan; de knop is dan inactief
@@ -2121,10 +2122,10 @@ function toonOudeVisies(visies, terug) {
 
 const resultaatHTML = x => (x.resultaat ? `<p class="koers-meta"><span class="koers-meta-label">Meetbaar resultaat:</span> ${esc(x.resultaat)}</p>` : '')
 // Eén versie van een ambitie: de tekst, de doelen en tactieken, en het versienummer met het besluit. Op de pagina en in het
-// beheer. knoppen: bij het besluit. In een concept ook knoppen bij de tekst (bijTekst), bij elke regel (bijOnderdeel(o)) en
-// iets onder de lijst (onder). nieuw: nog niet geldig, met een oranje lijn links. tov: de versie die nu geldt; wat in het
+// beheer. knoppen: bij het besluit. In een concept ook knoppen bij de tekst (bijTekst), en bij elke regel
+// (bijOnderdeel(o)). nieuw: nog niet geldig, met een oranje lijn links. tov: de versie die nu geldt; wat in het
 // concept hetzelfde is, staat er alleen met zijn titel, in grijs (CK-262; Paul, 20-12-2026)
-function ambitieVersieHTML(x, naam, versies, { nr, nieuw = false, knoppen = '', bijTekst = '', bijOnderdeel = null, onder = '', tov = null }) {
+function ambitieVersieHTML(x, naam, versies, { nr, nieuw = false, knoppen = '', bijTekst = '', bijOnderdeel = null, tov = null }) {
   const zelfde = (a, b) => !!b && ['titel', 'beschrijving', 'resultaat'].every(k => (a[k] || '') === (b[k] || ''))
   const acties = k => (k ? `<div class="cel-acties id-acties">${k}</div>` : '')
   const eigen = zelfde(x, tov) ? `<p class="id-besluit-tekst">${x.beschrijving ? 'Beschrijving ongewijzigd' : 'Nog geen beschrijving'}</p>` : `${x.titel === naam ? '' : `<p class="waarde-naam">${esc(x.titel)}</p>`}${x.beschrijving ? `<p class="missie-nu">${esc(x.beschrijving)}</p>` : ''}`
@@ -2134,7 +2135,7 @@ function ambitieVersieHTML(x, naam, versies, { nr, nieuw = false, knoppen = '', 
                   <div class="ambitie-rij"><div class="waarde-tekst">${eigen || '<p class="id-besluit-tekst">Nog geen beschrijving</p>'}</div>${acties(bijTekst)}</div>` : ''}${delen.length ? `
                   <ul class="ambitie-delen" role="list">${delen.map(o => `
                     <li class="ambitie-rij ambitie-${o.laag}"><div class="waarde-tekst"><p class="waarde-naam${o.gelijk ? ' ongewijzigd' : ''}"><span class="sr-only">${LAAG_LABEL[o.laag]} </span>${esc(o.nr)} ${esc(o.titel)}${o.gelijk ? '<span class="sr-only">, ongewijzigd</span>' : ''}</p>${o.gelijk ? '' : `${o.beschrijving ? `<p class="missie-nu">${esc(o.beschrijving)}</p>` : ''}${resultaatHTML(o)}`}</div>${acties(bijOnderdeel?.(o))}</li>`).join('')}
-                  </ul>` : ''}${onder}
+                  </ul>` : ''}
                   <div class="ambitie-rij ambitie-besluit"><p class="id-besluit-tekst">${besluitRegel(x, versies)}</p>${acties(knoppen)}</div></li>`
 }
 const ambitieBlokHTML = (w, kop, nr, rijen, { versies, knoppen = '', open = false }) => `
@@ -6040,7 +6041,7 @@ function leesAlvBesluit(x, lijst) {
     ['besluit-reden', 'besluit-reden-fout', f.reden || '']]) ? besluit : null
 }
 // Prullenbak bij een versie: alleen de nieuwste vastgestelde versie en een concept kunnen weg, anders verschuiven de nummers
-const versieWegHTML = (x, lijst, naam) => wegKnopHTML(x.status !== 'vastgesteld' || nieuwsteVast(lijst, x).id === x.id, x.id, naam, 'Verwijder eerst de nieuwere versie')
+const versieWegHTML = (x, lijst, naam) => actieKnopHTML('verwijder', x.id, 'versieweg', naam, '', x.status !== 'vastgesteld' || nieuwsteVast(lijst, x).id === x.id ? '' : 'Verwijder eerst de nieuwere versie')
 // door: wie dit mag vaststellen (een ambitie alleen de ALV of het bestuur)
 // Rijen in groepen (Geldt nu, Concepten, ...), met de kop erboven; uitleg staat klein naast de kop (CK-251)
 const idGroepHTML = (kop, rijen, onder = '') => (rijen.length ? `
@@ -6136,13 +6137,16 @@ async function renderWaardenBeheer(gebruiker) {
   function blokHTML(w, i) {
     const kop = kopVan(w)
     const bezet = w.concept ? 'Er is al een concept van deze waarde' : ''
+    // Eén rij pictogrammen (CK-263): de knoppen van de versie boven het blok staan naast de naam, met de pijlen en Archiveren.
+    // Alleen een versie daaronder heeft een eigen rij
+    const knoppenVan = x => (x === w.concept ? actieKnop('schrijven', x) + actieKnop('vaststellen', x)
+      : actieKnop('typefout', x) + (x === w.geldend ? actieKnop('wijzigen', x, bezet) : actieKnop('besluit', x)))
+    const rij = (x, nieuw) => versieHTML(x, kop, x === kop ? '' : knoppenVan(x) + wegKnop(x), nieuw)
     return `
             <section class="waarde-blok" aria-labelledby="waarde-${esc(w.waardeId)}">
               <div class="waarde-kop"><h3 id="waarde-${esc(w.waardeId)}">${esc(kop.naam)}</h3>
-                <div class="cel-acties id-acties">${stuks.length > 1 ? pijl('omhoog', kop, i === 0) + pijl('omlaag', kop, i === stuks.length - 1) : ''}${actieKnop('archiveren', kop)}</div></div>
-              <ul class="waarde-versies">${[w.geldend ? versieHTML(w.geldend, kop, actieKnop('typefout', w.geldend) + actieKnop('wijzigen', w.geldend, bezet) + wegKnop(w.geldend)) : '',
-    ...w.komend.map(x => versieHTML(x, kop, actieKnop('typefout', x) + actieKnop('besluit', x) + wegKnop(x), true)),
-    w.concept ? versieHTML(w.concept, kop, actieKnop('schrijven', w.concept) + actieKnop('vaststellen', w.concept) + wegKnop(w.concept), true) : ''].join('')}
+                <div class="cel-acties id-acties">${stuks.length > 1 ? pijl('omhoog', kop, i === 0) + pijl('omlaag', kop, i === stuks.length - 1) : ''}${knoppenVan(kop)}${actieKnop('archiveren', kop)}${wegKnop(kop)}</div></div>
+              <ul class="waarde-versies">${[w.geldend, ...w.komend, w.concept].filter(Boolean).map(x => rij(x, x !== w.geldend)).join('')}
               </ul>${eerderHTML(w, kop.naam, openEerder.has(w.waardeId))}
             </section>`
   }
@@ -7019,7 +7023,8 @@ async function renderKoersVisieBeheer(gebruiker) {
   const actieKnop = (actie, x, reden = '') => actieKnopHTML(actie, x.id, actie, x.titel, '', reden)
   const pijl = (actie, kant, x, uit, deel = '', naam = x.titel) => `<button class="btn-kaart-actie btn-volgorde" type="button" data-actie="${actie}" data-id="${esc(x.id)}"${deel ? ` data-deel="${esc(deel)}"` : ''} aria-label="${kant === 'omhoog' ? 'Omhoog' : 'Omlaag'}: ${esc(naam)}"${uit ? ' disabled' : ''}>${menuIcoon(`pijl-${kant}`)}</button>`
   const wegKnop = x => versieWegHTML(x, lijst, naamVan(x))
-  function conceptHTML(x, kop, plaats) {
+  // inKop: de knoppen van het concept staan al naast de titel (er is nog niets vastgesteld)
+  function conceptHTML(x, kop, plaats, inKop) {
     const delen = x.onderdelen
     const heeftVol = delen.length >= MAX_ONDERDELEN
     const bijOnderdeel = o => {
@@ -7029,20 +7034,21 @@ async function renderKoersVisieBeheer(gebruiker) {
       return (broers.length > 1 ? pijl('deel-omhoog', 'omhoog', x, i === 0, o.id, o.titel) + pijl('deel-omlaag', 'omlaag', x, i === broers.length - 1, o.id, o.titel) : '')
         + actieKnopHTML('deel', x.id, 'bewerk', o.titel, extra) + actieKnopHTML('deel-weg', x.id, 'verwijder', o.titel, extra)
     }
-    return ambitieVersieHTML(x, kop.titel, lijst, { nr: plaats, nieuw: true, tov: stukVan(x).geldend, knoppen: actieKnop('vaststellen', x) + wegKnop(x),
-      bijTekst: actieKnopHTML('schrijven', x.id, 'bewerk', x.titel), bijOnderdeel,
-      onder: toevoegRegelHTML('', `Doel of tactiek toevoegen bij ${x.titel}`, ` data-actie="deel-nieuw" data-id="${esc(x.id)}"${heeftVol ? ' disabled' : ''}`, heeftVol ? `Er staan al ${MAX_ONDERDELEN} doelen en tactieken, het maximum` : 'Doel of tactiek toevoegen') })
+    return ambitieVersieHTML(x, kop.titel, lijst, { nr: plaats, nieuw: true, tov: stukVan(x).geldend, bijTekst: inKop ? '' : actieKnopHTML('schrijven', x.id, 'bewerk', x.titel), bijOnderdeel,
+      knoppen: actieKnopHTML('deel-nieuw', x.id, 'toevoegen', x.titel, '', heeftVol ? `Er staan al ${MAX_ONDERDELEN} doelen en tactieken, het maximum` : '') + (inKop ? '' : actieKnop('vaststellen', x) + wegKnop(x)) })
   }
   function blokHTML(w, i) {
     const kop = kopVan(w)
     const plaats = i + 1
     const bezet = w.concept ? 'Er is al een concept van deze ambitie' : ''
-    const rij = (x, knoppen, nieuw = false) => ambitieVersieHTML(x, kop.titel, lijst, { nr: plaats, knoppen, nieuw })
-    return ambitieBlokHTML(w, kop, plaats, [w.geldend ? rij(w.geldend, actieKnop('typefout', w.geldend) + actieKnop('wijzigen', w.geldend, bezet) + wegKnop(w.geldend)) : '',
-      ...w.komend.map(x => rij(x, actieKnop('typefout', x) + actieKnop('besluit', x) + wegKnop(x), true)),
-      w.concept ? conceptHTML(w.concept, kop, plaats) : ''].join(''), {
+    // Eén rij pictogrammen naast de titel, zoals bij Waarden beheren (CK-263)
+    const knoppenVan = x => (x === w.concept ? actieKnopHTML('schrijven', x.id, 'bewerk', x.titel) + actieKnop('vaststellen', x)
+      : actieKnop('typefout', x) + (x === w.geldend ? actieKnop('wijzigen', x, bezet) : actieKnop('besluit', x)))
+    const rij = x => (x === w.concept ? conceptHTML(x, kop, plaats, x === kop)
+      : ambitieVersieHTML(x, kop.titel, lijst, { nr: plaats, knoppen: x === kop ? '' : knoppenVan(x) + wegKnop(x), nieuw: x !== w.geldend }))
+    return ambitieBlokHTML(w, kop, plaats, [w.geldend, ...w.komend, w.concept].filter(Boolean).map(rij).join(''), {
       versies: lijst, open: openEerder.has(w.waardeId),
-      knoppen: (stuks.length > 1 ? pijl('omhoog', 'omhoog', kop, i === 0) + pijl('omlaag', 'omlaag', kop, i === stuks.length - 1) : '') + actieKnop('archiveren', kop) })
+      knoppen: (stuks.length > 1 ? pijl('omhoog', 'omhoog', kop, i === 0) + pijl('omlaag', 'omlaag', kop, i === stuks.length - 1) : '') + knoppenVan(kop) + actieKnop('archiveren', kop) + wegKnop(kop) })
   }
   const archiefHTML = w => {
     const x = kopVan(w)

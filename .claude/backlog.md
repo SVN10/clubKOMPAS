@@ -1869,3 +1869,15 @@ Besluiten van Paul, 20-12-2026: de ALV stelt altijd vast, en elke ambitie is met
 
 - [x] Geen horizontale lijnen meer binnen een blok; alleen de lijn boven de eerdere versies blijft, zoals bij Missie en Waarden.
 - [x] Een concept herhaalt geen teksten die niet zijn veranderd: alleen de titel, in grijs.
+
+### CK-263 — Eén rij pictogrammen per waarde en per ambitie
+**Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
+
+- [x] De knoppen van de versie die nu geldt (of van het concept, als er nog niets is vastgesteld) staan naast de naam, bij de pijlen en Archiveren. Missie had al één rij.
+- [x] Visie en strategie: de plus staat bij het vinkje van het concept, zonder eigen regel.
+- [x] De prullenbak heeft de tooltip "Deze versie verwijderen", omdat Archiveren (de hele waarde of ambitie) ernaast staat.
+
+### CK-264 — Witruimte in de blokken van Missie, Waarden en Visie en strategie
+**Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
+
+- [x] Meer ruimte tussen de naam, de tekst en het versienummer met het besluit, op de pagina's en in het beheer.
