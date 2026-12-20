@@ -10,8 +10,7 @@ import { maakPlan, metNodig, herstel, leesBackup, planGelijk } from '../src/hers
 
 const vandaag = '2026-12-19'
 const C = 'clubs/c1'
-const eig = { soort: 'rol', id: 'r1' }
-const koers = (laag, bovenId, titel, status = 'concept') => ({ laag, bovenId, volgorde: 1, titel, beschrijving: '', resultaat: '', eigenaar: eig, domeinen: ['d1'], status, vanaf: '', tot: '' })
+const koers = (laag, bovenId, titel, status = 'concept') => ({ laag, bovenId, volgorde: 1, titel, beschrijving: '', resultaat: '', domeinen: ['d1'], status, vanaf: '', tot: '' })
 const versie = (nummer, status) => ({ nummer, status, vastgesteldOp: status === 'concept' ? '' : `2026-0${nummer}-01`, vastgesteldDoor: status === 'concept' ? '' : 'alv', herzienOp: '', link: '' })
 const basis = {
   [C]: { naam: 'Testclub' },
@@ -40,10 +39,10 @@ const basis = {
   [`${C}/koers/o3`]: koers('tactiek', 'o2', 'Clinics'),
   [`${C}/identiteit/i1`]: { soort: 'missie', tekst: 'Samen', status: 'concept', geldigVanaf: '', vastgesteldDoor: '', besluitdatum: '', reden: '', openbaar: false },
   [`${C}/documenten/b1`]: { titel: 'Clubplan', soort: 'beleidsstuk', domeinId: 'd1', link: '', openbaar: false },
-  [`${C}/kaders/q1`]: { titel: 'Statuten', soort: 'statuten', eigenaar: eig, openbaar: false },
+  [`${C}/kaders/q1`]: { titel: 'Statuten', soort: 'statuten', openbaar: false },
   [`${C}/kaders/q1/versies/1`]: versie(1, 'vastgesteld'),
   [`${C}/kaders/q1/versies/2`]: versie(2, 'concept'),
-  [`${C}/kaders/q2`]: { titel: 'Protocol', soort: 'protocol', eigenaar: { soort: 'commissie', id: 'c1' }, openbaar: false },
+  [`${C}/kaders/q2`]: { titel: 'Protocol', soort: 'protocol', openbaar: false },
   [`${C}/kaders/q2/versies/1`]: versie(1, 'concept'),
 }
 let omg, db, backup
@@ -81,6 +80,15 @@ test('alles wat in de app weg kan, komt met de echte regels precies terug', asyn
   goed(await terug(p.map(e => e.sleutel)))
   assert.deepEqual(await stand(), backup)
   assert.deepEqual(await plan(), [])
+})
+
+test('CK-259: de oude eigenaar komt niet terug en is geen verschil', async () => {
+  backup = { ...backup, [`${C}/kaders/q1`]: { ...basis[`${C}/kaders/q1`], eigenaar: { soort: 'rol', id: 'r1' } }, [`${C}/kaders/q2`]: { ...basis[`${C}/kaders/q2`], eigenaar: { soort: 'rol', id: 'bestaatniet' } } }
+  assert.deepEqual(await plan(), [])
+  await weg('kaders/q2')
+  await weg(...Object.keys(basis).map(p => p.slice(C.length + 1)).filter(p => p.startsWith('kaders/q2/')))
+  goed(await terug(['kaders/q2']))
+  assert.deepEqual((await stand())[`${C}/kaders/q2`], basis[`${C}/kaders/q2`])
 })
 
 test('één keuze neemt mee wat nodig is, en verder niets', async () => {
@@ -168,6 +176,25 @@ test('CK-254: met versies komt de tekst van een ambitie uit de versie, en een ve
   assert.deepEqual(zoek(p, 'identiteit/av').nodig, ['koers/o1'])
   assert.equal(zoek(p, 'identiteit/av').soort, 'Ambitie')
   goed(await terug(['koers/o1', 'identiteit/av']))
+})
+
+test('CK-260: na het omzetten telt koers niet meer mee, en een verwijderd blok komt terug met zijn doelen', async () => {
+  const deel = { id: 'd', bovenId: '', titel: 'Werven', beschrijving: '', resultaat: '', domeinen: [], vanaf: '', tot: '' }
+  const blok = { soort: 'ambitie', ambitieId: 'o1', titel: 'Groeien', beschrijving: '', status: 'concept', geldigVanaf: '', vastgesteldDoor: '', besluitdatum: '', reden: '', openbaar: false,
+    volgorde: 1, vanaf: '', tot: '', domeinen: [], onderdelen: [deel] }
+  const oud = Object.fromEntries(Object.entries(blok).filter(([k]) => !['volgorde', 'vanaf', 'tot', 'domeinen', 'onderdelen'].includes(k)))
+  backup = { ...backup, [`${C}/identiteit/av`]: blok, [`${C}/identiteit/oud`]: { ...oud, ambitieId: 'o9' } }
+  await zet('identiteit/av', { ...blok, onderdelen: [{ ...deel, titel: 'Binden' }] })
+  await zet('koers/o1', koers('ambitie', '', 'Iets anders'))
+  let p = await plan()
+  assert.equal(zoek(p, 'koers/o1'), undefined)
+  assert.deepEqual(zoek(p, 'identiteit/av').wijzigingen[0].verschillen, [{ veld: 'Doelen en tactieken' }])
+  await deleteDoc(doc(db, `${C}/identiteit/av`)); await zet('identiteit/ander', { ...blok, ambitieId: 'o2' })
+  p = await plan()
+  assert.deepEqual([zoek(p, 'identiteit/av').reden, zoek(p, 'identiteit/av').nodig], ['', []])
+  goed(await terug(['identiteit/av', 'identiteit/oud']))
+  const nu = await stand()
+  assert.deepEqual([nu[`${C}/identiteit/av`], nu[`${C}/identiteit/oud`].onderdelen], [blok, []])
 })
 
 test('CK-255: een verwijderde vastgestelde ambitie komt vastgesteld terug, met zijn tekst', async () => {

@@ -425,22 +425,36 @@ service cloud.firestore {
         && (l.size() <= 9 || geldigeWaarde(l[9]));
     }
     // 'waarde' (CK-250): één versie van één waarde. 'waarden' is de oude set; die blijft leesbaar en te herstellen.
-    // 'ambitie' (CK-254): één versie van één ambitie (koers/{ambitieId}); alleen de ALV of het bestuur stelt hem vast.
+    // 'ambitie': één versie van één ambitie; alleen de ALV of het bestuur stelt hem vast. Sinds CK-260 met plaats, periode,
+    // domeinen en onderdelen (doelen en tactieken); een versie van daarvoor heeft die vijf velden niet. Van onderdelen
+    // controleren de regels alleen dat het een lijst van hoogstens 40 is: lussen bestaan hier niet en 40 plekken apart gaat
+    // over de grens van 1000 expressies. De inhoud controleert de app; alleen beheerders schrijven.
+    function ambitieBlok(d) {
+      return d.size() == 10 + ('onderdelen' in d ? 5 : 0) + ('gearchiveerd' in d ? 1 : 0) + ('nummer' in d ? 1 : 0)
+        && (!('onderdelen' in d) || (d.keys().hasAll(['volgorde', 'vanaf', 'tot', 'domeinen'])
+          && d.volgorde is int && d.volgorde >= 1 && d.volgorde <= 99
+          && geldigeDatum(d.vanaf) && geldigeDatum(d.tot) && (d.vanaf == '' || d.tot == '' || d.tot >= d.vanaf)
+          // Zoals geldigeDomeinlijst, maar zonder alleTekst: die kost zoveel expressies dat wijzigen niet meer past
+          && d.domeinen is list && d.domeinen.size() <= 20 && d.domeinen.toSet().size() == d.domeinen.size()
+          && (d.domeinen.size() == 0 || (d.domeinen.join('|').split('[|]').size() == d.domeinen.size()
+            && d.domeinen.join('|').matches('[A-Za-z0-9_-]{1,100}([|][A-Za-z0-9_-]{1,100})*')))
+          && d.onderdelen is list && d.onderdelen.size() <= 40));
+    }
     function geldigeIdentiteit(d) {
-      return d.keys().hasOnly(['soort', 'tekst', 'waarden', 'waardeId', 'ambitieId', 'volgorde', 'naam', 'uitleg', 'titel', 'beschrijving', 'status', 'geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden', 'openbaar', 'gearchiveerd', 'nummer'])
+      return d.keys().hasOnly(['soort', 'tekst', 'waarden', 'waardeId', 'ambitieId', 'volgorde', 'naam', 'uitleg', 'titel', 'beschrijving', 'status', 'geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden', 'openbaar', 'gearchiveerd', 'nummer', 'vanaf', 'tot', 'domeinen', 'onderdelen'])
         && d.keys().hasAll(['soort', 'status', 'geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden', 'openbaar'])
         && ((d.soort == 'missie' && d.size() == 8 + ('nummer' in d ? 1 : 0) && 'tekst' in d && identiteitTekst(d.tekst, 1, 500))
           || (d.soort == 'waarde' && d.keys().hasAll(['waardeId', 'volgorde', 'naam', 'uitleg'])
             // CK-257, mogen erbij: gearchiveerd (datum) en nummer (volgorde van versies van dezelfde dag)
             && d.size() == 11 + ('gearchiveerd' in d ? 1 : 0) + ('nummer' in d ? 1 : 0)
-            && (!('gearchiveerd' in d) || (d.gearchiveerd != '' && geldigeDatum(d.gearchiveerd)))
             && d.waardeId is string && d.waardeId.matches('[A-Za-z0-9_-]{1,60}')
             && d.volgorde is int && d.volgorde >= 1 && d.volgorde <= 99
             && identiteitTekst(d.naam, 1, 40) && identiteitTekst(d.uitleg, 1, 200))
-          || (d.soort == 'ambitie' && d.size() == 10 && d.keys().hasAll(['ambitieId', 'titel', 'beschrijving'])
+          || (d.soort == 'ambitie' && ambitieBlok(d) && d.keys().hasAll(['ambitieId', 'titel', 'beschrijving'])
             && d.ambitieId is string && d.ambitieId.matches('[A-Za-z0-9_-]{1,100}')
             && identiteitTekst(d.titel, 1, 80) && identiteitTekst(d.beschrijving, 0, 300) && d.vastgesteldDoor != 'commissie')
           || (d.soort == 'waarden' && d.size() == 8 && 'waarden' in d && geldigeWaarden(d.waarden)))
+        && (!('gearchiveerd' in d) || (d.gearchiveerd != '' && geldigeDatum(d.gearchiveerd)))
         && (!('nummer' in d) || (d.nummer is int && d.nummer >= 1 && d.nummer <= 999))
         && geldigeDatum(d.geldigVanaf) && geldigeDatum(d.besluitdatum)
         && d.vastgesteldDoor in ['', 'alv', 'bestuur', 'commissie']
@@ -463,7 +477,9 @@ service cloud.firestore {
           && nieuw.besluitdatum == oud.besluitdatum
           && nieuw.reden == oud.reden
           && nieuw.get('nummer', 0) == oud.get('nummer', 0)) || nogNietIngegaan(oud))
-        && (nieuw.soort != 'waarden' || nieuw.waarden.size() == oud.waarden.size());
+        && (nieuw.soort != 'waarden' || nieuw.waarden.size() == oud.waarden.size())
+        // Bij een typefout blijven het evenveel doelen en tactieken; alleen het omzetten zet ze er voor het eerst bij (CK-260)
+        && (!('onderdelen' in oud) || ('onderdelen' in nieuw && nieuw.onderdelen.size() == oud.onderdelen.size()));
     }
 
     // ── Bibliotheek (CK-211b) ──
@@ -513,6 +529,10 @@ service cloud.firestore {
       return (e.soort == 'rol' && exists(/databases/$(database)/documents/clubs/$(clubId)/commissierollen/$(e.id)))
         || (e.soort == 'commissie' && exists(commissiePad(clubId, e.id)));
     }
+    // Sinds CK-259 hebben kaders en koers geen eigenaar meer. Een oud document mag hem nog hebben, tot het opnieuw is opgeslagen.
+    function eigenaarMag(d) {
+      return !('eigenaar' in d) || geldigeEigenaarVorm(d.eigenaar);
+    }
     function documentBestaat(clubId, id) {
       return id == '' || exists(/databases/$(database)/documents/clubs/$(clubId)/documenten/$(id));
     }
@@ -537,19 +557,17 @@ service cloud.firestore {
     }
 
     // ── Kaders (CK-219) ──
-    // Twee lagen. Een kader is de identificatie van een stuk (titel, soort, eigenaar als rol of commissie, openbaar), één
+    // Twee lagen. Een kader is de identificatie van een stuk (titel, soort, openbaar), één
     // keer. Elke versie van het echte stuk staat in kaders/{kaderId}/versies/{nummer}: nummer (1, 2, 3 ...; gelijk aan
     // het id), status, vastgesteld op en door, herzien op en een link (leeg of SharePoint/OneDrive van de club).
     // Geen omschrijving, geen persoonsgegevens, geen bestanden. Volgt een nieuwe versie altijd op de vorige en is er
     // daardoor hoogstens één concept (de nieuwste) en hoogstens één vastgestelde versie.
     function geldigKader(d) {
       return d.keys().hasOnly(['titel', 'soort', 'eigenaar', 'openbaar'])
-        && d.keys().hasAll(['titel', 'soort', 'eigenaar', 'openbaar'])
+        && d.keys().hasAll(['titel', 'soort', 'openbaar'])
         && identiteitTekst(d.titel, 1, 80)
         && d.soort in ['statuten', 'huishoudelijk-reglement', 'beleidsstuk', 'gedragscode', 'protocol', 'overig']
-        && d.eigenaar is map && d.eigenaar.keys().hasOnly(['soort', 'id']) && d.eigenaar.keys().hasAll(['soort', 'id'])
-        && d.eigenaar.soort in ['rol', 'commissie']
-        && d.eigenaar.id is string && d.eigenaar.id.matches('[A-Za-z0-9_-]{1,100}')
+        && eigenaarMag(d)
         && d.openbaar is bool;
     }
     function kaderversiePad(clubId, kaderId, nummer) {
@@ -586,7 +604,7 @@ service cloud.firestore {
     // Eén collectie koers met drie lagen: ambitie → strategisch doel (bovenId = een ambitie) → tactiek (bovenId = een doel).
     // Elk onderdeel dezelfde vaste velden (voor de generator, CK-222c): titel (1-80) en beschrijving en meetbaar resultaat
     // (0-300; bij een ambitie geen resultaat), één regel, getrimd, zonder stuurtekens en zonder namen (alleen in de app te
-    // zeggen); eigenaar een rol of commissie (nooit een persoon), domeinen als lijst van ids (max. 20, uniek; dat ze
+    // zeggen); domeinen als lijst van ids (max. 20, uniek; dat ze
     // bestaan controleert de app), status, periode vanaf/tot. Een ambitie begint altijd als concept: vastgesteld wordt
     // hij met de visie (app). Alleen een concept kan weg; dat er niets onder hangt, telt de app.
     function koersPad(clubId, id) {
@@ -610,14 +628,14 @@ service cloud.firestore {
     }
     function geldigKoersonderdeel(d) {
       return d.keys().hasOnly(['laag', 'bovenId', 'volgorde', 'titel', 'beschrijving', 'resultaat', 'eigenaar', 'domeinen', 'status', 'vanaf', 'tot'])
-        && d.keys().hasAll(['laag', 'bovenId', 'volgorde', 'titel', 'beschrijving', 'resultaat', 'eigenaar', 'domeinen', 'status', 'vanaf', 'tot'])
+        && d.keys().hasAll(['laag', 'bovenId', 'volgorde', 'titel', 'beschrijving', 'resultaat', 'domeinen', 'status', 'vanaf', 'tot'])
         && d.laag in ['ambitie', 'doel', 'tactiek']
         && d.bovenId is string
         && ((d.laag == 'ambitie' && d.bovenId == '' && d.resultaat == '')
           || (d.laag != 'ambitie' && d.bovenId.matches('[A-Za-z0-9_-]{1,100}')))
         && d.volgorde is int && d.volgorde >= 1 && d.volgorde <= 999
         && koersTekst(d.titel, true, 80) && koersTekst(d.beschrijving, false, 300) && koersTekst(d.resultaat, false, 300)
-        && geldigeEigenaarVorm(d.eigenaar)
+        && eigenaarMag(d)
         && geldigeDomeinlijst(d.domeinen)
         && d.status in ['concept', 'vastgesteld', 'vervallen']
         && geldigeDatum(d.vanaf) && geldigeDatum(d.tot)
@@ -914,10 +932,8 @@ service cloud.firestore {
       // geen versie is (of alleen een concept van versie 1, dat in dezelfde batch weggaat): de geschiedenis blijft.
       match /kaders/{kaderId} {
         allow read: if isLid(clubId);
-        allow create: if isBeheerder(clubId) && geldigKader(request.resource.data)
-          && eigenaarBestaat(clubId, request.resource.data.eigenaar);
-        allow update: if isBeheerder(clubId) && geldigKader(request.resource.data)
-          && (request.resource.data.eigenaar == resource.data.eigenaar || eigenaarBestaat(clubId, request.resource.data.eigenaar));
+        allow create: if isBeheerder(clubId) && geldigKader(request.resource.data);
+        allow update: if isBeheerder(clubId) && geldigKader(request.resource.data);
         allow delete: if isBeheerder(clubId) && !existsAfter(kaderversiePad(clubId, kaderId, 1));
 
         match /versies/{nummer} {
@@ -936,17 +952,15 @@ service cloud.firestore {
       }
 
       // Visie, strategie en tactiek (CK-222a): onderdelen in drie lagen. De laag wijzigt nooit; een ander bovenliggend
-      // onderdeel of een andere eigenaar moet bestaan. Een beheerder mag ook weghalen wat is vastgesteld (CK-255).
+      // onderdeel moet bestaan. Een beheerder mag ook weghalen wat is vastgesteld (CK-255).
       match /koers/{id} {
         allow read: if magStatusLezen(clubId);
         allow create: if isBeheerder(clubId) && geldigKoersonderdeel(request.resource.data)
           && (request.resource.data.laag != 'ambitie' || request.resource.data.status == 'concept')
           && request.resource.data.status != 'vervallen'
-          && eigenaarBestaat(clubId, request.resource.data.eigenaar)
           && bovenKlopt(clubId, request.resource.data);
         allow update: if isBeheerder(clubId) && geldigKoersonderdeel(request.resource.data)
           && request.resource.data.laag == resource.data.laag
-          && (request.resource.data.eigenaar == resource.data.eigenaar || eigenaarBestaat(clubId, request.resource.data.eigenaar))
           && (request.resource.data.bovenId == resource.data.bovenId || bovenKlopt(clubId, request.resource.data));
         allow delete: if isBeheerder(clubId);
       }

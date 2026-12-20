@@ -33,7 +33,7 @@ const KINDEREN = {
 }
 const MET_FUNCTIE = ['structuurelementen', ...Object.keys(SOORT_ONDERDEEL)]
 const UNIEKE_NAAM = new Set(['commissierollen', 'structuurelementen', 'vermogens', 'commissies', 'samenwerkingen', 'projecten', 'activiteiten'])
-const OUDE_VELDEN = ['omschrijving', 'aantalVermogens', 'laatsteVermogenId', 'seizoen']   // die kennen de regels of de app niet meer
+const OUDE_VELDEN = ['omschrijving', 'aantalVermogens', 'laatsteVermogenId', 'seizoen', 'eigenaar']   // die kennen de regels of de app niet meer
 const LIJST_NAAM = { activiteitsoorten: 'Soorten activiteiten', documentsoorten: 'Soorten documenten' }
 
 const canon = w => JSON.stringify(w, (k, v) => (v && typeof v === 'object' && !Array.isArray(v)
@@ -80,7 +80,7 @@ const VELDNAAM = {
   logoDonker: 'Logo donkere modus', bestuursfunctie: 'Bestuursfunctie', type: 'Soort', hashtag: 'Hashtag', icoon: 'Pictogram', bevat: 'Bevat',
   domeinId: 'Domein', email: 'E-mailadres', rolId: 'Eerste aanspreekpunt', commissierolId: 'Rol', status: 'Status', begindatum: 'Begindatum',
   einddatum: 'Einddatum', soort: 'Soort', datum: 'Datum', beschrijving: 'Beschrijving', vermogenIds: 'Vermogen', commissieId: 'Commissie',
-  titel: 'Titel', koppeling: 'Wanneer', link: 'Link', openbaar: 'Openbaar', eigenaar: 'Eigenaar', resultaat: 'Meetbaar resultaat', bovenId: 'Hoort bij',
+  onderdelen: 'Doelen en tactieken', titel: 'Titel', koppeling: 'Wanneer', link: 'Link', openbaar: 'Openbaar', resultaat: 'Meetbaar resultaat', bovenId: 'Hoort bij',
   domeinen: 'Domeinen', vanaf: 'Vanaf', tot: 'Tot', tekst: 'Tekst', uitleg: 'Uitleg', waarden: 'Waarden', geldigVanaf: 'Geldig vanaf', vastgesteldDoor: 'Vastgesteld door',
   besluitdatum: 'Besluitdatum', reden: 'Reden', vastgesteldOp: 'Vastgesteld op', herzienOp: 'Herzien op', namen: 'Lijst', periodes: 'Datums',
 }
@@ -106,6 +106,8 @@ export function maakPlan(stand, standNu, { clubId, vandaag }) {
   const seizoenenNu = jaren(nu('seizoenen'))
   const seizoenenWeg = jaren(was('seizoenen')).filter(z => !seizoenenNu.some(x => x.jaar === z.jaar))
   const laatsteVisie = [...nu('visie').values()].sort((a, b) => b.nummer - a.nummer)[0]
+  // Sinds CK-260 zit alles van een ambitie in haar versies; de oude collectie koers telt dan niet meer mee
+  const inBlokken = [...nu('identiteit').values()].some(v => v.soort === 'ambitie' && v.onderdelen)
   const plan = new Map()
 
   const ding = (naam, id) => nu(naam).get(id) || was(naam).get(id)
@@ -113,7 +115,6 @@ export function maakPlan(stand, standNu, { clubId, vandaag }) {
   function waarde(k, v) {
     if (v === undefined || v === '' || v === null) return 'leeg'
     if (typeof v === 'boolean') return v ? 'ja' : 'nee'
-    if (k === 'eigenaar') return naamVan(v.soort === 'rol' ? 'commissierollen' : 'commissies', v.id)
     if (k === 'koppeling') return koppelingTekst(v) || 'een periode'
     if (WIJST_NAAR[k]) return (Array.isArray(v) ? v : [v]).map(x => naamVan(WIJST_NAAR[k], x)).join(', ') || 'leeg'
     if (['status', 'type', 'vastgesteldDoor'].includes(k) && Object.hasOwn(VASTE_TEKST, v)) return VASTE_TEKST[v]
@@ -197,7 +198,6 @@ export function maakPlan(stand, standNu, { clubId, vandaag }) {
     const anders = k => !n || !gelijk(n[k], doel[k])
     const redenen = [() => (UNIEKE_NAAM.has(naam) ? dubbeleNaam(naam, id, doel, n) : '')]
     if (MET_FUNCTIE.includes(naam) && anders('bestuursfunctieId')) redenen.push(() => verwijs(e, 'commissierollen', doel.bestuursfunctieId, 'De gekozen functie', functie))
-    if ((naam === 'koers' || naam === 'kaders') && anders('eigenaar')) redenen.push(() => verwijs(e, doel.eigenaar?.soort === 'rol' ? 'commissierollen' : 'commissies', doel.eigenaar?.id, 'De eigenaar'))
     if (naam === 'commissierollen' && n && functie(n) && !functie(doel)) redenen.push(() => (MET_FUNCTIE.some(c => [...nu(c).values()].some(d => d.bestuursfunctieId === id)) ? 'Deze rol is nu ergens als bestuursfunctie gekozen.' : ''))
     if (naam === 'structuurelementen' && n && kanVermogens(n) && !kanVermogens(doel)) redenen.push(() => ([...nu('vermogens').values()].some(v => v.domeinId === id) ? 'Dit domein heeft nu vermogens en kan niet overkoepelend worden.' : ''))
     if (naam === 'vermogens' && anders('domeinId')) redenen.push(() => verwijs(e, 'structuurelementen', doel.domeinId, 'Het domein', kanVermogens))
@@ -214,7 +214,7 @@ export function maakPlan(stand, standNu, { clubId, vandaag }) {
         redenen.push(() => ([...nu('koers').values()].filter(d => d.laag === 'ambitie' && d.status !== 'vervallen').length >= MAX_AMBITIES ? `De visie heeft al ${MAX_AMBITIES} ambities.` : ''))
       }
     }
-    if (naam === 'identiteit' && !n && doel.soort === 'ambitie') redenen.push(() => verwijs(e, 'koers', doel.ambitieId, 'De ambitie'))
+    if (naam === 'identiteit' && !n && doel.soort === 'ambitie' && !doel.onderdelen) redenen.push(() => verwijs(e, 'koers', doel.ambitieId, 'De ambitie'))
     if (naam === 'identiteit' && !n && doel.status === 'concept') redenen.push(() => ([...nu('identiteit').values()].some(d => d.soort === doel.soort && (d.waardeId || d.ambitieId || '') === (doel.waardeId || doel.ambitieId || '') && d.status === 'concept') ? 'Er is nu al een ander concept.' : ''))
     for (const r of redenen) { const tekst = r(); if (tekst) return tekst }
     return ''
@@ -243,6 +243,7 @@ export function maakPlan(stand, standNu, { clubId, vandaag }) {
   // ── Het plan ──
   const zet = (e, w) => e.wijzigingen.push(w)
   for (const [naam] of SOORTEN) {
+    if (naam === 'koers' && inBlokken) continue
     const rijen = [...was(naam)]
     if (naam === 'koers') rijen.sort(([, a], [, b]) => Object.keys(LAAG_LABEL).indexOf(a.laag) - Object.keys(LAAG_LABEL).indexOf(b.laag))
     for (const [id, d] of rijen) {
@@ -276,6 +277,8 @@ export function maakPlan(stand, standNu, { clubId, vandaag }) {
           reden: dubbel ? 'Er zouden twee soorten met dezelfde naam zijn.' : opties.length > MAX_SOORTEN ? `De lijst zou meer dan ${MAX_SOORTEN} soorten krijgen.` : '' })
       } else {
         const doel = naam === 'koers' ? koersDoel(d, n, id) : doelVan(naam, d, n)
+        // Een versie uit een back-up van vóór het omzetten, die nu weg is: terug als blok zonder doelen en tactieken
+        if (naam === 'identiteit' && d.soort === 'ambitie' && inBlokken && !doel.onderdelen) Object.assign(doel, { volgorde: MAX_AMBITIES, vanaf: '', tot: '', domeinen: [], onderdelen: [] })
         const telt = naam !== 'identiteit' || zelfdeStand(d, n)
         const verschillen = n && telt ? verschilTekst(naam, n, doel) : []
         if (!n || verschillen.length) zet(e, { hoofd: true, pad: pad(naam, id), nu: n, doel, titel: '', weg: !n, verschillen, reden: redenVan(e, naam, id, doel, n) })
@@ -354,8 +357,8 @@ async function zetTerug(db, clubId, e, vandaag) {
       if (!nieuw.exists()) t.set(naamRef(doel.naam), { vermogenId: e.id })
     }
     // Komt een vastgestelde tekst terug bij een ambitie die concept is, dan is die ambitie weer vastgesteld (CK-255)
-    const { soort, status, ambitieId, titel, beschrijving } = delen[0].doel
-    if (e.naam === 'identiteit' && soort === 'ambitie' && status === 'vastgesteld') {
+    const { soort, status, ambitieId, titel, beschrijving, onderdelen } = delen[0].doel
+    if (e.naam === 'identiteit' && soort === 'ambitie' && status === 'vastgesteld' && !onderdelen) {
       const ref = doc(db, 'clubs', clubId, 'koers', ambitieId)
       const s = await t.get(ref)
       if (s.exists() && s.data().status === 'concept') t.update(ref, { titel, beschrijving, status })

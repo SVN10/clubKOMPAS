@@ -1829,3 +1829,29 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Regels gepubliceerd in test (20-12-2026, go van Paul).
 - [ ] Regels publiceren in productie, vóór de app.
 - [ ] Testlijst door Paul op de testomgeving.
+
+### CK-259 — Eigenaar weg en invoervelden in een logische volgorde
+**Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
+
+- [x] Geen eigenaar meer bij Visie en strategie en bij Kaders (Paul, 20-12-2026). Een bestaande eigenaar verdwijnt uit de gegevens zodra iemand het onderdeel opslaat; Herstellen zet hem niet terug.
+- [x] Domein: Soort, Naam, Eindverantwoordelijke, Hashtag, Pictogram. Doel of tactiek: Laag, Hoort bij, Titel, Beschrijving, Meetbaar resultaat, Vanaf, Tot en met, Domeinen, Volgorde.
+- [x] Titel en link op de volle breedte (Kaders, Bibliotheek, Visie en strategie); een oude opmaakregel hield dat tegen.
+- [x] Nieuwe regels: `eigenaar` is niet meer verplicht bij `kaders` en `koers`, met tests.
+- [ ] Regels publiceren in test, en daarna in productie, vóór de app.
+- [ ] Testlijst door Paul op de testomgeving.
+
+### CK-260 — Visie en strategie in dezelfde opzet als Missie en Waarden
+**Status:** op `test`, nog niet live (20 december 2026)
+
+Besluiten van Paul, 20-12-2026: de ALV stelt altijd vast, en elke ambitie is met haar doelen en tactieken één blok dat in één keer wordt vastgesteld.
+
+- [x] Go op de schets en de aanpak (Paul, 20-12-2026).
+- [x] Eén versie (soort `ambitie` in `identiteit`) bevat de ambitie met `volgorde`, `vanaf`, `tot`, `domeinen` en `onderdelen` (doelen en tactieken, met vaste ids voor CK-222b; hoogstens 40).
+- [x] Wijzigen maakt een concept van het hele blok; daarin per regel bewerken, verplaatsen en verwijderen. Vaststellen: alleen Vastgesteld en Reden.
+- [x] Typefout herstellen per regel; een doel erbij of eraf kan alleen via een nieuwe versie.
+- [x] Archiveren en terugzetten van een hele ambitie, zoals bij Waarden (kwam er bij het bouwen bij).
+- [x] Omzetten met een knop bij Beheren. Vóór het omzetten staat alles al als blok op de pagina. De collecties `koers` en `visie` blijven bewaard; vervallen doelen en tactieken gaan niet mee.
+- [x] Home en Herstellen uit een back-up aangepast.
+- [x] Nieuwe regels in test, daarna gepusht (20-12-2026).
+- [ ] Nieuwe regels in productie, vóór de app.
+- [ ] Paul zet de ambities om in test, en later in productie (vooraf een back-up).

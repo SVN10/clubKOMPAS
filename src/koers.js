@@ -1,38 +1,32 @@
-// Visie, strategie en tactiek op KOERS2030 (CK-222a), modellaag. Besluiten Paul, 14-12-2026.
-// Drie lagen in één collectie clubs/{clubId}/koers/{id}: ambitie (de visie: waar staan we in 2030) → strategisch doel
-// (hoort bij één ambitie) → tactiek (hoort bij één doel). Elk onderdeel heeft dezelfde velden, zodat een generator
-// (CK-222c) ze in één volgorde kan uitlezen: laag, bovenId, volgorde, titel, beschrijving, resultaat (meetbaar resultaat,
-// alleen tekst; leeg bij een ambitie), eigenaar { soort: 'rol' | 'commissie', id } (nooit een persoon), domeinen (ids),
-// status (concept | vastgesteld | vervallen) en periode (vanaf, tot). Geen namen in teksten (AVG, alleen in de app).
-// Elke ambitie wordt apart vastgesteld (CK-254, Paul, 20-12-2026): de tekst (titel en beschrijving) staat in versies in
-// clubs/{clubId}/identiteit (soort 'ambitie'), met concept, besluit en eerdere versies, zoals de waarden. Het onderdeel
-// zelf houdt de rest en een kopie van de tekst. De oude set staat nog in clubs/{clubId}/visie/{nummer}: alleen lezen.
-// Strategische doelen en tactieken hebben alleen een status, zonder historie. Koppeling aan projecten volgt in CK-222b.
-// Pure functies met db en clubId als parameter, zonder DOM.
+// Visie en strategie op KOERS2030, modellaag. Sinds CK-260 (Paul, 20-12-2026) is een ambitie met haar strategische doelen
+// en tactieken één blok dat de ALV in één keer vaststelt. Elke versie van zo'n blok is één document in
+// clubs/{clubId}/identiteit (soort 'ambitie', zie identiteit.js), net als bij de waarden. Dit bestand rekent met de doelen en
+// tactieken in zo'n versie, en zet de oude vorm om: clubs/{clubId}/koers/{id} (ambitie, doel of tactiek met een eigen status,
+// CK-222a) en clubs/{clubId}/visie/{nummer} (de hele visie in één keer). Die twee blijven bewaard; de app schrijft er niet
+// meer in, alleen Herstellen kan dat nog zolang er niet is omgezet. Pure functies met db en clubId als parameter, zonder DOM.
 
-import { collection, doc, getDoc, getDocsFromServer, setDoc, deleteDoc, writeBatch, query, where } from 'firebase/firestore'
+import { collection, doc, getDocsFromServer, writeBatch, query, where } from 'firebase/firestore'
 import { geldigeDatum } from './onderdelen.js'
-import { MAX_AMBITIE_TITEL, MAX_AMBITIE_BESCHRIJVING, identiteitVelden, laadIdentiteit, bewaarIdentiteit, perStuk, besluitTekst } from './identiteit.js'
+import {
+  MAX_AMBITIE_TITEL, MAX_AMBITIE_BESCHRIJVING, MAX_RESULTAAT, MAX_DOMEINEN, identiteitVelden, onderdeelVelden, laadIdentiteit, perStuk, versieStand,
+  nieuwsteVast,
+} from './identiteit.js'
 
 export const MAX_TITEL = MAX_AMBITIE_TITEL
 export const MAX_BESCHRIJVING = MAX_AMBITIE_BESCHRIJVING
-export const MAX_RESULTAAT = 300
-export const MAX_DOMEINEN = 20
 export const MAX_AMBITIES = 10
 export const MAX_VOLGORDE = 999
 
 export const LAGEN = [['ambitie', 'Ambitie'], ['doel', 'Strategisch doel'], ['tactiek', 'Tactiek']]
 export const LAAG_LABEL = Object.fromEntries(LAGEN)
-export const LAAG_MEERVOUD = { ambitie: 'Ambities', doel: 'Strategische doelen', tactiek: 'Tactieken' }
 // De laag erboven: een doel hoort bij een ambitie, een tactiek bij een doel
 export const BOVEN = { doel: 'ambitie', tactiek: 'doel' }
 export const KOERS_STATUS = [['concept', 'Concept'], ['vastgesteld', 'Vastgesteld'], ['vervallen', 'Vervallen']]
 export const KOERS_STATUS_LABEL = Object.fromEntries(KOERS_STATUS)
-// De visie stelt de ALV of het bestuur vast
-export const VISIE_DOOR = [['alv', 'ALV'], ['bestuur', 'Bestuur']]
+// De oude visie stelde de ALV of het bestuur vast
 const DOOR_ZIN = { alv: 'de ALV', bestuur: 'het bestuur' }
 
-const VELDEN = ['laag', 'bovenId', 'volgorde', 'titel', 'beschrijving', 'resultaat', 'eigenaar', 'domeinen', 'status', 'vanaf', 'tot']
+const VELDEN = ['laag', 'bovenId', 'volgorde', 'titel', 'beschrijving', 'resultaat', 'domeinen', 'status', 'vanaf', 'tot']
 const VISIE_VELDEN = ['nummer', 'vastgesteldOp', 'vastgesteldDoor', 'ambities']
 const ID = /^[A-Za-z0-9_-]{1,100}$/
 
@@ -43,22 +37,20 @@ export const normaliseerKoersTekst = v => String(v ?? '').replace(STUUR_ALLE, ' 
 
 const schoon = (v, min, max) => typeof v === 'string' && v.length >= min && v.length <= max && v === v.trim() && !STUUR.test(v)
 const precies = (d, velden) => {
-  const eigen = Object.keys(d).filter(k => k !== 'id')
+  const eigen = Object.keys(d).filter(k => k !== 'id' && k !== 'eigenaar')   // eigenaar: nog in oude documenten (CK-259)
   return eigen.length === velden.length && velden.every(k => eigen.includes(k))
 }
-const geldigeEigenaar = e => !!e && typeof e === 'object' && !Array.isArray(e) && Object.keys(e).sort().join() === 'id,soort'
-  && ['rol', 'commissie'].includes(e.soort) && typeof e.id === 'string' && ID.test(e.id)
 const geldigeDomeinen = l => Array.isArray(l) && l.length <= MAX_DOMEINEN && l.every(x => typeof x === 'string' && ID.test(x))
   && new Set(l).size === l.length
 
-// Spiegel van geldigKoersonderdeel in firestore.rules (zonder exists op eigenaar en bovenliggend onderdeel)
+// Spiegel van geldigKoersonderdeel in firestore.rules (zonder exists op het bovenliggende onderdeel)
 export function geldigKoersonderdeel(d) {
   if (!d || typeof d !== 'object' || !precies(d, VELDEN) || !Object.hasOwn(LAAG_LABEL, d.laag)) return false
   if (d.laag === 'ambitie' ? d.bovenId !== '' : !(typeof d.bovenId === 'string' && ID.test(d.bovenId))) return false
   if (!Number.isInteger(d.volgorde) || d.volgorde < 1 || d.volgorde > MAX_VOLGORDE) return false
   if (!schoon(d.titel, 1, MAX_TITEL) || !schoon(d.beschrijving, 0, MAX_BESCHRIJVING) || !schoon(d.resultaat, 0, MAX_RESULTAAT)) return false
   if (d.laag === 'ambitie' && d.resultaat !== '') return false
-  if (!geldigeEigenaar(d.eigenaar) || !geldigeDomeinen(d.domeinen) || !Object.hasOwn(KOERS_STATUS_LABEL, d.status)) return false
+  if (!geldigeDomeinen(d.domeinen) || !Object.hasOwn(KOERS_STATUS_LABEL, d.status)) return false
   if (typeof d.vanaf !== 'string' || typeof d.tot !== 'string' || !geldigeDatum(d.vanaf) || !geldigeDatum(d.tot)) return false
   return d.vanaf === '' || d.tot === '' || d.tot >= d.vanaf
 }
@@ -73,7 +65,6 @@ export function koersVelden(v = {}) {
     titel: normaliseerKoersTekst(v.titel),
     beschrijving: normaliseerKoersTekst(v.beschrijving),
     resultaat: laag === 'ambitie' ? '' : normaliseerKoersTekst(v.resultaat),
-    eigenaar: { soort: v.eigenaar?.soort || '', id: v.eigenaar?.id || '' },
     domeinen: [...new Set((v.domeinen || []).map(String))],
     status: Object.hasOwn(KOERS_STATUS_LABEL, v.status) ? v.status : 'concept',
     vanaf: v.vanaf || '',
@@ -81,43 +72,9 @@ export function koersVelden(v = {}) {
   }
 }
 
-const maxFout = (v, max) => (v.length > max ? `Gebruik maximaal ${max} tekens (nu ${v.length}).` : '')
-
-// Fouten in de volgorde van het formulier. v: koersVelden plus vanafHalf/totHalf (onvolledige datum) en volgordeTekst
-// (wat er in het veld staat). ctx: { onderdelen, id (eigen id of null), bestaand: { rollen: Set, commissies: Set, domeinen: Set } }
-export function koersFouten(v, { onderdelen = [], id = null, bestaand = null } = {}) {
-  const f = {}
-  if (!Object.hasOwn(LAAG_LABEL, v.laag)) f.laag = 'Kies een laag.'
-  if (BOVEN[v.laag]) {
-    const boven = onderdelen.find(x => x.id === v.bovenId)
-    if (!v.bovenId) f.bovenId = `Kies ${v.laag === 'doel' ? 'een ambitie' : 'een strategisch doel'}.`
-    else if (!boven || boven.laag !== BOVEN[v.laag] || boven.id === id) f.bovenId = 'Dit onderdeel bestaat niet meer. Kies een ander.'
-  }
-  if (!v.titel) f.titel = 'Vul een titel in.'
-  else if (maxFout(v.titel, MAX_TITEL)) f.titel = maxFout(v.titel, MAX_TITEL)
-  if (maxFout(v.beschrijving, MAX_BESCHRIJVING)) f.beschrijving = maxFout(v.beschrijving, MAX_BESCHRIJVING)
-  if (maxFout(v.resultaat, MAX_RESULTAAT)) f.resultaat = maxFout(v.resultaat, MAX_RESULTAAT)
-  if (!v.eigenaar?.soort || !v.eigenaar?.id) f.eigenaar = 'Kies een rol of commissie.'
-  else if (bestaand && !(v.eigenaar.soort === 'rol' ? bestaand.rollen : bestaand.commissies).has(v.eigenaar.id)) {
-    f.eigenaar = `Deze ${v.eigenaar.soort === 'rol' ? 'rol' : 'commissie'} bestaat niet meer. Kies een andere.`
-  }
-  if (v.domeinen.length > MAX_DOMEINEN) f.domeinen = `Kies hoogstens ${MAX_DOMEINEN} domeinen.`
-  else if (bestaand?.domeinen && v.domeinen.some(d => !bestaand.domeinen.has(d))) f.domeinen = 'Een gekozen domein bestaat niet meer. Kijk de keuze na.'
-  if (v.laag === 'ambitie' && v.status !== 'vervallen'
-    && onderdelen.filter(x => x.laag === 'ambitie' && x.status !== 'vervallen' && x.id !== id).length >= MAX_AMBITIES) {
-    f.status = `De visie heeft al ${MAX_AMBITIES} ambities. Verwijder er eerst een.`
-  }
-  if (!Number.isInteger(v.volgorde) || v.volgorde < 1 || v.volgorde > MAX_VOLGORDE) f.volgorde = `Vul een getal in van 1 tot en met ${MAX_VOLGORDE}.`
-  if (v.vanafHalf || !geldigeDatum(v.vanaf)) f.vanaf = 'Vul een hele datum in.'
-  if (v.totHalf || !geldigeDatum(v.tot)) f.tot = 'Vul een hele datum in.'
-  if (!f.vanaf && !f.tot && v.vanaf && v.tot && v.tot < v.vanaf) f.tot = 'Mag niet vóór Vanaf liggen.'
-  return f
-}
-
 // ── Boom ──
 const opVolgorde = (a, b) => (a.volgorde ?? 0) - (b.volgorde ?? 0)
   || String(a.titel).localeCompare(String(b.titel), 'nl') || String(a.id).localeCompare(String(b.id))
-export const kinderenVan = (onderdelen, id) => onderdelen.filter(x => x.bovenId === id && x.laag !== 'ambitie')
 
 // De boom: ambities → doelen → tactieken, elk met nr ("1", "1.2", "1.2.3"; alleen niet-vervallen onderdelen tellen mee).
 // zonderVervallen: een vervallen onderdeel en alles eronder valt weg (het tabblad). Geeft { ambities, los }: los zijn
@@ -144,34 +101,8 @@ export function koersBoom(onderdelen, { zonderVervallen = false } = {}) {
   return { ambities, los }
 }
 
-// Plat, in boomvolgorde, met diepte (0, 1, 2); voor de beheertabel
-export function koersPlat(boom) {
-  const uit = []
-  const loop = (l, diepte) => l.forEach(x => { uit.push({ ...x, diepte }); loop(x.kinderen, diepte + 1) })
-  loop(boom.ambities, 0)
-  boom.los.forEach(x => uit.push({ ...x, diepte: 0, los: true }))
-  return uit
-}
-
-// Tellingen voor de kerncijfers (zonder vervallen)
-export function koersTelling(onderdelen) {
-  const actief = onderdelen.filter(x => x.status !== 'vervallen')
-  const tel = laag => actief.filter(x => x.laag === laag).length
-  return { ambitie: tel('ambitie'), doel: tel('doel'), tactiek: tel('tactiek'), concept: actief.filter(x => x.status === 'concept').length }
-}
-
-// Volgende volgorde onder dezelfde ouder (voor een nieuw onderdeel)
-export function volgendeVolgorde(onderdelen, laag, bovenId) {
-  const broers = onderdelen.filter(x => x.laag === laag && (laag === 'ambitie' || x.bovenId === bovenId))
-  return Math.min(MAX_VOLGORDE, broers.reduce((m, x) => Math.max(m, Number.isInteger(x.volgorde) ? x.volgorde : 0), 0) + 1)
-}
-
-// Een onderdeel kan weg als er niets onder hangt, ook als het is vastgesteld (CK-255; Paul, 20-12-2026)
-export const kanWeg = (x, onderdelen) => !kinderenVan(onderdelen, x.id).length
-
 // ── Visie ──
 export const visieDoorZin = v => DOOR_ZIN[v] || ''
-export const visieDoorLabel = v => Object.fromEntries(VISIE_DOOR)[v] || ''
 
 // Spiegel van geldigeVisieversie in firestore.rules
 const geldigBeeld = a => !!a && typeof a === 'object' && !Array.isArray(a) && precies(a, ['titel', 'beschrijving'])
@@ -183,30 +114,6 @@ export function geldigeVisieversie(d) {
     && Object.hasOwn(DOOR_ZIN, d.vastgesteldDoor)
     && Array.isArray(d.ambities) && d.ambities.length >= 1 && d.ambities.length <= MAX_AMBITIES && d.ambities.every(geldigBeeld)
 }
-
-// ── Ambities per stuk (CK-254) ──
-// De ambities met hun versies: stuk = { versies, geldend, komend, eerdere, concept } of null (nog niet omgezet), versie =
-// wat er nu te zien is, en titel en beschrijving daarvan. beheer: ook wat nog ingaat of concept is; anders valt een ambitie
-// die nog niet geldt weg (met alles eronder, via koersBoom).
-export function metVersies(onderdelen, versies, vandaag, { beheer = false } = {}) {
-  const per = new Map(perStuk(versies, 'ambitie', vandaag).map(s => [s.ambitieId, s]))
-  return onderdelen.map(x => {
-    if (x.laag !== 'ambitie') return x
-    const stuk = per.get(x.id) || null
-    if (!stuk) return { ...x, stuk, versie: null }
-    const versie = stuk.geldend || (beheer ? stuk.komend[0] || stuk.concept : null)
-    return versie && { ...x, stuk, versie, titel: versie.titel, beschrijving: versie.beschrijving }
-  }).filter(Boolean)
-}
-
-// Het besluit dat alle ambities delen, of null
-export function gedeeldBesluit(ambities) {
-  const b = ambities.map(a => a.versie?.status === 'vastgesteld' && a.stuk.geldend === a.versie ? besluitTekst(a.versie) : '')
-  return b.length && b[0] && b.every(t => t === b[0]) ? ambities[0].versie : null
-}
-
-// Is dit de enige vastgestelde versie? Gaat die weg, dan blijft hoogstens een concept over
-export const laatsteVaste = (stuk, x) => x.status === 'vastgesteld' && stuk.versies.filter(v => v.status === 'vastgesteld').length === 1
 
 // De oude set als losse ambities, voor elke ambitie zonder versies. Herkend aan de titel. Elke andere tekst in een oude visie
 // wordt een versie; is de tekst later opnieuw vastgesteld, dan geldt het laatste besluit. Een tekst die nooit is vastgesteld
@@ -237,6 +144,61 @@ export function visieNaarStuks(onderdelen, visies, versies) {
   return uit
 }
 
+// ── Doelen en tactieken in een blok (CK-260) ──
+// Plat, in de volgorde van het scherm: elk doel met daaronder zijn tactieken, met laag en nummer ("1.2", "1.2.1")
+export function onderdelenPlat(onderdelen = [], nr = '') {
+  const van = id => onderdelen.filter(o => o.bovenId === id)
+  return van('').flatMap((d, i) => [{ ...d, laag: 'doel', nr: `${nr}.${i + 1}` },
+    ...van(d.id).map((t, j) => ({ ...t, laag: 'tactiek', nr: `${nr}.${i + 1}.${j + 1}` }))])
+}
+// Een onderdeel vervangen, of achteraan toevoegen
+export const metOnderdeel = (onderdelen, o) => (onderdelen.some(x => x.id === o.id) ? onderdelen.map(x => (x.id === o.id ? o : x)) : [...onderdelen, o])
+// Een doel neemt zijn tactieken mee
+export const zonderOnderdeel = (onderdelen, id) => onderdelen.filter(o => o.id !== id && o.bovenId !== id)
+// Wisselen met de buur onder hetzelfde doel; stap -1 of 1. Geeft dezelfde lijst als er geen buur is
+export function schuifOnderdeel(onderdelen, id, stap) {
+  const x = onderdelen.find(o => o.id === id)
+  const broers = onderdelen.filter(o => o.bovenId === x?.bovenId)
+  const buur = broers[broers.indexOf(x) + stap]
+  return x && buur ? onderdelen.map(o => (o === x ? buur : o === buur ? x : o)) : onderdelen
+}
+
+// ── Omzetten van de oude vorm ──
+// Is er nog een oude ambitie, en nog geen enkel blok?
+export const omTeZetten = (onderdelen, versies) => onderdelen.some(x => x.laag === 'ambitie') && !versies.some(v => v.soort === 'ambitie' && v.onderdelen)
+
+// De oude ambities, doelen en tactieken als blokken. Een versie die geldt of nog ingaat, krijgt de doelen en tactieken die
+// zijn vastgesteld. Staat er nog iets in concept, dan krijgt het concept van de ambitie alles; is dat er niet, dan komt er een.
+// Eerdere versies krijgen een lege lijst: wat er toen onder hing, is niet bewaard. Een vervallen ambitie wordt gearchiveerd.
+// Geeft { versies: [{ id, ...velden }], mist: [titel] }; mist = vervallen of losse doelen en tactieken, die gaan niet mee.
+export function visieNaarBlokken(onderdelen, visies, versies, vandaag) {
+  const oud = versies.filter(v => v.soort === 'ambitie')
+  const alle = [...oud, ...visieNaarStuks(onderdelen, visies, oud).versies]
+  const { ambities } = koersBoom(onderdelen)
+  const mee = new Set()
+  const tak = (doelen, mag) => doelen.filter(mag).flatMap(d => [d, ...d.kinderen.filter(mag)].map(o => onderdeelVelden({ ...o, bovenId: o.laag === 'doel' ? '' : o.bovenId })))
+  const uit = []
+  ambities.forEach((a, i) => {
+    const eigen = alle.filter(v => v.ambitieId === a.id)
+    const vast = tak(a.kinderen, o => o.status === 'vastgesteld')
+    const alles = tak(a.kinderen, o => o.status !== 'vervallen')
+    alles.forEach(o => mee.add(o.id))
+    const basis = { volgorde: i + 1, vanaf: a.vanaf, tot: a.tot, domeinen: a.domeinen, ...(a.status === 'vervallen' ? { gearchiveerd: vandaag } : {}) }
+    const maak = (v, lijst, id = v.id) => uit.push({ id, ...identiteitVelden('ambitie', { ...v, ...basis, onderdelen: lijst }) })
+    for (const v of eigen) maak(v, v.status !== 'vastgesteld' ? alles : versieStand(v, eigen, vandaag) === 'vervangen' ? [] : vast)
+    const bron = nieuwsteVast(eigen, { soort: 'ambitie', ambitieId: a.id })
+    if (bron && alles.length > vast.length && !eigen.some(v => v.status !== 'vastgesteld')) {
+      const { nummer, ...tekst } = bron
+      maak({ ...tekst, status: 'concept', geldigVanaf: '', besluitdatum: '', vastgesteldDoor: '', reden: '', openbaar: false }, alles, `${a.id}-blok`)
+    }
+  })
+  return { versies: uit, mist: onderdelen.filter(o => o.laag !== 'ambitie' && !mee.has(o.id)).map(o => o.titel) }
+}
+
+// Alle versies van ambities als blok, ook zolang er nog niet is omgezet: dan zoals ze worden
+export const ambitieversies = (onderdelen, visies, versies, vandaag) => (omTeZetten(onderdelen, versies)
+  ? visieNaarBlokken(onderdelen, visies, versies, vandaag).versies : versies.filter(v => v.soort === 'ambitie').map(v => ({ ...v, onderdelen: v.onderdelen || [], domeinen: v.domeinen || [] })))
+
 // ── Firestore ──
 const kolom = (db, clubId) => collection(db, 'clubs', clubId, 'koers')
 const visieKolom = (db, clubId) => collection(db, 'clubs', clubId, 'visie')
@@ -252,84 +214,12 @@ export async function laadVisie(db, clubId) {
   return (await getDocsFromServer(visieKolom(db, clubId))).docs.map(d => d.data()).sort((a, b) => b.nummer - a.nummer)
 }
 
-// id = null: nieuw onderdeel. Geeft het id. Is het onderdeel weg: { code: 'not-found' }.
-export async function bewaarOnderdeel(db, clubId, { id = null, velden }) {
-  const data = koersVelden(velden)
-  if (id) {
-    const ref = doc(kolom(db, clubId), id)
-    if (!(await getDoc(ref)).exists()) throw { code: 'not-found' }
-    await setDoc(ref, data)
-    return id
-  }
-  const ref = doc(kolom(db, clubId))
-  await setDoc(ref, data)
-  return ref.id
-}
-
-// Een doel of tactiek zonder onderdelen eronder (vers geteld; de regels kunnen niet tellen). Een ambitie gaat via
-// verwijderAmbitieversie. Fouten: { code: 'not-found' }, { code: 'heeft-onderdelen' }.
-export async function verwijderOnderdeel(db, clubId, id) {
-  const ref = doc(kolom(db, clubId), id)
-  if (!(await getDoc(ref)).exists()) throw { code: 'not-found' }
-  const onder = await getDocsFromServer(query(kolom(db, clubId), where('bovenId', '==', id)))
-  if (!onder.empty) throw { code: 'heeft-onderdelen' }
-  await deleteDoc(ref)
-}
-
-// ── Ambities opslaan (CK-254) ──
-const versieKolom = (db, clubId) => collection(db, 'clubs', clubId, 'identiteit')
-
-// Een nieuwe ambitie: het onderdeel en het concept van de tekst, in één keer. Geeft { id, versieId }.
-export async function maakAmbitie(db, clubId, velden) {
-  const ref = doc(kolom(db, clubId))
-  const data = { ...koersVelden({ ...velden, laag: 'ambitie' }), status: 'concept' }
-  const versieId = await bewaarIdentiteit(db, clubId, {
-    velden: { soort: 'ambitie', ambitieId: ref.id, titel: data.titel, beschrijving: data.beschrijving },
-    mee: batch => batch.set(ref, data) })
-  return { id: ref.id, versieId }
-}
-
-// Een versie van een ambitie schrijven, vaststellen of verbeteren (zie bewaarIdentiteit). Het onderdeel krijgt dezelfde tekst
-// zodra die is vastgesteld, of zolang het zelf nog concept is: een concept naast een vastgestelde tekst blijft verborgen.
-export async function bewaarAmbitieversie(db, clubId, { id = null, oud = null, velden }) {
-  const ref = doc(kolom(db, clubId), velden.ambitieId)
-  const s = await getDoc(ref)
-  if (!s.exists()) throw { code: 'not-found' }
-  return bewaarIdentiteit(db, clubId, { id, oud, velden: { ...velden, soort: 'ambitie' }, mee: (batch, data) => {
-    const vast = data.status === 'vastgesteld'
-    if (!vast && s.data().status !== 'concept') return
-    batch.update(ref, { titel: data.titel, beschrijving: data.beschrijving, ...(vast && s.data().status === 'concept' ? { status: 'vastgesteld' } : {}) })
-  } })
-}
-
-// Een versie verwijderen. Is het de enige versie, dan gaat de ambitie zelf mee (niet als er iets onder hangt). Blijft alleen
-// een concept over, dan is de ambitie weer concept. Fouten: { code: 'not-found' }, { code: 'heeft-onderdelen' }.
-export async function verwijderAmbitieversie(db, clubId, x) {
-  const eigen = (await laadIdentiteit(db, clubId)).filter(v => v.soort === 'ambitie' && v.ambitieId === x.ambitieId)
-  const nu = eigen.find(v => v.id === x.id)
-  if (!nu) throw { code: 'not-found' }
-  const ref = doc(kolom(db, clubId), x.ambitieId)
+// Zet de oude vorm om in blokken (CK-260), in één keer. De oude gegevens blijven bewaard. Vaste ids: twee keer tegelijk
+// omzetten geeft geen dubbele versies. { code: 'al-omgezet' } als dat al is gedaan.
+export async function zetVisieOm(db, clubId, vandaag) {
+  const [onderdelen, visies, versies] = await Promise.all([laadKoers(db, clubId), laadVisie(db, clubId), laadIdentiteit(db, clubId)])
+  if (!omTeZetten(onderdelen, versies)) throw { code: 'al-omgezet' }
   const batch = writeBatch(db)
-  batch.delete(doc(versieKolom(db, clubId), x.id))
-  if (eigen.length === 1) {
-    if (!(await getDocsFromServer(query(kolom(db, clubId), where('bovenId', '==', x.ambitieId)))).empty) throw { code: 'heeft-onderdelen' }
-    batch.delete(ref)
-  } else if (laatsteVaste({ versies: eigen }, nu)) {
-    const { titel, beschrijving } = eigen.find(v => v.status === 'concept')
-    const s = await getDoc(ref)
-    if (!s.exists()) throw { code: 'not-found' }
-    batch.update(ref, { titel, beschrijving, ...(s.data().status === 'vastgesteld' ? { status: 'concept' } : {}) })
-  }
-  await batch.commit()
-}
-
-// Zet de oude set om in losse ambities, in één keer. De oude visies blijven bewaard. Vaste ids: twee keer tegelijk omzetten
-// geeft geen dubbele versies. { code: 'al-omgezet' } als er niets meer om te zetten is.
-export async function zetVisieOm(db, clubId) {
-  const uit = visieNaarStuks(...await Promise.all([laadKoers(db, clubId), laadVisie(db, clubId), laadIdentiteit(db, clubId)]))
-  if (!uit.versies.length) throw { code: 'al-omgezet' }
-  const batch = writeBatch(db)
-  for (const { id, ...velden } of uit.versies) batch.set(doc(versieKolom(db, clubId), id), velden)
-  for (const { id, ...velden } of uit.onderdelen) batch.set(doc(kolom(db, clubId), id), velden)
+  for (const { id, ...velden } of visieNaarBlokken(onderdelen, visies, versies, vandaag).versies) batch.set(doc(collection(db, 'clubs', clubId, 'identiteit'), id), velden)
   await batch.commit()
 }

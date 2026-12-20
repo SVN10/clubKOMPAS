@@ -1,6 +1,6 @@
 // Kaders van de club (CK-219), modellaag. Twee lagen (besluit Paul, 14-12-2026):
-// 1. identificatie, één keer per stuk: clubs/{clubId}/kaders/{kaderId} met titel, soort (vaste lijst), eigenaar
-//    { soort: 'rol' | 'commissie', id } (nooit een persoon) en openbaar;
+// 1. identificatie, één keer per stuk: clubs/{clubId}/kaders/{kaderId} met titel, soort (vaste lijst)
+//    en openbaar (een oud document kan nog een eigenaar hebben; die valt weg bij opslaan, CK-259);
 // 2. versies van het echte stuk: clubs/{clubId}/kaders/{kaderId}/versies/{nummer} met nummer (1, 2, 3 ...; het id is
 //    hetzelfde getal), status (concept | vastgesteld | vervallen), vastgesteldOp, vastgesteldDoor, herzienOp en link
 //    (leeg of https naar SharePoint/OneDrive van de club, bij voorkeur een vaste PDF van die versie).
@@ -35,7 +35,7 @@ export const kaderSoortMeervoud = s => SOORT_MEERVOUD[s] || ''
 export const VERSIE_STATUS_LABEL = { concept: 'Concept', vastgesteld: 'Vastgesteld', vervallen: 'Vervallen' }
 
 const DOOR = ['alv', 'bestuur', 'commissie']
-const KADER_VELDEN = ['titel', 'soort', 'eigenaar', 'openbaar']
+const KADER_VELDEN = ['titel', 'soort', 'openbaar']
 const VERSIE_VELDEN = ['nummer', 'status', 'vastgesteldOp', 'vastgesteldDoor', 'herzienOp', 'link']
 
 // Zoals geenStuurtekens in firestore.rules; één regel, geen dubbele spaties
@@ -44,18 +44,15 @@ const STUUR_ALLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu
 export const normaliseerTitel = v => String(v ?? '').replace(STUUR_ALLE, ' ').replace(/\s+/g, ' ').trim()
 
 const schoneTitel = v => typeof v === 'string' && v.length >= 1 && v.length <= MAX_TITEL && v === v.trim() && !STUUR.test(v)
-const ID = /^[A-Za-z0-9_-]{1,100}$/
 const precies = (d, velden) => {
-  const eigen = Object.keys(d).filter(k => !['id', 'versies'].includes(k))
+  const eigen = Object.keys(d).filter(k => !['id', 'versies', 'eigenaar'].includes(k))
   return eigen.length === velden.length && velden.every(k => eigen.includes(k))
 }
-const geldigeEigenaar = e => !!e && typeof e === 'object' && !Array.isArray(e) && Object.keys(e).sort().join() === 'id,soort'
-  && ['rol', 'commissie'].includes(e.soort) && typeof e.id === 'string' && ID.test(e.id)
 
-// Spiegel van geldigKader in firestore.rules (zonder exists op de eigenaar)
+// Spiegel van geldigKader in firestore.rules
 export function geldigKader(d) {
   return !!d && typeof d === 'object' && precies(d, KADER_VELDEN) && schoneTitel(d.titel)
-    && Object.hasOwn(KADER_SOORT_LABEL, d.soort) && geldigeEigenaar(d.eigenaar) && typeof d.openbaar === 'boolean'
+    && Object.hasOwn(KADER_SOORT_LABEL, d.soort) && typeof d.openbaar === 'boolean'
 }
 
 // Spiegel van geldigeKaderversie in firestore.rules
@@ -82,8 +79,7 @@ export function toegestaneVersiewijziging(oud, nieuw) {
 
 // De hele documenten, genormaliseerd
 export const kaderVelden = (v = {}) => ({
-  titel: normaliseerTitel(v.titel), soort: v.soort || '',
-  eigenaar: { soort: v.eigenaar?.soort || '', id: v.eigenaar?.id || '' }, openbaar: v.openbaar === true,
+  titel: normaliseerTitel(v.titel), soort: v.soort || '', openbaar: v.openbaar === true,
 })
 export function versieVelden(v = {}) {
   return {
@@ -94,23 +90,12 @@ export function versieVelden(v = {}) {
   }
 }
 
-// "rol:abc" <-> { soort: 'rol', id: 'abc' } voor één keuzelijst met rollen en commissies
-export const eigenaarSleutel = e => (e?.soort && e?.id ? `${e.soort}:${e.id}` : '')
-export function eigenaarUitSleutel(s) {
-  const i = String(s ?? '').indexOf(':')
-  return i > 0 ? { soort: s.slice(0, i), id: s.slice(i + 1) } : { soort: '', id: '' }
-}
-
-// Fouten in de volgorde van het formulier. bestaand: { rollen: Set, commissies: Set } met de ids die er zijn.
-export function kaderFouten(v, bestaand = null) {
+// Fouten in de volgorde van het formulier.
+export function kaderFouten(v) {
   const f = {}
   if (!v.titel) f.titel = 'Vul een titel in.'
   else if (v.titel.length > MAX_TITEL) f.titel = `Gebruik maximaal ${MAX_TITEL} tekens (nu ${v.titel.length}).`
   if (!Object.hasOwn(KADER_SOORT_LABEL, v.soort)) f.soort = 'Kies een soort.'
-  if (!v.eigenaar?.soort || !v.eigenaar?.id) f.eigenaar = 'Kies een rol of commissie.'
-  else if (bestaand && !(v.eigenaar.soort === 'rol' ? bestaand.rollen : bestaand.commissies).has(v.eigenaar.id)) {
-    f.eigenaar = `Deze ${v.eigenaar.soort === 'rol' ? 'rol' : 'commissie'} bestaat niet meer. Kies een andere.`
-  }
   return f
 }
 

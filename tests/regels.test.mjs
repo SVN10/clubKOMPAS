@@ -37,7 +37,7 @@ import {
 } from '../src/mijlpalen.js'
 import {
   geldigeIdentiteit, toegestaneWijziging, normaliseerTekst, datumVoluit, besluitTekst, geldendeVersie, eerdereVersies, komendeVersie,
-  versieStand, identiteitFouten, waardenNu, waardenPerStuk, setNaarStuks, zelfdeNaam, zetSetOm, schrijfWaardeVolgorde, archiveerWaarde, laadIdentiteit, bewaarIdentiteit, verwijderIdentiteit, naVerwijderen,
+  versieStand, identiteitFouten, waardenNu, waardenPerStuk, waardenArchief, onderdeelFouten, setNaarStuks, zelfdeNaam, zetSetOm, schrijfWaardeVolgorde, archiveerWaarde, laadIdentiteit, bewaarIdentiteit, verwijderIdentiteit, naVerwijderen,
 } from '../src/identiteit.js'
 import {
   DOCUMENT_SOORTEN, geldigDocument, geldigeLink, documentVelden, documentFouten, documentenPerDomein, zoekDocumenten,
@@ -67,9 +67,8 @@ import {
   soorten, zetSoorten, kentSoort, laadSoortlijst, telSoortGebruik, bewaarSoortlijst,
 } from '../src/soortlijsten.js'
 import {
-  LAGEN, geldigKoersonderdeel, koersVelden, koersFouten, koersBoom, koersPlat, koersTelling, volgendeVolgorde, kanWeg,
-  geldigeVisieversie, metVersies, gedeeldBesluit, laatsteVaste, visieNaarStuks, maakAmbitie, bewaarAmbitieversie, verwijderAmbitieversie, zetVisieOm,
-  laadKoers, laadVisie, bewaarOnderdeel, verwijderOnderdeel as verwijderKoersonderdeel,
+  LAGEN, geldigKoersonderdeel, koersVelden, koersBoom, geldigeVisieversie, visieNaarBlokken, omTeZetten, ambitieversies,
+  onderdelenPlat, metOnderdeel, zonderOnderdeel, schuifOnderdeel, zetVisieOm, laadKoers, laadVisie,
 } from '../src/koers.js'
 import { planOmzetting, BLOKKEREND } from '../scripts/lib/uitvoeringen-omzetten.mjs'
 import { planRollen, voerRollenUit } from '../scripts/lib/rollen-omzetten.mjs'
@@ -3761,7 +3760,7 @@ describe('CK-219 Kaders', () => {
   const kref = (fs, id) => doc(fs, ...pad('kaders', id))
   const vref = (fs, id, n) => doc(fs, ...pad('kaders', id, 'versies', String(n)))
   const ROL = { soort: 'rol', id: 'vz' }
-  const KADER = { titel: 'Gedragscode', soort: 'gedragscode', eigenaar: ROL, openbaar: true }
+  const KADER = { titel: 'Gedragscode', soort: 'gedragscode', openbaar: true }
   const LINK = 'https://hcalphen.sharepoint.com/sites/bestuur/gedragscode-v1.pdf'
   const CONCEPT = { nummer: 1, status: 'concept', vastgesteldOp: '', vastgesteldDoor: '', herzienOp: '', link: '' }
   const VAST = { nummer: 1, status: 'vastgesteld', vastgesteldOp: '2026-06-12', vastgesteldDoor: 'alv', herzienOp: '2028-06-12', link: LINK }
@@ -3771,7 +3770,7 @@ describe('CK-219 Kaders', () => {
       await setDoc(doc(x, ...pad('commissierollen', 'vz')), { naam: 'Voorzitter', volgorde: 1, bestuursfunctie: true })
       await setDoc(kref(x, 'k1'), KADER)                                   // versie 1 vastgesteld
       await setDoc(vref(x, 'k1', 1), VAST)
-      await setDoc(kref(x, 'k2'), { ...KADER, titel: 'Protocol ongevallen', soort: 'protocol', eigenaar: { soort: 'commissie', id: 'c1' } })
+      await setDoc(kref(x, 'k2'), { ...KADER, titel: 'Protocol ongevallen', soort: 'protocol', eigenaar: { soort: 'commissie', id: 'c1' } })   // oud: nog met eigenaar (CK-259)
       await setDoc(vref(x, 'k2', 1), CONCEPT)                              // alleen een concept
       await setDoc(kref(x, 'k3'), { ...KADER, titel: 'Statuten', soort: 'statuten' })   // 1 vervallen, 2 vastgesteld
       await setDoc(vref(x, 'k3', 1), { ...VAST, status: 'vervallen', vastgesteldOp: '2010-01-01', herzienOp: '' })
@@ -3785,7 +3784,7 @@ describe('CK-219 Kaders', () => {
     assert.ok(!KADER_SOORTEN.some(([k]) => k === 'afspraak'))
     assert.ok(geldigKader(KADER) && geldigKader({ ...KADER, id: 'k1', versies: [] }))
     for (const extra of [{ omschrijving: 'x' }, { soort: 'afspraak' }, { titel: '' }, { titel: 'x'.repeat(81) }, { titel: 'a\nb' },
-      { eigenaar: { soort: 'persoon', id: 'jan' } }, { eigenaar: { soort: 'rol', id: 'v/z' } }, { openbaar: 'ja' }]) {
+      { openbaar: 'ja' }]) {
       assert.ok(!geldigKader({ ...KADER, ...extra }), JSON.stringify(extra))
     }
     for (const x of [CONCEPT, VAST, { ...VAST, status: 'vervallen' }, { ...VAST, herzienOp: '', link: '' }]) assert.ok(geldigeKaderversie(x), JSON.stringify(x))
@@ -3804,10 +3803,9 @@ describe('CK-219 Kaders', () => {
     assert.ok(!toegestaneVersiewijziging({ ...VAST, status: 'vervallen' }, VAST))
     assert.deepEqual(kaderVelden({ titel: ' Gedrags\ncode ', soort: 'gedragscode', eigenaar: ROL, openbaar: true }), { ...KADER, titel: 'Gedrags code' })
     assert.deepEqual(versieVelden({ nummer: 2, status: 'x', link: ' https://a.sharepoint.com/ b ' }), { ...CONCEPT, nummer: 2, link: 'https://a.sharepoint.com/b' })
-    const bestaand = { rollen: new Set(['vz']), commissies: new Set(['c1']) }
-    assert.deepEqual(Object.keys(kaderFouten(kaderVelden({}), bestaand)), ['titel', 'soort', 'eigenaar'])
-    assert.deepEqual(kaderFouten(KADER, bestaand), {})
-    assert.match(kaderFouten({ ...KADER, eigenaar: { soort: 'commissie', id: 'weg' } }, bestaand).eigenaar, /bestaat niet meer/)
+    assert.deepEqual(Object.keys(kaderFouten(kaderVelden({}))), ['titel', 'soort'])
+    assert.deepEqual(kaderFouten(KADER), {})
+    assert.ok(geldigKader({ ...KADER, eigenaar: ROL }))   // een oud document (CK-259)
     assert.deepEqual(Object.keys(versieFouten(versieVelden({ status: 'vastgesteld', link: 'www.x.nl' }))), ['vastgesteldOp', 'vastgesteldDoor', 'link'])
     assert.deepEqual(versieFouten(VAST), {})
     assert.deepEqual(versieFouten(CONCEPT), {})
@@ -3856,10 +3854,10 @@ describe('CK-219 Kaders', () => {
     assert.deepEqual(await versies(db), { k1: [1], k2: [1], k3: [2, 1], k4: [] })
   })
 
-  test('3: document (laag 1): vorm, eigenaar bestaat, verwijderen alleen zonder geschiedenis', async () => {
+  test('3: document (laag 1): vorm, oude eigenaar mag nog, verwijderen alleen zonder geschiedenis', async () => {
     await assertSucceeds(setDoc(kref(db, 'x'), KADER))
     await assertSucceeds(setDoc(kref(db, 'y'), { ...KADER, soort: 'overig', eigenaar: { soort: 'commissie', id: 'c1' } }))
-    for (const extra of [{ eigenaar: { soort: 'rol', id: 'bestaatniet' } }, { eigenaar: { soort: 'commissie', id: 'vz' } },
+    for (const extra of [{ eigenaar: { soort: 'persoon', id: 'jan' } },
       { soort: 'afspraak' }, { omschrijving: 'x' }, { titel: ' x' }, { titel: 'a\u200bb' }, { eigenaar: 'vz' },
       { eigenaar: { soort: 'rol', id: 'vz', email: 'a@b.nl' } }, { openbaar: 1 }]) {
       await assertFails(setDoc(kref(db, 'z'), { ...KADER, ...extra }), JSON.stringify(extra))
@@ -3868,11 +3866,11 @@ describe('CK-219 Kaders', () => {
       const { [veld]: _, ...zonder } = KADER
       await assertFails(setDoc(kref(db, 'z'), zonder), veld)
     }
-    // na vaststellen blijft de identificatie te wijzigen; een eigenaar die weg is houdt dat niet tegen zolang hij gelijk blijft
+    // na vaststellen blijft de identificatie te wijzigen; een oude eigenaar houdt dat niet tegen en valt weg bij opslaan (CK-259)
     await assertSucceeds(updateDoc(kref(db, 'k1'), { titel: 'Gedragscode HCA', soort: 'beleidsstuk', openbaar: false }))
-    await assertFails(updateDoc(kref(db, 'k1'), { eigenaar: { soort: 'rol', id: 'weg' } }))
     await admin(async x => { await setDoc(kref(x, 'k5'), { ...KADER, eigenaar: { soort: 'rol', id: 'weg' } }) })
     await assertSucceeds(updateDoc(kref(db, 'k5'), { titel: 'Nog steeds' }))
+    await assertSucceeds(setDoc(kref(db, 'k5'), KADER))
     // verwijderen: niet met vastgestelde of vervallen versies, wel leeg of samen met het concept van versie 1
     await assertFails(deleteDoc(kref(db, 'k1')))
     await assertFails(deleteDoc(kref(db, 'k3')))
@@ -4115,10 +4113,10 @@ describe('CK-222a Visie en strategie', () => {
   const kref = (fs, id) => doc(fs, ...pad('koers', id))
   const vref = (fs, n) => doc(fs, ...pad('visie', String(n)))
   const ROL = { soort: 'rol', id: 'vz' }
-  const BASIS = { bovenId: '', volgorde: 1, beschrijving: '', resultaat: '', eigenaar: ROL, domeinen: [], status: 'concept', vanaf: '', tot: '' }
+  const BASIS = { bovenId: '', volgorde: 1, beschrijving: '', resultaat: '', domeinen: [], status: 'concept', vanaf: '', tot: '' }
   const AMBITIE = { ...BASIS, laag: 'ambitie', titel: 'Een club voor iedereen', beschrijving: 'Iedereen kan bij HCA hockeyen.' }
   const DOEL = { ...BASIS, laag: 'doel', bovenId: 'a1', titel: 'Meer jeugdleden behouden', resultaat: 'Uitstroom jeugd onder 10 procent.', domeinen: ['leden', 'speelt'], vanaf: '2026-07-01', tot: '2030-06-30' }
-  const TACTIEK = { ...BASIS, laag: 'tactiek', bovenId: 'd1', titel: 'Buddy voor nieuwe leden', eigenaar: { soort: 'commissie', id: 'c1' } }
+  const TACTIEK = { ...BASIS, laag: 'tactiek', bovenId: 'd1', titel: 'Buddy voor nieuwe leden' }
   const VISIE = { nummer: 1, vastgesteldOp: '2026-06-12', vastgesteldDoor: 'alv', ambities: [{ titel: 'Een club voor iedereen', beschrijving: '' }] }
   beforeEach(async () => {
     kees = await gemeenschappelijk()
@@ -4132,25 +4130,18 @@ describe('CK-222a Visie en strategie', () => {
     })
   })
 
-  test('pure functies: geldig, velden, fouten, boom, telling, visie', () => {
+  test('pure functies van de oude vorm: geldig, velden, boom, visie', () => {
     assert.deepEqual(LAGEN.map(([k]) => k), ['ambitie', 'doel', 'tactiek'])
     for (const x of [AMBITIE, DOEL, TACTIEK, { ...DOEL, id: 'd1' }]) assert.ok(geldigKoersonderdeel(x), JSON.stringify(x))
     for (const extra of [{ laag: 'visie' }, { bovenId: 'a1' }, { resultaat: 'x' }, { titel: '' }, { titel: 'x'.repeat(81) }, { titel: 'a\nb' },
-      { beschrijving: 'x'.repeat(301) }, { volgorde: 0 }, { volgorde: 1.5 }, { eigenaar: { soort: 'persoon', id: 'jan' } }, { domeinen: ['a', 'a'] },
+      { beschrijving: 'x'.repeat(301) }, { volgorde: 0 }, { volgorde: 1.5 }, { domeinen: ['a', 'a'] },
       { domeinen: ['a|b'] }, { status: 'x' }, { vanaf: '2026-07-01', tot: '2026-06-30' }, { omschrijving: 'x' }]) {
       assert.ok(!geldigKoersonderdeel({ ...AMBITIE, ...extra }), JSON.stringify(extra))
     }
     assert.ok(!geldigKoersonderdeel({ ...DOEL, bovenId: '' }))
     assert.deepEqual(koersVelden({ laag: 'ambitie', bovenId: 'x', titel: ' Een\nclub ', resultaat: 'weg', eigenaar: ROL, volgorde: 1 }),
       { ...BASIS, laag: 'ambitie', titel: 'Een club' })
-    const bestaand = { rollen: new Set(['vz']), commissies: new Set(['c1']), domeinen: new Set(['leden', 'speelt']) }
     const onderdelen = [{ id: 'a1', ...AMBITIE }, { id: 'd1', ...DOEL }, { id: 't1', ...TACTIEK }]
-    assert.deepEqual(koersFouten(DOEL, { onderdelen, bestaand }), {})
-    assert.deepEqual(Object.keys(koersFouten(koersVelden({ laag: 'tactiek' }), { onderdelen, bestaand })), ['bovenId', 'titel', 'eigenaar', 'volgorde'])
-    assert.match(koersFouten({ ...TACTIEK, bovenId: 'a1' }, { onderdelen, bestaand }).bovenId, /bestaat niet meer/)
-    assert.match(koersFouten({ ...DOEL, domeinen: ['weg'] }, { onderdelen, bestaand }).domeinen, /bestaat niet meer/)
-    assert.match(koersFouten({ ...DOEL, tot: '2026-01-01' }, { onderdelen, bestaand }).tot, /vóór Vanaf/)
-    assert.match(koersFouten({ ...DOEL, vanafHalf: true }, { onderdelen, bestaand }).vanaf, /hele datum/)
     // boom met nummers; vervallen telt niet mee en valt op het tabblad weg; los = zonder bovenliggend onderdeel
     const lijst = [...onderdelen, { id: 'a0', ...AMBITIE, titel: 'Eerst', volgorde: 0 }, { id: 'a3', ...AMBITIE, volgorde: 3, status: 'vervallen' },
       { id: 'd3', ...DOEL, bovenId: 'a3' }, { id: 'tx', ...TACTIEK, bovenId: 'weg' }]
@@ -4159,16 +4150,7 @@ describe('CK-222a Visie en strategie', () => {
     assert.equal(boom.ambities[1].kinderen[0].kinderen[0].nr, '2.1.1')
     assert.equal(boom.ambities[2].kinderen[0].nr, '')
     assert.deepEqual(boom.los.map(x => x.id), ['tx'])
-    assert.deepEqual(koersPlat(boom).map(x => [x.id, x.diepte]), [['a0', 0], ['a1', 0], ['d1', 1], ['t1', 2], ['a3', 0], ['d3', 1], ['tx', 0]])
     assert.deepEqual(koersBoom(lijst, { zonderVervallen: true }).ambities.map(a => a.id), ['a0', 'a1'])
-    assert.deepEqual(koersTelling(lijst), { ambitie: 2, doel: 2, tactiek: 2, concept: 6 })
-    assert.equal(volgendeVolgorde(lijst, 'ambitie', ''), 4)
-    const tien = Array.from({ length: 10 }, (_, i) => ({ id: `x${i}`, ...AMBITIE }))
-    assert.match(koersFouten({ ...AMBITIE, volgorde: 1 }, { onderdelen: tien, bestaand }).status, /al 10 ambities/)
-    assert.equal(koersFouten({ ...AMBITIE, volgorde: 1, status: 'vervallen' }, { onderdelen: tien, bestaand }).status, undefined)
-    assert.equal(koersFouten({ ...AMBITIE, volgorde: 1 }, { onderdelen: tien, id: 'x0', bestaand }).status, undefined)
-    assert.equal(volgendeVolgorde(lijst, 'doel', 'a0'), 1)
-    assert.ok(kanWeg({ id: 't1', ...TACTIEK }, lijst) && !kanWeg({ id: 'a1', ...AMBITIE }, lijst) && kanWeg({ id: 'x', ...TACTIEK, status: 'vastgesteld' }, lijst))
     // visie
     assert.ok(geldigeVisieversie(VISIE))
     for (const extra of [{ nummer: 0 }, { vastgesteldOp: '' }, { vastgesteldDoor: 'commissie' }, { ambities: [] },
@@ -4193,13 +4175,13 @@ describe('CK-222a Visie en strategie', () => {
     }
   })
 
-  test('onderdeel: vorm, laag erboven, eigenaar bestaat, laag vast, een beheerder verwijdert', async () => {
+  test('onderdeel: vorm, laag erboven, oude eigenaar mag nog, laag vast, een beheerder verwijdert', async () => {
     await assertSucceeds(setDoc(kref(db, 'n1'), AMBITIE))
     await assertSucceeds(setDoc(kref(db, 'n2'), { ...DOEL, status: 'vastgesteld' }))
     await assertSucceeds(setDoc(kref(db, 'n3'), TACTIEK))
     for (const extra of [{ ...DOEL, bovenId: 't1' }, { ...DOEL, bovenId: 'bestaatniet' }, { ...TACTIEK, bovenId: 'a1' },
-      { ...AMBITIE, status: 'vastgesteld' }, { ...DOEL, status: 'vervallen' }, { ...DOEL, eigenaar: { soort: 'rol', id: 'weg' } },
-      { ...DOEL, eigenaar: { soort: 'commissie', id: 'vz' } }, { ...DOEL, titel: ' x' }, { ...DOEL, titel: 'a​b' },
+      { ...AMBITIE, status: 'vastgesteld' }, { ...DOEL, status: 'vervallen' }, { ...DOEL, eigenaar: { soort: 'persoon', id: 'jan' } },
+      { ...DOEL, titel: ' x' }, { ...DOEL, titel: 'a​b' },
       { ...DOEL, beschrijving: 'a\nb' }, { ...DOEL, resultaat: 'x'.repeat(301) }, { ...AMBITIE, resultaat: 'x' },
       { ...DOEL, domeinen: ['a', 'a'] }, { ...DOEL, domeinen: [1] }, { ...DOEL, domeinen: ['a|b'] }, { ...DOEL, titel: '\u00a0x' }, { ...DOEL, resultaat: 'x\u00a0' }, { ...DOEL, domeinen: Array.from({ length: 21 }, (_, i) => `d${i}`) },
       { ...DOEL, vanaf: '2027-01-01', tot: '2026-01-01' }, { ...DOEL, volgorde: 1000 }, { ...DOEL, naam: 'Jan' }]) {
@@ -4209,15 +4191,15 @@ describe('CK-222a Visie en strategie', () => {
       const { [veld]: _, ...zonder } = DOEL
       await assertFails(setDoc(kref(db, 'z'), zonder), veld)
     }
-    // wijzigen: laag vast, ander bovenliggend onderdeel moet kloppen, vervallen mag, eigenaar die weg is blijft staan
+    // wijzigen: laag vast, ander bovenliggend onderdeel moet kloppen, vervallen mag, een oude eigenaar valt weg bij opslaan (CK-259)
     await assertSucceeds(updateDoc(kref(db, 'd1'), { titel: 'Jeugd vasthouden', status: 'vervallen' }))
     await assertSucceeds(updateDoc(kref(db, 'd1'), { bovenId: 'a2' }))
     await assertFails(updateDoc(kref(db, 'd1'), { bovenId: 't1' }))
     await assertFails(updateDoc(kref(db, 'd1'), { laag: 'tactiek', bovenId: 'd1' }))
     await assertFails(updateDoc(kref(db, 'a2'), { laag: 'doel', bovenId: 'a1' }))
-    await assertFails(updateDoc(kref(db, 'd1'), { eigenaar: { soort: 'rol', id: 'weg' } }))
     await admin(async x => { await setDoc(kref(x, 'd5'), { ...DOEL, eigenaar: { soort: 'rol', id: 'weg' } }) })
     await assertSucceeds(updateDoc(kref(db, 'd5'), { titel: 'Nog steeds' }))
+    await assertSucceeds(setDoc(kref(db, 'd5'), DOEL))
     // verwijderen: alleen een concept
     await assertFails(deleteDoc(kref(kees, 't1')))
     for (const id of ['t1', 'd1', 'a1']) await assertSucceeds(deleteDoc(kref(db, id)))   // concept, vervallen en vastgesteld (CK-255)
@@ -4249,21 +4231,6 @@ describe('CK-222a Visie en strategie', () => {
     await assertFails(updateDoc(vref(db, 1), { vastgesteldDoor: 'bestuur' }))
     await assertFails(setDoc(vref(db, 1), VISIE))
     await assertFails(deleteDoc(vref(db, 1)))
-  })
-
-  test('app-protocol: bewaren en verwijderen', async () => {
-    const id = await bewaarOnderdeel(db, CLUB, { velden: { ...DOEL, bovenId: 'a2', titel: '  Gezonde  begroting ' } })
-    assert.equal((await lees('koers', id)).titel, 'Gezonde begroting')
-    await bewaarOnderdeel(db, CLUB, { id, velden: { ...DOEL, bovenId: 'a2', titel: 'Sluitende begroting' } })
-    assert.equal((await lees('koers', id)).titel, 'Sluitende begroting')
-    assert.equal((await fout(bewaarOnderdeel(db, CLUB, { id: 'weg', velden: DOEL }))).code, 'not-found')
-    assert.equal((await fout(verwijderKoersonderdeel(db, CLUB, 'd1'))).code, 'heeft-onderdelen')
-    // Ook wat is vastgesteld, mag weg (CK-255), maar alleen door een beheerder
-    await bewaarOnderdeel(db, CLUB, { id: 't1', velden: { ...(await lees('koers', 't1')), status: 'vastgesteld' } })
-    await assertFails(deleteDoc(kref(kees, 't1')))
-    await assertSucceeds(verwijderKoersonderdeel(db, CLUB, 't1'))
-    assert.equal(await lees('koers', 't1'), null)
-    assert.equal((await fout(verwijderKoersonderdeel(db, CLUB, 't1'))).code, 'not-found')
   })
 })
 
@@ -4307,80 +4274,134 @@ describe('CK-254 ambities per stuk', () => {
     await assertFails(updateDoc(iref(db, 'n0'), { ambitieId: 'a2' }))
   })
 
-  test('omzetten: historie, concept en status; twee keer kan niet', async () => {
-    const o = (id, titel, beschrijving, status) => ({ id, ...ONDERDEEL, titel, beschrijving, status })
-    const onderdelen = [o('a', 'Groeien', 'Nieuw', 'vastgesteld'), o('b', 'Jeugd', 'Anders', 'concept'), o('c', 'Nieuw plan', '', 'concept'), o('d', 'Oud', '', 'vervallen'), { id: 'x', ...ONDERDEEL, laag: 'doel', bovenId: 'a' }]
+  // ── CK-260: ambitie, doelen en tactieken in één blok ──
+  const DEEL = { id: 'd', bovenId: '', titel: 'Werven', beschrijving: '', resultaat: 'Tien leden erbij.', domeinen: ['leden'], vanaf: '', tot: '' }
+  const BLOK = { ...VERSIE, volgorde: 1, vanaf: '2026-07-01', tot: '2030-06-30', domeinen: ['leden'], onderdelen: [DEEL, { ...DEEL, id: 't', bovenId: 'd', titel: 'Clinics' }] }
+
+  test('CK-260 blok: model en regels gelijk, behalve de inhoud van de lijst', async () => {
+    const veel = Array.from({ length: 40 }, (_, i) => ({ ...DEEL, id: `x${i}`, titel: 'x'.repeat(80), beschrijving: 'y'.repeat(300), resultaat: 'z'.repeat(300) }))
+    for (const [i, extra] of [{}, { ...BESLUIT, nummer: 2 }, { onderdelen: [] }, { onderdelen: veel }, { gearchiveerd: '2026-12-20' }].entries()) {
+      assert.ok(geldigeIdentiteit({ ...BLOK, ...extra }), JSON.stringify(extra).slice(0, 80))
+      await assertSucceeds(setDoc(iref(db, `g${i}`), { ...BLOK, ...extra }))
+    }
+    for (const extra of [{ volgorde: 0 }, { volgorde: 100 }, { tot: '2026-01-01' }, { vanaf: 'x' }, { domeinen: ['a', 'a'] }, { domeinen: 'a' }, { onderdelen: 'x' }, { gearchiveerd: '' },
+      { onderdelen: [...veel, { ...DEEL, id: 'y' }] }, { nummer: 0 }]) {
+      assert.ok(!geldigeIdentiteit({ ...BLOK, ...extra }), JSON.stringify(extra).slice(0, 80))
+      await assertFails(setDoc(iref(db, 'x'), { ...BLOK, ...extra }), JSON.stringify(extra).slice(0, 80))
+    }
+    const { tot, ...half } = BLOK
+    assert.ok(!geldigeIdentiteit(half))
+    await assertFails(setDoc(iref(db, 'x'), half))
+    // Alleen de app kijkt in de lijst
+    for (const deel of [{ ...DEEL, bovenId: 'weg' }, { ...DEEL, bovenId: 'd' }, { ...DEEL, titel: '' }, { ...DEEL, id: 'a/b' }, { ...DEEL, extra: 1 }, { ...DEEL, vanaf: '2027-01-01', tot: '2026-01-01' }, null]) {
+      assert.ok(!geldigeIdentiteit({ ...BLOK, onderdelen: [deel] }), JSON.stringify(deel))
+    }
+    assert.ok(!geldigeIdentiteit({ ...BLOK, onderdelen: [DEEL, DEEL] }))
+    // Vastgesteld: een typefout mag, een doel erbij of eraf niet
+    const oud = { ...BLOK, ...BESLUIT, nummer: 2 }
+    const typefout = { ...oud, onderdelen: [{ ...DEEL, titel: 'Werving' }, BLOK.onderdelen[1]] }
+    assert.ok(toegestaneWijziging(oud, typefout, NU))
+    await assertSucceeds(setDoc(iref(db, 'g1'), typefout))
+    // het zwaarste geval blijft onder de grens van 1000 expressies
+    const vol = { ...oud, gearchiveerd: NU, domeinen: Array.from({ length: 20 }, (_, i) => `d${i}`) }
+    await assertSucceeds(setDoc(iref(db, 'vol'), vol))
+    await assertSucceeds(updateDoc(iref(db, 'vol'), { titel: 'Anders' }))
+    for (const extra of [{ onderdelen: [DEEL] }, { onderdelen: [] }, { nummer: 3 }, { reden: 'x' }]) {
+      assert.ok(!toegestaneWijziging(oud, { ...oud, ...extra }, NU))
+      await assertFails(setDoc(iref(db, 'g1'), { ...oud, ...extra }), JSON.stringify(extra))
+    }
+    await assertFails(setDoc(iref(db, 'g1'), { ...VERSIE, ...BESLUIT, nummer: 2 }))
+  })
+
+  test('CK-260 doelen en tactieken: nummers, toevoegen, schuiven, verwijderen en fouten', () => {
+    const l = [{ ...DEEL, id: 'a' }, { ...DEEL, id: 'a1', bovenId: 'a' }, { ...DEEL, id: 'b' }, { ...DEEL, id: 'a2', bovenId: 'a' }]
+    assert.deepEqual(onderdelenPlat(l, 2).map(o => [o.id, o.nr, o.laag]), [['a', '2.1', 'doel'], ['a1', '2.1.1', 'tactiek'], ['a2', '2.1.2', 'tactiek'], ['b', '2.2', 'doel']])
+    const ids = x => onderdelenPlat(x).map(o => o.id).join()
+    assert.equal(ids(schuifOnderdeel(l, 'b', -1)), 'b,a,a1,a2')
+    assert.equal(ids(schuifOnderdeel(l, 'a1', 1)), 'a,a2,a1,b')
+    assert.equal(schuifOnderdeel(l, 'a', -1), l)
+    assert.equal(ids(zonderOnderdeel(l, 'a')), 'b')
+    assert.equal(ids(metOnderdeel(l, { ...DEEL, id: 'c' })), 'a,a1,a2,b,c')
+    assert.equal(metOnderdeel(l, { ...DEEL, id: 'b', titel: 'Nieuw' })[2].titel, 'Nieuw')
+    assert.deepEqual(onderdeelFouten(DEEL, 'doel'), {})
+    assert.deepEqual(Object.keys(onderdeelFouten({ ...DEEL, titel: '', vanaf: '2027-01-01', tot: '2026-01-01', bovenId: 'weg' }, 'tactiek', ['a'])), ['bovenId', 'titel', 'tot'])
+    assert.match(onderdeelFouten({ ...DEEL, vanafHalf: true }, 'doel').vanaf, /hele datum/)
+  })
+
+  test('CK-260 omzetten: historie, concept, vervallen en volgorde; twee keer kan niet', async () => {
+    const o = (id, titel, status, extra) => ({ id, ...ONDERDEEL, titel, status, ...extra })
+    const doel = (id, bovenId, status, extra) => o(id, `Doel ${id}`, status, { laag: 'doel', bovenId, ...extra })
+    const onderdelen = [o('a', 'Groeien', 'vastgesteld', { beschrijving: 'Nieuw', volgorde: 2, vanaf: '2026-07-01', domeinen: ['leden'] }), o('b', 'Jeugd', 'concept', { beschrijving: 'Anders' }),
+      o('c', 'Nieuw plan', 'concept', { beschrijving: '', volgorde: 3 }), o('d', 'Oud', 'vervallen', { beschrijving: '', volgorde: 4 }),
+      doel('a1', 'a', 'vastgesteld'), doel('a2', 'a', 'concept', { volgorde: 2 }), doel('a3', 'a', 'vervallen'), doel('at', 'a1', 'vastgesteld', { laag: 'tactiek' }),
+      doel('az', 'a2', 'vastgesteld', { laag: 'tactiek' }), doel('c1', 'c', 'concept'), doel('los', 'weg', 'concept')]
     const visies = [visie(3, '2026-03-01', ['Groeien', 'Nieuw'], ['Jeugd']), visie(2, '2026-02-01', ['Groeien', 'Nieuw'], ['Jeugd']), visie(1, '2026-01-01', ['groeien', 'Eerst'], ['Oud'])]
-    const uit = visieNaarStuks(onderdelen, visies, [])
-    assert.ok(uit.versies.every(({ id, ...v }) => geldigeIdentiteit(v)))
-    assert.deepEqual(uit.versies.map(v => [v.id, v.status, v.beschrijving, v.geldigVanaf]), [['a-1', 'vastgesteld', 'Eerst', '2026-01-01'], ['a-3', 'vastgesteld', 'Nieuw', '2026-03-01'],
-      ['b-3', 'vastgesteld', '', '2026-03-01'], ['b-concept', 'concept', 'Anders', ''], ['c-concept', 'concept', '', ''], ['d-1', 'vastgesteld', '', '2026-01-01']])
-    assert.deepEqual(uit.onderdelen.map(x => [x.id, x.status, x.beschrijving]), [['b', 'vastgesteld', '']])
-    assert.deepEqual(visieNaarStuks(onderdelen, visies, uit.versies), { versies: [], onderdelen: [] })
-    // in de database
-    await admin(async x => { await setDoc(doc(x, ...pad('visie', '1')), visie(1, '2026-06-12', ['Groeien', 'Meer leden.'])); await setDoc(kref(x, 'a2'), { ...ONDERDEEL, titel: 'Los', volgorde: 2, status: 'concept' }) })
-    await assertFails(zetVisieOm(kees, CLUB))
-    await assertSucceeds(zetVisieOm(db, CLUB))
-    assert.deepEqual((await versies()).map(v => [v.id, v.status]).sort(), [['a1-1', 'vastgesteld'], ['a2-concept', 'concept']])
-    assert.equal((await fout(zetVisieOm(db, CLUB))).code, 'al-omgezet')
+    assert.ok(omTeZetten(onderdelen, []))
+    const uit = visieNaarBlokken(onderdelen, visies, [], NU)
+    for (const { id, ...v } of uit.versies) assert.ok(geldigeIdentiteit(v), id)
+    assert.deepEqual(uit.versies.map(v => [v.id, v.volgorde, v.beschrijving, v.geldigVanaf, v.onderdelen.map(x => x.id).join(), v.gearchiveerd]), [
+      ['b-3', 1, '', '2026-03-01', '', undefined], ['b-concept', 1, 'Anders', '', '', undefined],
+      ['a-1', 2, 'Eerst', '2026-01-01', '', undefined], ['a-3', 2, 'Nieuw', '2026-03-01', 'a1,at', undefined], ['a-blok', 2, 'Nieuw', '', 'a1,at,a2,az', undefined],
+      ['c-concept', 3, '', '', 'c1', undefined], ['d-1', 4, '', '2026-01-01', '', NU]])
+    assert.deepEqual(uit.mist, ['Doel a3', 'Doel los'])
+    const a = uit.versies.find(v => v.id === 'a-3')
+    assert.deepEqual([a.vanaf, a.domeinen, a.onderdelen[0].bovenId, a.onderdelen[1].bovenId], ['2026-07-01', ['leden'], '', 'a1'])
+    assert.ok(!omTeZetten(onderdelen, uit.versies))
+    assert.equal(ambitieversies(onderdelen, visies, uit.versies, NU).length, uit.versies.length)
+    // in de database, met een ambitie die al versies heeft (CK-254); leden zien ervoor en erna hetzelfde
+    await admin(async x => {
+      await setDoc(doc(x, ...pad('visie', '1')), visie(1, '2026-06-12', ['Groeien', 'Meer leden.']))
+      await setDoc(kref(x, 'a2'), { ...ONDERDEEL, titel: 'Los', volgorde: 2 })
+      await setDoc(iref(x, 'v2'), { ...VERSIE, ...BESLUIT, ambitieId: 'a2', titel: 'Los' })
+      await setDoc(iref(x, 'v2c'), { ...VERSIE, ambitieId: 'a2', titel: 'Losser' })
+      await setDoc(kref(x, 'c1'), { ...ONDERDEEL, laag: 'doel', bovenId: 'a1', titel: 'Geheim', status: 'concept' })
+    })
+    const zien = async () => waardenPerStuk(ambitieversies(await laadKoers(kees, CLUB, { alleenVast: true }), await laadVisie(kees, CLUB), await laadIdentiteit(kees, CLUB, { alleenVast: true }), NU), NU, 'ambitie')
+      .map(w => [w.waardeId, w.geldend?.titel, w.geldend?.onderdelen.map(x => x.titel).join()])
+    const voor = await zien()
+    assert.deepEqual(voor, [['a1', 'Groeien', 'Werven'], ['a2', 'Los', '']])
+    await assertFails(zetVisieOm(kees, CLUB, NU))
+    await assertSucceeds(zetVisieOm(db, CLUB, NU))
+    assert.deepEqual(await zien(), voor)
+    assert.deepEqual((await versies()).map(v => [v.id, v.status, v.onderdelen.length]).sort(), [['a1-1', 'vastgesteld', 1], ['a1-blok', 'concept', 2], ['v2', 'vastgesteld', 0], ['v2c', 'concept', 0]])
+    assert.equal((await fout(zetVisieOm(db, CLUB, NU))).code, 'al-omgezet')
   })
 
-  test('schrijven, vaststellen per ambitie en wat leden zien', async () => {
-    const { id, versieId } = await maakAmbitie(db, CLUB, { ...ONDERDEEL, titel: ' Nieuwe  ambitie ', volgorde: 2 })
-    assert.deepEqual([(await lees('koers', id)).titel, (await lees('koers', id)).status, (await lees('identiteit', versieId)).ambitieId], ['Nieuwe ambitie', 'concept', id])
-    let oud = (await versies()).find(v => v.id === versieId)
-    await bewaarAmbitieversie(db, CLUB, { id: versieId, oud, velden: { ...oud, titel: 'Beter' } })
-    assert.equal((await lees('koers', id)).titel, 'Beter')   // nog concept: de tekst gaat mee
-    assert.equal((await fout(bewaarAmbitieversie(db, CLUB, { id: versieId, oud, velden: { ...oud, ...BESLUIT } }))).code, 'intussen-gewijzigd')
-    oud = { ...oud, titel: 'Beter' }
-    await assertSucceeds(bewaarAmbitieversie(db, CLUB, { id: versieId, oud, velden: { ...oud, ...BESLUIT } }))
-    assert.equal((await lees('koers', id)).status, 'vastgesteld')
-    // een wijziging is een concept naast wat geldt: het onderdeel, dat leden lezen, verandert niet
-    const c = await bewaarAmbitieversie(db, CLUB, { velden: { ambitieId: id, titel: 'Geheim plan', beschrijving: '' } })
-    assert.equal((await lees('koers', id)).titel, 'Beter')
-    assert.equal((await fout(bewaarAmbitieversie(db, CLUB, { velden: { ambitieId: id, titel: 'Nog een' } }))).code, 'concept-bestaat')
-    assert.equal((await fout(bewaarAmbitieversie(db, CLUB, { velden: { ambitieId: 'weg', titel: 'x' } }))).code, 'not-found')
-    const zien = async (fs, beheer) => metVersies(await laadKoers(fs, CLUB, { alleenVast: !beheer }), await laadIdentiteit(fs, CLUB, { alleenVast: !beheer }), NU, { beheer })
-    assert.deepEqual((await zien(kees, false)).filter(x => x.laag === 'ambitie').map(x => x.titel).sort(), ['Beter', 'Groeien'])
-    const x = (await zien(db, true)).find(v => v.id === id)
-    assert.deepEqual([x.titel, x.stuk.concept.titel, x.stuk.geldend.id], ['Beter', 'Geheim plan', versieId])
-    // de enige vastgestelde versie weg (CK-255): het concept blijft over en leden zien de ambitie niet meer
-    assert.ok(laatsteVaste(x.stuk, x.versie))
-    await assertSucceeds(verwijderAmbitieversie(db, CLUB, x.versie))
-    assert.deepEqual([(await lees('koers', id)).titel, (await lees('koers', id)).status], ['Geheim plan', 'concept'])
-    assert.deepEqual((await zien(kees, false)).filter(a => a.laag === 'ambitie').map(a => a.titel), ['Groeien'])
-    // weer vastgesteld, en dan als enige tekst weg: de hele ambitie verdwijnt
-    const over = (await versies()).find(v => v.id === c)
-    await bewaarAmbitieversie(db, CLUB, { id: c, oud: over, velden: { ...over, ...BESLUIT } })
-    await assertSucceeds(verwijderAmbitieversie(db, CLUB, over))
-    assert.deepEqual([await lees('koers', id), await lees('identiteit', c)], [null, null])
+  test('CK-260 omzetten van een volle visie past binnen de regels', async () => {
+    await admin(async x => {
+      for (let i = 0; i < 10; i++) {
+        await setDoc(kref(x, `v${i}`), { ...ONDERDEEL, titel: `Ambitie ${i}`, volgorde: i + 2 })
+        for (let j = 0; j < 4; j++) await setDoc(iref(x, `v${i}-${j}`), { ...VERSIE, ambitieId: `v${i}`, ...(j < 3 ? { ...BESLUIT, geldigVanaf: `2026-0${j + 1}-01`, besluitdatum: `2026-0${j + 1}-01` } : {}) })
+        for (let j = 0; j < 8; j++) await setDoc(kref(x, `v${i}d${j}`), { ...ONDERDEEL, laag: 'doel', bovenId: `v${i}`, domeinen: ['leden', 'speelt', 'geld'] })
+      }
+    })
+    await assertSucceeds(zetVisieOm(db, CLUB, NU))
+    assert.equal(waardenPerStuk(await versies(), NU, 'ambitie').length, 11)
   })
 
-  test('alleen een concept: verwijderen neemt de ambitie mee, behalve als er iets onder hangt', async () => {
-    const { id, versieId } = await maakAmbitie(db, CLUB, { ...ONDERDEEL, titel: 'Proef', volgorde: 2 })
-    const d = await bewaarOnderdeel(db, CLUB, { velden: { ...ONDERDEEL, laag: 'doel', bovenId: id, status: 'concept' } })
-    const v = { id: versieId, ambitieId: id }
-    assert.equal((await fout(verwijderAmbitieversie(db, CLUB, v))).code, 'heeft-onderdelen')
-    await verwijderKoersonderdeel(db, CLUB, d)
-    await assertFails(verwijderAmbitieversie(kees, CLUB, v))
-    await assertSucceeds(verwijderAmbitieversie(db, CLUB, v))
-    assert.equal(await lees('koers', id), null)
-    assert.equal((await fout(verwijderAmbitieversie(db, CLUB, v))).code, 'not-found')
-  })
-
-  test('metVersies en gedeeldBesluit: wat nog niet geldt, zien leden niet', () => {
-    const o = id => ({ ...ONDERDEEL, id })
-    const v = (id, ambitieId, extra) => ({ ...VERSIE, ...BESLUIT, id, ambitieId, ...extra })
-    const lijst = [o('a'), o('b'), o('oud'), { ...o('d'), laag: 'doel', bovenId: 'b' }]
-    const vs = [v('1', 'a', { titel: 'Nu' }), v('2', 'a', { titel: 'Straks', geldigVanaf: '2027-01-01' }), v('3', 'b', { geldigVanaf: '2027-01-01' })]
-    const leden = metVersies(lijst, vs, NU)
-    assert.deepEqual(leden.map(x => [x.id, x.titel]), [['a', 'Nu'], ['oud', 'Groeien'], ['d', 'Groeien']])
-    assert.deepEqual(koersBoom(leden, { zonderVervallen: true }).ambities.map(x => x.id).sort(), ['a', 'oud'])
-    const beheer = metVersies(lijst, vs, NU, { beheer: true })
-    assert.deepEqual(beheer.map(x => x.id), ['a', 'b', 'oud', 'd'])
-    assert.equal(gedeeldBesluit([leden[0]]).id, '1')
-    assert.equal(gedeeldBesluit(beheer.slice(0, 2)), null)
-    assert.equal(gedeeldBesluit([]), null)
+  test('CK-260 schrijven, vaststellen, volgorde en archief', async () => {
+    const id = await bewaarIdentiteit(db, CLUB, { velden: { ...BLOK, ambitieId: '' } })
+    let oud = (await versies()).find(v => v.id === id)
+    assert.equal(oud.ambitieId, id)
+    await bewaarIdentiteit(db, CLUB, { id, oud, velden: { ...oud, onderdelen: [DEEL] } })
+    assert.equal((await fout(bewaarIdentiteit(db, CLUB, { id, oud, velden: { ...oud, ...BESLUIT } }))).code, 'intussen-gewijzigd')
+    oud = (await versies()).find(v => v.id === id)
+    await assertSucceeds(bewaarIdentiteit(db, CLUB, { id, oud, velden: { ...oud, ...BESLUIT, nummer: 1 } }))
+    // een wijziging is een concept naast wat geldt
+    const c = await bewaarIdentiteit(db, CLUB, { velden: { ...BLOK, ambitieId: id, titel: 'Geheim' } })
+    assert.equal((await fout(bewaarIdentiteit(db, CLUB, { velden: { ...BLOK, ambitieId: id } }))).code, 'concept-bestaat')
+    await assertFails(getDoc(iref(kees, c)))
+    const ander = await bewaarIdentiteit(db, CLUB, { velden: { ...BLOK, ambitieId: '', volgorde: 2 } })
+    const stuks = async () => waardenPerStuk(await versies(), NU, 'ambitie')
+    const [x, y] = await stuks()
+    assert.deepEqual([x.waardeId, x.geldend.id, x.concept.id, y.waardeId], [id, id, c, ander])
+    await assertSucceeds(schrijfWaardeVolgorde(db, CLUB, [y, x]))
+    assert.deepEqual((await stuks()).map(w => [w.waardeId, w.volgorde]), [[ander, 1], [id, 2]])
+    await assertSucceeds(archiveerWaarde(db, CLUB, id, NU, 'ambitie'))
+    assert.deepEqual([(await stuks()).map(w => w.waardeId), waardenArchief(await versies(), NU, 'ambitie').map(w => w.waardeId)], [[ander], [id]])
+    await assertSucceeds(archiveerWaarde(db, CLUB, id, '', 'ambitie'))
+    assert.equal((await stuks()).length, 2)
+    await assertSucceeds(verwijderIdentiteit(db, CLUB, id))
   })
 })
 
