@@ -6304,7 +6304,7 @@ async function renderWaardenBeheer(gebruiker) {
               <p class="missie-nu form-breed">${esc(x.uitleg)}</p>
               <div class="form-groep">
                 <label class="form-label" for="besluit-datum">Vastgesteld</label>
-                <input class="form-input" id="besluit-datum" type="date" max="${vandaag}" value="${esc(x.besluitdatum || laatsteDatum || vandaag)}" aria-describedby="besluit-datum-fout">
+                <input class="form-input" id="besluit-datum" type="date" max="${vandaagTekst()}" value="${esc(x.besluitdatum || laatsteDatum || vandaagTekst())}" aria-describedby="besluit-datum-fout">
                 <span class="form-fout" id="besluit-datum-fout"></span>
               </div>${redenVeldHTML(x.reden)}
               <p class="form-breed missie-let-op">Na het vaststellen kun je alleen nog een typefout herstellen. Klopt de datum niet, verwijder deze versie dan en voer hem opnieuw in.</p>`,
@@ -6312,7 +6312,7 @@ async function renderWaardenBeheer(gebruiker) {
         const datum = el('besluit-datum')
         const besluit = { besluitdatum: datum.value, geldigVanaf: datum.value, vastgesteldDoor: vast ? x.vastgesteldDoor : 'alv', reden: normaliseerTekst(el('besluit-reden').value) }
         const f = identiteitFouten({ ...x, ...besluit, status: 'vastgesteld', besluitHalf: datum.validity.badInput })
-        if (!valideerVelden([['besluit-datum', 'besluit-datum-fout', f.besluitdatum || waardeDatumFout(datum.value, x, lijst, vandaag)], ['besluit-reden', 'besluit-reden-fout', f.reden || '']])) return
+        if (!valideerVelden([['besluit-datum', 'besluit-datum-fout', f.besluitdatum || waardeDatumFout(datum.value, x, lijst, vandaagTekst())], ['besluit-reden', 'besluit-reden-fout', f.reden || '']])) return
         if (!vast) laatsteDatum = datum.value
         return bewaarUitVenster(k, () => bewaarIdentiteit(db, clubId, { id: x.id, oud: x, velden: { ...x, ...besluit, status: 'vastgesteld' } }),
           { ...bewaarOpties, bestaat: true, melding: vast ? `Besluit over ${x.naam} gewijzigd.` : `Versie ${nr(x)} van ${x.naam} vastgesteld.` })

@@ -147,11 +147,16 @@ export function versieNummer(x, lijst) {
 export const nieuwsteVast = (lijst, x, behalve = null) =>
   vastgesteld(familie(lijst, x), x.soort).filter(v => v.id !== behalve).sort(nieuwsteEerst)[0] || null
 
-// Waarom deze datum van de ALV niet kan, of '' (CK-256): niet in de toekomst en na de vorige versie
+// Waarom deze datum van de ALV niet kan, of '' (CK-256): niet in de toekomst en na de vorige versie. Een versie van vóór
+// CK-256 kan later zijn ingegaan dan het besluit: op die ingangsdatum zelf mag een later besluit dan wel (zie nieuwsteEerst).
 export function waardeDatumFout(datum, x, lijst, vandaag) {
   if (datum > vandaag) return 'De datum mag niet in de toekomst liggen.'
   const vorige = nieuwsteVast(lijst, x, x.id)
-  return vorige && datum <= vorige.geldigVanaf ? `Kies een datum na ${datumVoluit(vorige.geldigVanaf)}, de datum van versie ${versieNummer(vorige, lijst.filter(v => v.id !== x.id))}.` : ''
+  if (!vorige || datum > vorige.geldigVanaf || (datum === vorige.geldigVanaf && datum > vorige.besluitdatum)) return ''
+  const versie = `ersie ${versieNummer(vorige, lijst.filter(v => v.id !== x.id))}`
+  const vanaf = datumVoluit(vorige.geldigVanaf)
+  if (vorige.geldigVanaf > vandaag) return `V${versie} gaat pas in op ${vanaf}. Wijzig eerst het besluit van die versie, of verwijder haar.`
+  return vorige.besluitdatum < vorige.geldigVanaf ? `V${versie} geldt vanaf ${vanaf}. Kies die datum of later.` : `Kies een datum na ${vanaf}, de datum van v${versie}.`
 }
 
 export const conceptVan = (lijst, soort, behalve = null) => lijst.find(x => x.soort === soort && x.status !== 'vastgesteld' && x.id !== behalve) || null

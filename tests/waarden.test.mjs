@@ -46,3 +46,16 @@ test('een gearchiveerde waarde is weg voor leden en staat in het archief', () =>
   assert.equal(identiteitVelden('waarde', weg[0]).gearchiveerd, '2026-12-20')
   for (const gearchiveerd of ['', 'x', 3]) assert.equal(geldigeIdentiteit({ ...v1, gearchiveerd }), false)
 })
+
+test('vorige versie ging later in dan het besluit: op die dag kan een nieuwe versie, en die geldt dan', () => {
+  const oud = v('a', '2026-12-19', { geldigVanaf: '2026-12-20' })
+  const fout = (d, o, nu = '2026-12-20') => waardeDatumFout(d, c, [c, o], nu)
+  assert.equal(fout('2026-12-20', oud), '')
+  const nieuw = v('c', '2026-12-20')
+  for (const l of [[oud, nieuw], [nieuw, { ...oud, id: 'z' }]]) {
+    assert.equal(waardenNu(l, '2026-12-20').stuks[0].geldend, nieuw)
+    assert.equal(versieNummer(nieuw, l), 2)
+  }
+  assert.match(fout('2026-12-19', oud), /Versie 1 geldt vanaf 20 december 2026/)
+  assert.match(fout('2026-12-20', v('a', '2026-12-19', { geldigVanaf: '2027-01-01' })), /gaat pas in op 1 januari 2027/)
+})
