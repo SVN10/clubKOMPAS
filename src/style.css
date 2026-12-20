@@ -604,6 +604,7 @@ input:is([type="checkbox"], [type="radio"]):disabled { opacity: 0.5; cursor: def
 .pagina-actie svg { width: 18px; height: 18px; flex: none; }
 .pagina-actie:hover { color: var(--orange); }   /* geen vlak, wel oranje (Paul, 19-12-2026); bewuste uitzondering op "nooit oranje tekst" */
 .pagina-actie:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.oude-visies { display: flex; justify-content: flex-end; margin-top: 12px; }
 .versies-knop { border: 0; background: none; font-family: var(--font); cursor: pointer; }
 .tab-kop {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "titel titel" "tabs knop";

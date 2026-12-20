@@ -628,10 +628,10 @@ async function verwijderUitLijst(knop, actie, { lijstEl, ok, fout, tekst, laad, 
 const wegKnopHTML = (kan, id, naam, reden) => actieKnopHTML('verwijder', id, 'verwijder', naam, '', kan ? '' : reden)
 // Nog niets om te tonen (CK-230): één vak met wat er komt; wie mag beheren krijgt een link, anderen lezen wie het doet.
 // tekst en extra zijn vaste, eigen HTML; doel = de beheerpagina
-const leegBlok = (tekst, { doel = '', link = '', ander = 'Een beheerder voegt ze toe.', extra = '' } = {}) => `
+const leegBlok = (tekst, { doel = '', link = '', ander = 'Een beheerder voegt ze toe.' } = {}) => `
           <div class="leeg-blok">
             <p>${tekst}${doel && !magNaar(doel) ? ` ${ander}` : ''}</p>${doel && magNaar(doel) ? `
-            <a href="#/${doel}" class="tussen-link" data-nav="${doel}">${link}</a>` : ''}${extra}
+            <a href="#/${doel}" class="tussen-link" data-nav="${doel}">${link}</a>` : ''}
           </div>`
 // Enter in een tekstveld van een formulier = op Opslaan klikken. Niet in een tekstvak, keuze of datumveld.
 function enterSlaatOp(container, opslaanKnop) {
@@ -1365,7 +1365,7 @@ const kerncijferHTML = (n, enkel, meer = enkel) => cijferHTML(`<span class="n">$
 const NIET_GELADEN = '<span aria-hidden="true">–</span><span class="sr-only">niet geladen</span>'
 
 // CK-211a: Onze identiteit met tabbladen Missie, Waarden en Kaders (CK-219, was Afspraken), elk met een eigen adres (zoals Verenigingsmodel).
-// Leden zien alleen de geldende versie; eerdere vastgestelde versies staan achter de knop "Eerdere versies".
+// Leden zien alleen de geldende versie; eerdere vastgestelde versies staan onder Beheren (CK-272).
 // CK-215: eerste tabblad Club (het clubprofiel, was Beheer → Club) op het adres 'identiteit'; Missie heeft nu een eigen
 // adres 'identiteit-missie'. Het oude adres 'club' opent het tabblad Club (Paul, 13-12-2026).
 const ID_TABBLADEN = [['identiteit', 'Club'], ['identiteit-missie', 'Missie'], ['identiteit-waarden', 'Waarden'], ['identiteit-kaders', 'Kaders']]
@@ -1377,8 +1377,8 @@ const beherenKnop = (doel, pagina) => magNaar(doel)
   ? `<a href="#/${doel}" class="pagina-actie" data-nav="${doel}" aria-label="Beheren: ${pagina}">${menuIcoon('potlood')}Beheren</a>` : ''
 // In het beheerblok blijven titel en tabbladen staan; Terug gaat naar de gewone pagina (Paul, 13-12-2026)
 const terugKnop = (doel, pagina) => `<a href="#/${doel}" class="pagina-actie" data-nav="${doel}" aria-label="Terug naar ${pagina}">${menuIcoon('pijl-links')}Terug</a>`
-// Knop Eerdere versies op een leespagina (Paul, 20-12-2026): pictogram met tekst, zoals Beheren en Terug
-const versiesKnop = (attr, label = 'Eerdere versies') => `<button class="pagina-actie versies-knop" type="button" aria-haspopup="dialog" ${attr}>${menuIcoon('eerder')}${label}</button>`
+// Knop Oude visies in het beheer (CK-272): pictogram met tekst, zoals Beheren en Terug
+const versiesKnop = (attr, label) => `<button class="pagina-actie versies-knop" type="button" aria-haspopup="dialog" ${attr}>${menuIcoon('eerder')}${label}</button>`
 // Elke pagina heeft minstens één tabblad (Paul, 19-12-2026): de kop van een pagina die er maar één heeft
 const enkelTabKop = (titelHTML, pagina, doel, tab, knop = '') => `
         <div class="tab-kop">
@@ -1425,12 +1425,12 @@ const eerderHTML = (w, naam, open = false, rij = x => versieRijHTML(x, naam, w.v
                 <ul class="waarde-versies">${w.eerdere.map(rij).join('')}
                 </ul>
               </details>` : '')
-// Op de pagina: alleen wat nu geldt en de eerdere versies
+// Op de pagina: alleen wat nu geldt; eerdere versies staan onder Beheren (CK-272; Paul, 20-12-2026)
 const idWaardeStuksHTML = stuks => `<div>${stuks.map(w => `
             <section class="waarde-blok" aria-labelledby="waarde-${esc(w.waardeId)}">
               <div class="waarde-kop"><h3 id="waarde-${esc(w.waardeId)}">${esc(w.geldend.naam)}</h3></div>
               <ul class="waarde-versies">${versieRijHTML(w.geldend, w.geldend.naam, w.versies)}
-              </ul>${eerderHTML(w, w.geldend.naam)}
+              </ul>
             </section>`).join('')}
           </div>`
 // De missie als { versies, geldend, eerdere, komend, concept, waardeId }, zodat dezelfde bouwstenen werken
@@ -1444,40 +1444,6 @@ const missieBlokHTML = (w, rijen, open = false) => `
               <ul class="waarde-versies">${rijen}
               </ul>${eerderHTML(w, undefined, open)}
             </section>`
-
-// Venster met de oude sets van waarden (van vóór CK-250), nieuwste eerst; alleen-lezen
-function toonOudeSets(versies, terug) {
-  const d = document.createElement('dialog')
-  d.className = 'beheer-venster id-versies-venster'
-  d.tabIndex = -1
-  d.setAttribute('aria-labelledby', 'id-versies-titel')
-  d.innerHTML = `
-    <div class="venster-kaart">
-      <div class="venster-kop">
-        <h2 class="venster-titel form-label" id="id-versies-titel">Eerdere versies van de waarden</h2>
-        <button class="venster-sluit" type="button" aria-label="Sluiten" data-sluit><span aria-hidden="true">✕</span></button>
-      </div>
-      <div class="venster-lijf">
-        <ol class="id-versies">${versies.map(x => `
-          <li class="id-versie">
-            <h3 class="id-versie-kop">Geldig vanaf ${esc(datumVoluit(x.geldigVanaf))}</h3>
-            <dl class="info-lijst">
-              <dt>Vastgesteld door</dt><dd>${esc(doorLabel(x.vastgesteldDoor))}</dd>
-              <dt>Besluitdatum</dt><dd>${esc(datumVoluit(x.besluitdatum))}</dd>${x.reden ? `
-              <dt>Reden</dt><dd>${esc(x.reden)}</dd>` : ''}
-            </dl>
-            ${idWaardenHTML(x.waarden, 'h4')}
-          </li>`).join('')}
-        </ol>
-      </div>
-      <div class="form-rij venster-knoppen"><button class="btn" type="button" data-sluit>Sluiten</button></div>
-    </div>`
-  document.getElementById('inhoud').append(d)
-  d.addEventListener('click', e => { if (e.target.closest('[data-sluit]')) d.close() })
-  d.addEventListener('close', () => { d.remove(); if (terug?.isConnected) stilFocus(terug) })
-  d.showModal()
-  d.focus()
-}
 
 async function renderIdentiteit(gebruiker, tab = 'identiteit') {
   if (tab === 'identiteit') return renderClub(gebruiker)
@@ -1497,24 +1463,21 @@ async function renderIdentiteit(gebruiker, tab = 'identiteit') {
   bindAppShell(gebruiker)
 
   const lijf = document.getElementById('id-lijf')
-  let eerdere = []
   function teken(lijst) {
     const vandaag = vandaagTekst()
     const w = soort === 'waarden' ? waardenNu(lijst, vandaag) : null
     const missie = w ? null : missieStuk(lijst, vandaag)
     const besluit = w?.set
     const stuks = w ? w.stuks : []
-    eerdere = w ? w.eerdere : []   // alleen oude sets: eerdere versies staan in het blok zelf
-    const knop = eerdere.length ? versiesKnop('data-id-versies', stuks.length ? 'Oude sets' : 'Eerdere versies') : ''
     if (missie ? missie.geldend : w.waarden.length) {
       lijf.innerHTML = `
-          ${missie ? missieBlokHTML(missie, versieRijHTML(missie.geldend, undefined, lijst)) : stuks.length ? idWaardeStuksHTML(stuks) : idWaardenHTML(w.waarden)}${besluit || knop ? `
-          <div class="id-besluit"><p class="id-besluit-tekst">${besluit ? esc(besluitTekst(besluit)) : ''}</p>${knop}</div>` : ''}`
+          ${missie ? missieBlokHTML({ ...missie, eerdere: [] }, versieRijHTML(missie.geldend, undefined, lijst)) : stuks.length ? idWaardeStuksHTML(stuks) : idWaardenHTML(w.waarden)}${besluit ? `
+          <div class="id-besluit"><p class="id-besluit-tekst">${esc(besluitTekst(besluit))}</p></div>` : ''}`
       return
     }
     const komend = w ? w.komend : missie.komend[0]?.geldigVanaf
     lijf.innerHTML = leegBlok(`${soort === 'missie' ? 'Er is nog geen missie vastgesteld.' : 'Er zijn nog geen waarden vastgesteld.'}${komend ? ` Gaat in op ${esc(datumVoluit(komend))}.` : ''}`,
-      { doel: ID_BEHEER[tab], link: `${soort === 'missie' ? 'Missie' : 'Waarden'} toevoegen`, ander: '', extra: knop })
+      { doel: ID_BEHEER[tab], link: `${soort === 'missie' ? 'Missie' : 'Waarden'} toevoegen`, ander: '' })
   }
   async function laad() {
     let lijst
@@ -1530,10 +1493,6 @@ async function renderIdentiteit(gebruiker, tab = 'identiteit') {
     return true
   }
   bindHerlaad(lijf, 'id-herlaad', laad, () => document.getElementById('inhoud'))
-  lijf.addEventListener('click', e => {
-    const knop = e.target.closest('[data-id-versies]')
-    if (knop && eerdere.length) toonOudeSets(eerdere, knop)
-  })
   await laad()
 }
 
@@ -2086,7 +2045,7 @@ ${leegBlok(`Er zijn nog geen ${project ? 'projecten' : 'samenwerkingen'}.`, { do
 
 // ── Visie en strategie op KOERS2030 (CK-260; Paul, 20-12-2026) ────────────────────────────────────────────────────
 // Zoals de waarden: één wit blok per ambitie met haar strategische doelen en tactieken, genummerd (1, 1.1, 1.1.1), wat nu
-// geldt en de eerdere versies ingeklapt. Zolang een beheerder nog niet heeft omgezet, staat de oude vorm er ook zo.
+// geldt; eerdere versies alleen onder Beheren. Zolang een beheerder nog niet heeft omgezet, staat de oude vorm er ook zo.
 const visieTekst = v => `Visie vastgesteld door ${visieDoorZin(v.vastgesteldDoor)} op ${datumVoluit(v.vastgesteldOp)} (versie ${v.nummer}).`
 const ambitieKaartjes = ambities => `<ol class="id-waarden">${ambities.map(a => `
             <li class="id-waarde"><h4 class="id-waarde-naam">${esc(a.titel)}</h4>${a.beschrijving ? `<p class="id-waarde-uitleg">${esc(a.beschrijving)}</p>` : ''}</li>`).join('')}
@@ -2148,7 +2107,7 @@ const ambitieBlokHTML = (w, kop, nr, rijen, { versies, open = false }) => `
             </section>`
 
 // Op de pagina ingeklapt (CK-271; Paul, 20-12-2026): nummer, titel en beschrijving; uitgeklapt ook de doelen, de tactieken,
-// het besluit en de eerdere versies
+// en het besluit. Eerdere versies staan onder Beheren (CK-272)
 const ambitieKlapHTML = (w, nr, versies) => {
   const x = w.geldend
   return `
@@ -2158,7 +2117,7 @@ const ambitieKlapHTML = (w, nr, versies) => {
                 <div class="ambitie-klap-lijf">${x.onderdelen.length ? '' : `
                   <p class="id-besluit-tekst">Nog geen strategische doelen vastgesteld.${w.concept ? ' Onder Beheren staat een concept.' : ''}</p>`}
                   <ul class="waarde-versies">${ambitieVersieHTML(x, x.titel, versies, { nr, zonderTekst: true })}
-                  </ul>${eerderHTML(w, x.titel, false, y => ambitieVersieHTML(y, x.titel, versies, { nr }))}
+                  </ul>
                 </div>
               </details>
             </section>`
@@ -2180,13 +2139,11 @@ async function renderKoersVisie(gebruiker) {
     const delen = stuks.flatMap(w => w.geldend.onderdelen)
     const doelen = delen.filter(o => !o.bovenId).length
     const cijfers = kerncijferHTML(stuks.length, 'Ambitie', 'Ambities') + kerncijferHTML(doelen, 'Strategisch doel', 'Strategische doelen') + kerncijferHTML(delen.length - doelen, 'Tactiek', 'Tactieken')
-    const knop = visies.length ? versiesKnop('data-kv-versies', 'Oude visies') : ''
     const komend = alle.flatMap(w => w.komend.map(x => x.geldigVanaf)).sort()[0]
     const inhoud = stuks.length ? `
             <div>${stuks.map((w, i) => ambitieKlapHTML(w, i + 1, versies)).join('')}
-            </div>${knop ? `
-            <div class="id-besluit"><p class="id-besluit-tekst"></p>${knop}</div>` : ''}` : `
-${leegBlok(`Er zijn nog geen ambities vastgesteld.${komend ? ` Gaat in op ${esc(datumVoluit(komend))}.` : ''}`, { ander: '', doel: 'koers-visiebeheer', link: 'Ambitie toevoegen', extra: knop })}`
+            </div>` : `
+${leegBlok(`Er zijn nog geen ambities vastgesteld.${komend ? ` Gaat in op ${esc(datumVoluit(komend))}.` : ''}`, { ander: '', doel: 'koers-visiebeheer', link: 'Ambitie toevoegen' })}`
     el.innerHTML = `
         <div class="cijfers" aria-label="Kerncijfers">${cijfers}</div>
         <div class="sectie" role="region" aria-labelledby="kv-kop">
@@ -2211,10 +2168,6 @@ ${leegBlok(`Er zijn nog geen ambities vastgesteld.${komend ? ` Gaat in op ${esc(
     return true
   }
   bindHerlaad(el, 'kv-herlaad', laad, () => document.getElementById('inhoud'))
-  el.addEventListener('click', e => {
-    const knop = e.target.closest('[data-kv-versies]')
-    if (knop) toonOudeVisies(visies, knop)
-  })
   await laad()
 }
 
@@ -7017,6 +6970,7 @@ async function renderKoersVisieBeheer(gebruiker) {
   let lijst = []                  // alle versies van ambities
   let stuks = []
   let archief = []
+  let visies = []                 // de hele visies van vóór CK-254
   let oudBewaard = false          // is er nog een ambitie in de oude vorm?
   let oudeVorm = null             // { mist } zolang er nog niet is omgezet
   const openEerder = new Set()
@@ -7087,7 +7041,7 @@ async function renderKoersVisieBeheer(gebruiker) {
               <div class="missie-voet"><button class="btn opslaan" type="button" data-actie="omzetten">Omzetten naar blokken</button></div>
             </section>
             ${stuks.map((w, i) => ambitieBlokHTML(w, kopVan(w), i + 1, [w.geldend, ...w.komend, w.concept].filter(Boolean).map(x =>
-    ambitieVersieHTML(x, kopVan(w).titel, lijst, { nr: i + 1, nieuw: x !== w.geldend, tov: x === w.concept ? w.geldend : null })).join(''), { versies: lijst })).join('')}${idGroepHTML('Gearchiveerd', archief.map(archiefHTML))}`
+    ambitieVersieHTML(x, kopVan(w).titel, lijst, { nr: i + 1, nieuw: x !== w.geldend, tov: x === w.concept ? w.geldend : null })).join(''), { versies: lijst })).join('')}${idGroepHTML('Gearchiveerd', archief.map(archiefHTML))}${oudeVisiesHTML()}`
       return
     }
     lijstEl.innerHTML = [
@@ -7095,11 +7049,15 @@ async function renderKoersVisieBeheer(gebruiker) {
       stuks.map(blokHTML).join(''),
       toevoegRegelHTML('', 'Ambitie toevoegen', ' data-actie="nieuw"', vol() ? VOL : ''),
       idGroepHTML('Gearchiveerd', archief.map(archiefHTML)),
+      oudeVisiesHTML(),
     ].join('')
   }
 
+  // De visies van vóór CK-254, als één document: alleen nog na te lezen
+  const oudeVisiesHTML = () => (visies.length ? `<div class="oude-visies">${versiesKnop('data-actie="oude-visies"', 'Oude visies')}</div>` : '')
+
   async function laadEnRender() {
-    let koers, visies, versies
+    let koers, versies
     try {
       ;[koers, visies, versies] = await Promise.all([laadKoers(db, clubId), laadVisie(db, clubId), laadIdentiteit(db, clubId)])
     } catch (e) {
@@ -7292,6 +7250,7 @@ async function renderKoersVisieBeheer(gebruiker) {
     if (!k || k.getAttribute('aria-disabled') === 'true' || lijstEl.getAttribute('aria-busy') === 'true') return
     const { actie, id, deel } = k.dataset
     if (actie === 'nieuw') return schrijf()
+    if (actie === 'oude-visies') return toonOudeVisies(visies, k)
     if (actie === 'omzetten') return omzetten(k)
     const x = lijst.find(v => v.id === id)
     if (!x) return

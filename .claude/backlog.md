@@ -1925,3 +1925,9 @@ Besluiten van Paul, 20-12-2026: de ALV stelt altijd vast, en elke ambitie is met
 - [x] Elke ambitie staat ingeklapt, met titel en beschrijving. Uitgeklapt zie je ook de doelen, de tactieken, het versienummer en de eerdere versies.
 - [x] Beheren blijft zoals het was: daar staat alles open.
 - [x] Zijn er nog geen doelen vastgesteld, dan staat dat er; een beheerder ziet ook dat er een concept is.
+
+### CK-272 — Leespagina's tonen alleen de actuele versie
+**Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
+
+- [x] Missie, Waarden en Visie en strategie tonen alleen wat nu geldt. Eerdere versies staan onder Beheren.
+- [x] De knop Oude visies staat onderaan Visie en strategie beheren; de knop Oude sets is weg (Waarden beheren heeft die lijst al).
