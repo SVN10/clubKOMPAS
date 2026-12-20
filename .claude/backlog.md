@@ -1886,4 +1886,18 @@ Besluiten van Paul, 20-12-2026: de ALV stelt altijd vast, en elke ambitie is met
 **Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
 
 - [x] Bij Waarden en bij Visie en strategie staat de rij pictogrammen rechts op de versieregel, zoals bij Missie (was: naast de naam, CK-263).
-- [ ] Vraag van Paul: krijgt de missie ook een titel?
+- [x] Vraag van Paul: krijgt de missie ook een titel? Nee; de club krijgt een slogan (CK-266).
+
+### CK-266 — Slogan in het clubprofiel
+**Status:** op `test`, nog niet live (20 december 2026) · besluit van Paul, 20-12-2026
+
+- [x] Veld Slogan (optioneel, hoogstens 100 tekens) op het tabblad Club en bij Club beheren. De slogan is: Samen Spelen. Samen Groeien. Samen Doen.
+- [x] Nieuwe regels in test, vóór de app (20-12-2026).
+- [ ] Nieuwe regels in productie, vóór de app.
+- [ ] Paul vult de slogan in.
+
+### CK-267 — Toevoegbalken overal gelijk
+**Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
+
+- [x] De balk staat in elk scherm en venster los van de tabel, zonder lijnen, met tekst erin ("Domein toevoegen").
+- [x] De hele balk is klikbaar.

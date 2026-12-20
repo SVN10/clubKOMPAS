@@ -734,11 +734,12 @@ function actieKnopHTML(actie, id, soort, naam, extra = '', reden = '') {
   return `<button class="btn-kaart-actie btn-icoon${klasse}" type="button" data-actie="${esc(actie)}" data-id="${esc(id)}" aria-label="${label}: ${esc(naam)}${reden ? ` (${esc(reden)})` : ''}"${reden ? ' disabled' : ''}${extra}>${menuIcoon(ico)}${tip ? `<span class="tip" aria-hidden="true">${esc(tip)}</span>` : ''}</button>`
 }
 
-// Toevoegregel onder een beheertabel: een pictogramknop met een plus, net als de prullenbak (26-11-2026).
-// De regel staat buiten de lijst, zodat de knop (en zijn listeners) blijft bestaan als de lijst opnieuw wordt getekend.
-// tip: alleen als de plus iets anders doet dan toevoegen.
-function toevoegRegelHTML(id, label, extra = '', tip = '') {
-  return `<div class="toevoeg-regel"><button class="btn-kaart-actie btn-icoon btn-plus" type="button"${id ? ` id="${esc(id)}"` : ''} aria-label="${esc(label)}"${extra}>${menuIcoon('plus')}${tip ? `<span class="tip" aria-hidden="true">${esc(tip)}</span>` : ''}</button></div>`
+// Toevoegbalk onder een lijst of tabel, overal gelijk (CK-267; Paul, 20-12-2026): los van de tabel, zonder lijnen. De hele
+// balk is de knop, met rechts de tekst en een plus op de plek van de prullenbak. In een beheerscherm staat hij buiten de
+// lijst, zodat de knop (en zijn listeners) blijft bestaan als de lijst opnieuw wordt getekend.
+// extra: attributen van de knop. reden: waarom toevoegen nu niet kan; de knop is dan inactief, met de reden als tooltip.
+function toevoegRegelHTML(id, label, extra = '', reden = '') {
+  return `<div class="toevoeg-regel"><button class="btn-kaart-actie btn-icoon btn-plus" type="button"${id ? ` id="${esc(id)}"` : ''}${extra}${reden ? ' disabled' : ''}><span>${esc(label)}</span>${menuIcoon('plus')}<span class="tip" aria-hidden="true">${esc(reden)}</span></button></div>`
 }
 
 // Statusregel voor de schermlezer: eerst leeg, na 100 ms gevuld
@@ -3271,7 +3272,7 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles', vm } =
                   <ol class="uv-regels" id="${esc(p)}-regels">${vmOud.map((v, i) => vmRegelHTML(p, { sleutel: v.id, id: v.id, naam: v.naam }, i + 1, n)).join('')}
                   </ol>
                   <p class="lijst-leeg uv-leeg" id="${esc(p)}-leeg"${n ? ' hidden' : ''}>Nog geen vermogens.</p>
-                  <div class="uv-toevoeg-regel"><button class="btn-kaart-actie btn-icoon btn-plus" type="button" data-vm-actie="toevoegen" aria-label="Vermogen toevoegen">${menuIcoon('plus')}</button></div>
+                  ${toevoegRegelHTML('', 'Vermogen toevoegen', ' data-vm-actie="toevoegen"')}
                 </div>
                 <p class="vermogens-hint uv-weg-hint" id="${esc(p)}-weg" hidden></p>
                 <div class="sr-only" id="${esc(p)}-status" role="status"></div>
@@ -4011,7 +4012,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
                   <ol class="uv-regels" id="${esc(p)}-regels">${regels.map((r, i) => uvRegelHTML(p, r, i + 1)).join('')}
                   </ol>
                   <p class="lijst-leeg uv-leeg" id="${esc(p)}-leeg"${n ? ' hidden' : ''}>Geen uitvoeringen.</p>
-                  <div class="uv-toevoeg-regel"><button class="btn-kaart-actie btn-icoon btn-plus uv-toevoegen" type="button" data-uv-actie="toevoegen" aria-label="Uitvoering toevoegen">${menuIcoon('plus')}</button></div>
+                  ${toevoegRegelHTML('', 'Uitvoering toevoegen', ' data-uv-actie="toevoegen"')}
                 </div>
                 <p class="vermogens-hint uv-weg-hint" id="${esc(p)}-weg" hidden></p>
                 <div class="sr-only" id="${esc(p)}-status" role="status"></div>
@@ -4123,7 +4124,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
       if (r.id && staat) staat.weg.add(r.id)
       li.remove()
       const rest = hernummer(p)
-      ;(rest[i] ? el(rest[i].beginId.replace(/-b$/, seizoenen ? '-w' : '-b')) : blok.querySelector('.uv-toevoegen'))?.focus()
+      ;(rest[i] ? el(rest[i].beginId.replace(/-b$/, seizoenen ? '-w' : '-b')) : blok.querySelector('[data-uv-actie="toevoegen"]'))?.focus()
       const nog = rest.length ? ` Nog ${uitvoeringenTekst(rest.length)}.` : ' Geen uitvoeringen meer.'
       zetStatus(status, opgeslagen
         ? `Uitvoering ${i + 1} (${uvMetTitel(opgeslagen)}) weggehaald. Die wordt verwijderd bij Opslaan.${nog}`
@@ -4755,7 +4756,7 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
                   <ol class="uv-regels" id="${esc(p)}-regels">${rolOud.map((k, i) => rolRegelHTML(p, { ...k, sleutel: k.id }, i + 1, n)).join('')}
                   </ol>
                   <p class="lijst-leeg uv-leeg" id="${esc(p)}-leeg"${n ? ' hidden' : ''}>Geen rollen.</p>${geenLijst ? '' : `
-                  <div class="uv-toevoeg-regel"><button class="btn-kaart-actie btn-icoon btn-plus" type="button" data-rol-actie="toevoegen" aria-label="Rol toevoegen">${menuIcoon('plus')}</button></div>`}
+                  ${toevoegRegelHTML('', 'Rol toevoegen', ' data-rol-actie="toevoegen"')}`}
                 </div>`
     return `${lijn}
               <fieldset class="uv-blok rol-blok" id="${esc(p)}" data-rol-blok>
@@ -4947,7 +4948,7 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
                   <ol class="uv-regels" id="${esc(p)}-regels">${themaOud.map((t, i) => themaRegelHTML(p, { ...t, sleutel: t.id }, i + 1, n)).join('')}
                   </ol>
                   <p class="lijst-leeg uv-leeg" id="${esc(p)}-leeg"${n ? ' hidden' : ''}>Geen thema's.</p>
-                  <div class="uv-toevoeg-regel"><button class="btn-kaart-actie btn-icoon btn-plus" type="button" data-thema-actie="toevoegen" aria-label="Thema toevoegen">${menuIcoon('plus')}</button></div>
+                  ${toevoegRegelHTML('', 'Thema toevoegen', ' data-thema-actie="toevoegen"')}
                 </div>
                 <p class="vermogens-hint uv-weg-hint" id="${esc(p)}-weg" hidden></p>
                 <div class="sr-only" id="${esc(p)}-status" role="status"></div>
@@ -5131,7 +5132,7 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
                   <ol class="uv-regels" id="${esc(p)}-regels">${mijlpaalOud.map((m, i) => mijlpaalRegelHTML(p, { ...m, sleutel: m.id }, i + 1)).join('')}
                   </ol>
                   <p class="lijst-leeg uv-leeg" id="${esc(p)}-leeg"${n ? ' hidden' : ''}>Geen mijlpalen.</p>
-                  <div class="uv-toevoeg-regel"><button class="btn-kaart-actie btn-icoon btn-plus" type="button" data-mijlpaal-actie="toevoegen" aria-label="Mijlpaal toevoegen">${menuIcoon('plus')}</button></div>
+                  ${toevoegRegelHTML('', 'Mijlpaal toevoegen', ' data-mijlpaal-actie="toevoegen"')}
                 </div>
                 <p class="vermogens-hint uv-weg-hint" id="${esc(p)}-weg" hidden></p>
                 <div class="sr-only" id="${esc(p)}-status" role="status"></div>
@@ -5877,7 +5878,7 @@ async function renderMissieBeheer(gebruiker) {
     ].join('')
     lijstEl.innerHTML = [
       rijen ? missieBlokHTML(w, rijen, openEerder) : '<div class="leeg-blok"><p>Er is nog geen missie.</p></div>',
-      toevoegRegelHTML('', 'Nieuwe missie schrijven', ` data-actie="nieuw"${bezet ? ' disabled' : ''}`, bezet || 'Nieuwe missie schrijven'),
+      toevoegRegelHTML('', 'Nieuwe missie toevoegen', ' data-actie="nieuw"', bezet),
     ].join('')
   }
 
@@ -6185,7 +6186,7 @@ async function renderWaardenBeheer(gebruiker) {
       setNu,
       stuks.length || set ? '' : '<div class="leeg-blok"><p>Er zijn nog geen waarden.</p></div>',
       stuks.map(blokHTML).join(''),
-      toevoegRegelHTML('', 'Nieuwe waarde schrijven', ` data-actie="nieuw"${heeftVol ? ' disabled' : ''}`, heeftVol ? `Je hebt al ${MAX_WAARDEN} waarden, het maximum` : 'Nieuwe waarde schrijven'),
+      toevoegRegelHTML('', 'Waarde toevoegen', ' data-actie="nieuw"', heeftVol ? `Je hebt al ${MAX_WAARDEN} waarden, het maximum` : ''),
       idGroepHTML('Gearchiveerd', archief.map(archiefHTML)),
       idGroepHTML('Oude sets', sets.filter(x => x !== set).sort((a, b) => b.geldigVanaf.localeCompare(a.geldigVanaf)).map(setHTML)),
     ].join('')
@@ -6494,7 +6495,7 @@ async function renderKadersBeheer(gebruiker) {
                     </li>`).join('')}
                   </ol>
                   <p class="lijst-leeg uv-leeg"${n ? ' hidden' : ''}>Nog geen versie.</p>
-                  <div class="uv-toevoeg-regel"><button class="btn-kaart-actie btn-icoon btn-plus" type="button" data-versie="nieuw" aria-label="Nieuwe versie">${menuIcoon('plus')}</button></div>
+                  ${toevoegRegelHTML('', 'Versie toevoegen', ' data-versie="nieuw"')}
                 </div>
               </fieldset>`
   }
@@ -7074,7 +7075,7 @@ async function renderKoersVisieBeheer(gebruiker) {
     lijstEl.innerHTML = [
       stuks.length ? '' : '<div class="leeg-blok"><p>Er zijn nog geen ambities.</p></div>',
       stuks.map(blokHTML).join(''),
-      toevoegRegelHTML('', 'Nieuwe ambitie schrijven', ` data-actie="nieuw"${vol() ? ' disabled' : ''}`, vol() ? VOL : 'Nieuwe ambitie schrijven'),
+      toevoegRegelHTML('', 'Ambitie toevoegen', ' data-actie="nieuw"', vol() ? VOL : ''),
       idGroepHTML('Gearchiveerd', archief.map(archiefHTML)),
     ].join('')
   }
@@ -8032,7 +8033,7 @@ async function renderKeuzelijsten(gebruiker) {
                   <ol class="uv-regels" id="${esc(p)}-regels">${rolOud.map((x, i) => regelHTML(p, { ...x, bestuursfunctie: x.bestuursfunctie === true, sleutel: x.id }, i + 1, n)).join('')}
                   </ol>
                   <p class="lijst-leeg uv-leeg" id="${esc(p)}-leeg"${n ? ' hidden' : ''}>Nog geen rollen.</p>
-                  <div class="uv-toevoeg-regel"><button class="btn-kaart-actie btn-icoon btn-plus" type="button" data-rol-actie="toevoegen" aria-label="Rol toevoegen">${menuIcoon('plus')}</button></div>
+                  ${toevoegRegelHTML('', 'Rol toevoegen', ' data-rol-actie="toevoegen"')}
                 </div>
                 <p class="vermogens-hint uv-weg-hint" id="${esc(p)}-weg" hidden></p>
                 <div class="sr-only" id="${esc(p)}-status" role="status"></div>
@@ -8240,7 +8241,7 @@ async function renderKeuzelijsten(gebruiker) {
                   <div class="uv-kop" aria-hidden="true"><span>#</span><span>Soort</span></div>
                   <ol class="uv-regels" id="${esc(p)}-regels">${soortOud.map(([sleutel, naam], i) => soortRegelHTML(p, { regel: `s-${sleutel}`, sleutel, naam }, i + 1, n)).join('')}
                   </ol>
-                  <div class="uv-toevoeg-regel"><button class="btn-kaart-actie btn-icoon btn-plus" type="button" data-soort-actie="toevoegen" aria-label="Soort toevoegen"${n >= MAX_SOORTEN ? ' disabled' : ''}>${menuIcoon('plus')}<span class="tip" aria-hidden="true">${n >= MAX_SOORTEN ? `Hoogstens ${MAX_SOORTEN} soorten` : ''}</span></button></div>
+                  ${toevoegRegelHTML('', 'Soort toevoegen', ' data-soort-actie="toevoegen"', n >= MAX_SOORTEN ? `Hoogstens ${MAX_SOORTEN} soorten` : '')}
                 </div>
                 <p class="vermogens-hint uv-weg-hint" id="${esc(p)}-weg" hidden></p>
                 <div class="sr-only" id="${esc(p)}-status" role="status"></div>
@@ -8439,7 +8440,7 @@ function kleinLogoHTML(p, { veld, alt }) {
 }
 
 // Club: overzicht van het clubprofiel (met logo) en een venster om te bewerken (26-11-2026, Paul)
-// CK-215: tabblad Club op Onze identiteit, alleen lezen: clubnaam, afkorting, oprichtingsdatum en logo's. Het seizoen staat bij Instellingen →
+// CK-215: tabblad Club op Onze identiteit, alleen lezen: clubnaam, afkorting, slogan, oprichtingsdatum en logo's. Het seizoen staat bij Instellingen →
 // Seizoenen, niet meer als los veld in het clubprofiel (Paul, 18-12-2026). Het maildomein is een
 // instelling voor beheerders en staat alleen in het beheer (Paul, 13-12-2026).
 function renderClub(gebruiker) {
@@ -8460,7 +8461,7 @@ function renderClub(gebruiker) {
               <div class="beheer-rij beheer-kop clubinfo-rij" role="row">
                 <span role="columnheader">Gegeven</span>
                 <span role="columnheader">Waarde</span>
-              </div>${regel('Clubnaam', p.naam ? esc(p.naam) : leeg('Nog niet ingevuld'))}${regel('Afkorting', p.afkorting ? esc(p.afkorting) : leeg('Nog niet ingevuld'))}${regel('Opgericht', datumVoluit(p.oprichtingsdatum) || leeg('Nog niet ingevuld'))}${regel('Logo', kleinLogoHTML(p, LOGO_VELDEN[0]) || leeg('Geen logo'))}${regel('Logo donkere modus', kleinLogoHTML(p, LOGO_VELDEN[1]) || leeg('Geen logo'))}
+              </div>${regel('Clubnaam', p.naam ? esc(p.naam) : leeg('Nog niet ingevuld'))}${regel('Afkorting', p.afkorting ? esc(p.afkorting) : leeg('Nog niet ingevuld'))}${regel('Slogan', p.slogan ? esc(p.slogan) : leeg('Nog niet ingevuld'))}${regel('Opgericht', datumVoluit(p.oprichtingsdatum) || leeg('Nog niet ingevuld'))}${regel('Logo', kleinLogoHTML(p, LOGO_VELDEN[0]) || leeg('Geen logo'))}${regel('Logo donkere modus', kleinLogoHTML(p, LOGO_VELDEN[1]) || leeg('Geen logo'))}
             </div>
           </div>
         </div>
@@ -8484,6 +8485,7 @@ function renderClubBeheer(gebruiker, { succes = '' } = {}) {
               <div class="beheer-rij beheer-kop club-rij" role="row">
                 <span role="columnheader">Clubnaam</span>
                 <span role="columnheader">Afkorting</span>
+                <span role="columnheader">Slogan</span>
                 <span role="columnheader">Opgericht</span>
                 <span role="columnheader">Maildomein</span>
                 <span role="columnheader">Logo</span>
@@ -8492,6 +8494,7 @@ function renderClubBeheer(gebruiker, { succes = '' } = {}) {
               <div class="structuur-rij beheer-rij club-rij" role="row">
                 <span class="cel-naam" role="cell">${p.naam ? esc(p.naam) : leeg('Nog niet ingevuld')}</span>
                 <span role="cell"><span class="cel-label" aria-hidden="true">Afkorting: </span>${p.afkorting ? esc(p.afkorting) : leeg('Nog niet ingevuld')}</span>
+                <span role="cell"><span class="cel-label" aria-hidden="true">Slogan: </span>${p.slogan ? esc(p.slogan) : leeg('Nog niet ingevuld')}</span>
                 <span role="cell"><span class="cel-label" aria-hidden="true">Opgericht: </span>${datumVoluit(p.oprichtingsdatum) || leeg('Nog niet ingevuld')}</span>
                 <span role="cell"><span class="cel-label" aria-hidden="true">Maildomein: </span>${p.maildomein ? `@${esc(p.maildomein)}` : leeg('Geen controle')}</span>
                 <span class="cel-logo" role="cell">${LOGO_VELDEN.map(v => kleinLogoHTML(p, v)).join('') || leeg('Geen logo')}</span>
@@ -8579,6 +8582,11 @@ function renderClubBeheer(gebruiker, { succes = '' } = {}) {
                 <span class="form-fout" id="profiel-afkorting-fout"></span>
               </div>
               <div class="form-groep">
+                <label class="form-label" for="profiel-slogan">Slogan (optioneel)</label>
+                <input class="form-input" id="profiel-slogan" type="text" placeholder="Bijv. Samen sterk" autocomplete="off" maxlength="100" value="${esc(p.slogan || '')}" aria-describedby="profiel-slogan-fout">
+                <span class="form-fout" id="profiel-slogan-fout"></span>
+              </div>
+              <div class="form-groep">
                 <label class="form-label" for="profiel-opgericht">Oprichtingsdatum (optioneel)</label>
                 <input class="form-input" id="profiel-opgericht" type="date" value="${esc(p.oprichtingsdatum || '')}" aria-describedby="profiel-opgericht-fout">
                 <span class="form-fout" id="profiel-opgericht-fout"></span>
@@ -8604,15 +8612,17 @@ function renderClubBeheer(gebruiker, { succes = '' } = {}) {
     const naam = el('profiel-naam').value.trim()
     const afkorting = el('profiel-afkorting').value.trim()
     const maildomein = normaliseerMaildomein(el('profiel-maildomein').value)
+    const slogan = el('profiel-slogan').value.trim()
     const oprichtingsdatum = el('profiel-opgericht').value
     if (!valideerVelden([
       ['profiel-naam', 'profiel-naam-fout', minFout(naam, 2) || maxFout(naam, 100) || (ONZICHTBARE_TEKENS.test(naam) ? ONZICHTBAAR_FOUT : '')],
       ['profiel-afkorting', 'profiel-afkorting-fout', minFout(afkorting, 2) || maxFout(afkorting, 20)],
+      ['profiel-slogan', 'profiel-slogan-fout', maxFout(slogan, 100) || (ONZICHTBARE_TEKENS.test(slogan) ? ONZICHTBAAR_FOUT : '')],
       ['profiel-opgericht', 'profiel-opgericht-fout', el('profiel-opgericht').validity.badInput ? 'Vul een hele datum in, of maak het veld leeg.'
         : oprichtingsdatum > vandaagTekst() ? 'De oprichtingsdatum kan niet in de toekomst liggen.' : ''],
       ['profiel-maildomein', 'profiel-maildomein-fout', maildomeinFout(maildomein)],
     ])) return
-    const velden = { naam, afkorting, maildomein, oprichtingsdatum }
+    const velden = { naam, afkorting, slogan, maildomein, oprichtingsdatum }
     for (const { veld } of LOGO_VELDEN) if (nieuw[veld] !== undefined) velden[veld] = nieuw[veld]
     const logoAnders = LOGO_VELDEN.some(({ veld }) => veld in velden)
     const sessie = profielSessie()

@@ -1272,7 +1272,7 @@ describe('P0d: veldcontrole op instellingen, bestuursfuncties en structuurelemen
   const domein = (id = 'x') => doc(db, ...pad('structuurelementen', id))
   const DOMEIN = { type: 'pijler', naam: 'Hockey', hashtag: '#HCASpeelt', bestuursfunctieId: 'vz', icoon: 'hcaspeelt', volgorde: 1 }
 
-  test('clubprofiel: alleen naam, afkorting, maildomein, oprichtingsdatum en de twee logo\'s', async () => {
+  test('clubprofiel: alleen naam, afkorting, slogan, maildomein, oprichtingsdatum en de twee logo\'s', async () => {
     await assertSucceeds(setDoc(profiel(), P0D_PROFIEL))
     await assertSucceeds(setDoc(profiel(), { naam: 'n'.repeat(100), afkorting: 'a'.repeat(20) }))
     await assertFails(setDoc(profiel(), { ...P0D_PROFIEL, beheerder: 'jan' }))
@@ -1311,6 +1311,17 @@ describe('P0d: veldcontrole op instellingen, bestuursfuncties en structuurelemen
     for (const oprichtingsdatum of ['1974', '01-05-1974', '1974-13-01', '1974-05-32', ' 1974-05-01', 1974, null]) {
       await assertFails(setDoc(profiel(), { ...P0D_PROFIEL, oprichtingsdatum }), String(oprichtingsdatum))
       assert.equal(controleerProfiel({ oprichtingsdatum }).fouten.length, 1)
+    }
+  })
+
+  test('slogan (CK-266): leeg of tekst tot 100 tekens, zonder onzichtbare tekens', async () => {
+    for (const slogan of ['', 'Samen Spelen. Samen Groeien. Samen Doen.', 's'.repeat(100)]) {
+      await assertSucceeds(setDoc(profiel(), { ...P0D_PROFIEL, slogan }), slogan)
+      assert.equal(controleerProfiel({ slogan }).fouten.length, 0)
+    }
+    for (const slogan of ['s'.repeat(101), 'Samen\u202E', 'Samen\nDoen', 7, null]) {
+      await assertFails(setDoc(profiel(), { ...P0D_PROFIEL, slogan }), String(slogan))
+      assert.equal(controleerProfiel({ slogan }).fouten.length, 1)
     }
   })
 

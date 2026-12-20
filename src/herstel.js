@@ -77,7 +77,7 @@ function perCollectie(stand, clubId) {
 // ── Tekst ──
 const datum = v => (/^\d{4}-\d\d-\d\d$/.test(v) ? v.split('-').reverse().join('-') : v)
 const VELDNAAM = {
-  naam: 'Naam', korteNaam: 'Korte naam', afkorting: 'Afkorting', maildomein: 'Maildomein', oprichtingsdatum: 'Oprichtingsdatum', logo: 'Logo',
+  naam: 'Naam', korteNaam: 'Korte naam', afkorting: 'Afkorting', slogan: 'Slogan', maildomein: 'Maildomein', oprichtingsdatum: 'Oprichtingsdatum', logo: 'Logo',
   logoDonker: 'Logo donkere modus', bestuursfunctie: 'Bestuursfunctie', type: 'Soort', hashtag: 'Hashtag', icoon: 'Pictogram', bevat: 'Bevat',
   domeinId: 'Domein', email: 'E-mailadres', rolId: 'Eerste aanspreekpunt', commissierolId: 'Rol', status: 'Status', begindatum: 'Begindatum',
   einddatum: 'Einddatum', soort: 'Soort', datum: 'Datum', beschrijving: 'Beschrijving', vermogenIds: 'Vermogen', commissieId: 'Commissie',

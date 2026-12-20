@@ -67,8 +67,11 @@ nieuwe kleuren zonder besluit.
   geen toelichting. Op beheerpagina's is die kop de paginatitel (h1, 24px), 50px hoog. Knoppen en filters in het
   lichte lijf (`.sectie-lijf`). De kolomkoppen en het blok Leden in het organogram hebben dezelfde stijl; Bestuur is een wit blok met dunne rand. (CK-188)
 - Tabellen: wit op het lichtgroene vlak, zonder buitenrand; dunne lichte lijnen (1px) tussen de rijen, onder
-  de kolomkop en boven de plusregel. Kolomkop, rijen en plusregel elk 46px, binnenruimte
+  de kolomkop. Kolomkop, rijen en toevoegbalk elk 46px, binnenruimte
   12px links en rechts; de sectiekop 50px (lijnen meegerekend). (CK-188)
+- Toevoegbalk (CK-267, Paul 20-12-2026): overal gelijk en los van de tabel of de blokken erboven (20px, in een venster 8px),
+  zonder lijnen. De hele balk is de knop, met rechts de tekst "Domein toevoegen" en de plus op de plek van de prullenbak.
+  Wit op het lichtgroene vlak, in een venster lichtgroen. Kan toevoegen niet, dan is de balk vervaagd, met de reden in de tooltip.
 - Rijen kiezen in een tabel (CK-248, 19-12-2026): vooraan een vinkje in plaats van een rijnummer, de knop voor de gekozen
   rijen onder de tabel, inactief zolang er niets is aangevinkt. Kan een rij niet: vinkje inactief en de reden cursief in de rij.
   Een verschil met een pijl, eerst nu en dan wat het wordt: "Naam: Nieuw bord → Scorebord". Bij meer regels staat alles bovenaan.
