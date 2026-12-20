@@ -29,8 +29,9 @@ const BASIS = ['soort', 'status', 'geldigVanaf', 'vastgesteldDoor', 'besluitdatu
 const VELDEN = { missie: [...BASIS, 'tekst'], waarden: [...BASIS, 'waarden'], waarde: [...BASIS, 'waardeId', 'volgorde', 'naam', 'uitleg'],
   ambitie: [...BASIS, 'ambitieId', 'titel', 'beschrijving'] }
 // Mag erbij staan (CK-257, CK-258): gearchiveerd, en het nummer dat een versie bij het vaststellen krijgt
-const BLOK = ['volgorde', 'vanaf', 'tot', 'domeinen', 'onderdelen']   // bij een ambitie sinds CK-260: alle vijf of geen
-const MAG_ERBIJ = { waarde: ['gearchiveerd', 'nummer'], missie: ['nummer'], ambitie: [...BLOK, 'gearchiveerd', 'nummer'] }
+const BLOK = ['volgorde', 'onderdelen']   // bij een ambitie sinds CK-260: allebei of geen van beide
+const OUD_BLOK = ['vanaf', 'tot', 'domeinen']   // weg sinds CK-261, nog in wat daarvoor is omgezet; valt weg bij opslaan
+const MAG_ERBIJ = { waarde: ['gearchiveerd', 'nummer'], missie: ['nummer'], ambitie: [...BLOK, ...OUD_BLOK, 'gearchiveerd', 'nummer'] }
 // Waarmee de versies van één waarde of één ambitie (CK-254) bij elkaar horen
 const SLEUTEL = { waarde: 'waardeId', ambitie: 'ambitieId' }
 
@@ -46,24 +47,20 @@ const precies = (d, velden) => {
 }
 
 const ID = /^[A-Za-z0-9_-]{1,100}$/
-const geldigeDomeinen = l => Array.isArray(l) && l.length <= MAX_DOMEINEN && l.every(x => typeof x === 'string' && ID.test(x)) && new Set(l).size === l.length
-const geldigePeriode = d => typeof d.vanaf === 'string' && typeof d.tot === 'string' && geldigeDatum(d.vanaf) && geldigeDatum(d.tot)
-  && (d.vanaf === '' || d.tot === '' || d.tot >= d.vanaf)
 
 // ── Doelen en tactieken in een versie van een ambitie (CK-260) ──
 // bovenId leeg = strategisch doel, anders het id van het doel waar de tactiek bij hoort. De volgorde is die van de lijst.
-const ONDERDEEL = ['id', 'bovenId', 'titel', 'beschrijving', 'resultaat', 'domeinen', 'vanaf', 'tot']
+const ONDERDEEL = ['id', 'bovenId', 'titel', 'beschrijving', 'resultaat']
 export const onderdeelVelden = (o = {}) => ({
   id: String(o.id || ''), bovenId: String(o.bovenId || ''), titel: normaliseerTekst(o.titel), beschrijving: normaliseerTekst(o.beschrijving),
-  resultaat: normaliseerTekst(o.resultaat), domeinen: [...new Set((o.domeinen || []).map(String))], vanaf: o.vanaf || '', tot: o.tot || '',
+  resultaat: normaliseerTekst(o.resultaat),
 })
 // De regels controleren alleen het aantal (zij kennen geen lussen); de inhoud controleert de app
 export function geldigeOnderdelen(l) {
   return Array.isArray(l) && l.length <= MAX_ONDERDELEN && new Set(l.map(o => o?.id)).size === l.length
-    && l.every(o => o && typeof o === 'object' && Object.keys(o).sort().join() === [...ONDERDEEL].sort().join()
+    && l.every(o => o && typeof o === 'object' && Object.keys(o).filter(k => !OUD_BLOK.includes(k)).sort().join() === [...ONDERDEEL].sort().join()
       && typeof o.id === 'string' && ID.test(o.id) && (o.bovenId === '' || l.some(b => b.id === o.bovenId && b.bovenId === ''))
-      && schoneTekst(o.titel, 1, MAX_AMBITIE_TITEL) && schoneTekst(o.beschrijving, 0, MAX_AMBITIE_BESCHRIJVING) && schoneTekst(o.resultaat, 0, MAX_RESULTAAT)
-      && geldigeDomeinen(o.domeinen) && geldigePeriode(o))
+      && schoneTekst(o.titel, 1, MAX_AMBITIE_TITEL) && schoneTekst(o.beschrijving, 0, MAX_AMBITIE_BESCHRIJVING) && schoneTekst(o.resultaat, 0, MAX_RESULTAAT))
 }
 
 export function geldigeWaarde(w) {
@@ -80,7 +77,7 @@ export function geldigeIdentiteit(d) {
     ? schoneTekst(d.tekst, 1, MAX_TEKST)
     : d.soort === 'ambitie' ? schoneTekst(d.titel, 1, MAX_AMBITIE_TITEL) && schoneTekst(d.beschrijving, 0, MAX_AMBITIE_BESCHRIJVING)
       && typeof d.ambitieId === 'string' && ID.test(d.ambitieId) && d.vastgesteldDoor !== 'commissie'
-      && (!BLOK.some(k => Object.hasOwn(d, k)) || (geldigeVolgorde(d.volgorde) && geldigePeriode(d) && geldigeDomeinen(d.domeinen) && geldigeOnderdelen(d.onderdelen)))
+      && (!BLOK.some(k => Object.hasOwn(d, k)) || (geldigeVolgorde(d.volgorde) && geldigeOnderdelen(d.onderdelen)))
     : d.soort === 'waarde' ? schoneTekst(d.naam, 1, MAX_NAAM) && schoneTekst(d.uitleg, 1, MAX_UITLEG)
       && typeof d.waardeId === 'string' && /^[A-Za-z0-9_-]{1,60}$/.test(d.waardeId) && geldigeVolgorde(d.volgorde)
     : Array.isArray(d.waarden) && d.waarden.length >= 1 && d.waarden.length <= MAX_WAARDEN && d.waarden.every(geldigeWaarde)
@@ -121,7 +118,7 @@ export function identiteitVelden(soort, v = {}) {
   if (soort === 'missie') return { ...basis, tekst: normaliseerTekst(v.tekst) }
   if (soort === 'waarde') return { ...basis, waardeId: v.waardeId || '', volgorde: v.volgorde || 1, naam: normaliseerTekst(v.naam), uitleg: normaliseerTekst(v.uitleg) }
   if (soort === 'ambitie') return { ...basis, ambitieId: v.ambitieId || '', titel: normaliseerTekst(v.titel), beschrijving: normaliseerTekst(v.beschrijving),
-    ...(v.onderdelen ? { volgorde: v.volgorde || 1, vanaf: v.vanaf || '', tot: v.tot || '', domeinen: [...new Set((v.domeinen || []).map(String))], onderdelen: v.onderdelen.map(onderdeelVelden) } : {}) }
+    ...(v.onderdelen ? { volgorde: v.volgorde || 1, onderdelen: v.onderdelen.map(onderdeelVelden) } : {}) }
   return { ...basis, waarden: (v.waarden || []).map(w => ({ naam: normaliseerTekst(w.naam), uitleg: normaliseerTekst(w.uitleg) })) }
 }
 
@@ -224,17 +221,13 @@ export function identiteitFouten(v) {
 }
 
 // Fouten bij de velden van een ambitie (soort 'ambitie'), doel of tactiek ('doel' of 'tactiek'), in de volgorde van het
-// formulier. v: genormaliseerd, plus vanafHalf en totHalf (onvolledige datum). doelen: de ids waar een tactiek bij kan horen.
+// formulier. v: genormaliseerd. doelen: de ids waar een tactiek bij kan horen.
 export function onderdeelFouten(v, soort, doelen = []) {
   const f = {}
   const max = (k, n) => { if ((v[k] || '').length > n) f[k] = `Gebruik maximaal ${n} tekens (nu ${v[k].length}).` }
   if (soort === 'tactiek' && !doelen.includes(v.bovenId)) f.bovenId = 'Kies een strategisch doel.'
   if (!v.titel) f.titel = 'Vul een titel in.'
   max('titel', MAX_AMBITIE_TITEL); max('beschrijving', MAX_AMBITIE_BESCHRIJVING); max('resultaat', MAX_RESULTAAT)
-  if (v.vanafHalf || !geldigeDatum(v.vanaf)) f.vanaf = 'Vul een hele datum in.'
-  if (v.totHalf || !geldigeDatum(v.tot)) f.tot = 'Vul een hele datum in.'
-  if (!f.vanaf && !f.tot && v.vanaf && v.tot && v.tot < v.vanaf) f.tot = 'Mag niet vóór Vanaf liggen.'
-  if (v.domeinen.length > MAX_DOMEINEN) f.domeinen = `Kies hoogstens ${MAX_DOMEINEN} domeinen.`
   return f
 }
 

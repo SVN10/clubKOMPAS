@@ -179,11 +179,13 @@ test('CK-254: met versies komt de tekst van een ambitie uit de versie, en een ve
 })
 
 test('CK-260: na het omzetten telt koers niet meer mee, en een verwijderd blok komt terug met zijn doelen', async () => {
-  const deel = { id: 'd', bovenId: '', titel: 'Werven', beschrijving: '', resultaat: '', domeinen: [], vanaf: '', tot: '' }
+  const deel = { id: 'd', bovenId: '', titel: 'Werven', beschrijving: '', resultaat: '' }
   const blok = { soort: 'ambitie', ambitieId: 'o1', titel: 'Groeien', beschrijving: '', status: 'concept', geldigVanaf: '', vastgesteldDoor: '', besluitdatum: '', reden: '', openbaar: false,
-    volgorde: 1, vanaf: '', tot: '', domeinen: [], onderdelen: [deel] }
-  const oud = Object.fromEntries(Object.entries(blok).filter(([k]) => !['volgorde', 'vanaf', 'tot', 'domeinen', 'onderdelen'].includes(k)))
+    volgorde: 1, onderdelen: [deel] }
+  const oud = Object.fromEntries(Object.entries(blok).filter(([k]) => !['volgorde', 'onderdelen'].includes(k)))
   backup = { ...backup, [`${C}/identiteit/av`]: blok, [`${C}/identiteit/oud`]: { ...oud, ambitieId: 'o9' } }
+  await zet('identiteit/av', { ...blok, vanaf: '', tot: '', domeinen: [] })   // alleen de velden van vóór CK-261: geen verschil
+  assert.equal(zoek(await plan(), 'identiteit/av'), undefined)
   await zet('identiteit/av', { ...blok, onderdelen: [{ ...deel, titel: 'Binden' }] })
   await zet('koers/o1', koers('ambitie', '', 'Iets anders'))
   let p = await plan()

@@ -2152,8 +2152,7 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
 .ambitie-besluit > .id-besluit-tekst { line-height: 24px; overflow-wrap: anywhere; min-width: 0; }
 .ambitie-versie > .toevoeg-regel { border-top: 1px solid var(--border); padding-right: 0; }   /* de plus onder de prullenbakken */
 .ambitie-versie > .ambitie-rij + :is(.toevoeg-regel, .ambitie-besluit) { margin-top: 12px; }
-.koers-meta { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 0; font-size: var(--fs-toelichting); line-height: 22px; color: var(--muted); overflow-wrap: anywhere; }
-.koers-meta > span { min-width: 0; }
+.koers-meta { margin: 0; font-size: var(--fs-toelichting); line-height: 22px; color: var(--muted); overflow-wrap: anywhere; }
 .koers-meta-label { font-style: italic; }
 .koers-regel { display: contents; }
 @container (max-width: 560px) {
@@ -2161,9 +2160,3 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
   .ambitie-rij > .id-acties { margin: 4px 0 0; }
   .ambitie-tactiek { margin-left: 8px; }
 }
-fieldset.koers-domeinen { border: 0; margin: 0; padding: 0; min-width: 0; }
-fieldset.koers-domeinen legend { padding: 0; }
-.koers-vinken { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 4px 20px; }
-.koers-vinken .soort-optie { min-height: 32px; gap: 10px; }
-@media (max-width: 700px) { .koers-vinken .soort-optie { min-height: 44px; } }
-.venster-lijf.pijler-bewerk-form > fieldset.koers-domeinen { grid-column: 1 / -1; }

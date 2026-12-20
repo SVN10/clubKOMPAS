@@ -1855,3 +1855,11 @@ Besluiten van Paul, 20-12-2026: de ALV stelt altijd vast, en elke ambitie is met
 - [x] Nieuwe regels in test, daarna gepusht (20-12-2026).
 - [ ] Nieuwe regels in productie, vóór de app.
 - [ ] Paul zet de ambities om in test, en later in productie (vooraf een back-up).
+
+### CK-261 — Periode en domeinen weg bij Visie en strategie
+**Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
+
+- [x] Vanaf, Tot en met en Domeinen weg bij ambities, doelen en tactieken: in de vensters, op de pagina en bij het omzetten.
+- [x] Wat al is omgezet, blijft werken; de oude velden vallen weg bij de volgende keer opslaan. Herstellen zet ze niet terug.
+- [x] Nieuwe regels in test, daarna gepusht (20-12-2026).
+- [ ] Nieuwe regels in productie, vóór de app.

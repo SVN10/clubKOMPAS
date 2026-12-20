@@ -169,7 +169,7 @@ export const omTeZetten = (onderdelen, versies) => onderdelen.some(x => x.laag =
 
 // De oude ambities, doelen en tactieken als blokken. Een versie die geldt of nog ingaat, krijgt de doelen en tactieken die
 // zijn vastgesteld. Staat er nog iets in concept, dan krijgt het concept van de ambitie alles; is dat er niet, dan komt er een.
-// Eerdere versies krijgen een lege lijst: wat er toen onder hing, is niet bewaard. Een vervallen ambitie wordt gearchiveerd.
+// Eerdere versies krijgen een lege lijst: wat er toen onder hing, is niet bewaard. Periode en domeinen gaan niet mee (CK-261). Een vervallen ambitie wordt gearchiveerd.
 // Geeft { versies: [{ id, ...velden }], mist: [titel] }; mist = vervallen of losse doelen en tactieken, die gaan niet mee.
 export function visieNaarBlokken(onderdelen, visies, versies, vandaag) {
   const oud = versies.filter(v => v.soort === 'ambitie')
@@ -183,7 +183,7 @@ export function visieNaarBlokken(onderdelen, visies, versies, vandaag) {
     const vast = tak(a.kinderen, o => o.status === 'vastgesteld')
     const alles = tak(a.kinderen, o => o.status !== 'vervallen')
     alles.forEach(o => mee.add(o.id))
-    const basis = { volgorde: i + 1, vanaf: a.vanaf, tot: a.tot, domeinen: a.domeinen, ...(a.status === 'vervallen' ? { gearchiveerd: vandaag } : {}) }
+    const basis = { volgorde: i + 1, ...(a.status === 'vervallen' ? { gearchiveerd: vandaag } : {}) }
     const maak = (v, lijst, id = v.id) => uit.push({ id, ...identiteitVelden('ambitie', { ...v, ...basis, onderdelen: lijst }) })
     for (const v of eigen) maak(v, v.status !== 'vastgesteld' ? alles : versieStand(v, eigen, vandaag) === 'vervangen' ? [] : vast)
     const bron = nieuwsteVast(eigen, { soort: 'ambitie', ambitieId: a.id })
@@ -197,7 +197,7 @@ export function visieNaarBlokken(onderdelen, visies, versies, vandaag) {
 
 // Alle versies van ambities als blok, ook zolang er nog niet is omgezet: dan zoals ze worden
 export const ambitieversies = (onderdelen, visies, versies, vandaag) => (omTeZetten(onderdelen, versies)
-  ? visieNaarBlokken(onderdelen, visies, versies, vandaag).versies : versies.filter(v => v.soort === 'ambitie').map(v => ({ ...v, onderdelen: v.onderdelen || [], domeinen: v.domeinen || [] })))
+  ? visieNaarBlokken(onderdelen, visies, versies, vandaag).versies : versies.filter(v => v.soort === 'ambitie').map(v => ({ ...v, onderdelen: v.onderdelen || [] })))
 
 // ── Firestore ──
 const kolom = (db, clubId) => collection(db, 'clubs', clubId, 'koers')

@@ -4275,8 +4275,8 @@ describe('CK-254 ambities per stuk', () => {
   })
 
   // ── CK-260: ambitie, doelen en tactieken in één blok ──
-  const DEEL = { id: 'd', bovenId: '', titel: 'Werven', beschrijving: '', resultaat: 'Tien leden erbij.', domeinen: ['leden'], vanaf: '', tot: '' }
-  const BLOK = { ...VERSIE, volgorde: 1, vanaf: '2026-07-01', tot: '2030-06-30', domeinen: ['leden'], onderdelen: [DEEL, { ...DEEL, id: 't', bovenId: 'd', titel: 'Clinics' }] }
+  const DEEL = { id: 'd', bovenId: '', titel: 'Werven', beschrijving: '', resultaat: 'Tien leden erbij.' }
+  const BLOK = { ...VERSIE, volgorde: 1, onderdelen: [DEEL, { ...DEEL, id: 't', bovenId: 'd', titel: 'Clinics' }] }
 
   test('CK-260 blok: model en regels gelijk, behalve de inhoud van de lijst', async () => {
     const veel = Array.from({ length: 40 }, (_, i) => ({ ...DEEL, id: `x${i}`, titel: 'x'.repeat(80), beschrijving: 'y'.repeat(300), resultaat: 'z'.repeat(300) }))
@@ -4284,16 +4284,16 @@ describe('CK-254 ambities per stuk', () => {
       assert.ok(geldigeIdentiteit({ ...BLOK, ...extra }), JSON.stringify(extra).slice(0, 80))
       await assertSucceeds(setDoc(iref(db, `g${i}`), { ...BLOK, ...extra }))
     }
-    for (const extra of [{ volgorde: 0 }, { volgorde: 100 }, { tot: '2026-01-01' }, { vanaf: 'x' }, { domeinen: ['a', 'a'] }, { domeinen: 'a' }, { onderdelen: 'x' }, { gearchiveerd: '' },
+    for (const extra of [{ volgorde: 0 }, { volgorde: 100 }, { onderdelen: 'x' }, { gearchiveerd: '' },
       { onderdelen: [...veel, { ...DEEL, id: 'y' }] }, { nummer: 0 }]) {
       assert.ok(!geldigeIdentiteit({ ...BLOK, ...extra }), JSON.stringify(extra).slice(0, 80))
       await assertFails(setDoc(iref(db, 'x'), { ...BLOK, ...extra }), JSON.stringify(extra).slice(0, 80))
     }
-    const { tot, ...half } = BLOK
+    const { volgorde, ...half } = BLOK
     assert.ok(!geldigeIdentiteit(half))
     await assertFails(setDoc(iref(db, 'x'), half))
     // Alleen de app kijkt in de lijst
-    for (const deel of [{ ...DEEL, bovenId: 'weg' }, { ...DEEL, bovenId: 'd' }, { ...DEEL, titel: '' }, { ...DEEL, id: 'a/b' }, { ...DEEL, extra: 1 }, { ...DEEL, vanaf: '2027-01-01', tot: '2026-01-01' }, null]) {
+    for (const deel of [{ ...DEEL, bovenId: 'weg' }, { ...DEEL, bovenId: 'd' }, { ...DEEL, titel: '' }, { ...DEEL, id: 'a/b' }, { ...DEEL, extra: 1 }, null]) {
       assert.ok(!geldigeIdentiteit({ ...BLOK, onderdelen: [deel] }), JSON.stringify(deel))
     }
     assert.ok(!geldigeIdentiteit({ ...BLOK, onderdelen: [DEEL, DEEL] }))
@@ -4303,9 +4303,14 @@ describe('CK-254 ambities per stuk', () => {
     assert.ok(toegestaneWijziging(oud, typefout, NU))
     await assertSucceeds(setDoc(iref(db, 'g1'), typefout))
     // het zwaarste geval blijft onder de grens van 1000 expressies
-    const vol = { ...oud, gearchiveerd: NU, domeinen: Array.from({ length: 20 }, (_, i) => `d${i}`) }
+    const vol = { ...oud, gearchiveerd: NU, vanaf: '2026-07-01', tot: '2030-06-30', domeinen: Array.from({ length: 20 }, (_, i) => `d${i}`) }
+    assert.ok(geldigeIdentiteit(vol))   // zo stond het vóór CK-261; bij opslaan vallen de drie velden weg
+    await assertFails(setDoc(iref(db, 'x'), { ...BLOK, vanaf: '' }))
     await assertSucceeds(setDoc(iref(db, 'vol'), vol))
     await assertSucceeds(updateDoc(iref(db, 'vol'), { titel: 'Anders' }))
+    const inDb = (await versies()).find(v => v.id === 'vol')
+    await bewaarIdentiteit(db, CLUB, { id: 'vol', oud: inDb, velden: inDb })
+    assert.deepEqual(await lees('identiteit', 'vol'), { ...oud, gearchiveerd: NU, titel: 'Anders' })
     for (const extra of [{ onderdelen: [DEEL] }, { onderdelen: [] }, { nummer: 3 }, { reden: 'x' }]) {
       assert.ok(!toegestaneWijziging(oud, { ...oud, ...extra }, NU))
       await assertFails(setDoc(iref(db, 'g1'), { ...oud, ...extra }), JSON.stringify(extra))
@@ -4324,8 +4329,7 @@ describe('CK-254 ambities per stuk', () => {
     assert.equal(ids(metOnderdeel(l, { ...DEEL, id: 'c' })), 'a,a1,a2,b,c')
     assert.equal(metOnderdeel(l, { ...DEEL, id: 'b', titel: 'Nieuw' })[2].titel, 'Nieuw')
     assert.deepEqual(onderdeelFouten(DEEL, 'doel'), {})
-    assert.deepEqual(Object.keys(onderdeelFouten({ ...DEEL, titel: '', vanaf: '2027-01-01', tot: '2026-01-01', bovenId: 'weg' }, 'tactiek', ['a'])), ['bovenId', 'titel', 'tot'])
-    assert.match(onderdeelFouten({ ...DEEL, vanafHalf: true }, 'doel').vanaf, /hele datum/)
+    assert.deepEqual(Object.keys(onderdeelFouten({ ...DEEL, titel: '', bovenId: 'weg' }, 'tactiek', ['a'])), ['bovenId', 'titel'])
   })
 
   test('CK-260 omzetten: historie, concept, vervallen en volgorde; twee keer kan niet', async () => {
@@ -4345,7 +4349,7 @@ describe('CK-254 ambities per stuk', () => {
       ['c-concept', 3, '', '', 'c1', undefined], ['d-1', 4, '', '2026-01-01', '', NU]])
     assert.deepEqual(uit.mist, ['Doel a3', 'Doel los'])
     const a = uit.versies.find(v => v.id === 'a-3')
-    assert.deepEqual([a.vanaf, a.domeinen, a.onderdelen[0].bovenId, a.onderdelen[1].bovenId], ['2026-07-01', ['leden'], '', 'a1'])
+    assert.deepEqual(['vanaf' in a, 'domeinen' in a.onderdelen[0], a.onderdelen[0].bovenId, a.onderdelen[1].bovenId], [false, false, '', 'a1'])
     assert.ok(!omTeZetten(onderdelen, uit.versies))
     assert.equal(ambitieversies(onderdelen, visies, uit.versies, NU).length, uit.versies.length)
     // in de database, met een ambitie die al versies heeft (CK-254); leden zien ervoor en erna hetzelfde

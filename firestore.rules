@@ -425,20 +425,17 @@ service cloud.firestore {
         && (l.size() <= 9 || geldigeWaarde(l[9]));
     }
     // 'waarde' (CK-250): één versie van één waarde. 'waarden' is de oude set; die blijft leesbaar en te herstellen.
-    // 'ambitie': één versie van één ambitie; alleen de ALV of het bestuur stelt hem vast. Sinds CK-260 met plaats, periode,
-    // domeinen en onderdelen (doelen en tactieken); een versie van daarvoor heeft die vijf velden niet. Van onderdelen
+    // 'ambitie': één versie van één ambitie; alleen de ALV of het bestuur stelt hem vast. Sinds CK-260 met plaats (volgorde)
+    // en onderdelen (doelen en tactieken); een versie van daarvoor heeft die twee velden niet. Van onderdelen
     // controleren de regels alleen dat het een lijst van hoogstens 40 is: lussen bestaan hier niet en 40 plekken apart gaat
     // over de grens van 1000 expressies. De inhoud controleert de app; alleen beheerders schrijven.
+    // vanaf, tot en domeinen zijn weg sinds CK-261, maar staan nog in wat daarvoor is omgezet: alle drie of geen.
     function ambitieBlok(d) {
-      return d.size() == 10 + ('onderdelen' in d ? 5 : 0) + ('gearchiveerd' in d ? 1 : 0) + ('nummer' in d ? 1 : 0)
-        && (!('onderdelen' in d) || (d.keys().hasAll(['volgorde', 'vanaf', 'tot', 'domeinen'])
-          && d.volgorde is int && d.volgorde >= 1 && d.volgorde <= 99
-          && geldigeDatum(d.vanaf) && geldigeDatum(d.tot) && (d.vanaf == '' || d.tot == '' || d.tot >= d.vanaf)
-          // Zoals geldigeDomeinlijst, maar zonder alleTekst: die kost zoveel expressies dat wijzigen niet meer past
-          && d.domeinen is list && d.domeinen.size() <= 20 && d.domeinen.toSet().size() == d.domeinen.size()
-          && (d.domeinen.size() == 0 || (d.domeinen.join('|').split('[|]').size() == d.domeinen.size()
-            && d.domeinen.join('|').matches('[A-Za-z0-9_-]{1,100}([|][A-Za-z0-9_-]{1,100})*')))
-          && d.onderdelen is list && d.onderdelen.size() <= 40));
+      return d.size() == 10 + ('onderdelen' in d ? 2 : 0) + ('vanaf' in d ? 3 : 0) + ('gearchiveerd' in d ? 1 : 0) + ('nummer' in d ? 1 : 0)
+        && (!('onderdelen' in d) || ('volgorde' in d && d.volgorde is int && d.volgorde >= 1 && d.volgorde <= 99
+          && d.onderdelen is list && d.onderdelen.size() <= 40))
+        && (!('vanaf' in d) || ('onderdelen' in d && 'tot' in d && geldigeDatum(d.vanaf) && geldigeDatum(d.tot)
+          && d.domeinen is list && d.domeinen.size() <= 20));
     }
     function geldigeIdentiteit(d) {
       return d.keys().hasOnly(['soort', 'tekst', 'waarden', 'waardeId', 'ambitieId', 'volgorde', 'naam', 'uitleg', 'titel', 'beschrijving', 'status', 'geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden', 'openbaar', 'gearchiveerd', 'nummer', 'vanaf', 'tot', 'domeinen', 'onderdelen'])

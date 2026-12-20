@@ -12,6 +12,7 @@ import { doc, runTransaction } from 'firebase/firestore'
 import { naamSleutel, normaliseerNaam } from './vermogens.js'
 import { STATUS_LABEL, SOORT_ONDERDEEL } from './onderdelen.js'
 import { SOORTLIJSTEN, MAX_SOORTEN, optiesVan, soortlijstVelden } from './soortlijsten.js'
+import { identiteitVelden } from './identiteit.js'
 import { LAAG_LABEL, KOERS_STATUS_LABEL, MAX_AMBITIES, BOVEN } from './koers.js'
 import {
   seizoenNaam, seizoenVelden, seizoenFouten, overlapFout, datumsUitKoppeling, buitenSeizoenFout, koppelingTekst, bewaarSeizoen,
@@ -276,11 +277,13 @@ export function maakPlan(stand, standNu, { clubId, vandaag }) {
           verschillen: oud.filter(([k, t]) => huidig.find(([x]) => x === k)?.[1] !== t).map(([k, t]) => ({ veld: t, nu: huidig.find(([x]) => x === k)?.[1] || 'weg', wordt: t })),
           reden: dubbel ? 'Er zouden twee soorten met dezelfde naam zijn.' : opties.length > MAX_SOORTEN ? `De lijst zou meer dan ${MAX_SOORTEN} soorten krijgen.` : '' })
       } else {
-        const doel = naam === 'koers' ? koersDoel(d, n, id) : doelVan(naam, d, n)
+        const isAmbitie = naam === 'identiteit' && d.soort === 'ambitie'
+        const zonderOud = x => (isAmbitie ? identiteitVelden('ambitie', x) : x)   // periode en domeinen zijn weg (CK-261)
+        const doel = naam === 'koers' ? koersDoel(d, n, id) : zonderOud(doelVan(naam, d, n))
         // Een versie uit een back-up van vóór het omzetten, die nu weg is: terug als blok zonder doelen en tactieken
-        if (naam === 'identiteit' && d.soort === 'ambitie' && inBlokken && !doel.onderdelen) Object.assign(doel, { volgorde: MAX_AMBITIES, vanaf: '', tot: '', domeinen: [], onderdelen: [] })
+        if (isAmbitie && inBlokken && !doel.onderdelen) Object.assign(doel, { volgorde: MAX_AMBITIES, onderdelen: [] })
         const telt = naam !== 'identiteit' || zelfdeStand(d, n)
-        const verschillen = n && telt ? verschilTekst(naam, n, doel) : []
+        const verschillen = n && telt ? verschilTekst(naam, zonderOud(n), doel) : []
         if (!n || verschillen.length) zet(e, { hoofd: true, pad: pad(naam, id), nu: n, doel, titel: '', weg: !n, verschillen, reden: redenVan(e, naam, id, doel, n) })
         e.reden = n ? '' : e.wijzigingen[0].reden   // de eenheid zelf kan niet terug: de onderdelen ook niet
         if (KINDEREN[naam]) {

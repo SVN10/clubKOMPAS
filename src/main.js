@@ -2119,33 +2119,28 @@ function toonOudeVisies(visies, terug) {
   d.focus()
 }
 
-// Meetbaar resultaat, periode en domeinen van een ambitie, doel of tactiek, alleen wat is ingevuld
-function koersMetaHTML(x, domeinen) {
-  const namen = (x.domeinen || []).map(id => domeinen.find(d => d.id === id)?.naam).filter(Boolean)
-  const delen = [['Meetbaar resultaat', x.resultaat], ['Periode', periodeTekst(x.vanaf, x.tot)], [namen.length === 1 ? 'Domein' : 'Domeinen', namen.join(', ')]].filter(([, w]) => w)
-  return delen.length ? `<p class="koers-meta">${delen.map(([k, w]) => `<span><span class="koers-meta-label">${k}:</span> ${esc(w)}</span>`).join('')}</p>` : ''
-}
+const resultaatHTML = x => (x.resultaat ? `<p class="koers-meta"><span class="koers-meta-label">Meetbaar resultaat:</span> ${esc(x.resultaat)}</p>` : '')
 // Eén versie van een ambitie: de tekst, de doelen en tactieken, en het versienummer met het besluit. Op de pagina en in het
 // beheer. knoppen: bij het besluit. In een concept ook knoppen bij de tekst (bijTekst), bij elke regel (bijOnderdeel(o)) en
 // iets onder de lijst (onder). nieuw: nog niet geldig, met een oranje lijn links
-function ambitieVersieHTML(x, naam, versies, { nr, domeinen, nieuw = false, knoppen = '', bijTekst = '', bijOnderdeel = null, onder = '' }) {
+function ambitieVersieHTML(x, naam, versies, { nr, nieuw = false, knoppen = '', bijTekst = '', bijOnderdeel = null, onder = '' }) {
   const acties = k => (k ? `<div class="cel-acties id-acties">${k}</div>` : '')
-  const eigen = `${x.titel === naam ? '' : `<p class="waarde-naam">${esc(x.titel)}</p>`}${x.beschrijving ? `<p class="missie-nu">${esc(x.beschrijving)}</p>` : ''}${koersMetaHTML(x, domeinen)}`
+  const eigen = `${x.titel === naam ? '' : `<p class="waarde-naam">${esc(x.titel)}</p>`}${x.beschrijving ? `<p class="missie-nu">${esc(x.beschrijving)}</p>` : ''}`
   const delen = onderdelenPlat(x.onderdelen, nr)
   return `
                 <li class="ambitie-versie${nieuw ? ' nieuw' : ''}">${eigen || bijTekst ? `
                   <div class="ambitie-rij"><div class="waarde-tekst">${eigen || '<p class="id-besluit-tekst">Nog geen beschrijving</p>'}</div>${acties(bijTekst)}</div>` : ''}${delen.length ? `
                   <ul class="ambitie-delen" role="list">${delen.map(o => `
-                    <li class="ambitie-rij ambitie-${o.laag}"><div class="waarde-tekst"><p class="waarde-naam"><span class="sr-only">${LAAG_LABEL[o.laag]} </span>${esc(o.nr)} ${esc(o.titel)}</p>${o.beschrijving ? `<p class="missie-nu">${esc(o.beschrijving)}</p>` : ''}${koersMetaHTML(o, domeinen)}</div>${acties(bijOnderdeel?.(o))}</li>`).join('')}
+                    <li class="ambitie-rij ambitie-${o.laag}"><div class="waarde-tekst"><p class="waarde-naam"><span class="sr-only">${LAAG_LABEL[o.laag]} </span>${esc(o.nr)} ${esc(o.titel)}</p>${o.beschrijving ? `<p class="missie-nu">${esc(o.beschrijving)}</p>` : ''}${resultaatHTML(o)}</div>${acties(bijOnderdeel?.(o))}</li>`).join('')}
                   </ul>` : ''}${onder}
                   <div class="ambitie-rij ambitie-besluit"><p class="id-besluit-tekst">${besluitRegel(x, versies)}</p>${acties(knoppen)}</div></li>`
 }
-const ambitieBlokHTML = (w, kop, nr, rijen, { versies, domeinen, knoppen = '', open = false }) => `
+const ambitieBlokHTML = (w, kop, nr, rijen, { versies, knoppen = '', open = false }) => `
             <section class="waarde-blok" aria-labelledby="ambitie-${esc(w.waardeId)}">
               <div class="waarde-kop"><h3 id="ambitie-${esc(w.waardeId)}">${nr}. ${esc(kop.titel)}</h3>${knoppen ? `
                 <div class="cel-acties id-acties">${knoppen}</div>` : ''}</div>
               <ul class="waarde-versies">${rijen}
-              </ul>${eerderHTML(w, kop.titel, open, x => ambitieVersieHTML(x, kop.titel, versies, { nr, domeinen }))}
+              </ul>${eerderHTML(w, kop.titel, open, x => ambitieVersieHTML(x, kop.titel, versies, { nr }))}
             </section>`
 
 async function renderKoersVisie(gebruiker) {
@@ -2156,7 +2151,7 @@ async function renderKoersVisie(gebruiker) {
   const el = document.getElementById('kv-inhoud')
   let visies = []
 
-  function teken(koers, identiteit, domeinen) {
+  function teken(koers, identiteit) {
     const vandaag = vandaagTekst()
     const versies = ambitieversies(koers, visies, identiteit, vandaag)
     const alle = waardenPerStuk(versies, vandaag, 'ambitie')
@@ -2167,7 +2162,7 @@ async function renderKoersVisie(gebruiker) {
     const knop = visies.length ? versiesKnop('data-kv-versies', 'Oude visies') : ''
     const komend = alle.flatMap(w => w.komend.map(x => x.geldigVanaf)).sort()[0]
     const inhoud = stuks.length ? `
-            <div>${stuks.map((w, i) => ambitieBlokHTML(w, w.geldend, i + 1, ambitieVersieHTML(w.geldend, w.geldend.titel, versies, { nr: i + 1, domeinen }), { versies, domeinen })).join('')}
+            <div>${stuks.map((w, i) => ambitieBlokHTML(w, w.geldend, i + 1, ambitieVersieHTML(w.geldend, w.geldend.titel, versies, { nr: i + 1 }), { versies })).join('')}
             </div>${knop ? `
             <div class="id-besluit"><p class="id-besluit-tekst"></p>${knop}</div>` : ''}` : `
 ${leegBlok(`Er zijn nog geen ambities vastgesteld.${komend ? ` Gaat in op ${esc(datumVoluit(komend))}.` : ''}`, { ander: '', doel: 'koers-visiebeheer', link: 'Ambitie toevoegen', extra: knop })}`
@@ -2183,7 +2178,7 @@ ${leegBlok(`Er zijn nog geen ambities vastgesteld.${komend ? ` Gaat in op ${esc(
   async function laad() {
     let data
     try {
-      data = await Promise.all([laadKoers(db, huidigClubId, leesbaar()), laadIdentiteit(db, huidigClubId, leesbaar()), laadStructuurelementen(), laadVisie(db, huidigClubId)])
+      data = await Promise.all([laadKoers(db, huidigClubId, leesbaar()), laadIdentiteit(db, huidigClubId, leesbaar()), laadVisie(db, huidigClubId)])
     } catch (e) {
       console.error('Visie en strategie laden mislukt:', e?.code)
       if (el.isConnected) el.innerHTML = laadfoutHTML('De visie en strategie konden niet worden geladen.', 'kv-herlaad', e, 'de visie en strategie')
@@ -6999,7 +6994,6 @@ async function renderKoersVisieBeheer(gebruiker) {
   let lijst = []                  // alle versies van ambities
   let stuks = []
   let archief = []
-  let domeinen = []
   let oudBewaard = false          // is er nog een ambitie in de oude vorm?
   let oudeVorm = null             // { mist } zolang er nog niet is omgezet
   const openEerder = new Set()
@@ -7033,7 +7027,7 @@ async function renderKoersVisieBeheer(gebruiker) {
       return (broers.length > 1 ? pijl('deel-omhoog', 'omhoog', x, i === 0, o.id, o.titel) + pijl('deel-omlaag', 'omlaag', x, i === broers.length - 1, o.id, o.titel) : '')
         + actieKnopHTML('deel', x.id, 'bewerk', o.titel, extra) + actieKnopHTML('deel-weg', x.id, 'verwijder', o.titel, extra)
     }
-    return ambitieVersieHTML(x, kop.titel, lijst, { nr: plaats, domeinen, nieuw: true, knoppen: actieKnop('vaststellen', x) + wegKnop(x),
+    return ambitieVersieHTML(x, kop.titel, lijst, { nr: plaats, nieuw: true, knoppen: actieKnop('vaststellen', x) + wegKnop(x),
       bijTekst: actieKnopHTML('schrijven', x.id, 'bewerk', x.titel), bijOnderdeel,
       onder: toevoegRegelHTML('', `Doel of tactiek toevoegen bij ${x.titel}`, ` data-actie="deel-nieuw" data-id="${esc(x.id)}"${heeftVol ? ' disabled' : ''}`, heeftVol ? `Er staan al ${MAX_ONDERDELEN} doelen en tactieken, het maximum` : 'Doel of tactiek toevoegen') })
   }
@@ -7041,11 +7035,11 @@ async function renderKoersVisieBeheer(gebruiker) {
     const kop = kopVan(w)
     const plaats = i + 1
     const bezet = w.concept ? 'Er is al een concept van deze ambitie' : ''
-    const rij = (x, knoppen, nieuw = false) => ambitieVersieHTML(x, kop.titel, lijst, { nr: plaats, domeinen, knoppen, nieuw })
+    const rij = (x, knoppen, nieuw = false) => ambitieVersieHTML(x, kop.titel, lijst, { nr: plaats, knoppen, nieuw })
     return ambitieBlokHTML(w, kop, plaats, [w.geldend ? rij(w.geldend, actieKnop('typefout', w.geldend) + actieKnop('wijzigen', w.geldend, bezet) + wegKnop(w.geldend)) : '',
       ...w.komend.map(x => rij(x, actieKnop('typefout', x) + actieKnop('besluit', x) + wegKnop(x), true)),
       w.concept ? conceptHTML(w.concept, kop, plaats) : ''].join(''), {
-      versies: lijst, domeinen, open: openEerder.has(w.waardeId),
+      versies: lijst, open: openEerder.has(w.waardeId),
       knoppen: (stuks.length > 1 ? pijl('omhoog', 'omhoog', kop, i === 0) + pijl('omlaag', 'omlaag', kop, i === stuks.length - 1) : '') + actieKnop('archiveren', kop) })
   }
   const archiefHTML = w => {
@@ -7066,7 +7060,7 @@ async function renderKoersVisieBeheer(gebruiker) {
               <div class="missie-voet"><button class="btn opslaan" type="button" data-actie="omzetten">Omzetten naar blokken</button></div>
             </section>
             ${stuks.map((w, i) => ambitieBlokHTML(w, kopVan(w), i + 1, [w.geldend, ...w.komend, w.concept].filter(Boolean).map(x =>
-    ambitieVersieHTML(x, kopVan(w).titel, lijst, { nr: i + 1, domeinen, nieuw: x !== w.geldend })).join(''), { versies: lijst, domeinen })).join('')}${idGroepHTML('Gearchiveerd', archief.map(archiefHTML))}`
+    ambitieVersieHTML(x, kopVan(w).titel, lijst, { nr: i + 1, nieuw: x !== w.geldend })).join(''), { versies: lijst })).join('')}${idGroepHTML('Gearchiveerd', archief.map(archiefHTML))}`
       return
     }
     lijstEl.innerHTML = [
@@ -7080,7 +7074,7 @@ async function renderKoersVisieBeheer(gebruiker) {
   async function laadEnRender() {
     let koers, visies, versies
     try {
-      ;[koers, visies, versies, domeinen] = await Promise.all([laadKoers(db, clubId), laadVisie(db, clubId), laadIdentiteit(db, clubId), laadStructuurelementen()])
+      ;[koers, visies, versies] = await Promise.all([laadKoers(db, clubId), laadVisie(db, clubId), laadIdentiteit(db, clubId)])
     } catch (e) {
       console.error('Visie en strategie laden mislukt:', e?.code)
       if (lijstEl.isConnected) {
@@ -7106,39 +7100,27 @@ async function renderKoersVisieBeheer(gebruiker) {
                 ${invoer}
                 <span class="form-fout" id="${id}-fout"></span>
               </div>`
-  const datumVeld = (id, label, waarde) => veld(id, label, `<input class="form-input" id="${id}" type="date" value="${esc(waarde || '')}" aria-describedby="${id}-fout">`)
   const tekstHTML = (w, soort) => veld('kvb-titel', 'Titel', `<input class="form-input" id="kvb-titel" type="text" value="${esc(w.titel || '')}" maxlength="${MAX_KOERS_TITEL}" autocomplete="off" placeholder="Bijv. ${soort === 'ambitie' ? 'Een club voor iedereen' : 'Meer jeugdleden behouden'}" aria-describedby="kvb-titel-fout">`, true)
     + alineaHTML('kvb-beschrijving', 'Beschrijving (optioneel)', w.beschrijving || '', MAX_KOERS_TEKST, 3, soort === 'ambitie' ? 'Bijv. Iedereen die wil hockeyen, kan bij HCA terecht, op elk niveau.' : 'Bijv. Jongeren blijven langer lid doordat ze zich thuis voelen.')
     + (soort === 'ambitie' ? '' : alineaHTML('kvb-resultaat', 'Meetbaar resultaat (optioneel)', w.resultaat || '', MAX_KOERS_TEKST, 2, 'Bijv. Minder dan 10 procent van de jeugdleden stopt per seizoen.'))
-  function gegevensHTML(w) {
-    const gekozen = new Set(w.domeinen || [])
-    return `${datumVeld('kvb-vanaf', 'Vanaf (optioneel)', w.vanaf)}${datumVeld('kvb-tot', 'Tot en met (optioneel)', w.tot)}
-              <fieldset class="form-groep form-breed koers-domeinen" id="kvb-domeinen" aria-describedby="kvb-domeinen-fout">
-                <legend class="form-label">Domeinen (optioneel)</legend>
-                <div class="koers-vinken">${domeinen.map(d => `<label class="soort-optie"><input type="checkbox" name="kvb-domein" value="${esc(d.id)}"${gekozen.has(d.id) ? ' checked' : ''}> ${esc(d.naam)}</label>`).join('')}</div>
-                <span class="form-fout" id="kvb-domeinen-fout"></span>
-              </fieldset>`
-  }
   // Wat er in het venster staat, over basis heen; null met de fouten bij de velden. soort: 'ambitie', 'doel' of 'tactiek'
   function lees(basis, soort, { doelen = [], zelf = null } = {}) {
     const w = { ...basis }
     for (const k of ['titel', 'beschrijving', 'resultaat']) if (el(`kvb-${k}`)) w[k] = normaliseerTekst(el(`kvb-${k}`).value)
-    for (const k of ['vanaf', 'tot']) if (el(`kvb-${k}`)) w[k] = el(`kvb-${k}`).value
     if (soort !== 'ambitie') w.bovenId = soort === 'doel' ? '' : el('kvb-boven')?.value ?? w.bovenId
-    if (el('kvb-domeinen')) w.domeinen = [...venster.lijf.querySelectorAll('input[name="kvb-domein"]:checked')].map(i => i.value)
-    const f = onderdeelFouten({ ...w, vanafHalf: !!el('kvb-vanaf')?.validity.badInput, totHalf: !!el('kvb-tot')?.validity.badInput }, soort, doelen)
+    const f = onderdeelFouten(w, soort, doelen)
     if (soort === 'ambitie' && !f.titel && zelfdeNaam(stuks, w.titel, zelf)) f.titel = 'Er is al een ambitie met deze titel.'
-    const velden = [['boven', 'bovenId'], ['titel'], ['beschrijving'], ['resultaat'], ['vanaf'], ['tot'], ['domeinen']].filter(([id]) => el(`kvb-${id}`))
+    const velden = [['boven', 'bovenId'], ['titel'], ['beschrijving'], ['resultaat']].filter(([id]) => el(`kvb-${id}`))
     return valideerVelden(velden.map(([id, k = id]) => [`kvb-${id}`, `kvb-${id}-fout`, f[k] || ''])) ? w : null
   }
 
   // ── Vensters ──
   // x: het concept waarvan je de ambitie zelf bewerkt; leeg = nieuwe ambitie
   function schrijf(x = null) {
-    const basis = x || { soort: 'ambitie', status: 'concept', ambitieId: '', volgorde: Math.min(99, Math.max(0, ...stuks.map(w => w.volgorde)) + 1), vanaf: '', tot: '', domeinen: [], onderdelen: [] }
+    const basis = x || { soort: 'ambitie', status: 'concept', ambitieId: '', volgorde: Math.min(99, Math.max(0, ...stuks.map(w => w.volgorde)) + 1), onderdelen: [] }
     openTekstVenster(venster, {
       titel: x ? 'Ambitie bewerken' : 'Nieuwe ambitie schrijven', knop: 'Concept opslaan', uitleg: UITLEG_AMBITIE, alleenBijWijziging: !!x,
-      terug: () => (x ? knopVan('schrijven', x.id) : knopVan('nieuw')), inhoud: tekstHTML(basis, 'ambitie') + gegevensHTML(basis),
+      terug: () => (x ? knopVan('schrijven', x.id) : knopVan('nieuw')), inhoud: tekstHTML(basis, 'ambitie'),
       opslaan: k => {
         const v = lees(basis, 'ambitie', { zelf: x?.ambitieId })
         if (v) return bewaarUitVenster(k, () => bewaarIdentiteit(db, clubId, { id: x?.id || null, oud: x, velden: v }), { ...bewaarOpties, bestaat: !!x, melding: `Concept van ${v.titel} opgeslagen.`, ...(x ? { terug: () => knopVan('schrijven', x.id) || terugKnopEl() } : {}) })
@@ -7148,7 +7130,7 @@ async function renderKoersVisieBeheer(gebruiker) {
   // Een doel of tactiek in concept x; deel leeg = nieuw
   function onderdeel(x, deel = null) {
     const doelen = onderdelenPlat(x.onderdelen, stuks.indexOf(stukVan(x)) + 1).filter(o => o.laag === 'doel')
-    const basis = deel || { id: crypto.randomUUID(), bovenId: '', titel: '', beschrijving: '', resultaat: '', domeinen: [], vanaf: '', tot: '' }
+    const basis = deel || { id: crypto.randomUUID(), bovenId: '', titel: '', beschrijving: '', resultaat: '' }
     const soortNu = () => el('kvb-laag')?.value || (basis.bovenId ? 'tactiek' : 'doel')
     const bovenHTML = gekozen => veld('kvb-boven', 'Hoort bij', `<select class="form-input" id="kvb-boven" aria-describedby="kvb-boven-fout"><option value="">Kies een strategisch doel</option>${
       doelen.map(d => `<option value="${esc(d.id)}"${d.id === gekozen ? ' selected' : ''}>${esc(d.nr)} ${esc(d.titel)}</option>`).join('')}</select>`)
@@ -7156,7 +7138,7 @@ async function renderKoersVisieBeheer(gebruiker) {
       titel: !deel ? 'Doel of tactiek toevoegen' : `${LAAG_LABEL[soortNu()]} bewerken`, knop: 'Concept opslaan', uitleg: UITLEG_ONDERDEEL, alleenBijWijziging: !!deel,
       terug: () => (deel ? knopVan('deel', x.id, deel.id) : knopVan('deel-nieuw', x.id)) || terugKnopEl(),
       inhoud: `${deel ? '' : veld('kvb-laag', 'Laag', `<select class="form-input" id="kvb-laag" aria-describedby="kvb-laag-fout"><option value="doel">${LAAG_LABEL.doel}</option><option value="tactiek"${doelen.length ? '' : ' disabled'}>${LAAG_LABEL.tactiek}${doelen.length ? '' : ' (eerst een doel toevoegen)'}</option></select>`)}${
-        basis.bovenId ? bovenHTML(basis.bovenId) : ''}${tekstHTML(basis, 'doel')}${gegevensHTML(basis)}`,
+        basis.bovenId ? bovenHTML(basis.bovenId) : ''}${tekstHTML(basis, 'doel')}`,
       opslaan: k => {
         const soort = soortNu()
         const v = lees(basis, soort, { doelen: doelen.map(d => d.id) })
