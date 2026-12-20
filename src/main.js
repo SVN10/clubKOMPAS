@@ -2155,7 +2155,8 @@ const ambitieKlapHTML = (w, nr, versies) => {
             <section class="waarde-blok" aria-labelledby="ambitie-${esc(w.waardeId)}">
               <details class="ambitie-klap">
                 <summary>${menuIcoon('chevron')}<span class="waarde-tekst"><h3 id="ambitie-${esc(w.waardeId)}">${nr}. ${esc(x.titel)}</h3>${x.beschrijving ? `<span class="missie-nu">${esc(x.beschrijving)}</span>` : ''}</span></summary>
-                <div class="ambitie-klap-lijf">
+                <div class="ambitie-klap-lijf">${x.onderdelen.length ? '' : `
+                  <p class="id-besluit-tekst">Nog geen strategische doelen vastgesteld.${w.concept ? ' Onder Beheren staat een concept.' : ''}</p>`}
                   <ul class="waarde-versies">${ambitieVersieHTML(x, x.titel, versies, { nr, zonderTekst: true })}
                   </ul>${eerderHTML(w, x.titel, false, y => ambitieVersieHTML(y, x.titel, versies, { nr }))}
                 </div>

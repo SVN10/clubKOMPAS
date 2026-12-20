@@ -1924,3 +1924,4 @@ Besluiten van Paul, 20-12-2026: de ALV stelt altijd vast, en elke ambitie is met
 
 - [x] Elke ambitie staat ingeklapt, met titel en beschrijving. Uitgeklapt zie je ook de doelen, de tactieken, het versienummer en de eerdere versies.
 - [x] Beheren blijft zoals het was: daar staat alles open.
+- [x] Zijn er nog geen doelen vastgesteld, dan staat dat er; een beheerder ziet ook dat er een concept is.
