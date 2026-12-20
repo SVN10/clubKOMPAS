@@ -2010,7 +2010,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .waarde-blok { background: var(--card); padding: 0 20px 8px; }
 .waarde-blok + .waarde-blok, .missie-blok + .waarde-blok, .waarde-blok + .toevoeg-regel, .waarde-blok + .id-groep { margin-top: 20px; }
 .waarde-blok.zonder-kop { padding-top: 12px; }   /* de missie: geen naam boven het blok (CK-258) */
-.waarde-kop { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 46px; padding: 8px 0 0; }
+.waarde-kop { padding: 16px 0 0; }
 .waarde-kop h3 { margin: 0; font-size: var(--fs-paragraaf); line-height: 24px; font-weight: 600; color: var(--petrol); overflow-wrap: anywhere; min-width: 0; }
 .waarde-versies { list-style: none; margin: 0; padding: 0; }
 .waarde-versie { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; padding: 4px 0; margin-bottom: 8px; }
@@ -2019,7 +2019,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 /* Witruimte tussen de naam, de tekst en het versienummer (CK-264) */
 .waarde-tekst > * + * { margin-top: 4px; }
 .waarde-tekst > * + .id-besluit-tekst { margin-top: 10px; }
-.waarde-kop + .waarde-versies { padding-top: 6px; }
+.waarde-kop + .waarde-versies { padding-top: 8px; }
 .waarde-tekst .id-besluit-tekst { line-height: 24px; overflow-wrap: anywhere; }
 .waarde-versie > .id-acties { align-self: end; margin: -4px 0; }   /* midden van de knoppen (32px) op de onderste regel (24px) */
 .waarde-eerder { border-top: 1px solid var(--border); margin-bottom: -8px; }
@@ -2034,8 +2034,9 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 @container (max-width: 560px) {
   .waarde-versie { grid-template-columns: minmax(0, 1fr); }
   .waarde-versie > .id-acties { margin: 4px 0 0; }
-  .waarde-kop { flex-direction: column; align-items: stretch; gap: 0; }   /* zes knoppen passen niet naast de naam (CK-263) */
-  .waarde-kop > .id-acties { gap: 0; }
+  /* Tot zeven knoppen op één rij: ze worden smaller als het niet past (CK-265) */
+  .waarde-versie > .id-acties, .ambitie-besluit > .id-acties { gap: 0; }
+  :is(.waarde-versie, .ambitie-besluit) > .id-acties > * { flex: 0 1 44px; min-width: 0; padding-inline: 0; }
 }
 .id-waarden { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); grid-auto-rows: 1fr; gap: 8px; }   /* alle kaartjes even hoog, ook over de rijen heen (CK-257) */
 .id-waarde { background: var(--card); display: flex; flex-direction: column; min-width: 0; }

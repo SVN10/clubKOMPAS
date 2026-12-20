@@ -1881,3 +1881,9 @@ Besluiten van Paul, 20-12-2026: de ALV stelt altijd vast, en elke ambitie is met
 **Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
 
 - [x] Meer ruimte tussen de naam, de tekst en het versienummer met het besluit, op de pagina's en in het beheer.
+
+### CK-265 — Pictogrammen op de versieregel
+**Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
+
+- [x] Bij Waarden en bij Visie en strategie staat de rij pictogrammen rechts op de versieregel, zoals bij Missie (was: naast de naam, CK-263).
+- [ ] Vraag van Paul: krijgt de missie ook een titel?
