@@ -1799,6 +1799,7 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Versie 1, 2, 3 per waarde, geteld op datum en niet opgeslagen; een concept krijgt het volgende nummer. Alleen de nieuwste vastgestelde versie en een concept kunnen weg, zodat nummers niet verschuiven.
 - [x] Vaststellen met twee velden: Vastgesteld (datum van de ALV) en Reden (optioneel). Altijd door de ALV, geldig vanaf die datum; niet in de toekomst en na de vorige versie (Paul, 20-12-2026).
 - [x] Pagina Waarden: versienummer en datum in elk kaartje, Eerdere versies per waarde; oude sets achter een eigen knop.
+- [x] Pictogrammen op de hoogte van de onderste regel, letter A met een vinkje bij Typefout herstellen, en een pictogram bij de knop Eerdere versies (Paul, 20-12-2026).
 - [x] Geen nieuwe regels. Tests: `npm run test:waarden`.
 - [ ] Testlijst door Paul op de testomgeving.
 - [ ] Richtlijn, Huisstijlboek en ontwerpsysteem bijwerken (als Paul erom vraagt).

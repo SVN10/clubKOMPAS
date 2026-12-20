@@ -1376,6 +1376,8 @@ const beherenKnop = (doel, pagina) => magNaar(doel)
   ? `<a href="#/${doel}" class="pagina-actie" data-nav="${doel}" aria-label="Beheren: ${pagina}">${menuIcoon('potlood')}Beheren</a>` : ''
 // In het beheerblok blijven titel en tabbladen staan; Terug gaat naar de gewone pagina (Paul, 13-12-2026)
 const terugKnop = (doel, pagina) => `<a href="#/${doel}" class="pagina-actie" data-nav="${doel}" aria-label="Terug naar ${pagina}">${menuIcoon('pijl-links')}Terug</a>`
+// Knop Eerdere versies op een leespagina (Paul, 20-12-2026): pictogram met tekst, zoals Beheren en Terug
+const versiesKnop = (attr, label = 'Eerdere versies', van = '') => `<button class="pagina-actie versies-knop" type="button" aria-haspopup="dialog"${van ? ` aria-label="${label} van ${esc(van)}"` : ''} ${attr}>${menuIcoon('eerder')}${label}</button>`
 // Elke pagina heeft minstens één tabblad (Paul, 19-12-2026): de kop van een pagina die er maar één heeft
 const enkelTabKop = (titelHTML, pagina, doel, tab, knop = '') => `
         <div class="tab-kop">
@@ -1407,7 +1409,7 @@ const idWaardenHTML = (waarden, kop = 'h3') => `<ol class="id-waarden">${(Array.
 // Losse waarden (CK-256): onderin elk kaartje het versienummer, de datum en de eerdere versies van die waarde
 const idWaardeStuksHTML = stuks => `<ol class="id-waarden">${stuks.map(({ waardeId, geldend, eerdere, versies }) => idWaardeHTML(geldend, 'h3', `
               <div class="id-waarde-voet"><p class="id-besluit-tekst">Versie ${versieNummer(geldend, versies)}, vastgesteld: ${esc(datumVoluit(geldend.besluitdatum))}</p>${eerdere.length ? `
-                <button class="btn" type="button" aria-haspopup="dialog" aria-label="Eerdere versies van ${esc(geldend.naam)}" data-id-versies="${esc(waardeId)}">Eerdere versies</button>` : ''}</div>`)).join('')}
+                ${versiesKnop(`data-id-versies="${esc(waardeId)}"`, 'Eerdere versies', geldend.naam)}` : ''}</div>`)).join('')}
           </ol>`
 
 // Venster met de eerdere vastgestelde versies, nieuwste eerst; alleen-lezen. stuk: één losse waarde, met versienummers (CK-256)
@@ -1472,7 +1474,7 @@ async function renderIdentiteit(gebruiker, tab = 'identiteit') {
     const besluit = w ? w.set : geldend
     stuks = w ? w.stuks : []
     eerdere = w ? w.eerdere : eerdereVersies(lijst, soort, vandaag)
-    const knop = eerdere.length ? `<button class="btn" type="button" aria-haspopup="dialog" data-id-versies>${stuks.length ? 'Oude sets' : 'Eerdere versies'}</button>` : ''
+    const knop = eerdere.length ? versiesKnop('data-id-versies', stuks.length ? 'Oude sets' : 'Eerdere versies') : ''
     if (geldend) {
       lijf.innerHTML = `
           ${soort === 'missie' ? `<p class="id-missie">${esc(geldend.tekst ?? '')}</p>` : stuks.length ? idWaardeStuksHTML(stuks) : idWaardenHTML(w.waarden)}${besluit || knop ? `
@@ -2160,7 +2162,7 @@ async function renderKoersVisie(gebruiker) {
     // Nog niet omgezet: de laatste visie staat al op het scherm
     eerdere = onderdelen.flatMap(x => x.stuk?.eerdere || []).sort((a, b) => b.geldigVanaf.localeCompare(a.geldigVanaf))
     visies = ambities.length && !los ? versies.slice(1) : versies
-    const knop = eerdere.length || visies.length ? `<button class="btn" type="button" aria-haspopup="dialog" data-kv-versies>Eerdere versies</button>` : ''
+    const knop = eerdere.length || visies.length ? versiesKnop('data-kv-versies') : ''
     const stand = besluit ? besluitMetReden(besluit) : los ? 'Bij elke ambitie staat wanneer en door wie die is vastgesteld.' : laatste ? esc(visieTekst(laatste)) : 'De visie is nog niet vastgesteld.'
     const inhoud = ambities.length ? `
             <div class="id-besluit"><p class="id-besluit-tekst">${stand}</p>${knop}</div>
@@ -2711,8 +2713,10 @@ const MENU_ICOON = {
   klembord: '<rect x="10" y="9" width="28" height="33" rx="2"/><path d="M18 6 H30 V12 H18 Z"/><path d="M17 23 L21 27 L29 19"/><path d="M17 34 H31"/>',   // gelijk aan domeinpictogram Projecten (Paul, 12-12-2026)
   kalender: '<rect x="7" y="10" width="34" height="30" rx="3"/><path d="M7 20 H41"/><path d="M16 6 V14"/><path d="M32 6 V14"/>',
   schakels: '<path d="M20 28 L28 20"/><path d="M22 14 L26 10 C29 7 34 7 37 10 C40 13 40 18 37 21 L33 25"/><path d="M26 34 L22 38 C19 41 14 41 11 38 C8 35 8 30 11 27 L15 23"/>',   // gelijk aan domeinpictogram Samenwerkingen (Paul, 12-12-2026)
-  // Typefout herstellen (CK-251): letter A met een golflijn, zoals bij spellingcontrole
-  typefout: '<path d="M14 30 L24 7 L34 30"/><path d="M17.5 22 H30.5"/><path d="M8 40 Q12 35 16 40 T24 40 T32 40 T40 40"/>',
+  // Typefout herstellen: letter A met een vinkje, zoals bij spellingcontrole (Paul, 20-12-2026; was een golflijn)
+  typefout: '<path d="M6 31 L16 7 L26 31"/><path d="M9.5 23 H22.5"/><path d="M22 35 L29 42 L43 25"/>',
+  // Eerdere versies (Paul, 20-12-2026): klok met een pijl terug
+  eerder: '<path d="M9 18 A17 17 0 1 1 7 25"/><path d="M8 8 V18 H18"/><path d="M24 15 V25 L31 29"/>',
   vinkje: '<path d="M9 25 L20 36 L39 13"/>',   // Vaststellen en Besluit wijzigen (CK-251, CK-252)
   plus: '<path d="M24 11 V37"/><path d="M11 24 H37"/>',
   prullenbak: '<path d="M8 13 H40"/><path d="M19 13 V8 H29 V13"/><path d="M12 13 L14.5 40 H33.5 L36 13"/><path d="M20 20 V33"/><path d="M28 20 V33"/>',

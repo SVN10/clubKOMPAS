@@ -604,6 +604,7 @@ input:is([type="checkbox"], [type="radio"]):disabled { opacity: 0.5; cursor: def
 .pagina-actie svg { width: 18px; height: 18px; flex: none; }
 .pagina-actie:hover { color: var(--orange); }   /* geen vlak, wel oranje (Paul, 19-12-2026); bewuste uitzondering op "nooit oranje tekst" */
 .pagina-actie:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.versies-knop { border: 0; background: none; font-family: var(--font); cursor: pointer; }
 .tab-kop {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "titel titel" "tabs knop";
   column-gap: 24px; align-items: end; margin-bottom: 20px; border-bottom: 1px solid var(--border);
@@ -2007,7 +2008,8 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .waarde-set-besluit { margin-top: 12px; }
 .missie-blok .id-waarden { margin-top: 12px; }
 .missie-blok .id-waarde { border: 1px solid var(--border); }
-.id-waarde-voet { margin-top: auto; padding: 0 12px 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.id-waarde-voet { margin-top: auto; padding: 0 12px 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.id-waarde-voet .versies-knop { margin: 0 0 -8px -8px; }
 /* Waarden beheren (CK-256): per waarde één wit blok met al haar versies; een dunne lijn boven elke titel, niet tussen de versies */
 .waarde-blok { background: var(--card); padding: 0 20px 8px; }
 .waarde-blok + .waarde-blok, .missie-blok + .waarde-blok, .waarde-blok + .toevoeg-regel, .waarde-blok + .id-groep { margin-top: 20px; }
@@ -2018,10 +2020,11 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .waarde-versie { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; align-items: start; column-gap: 20px; padding: 8px 0 12px; }
 .waarde-nr { margin: 0; line-height: 24px; font-weight: 600; color: var(--text); }
 .waarde-tekst { min-width: 0; }
-.waarde-tekst .id-besluit-tekst { margin-top: 4px; }
+.waarde-tekst .id-besluit-tekst { margin-top: 4px; line-height: 24px; }
+.waarde-versie > .id-acties { align-self: end; margin: -4px 0; }   /* midden van de knoppen (32px) op de onderste regel (24px) */
 @container (max-width: 560px) {
   .waarde-versie { grid-template-columns: minmax(0, 1fr); }
-  .waarde-versie > .id-acties { margin-top: 4px; }
+  .waarde-versie > .id-acties { margin: 4px 0 0; }
 }
 .id-waarden { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 8px; }
 .id-waarde { background: var(--card); display: flex; flex-direction: column; min-width: 0; }
