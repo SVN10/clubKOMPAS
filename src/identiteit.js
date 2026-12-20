@@ -34,8 +34,8 @@ export const normaliseerTekst = v => String(v ?? '').replace(STUUR_ALLE, ' ').re
 
 const schoneTekst = (v, min, max) => typeof v === 'string' && v.length >= min && v.length <= max && v === v.trim() && !STUUR.test(v)
 const precies = (d, velden) => {
-  // gearchiveerd (CK-257) staat alleen bij een gearchiveerde waarde
-  const eigen = Object.keys(d).filter(k => k !== 'id' && !(d.soort === 'waarde' && k === 'gearchiveerd'))
+  // Bij een waarde mogen erbij staan (CK-257): gearchiveerd, en het nummer dat een versie bij het vaststellen krijgt
+  const eigen = Object.keys(d).filter(k => k !== 'id' && !(d.soort === 'waarde' && ['gearchiveerd', 'nummer'].includes(k)))
   return eigen.length === velden.length && velden.every(k => eigen.includes(k))
 }
 
@@ -54,6 +54,7 @@ export function geldigeIdentiteit(d) {
     : d.soort === 'waarde' ? schoneTekst(d.naam, 1, MAX_NAAM) && schoneTekst(d.uitleg, 1, MAX_UITLEG)
       && typeof d.waardeId === 'string' && /^[A-Za-z0-9_-]{1,60}$/.test(d.waardeId) && Number.isInteger(d.volgorde) && d.volgorde >= 1 && d.volgorde <= MAX_VOLGORDE
       && (!Object.hasOwn(d, 'gearchiveerd') || (typeof d.gearchiveerd === 'string' && d.gearchiveerd !== '' && geldigeDatum(d.gearchiveerd)))
+      && (!Object.hasOwn(d, 'nummer') || (Number.isInteger(d.nummer) && d.nummer >= 1 && d.nummer <= 999))
     : Array.isArray(d.waarden) && d.waarden.length >= 1 && d.waarden.length <= MAX_WAARDEN && d.waarden.every(geldigeWaarde)
   if (!inhoud) return false
   if (!['concept', 'vastgesteld'].includes(d.status)) return false
@@ -72,7 +73,7 @@ export function toegestaneWijziging(oud, nieuw, vandaag) {
   if (!geldigeIdentiteit(nieuw) || nieuw.soort !== oud.soort || nieuw.waardeId !== oud.waardeId || nieuw.ambitieId !== oud.ambitieId) return false
   if (oud.status === 'concept') return true
   return nieuw.status === 'vastgesteld'
-    && (oud.geldigVanaf > vandaag || ['geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden'].every(k => nieuw[k] === oud[k]))
+    && (oud.geldigVanaf > vandaag || ['geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden', 'nummer'].every(k => nieuw[k] === oud[k]))
     && (nieuw.soort !== 'waarden' || nieuw.waarden.length === oud.waarden.length)
 }
 
@@ -86,7 +87,7 @@ export function identiteitVelden(soort, v = {}) {
   }
   if (soort === 'missie') return { ...basis, tekst: normaliseerTekst(v.tekst) }
   if (soort === 'waarde') return { ...basis, waardeId: v.waardeId || '', volgorde: v.volgorde || 1, naam: normaliseerTekst(v.naam), uitleg: normaliseerTekst(v.uitleg),
-    ...(v.gearchiveerd ? { gearchiveerd: v.gearchiveerd } : {}) }
+    ...(v.gearchiveerd ? { gearchiveerd: v.gearchiveerd } : {}), ...(v.nummer ? { nummer: v.nummer } : {}) }
   if (soort === 'ambitie') return { ...basis, ambitieId: v.ambitieId || '', titel: normaliseerTekst(v.titel), beschrijving: normaliseerTekst(v.beschrijving) }
   return { ...basis, waarden: (v.waarden || []).map(w => ({ naam: normaliseerTekst(w.naam), uitleg: normaliseerTekst(w.uitleg) })) }
 }
@@ -110,9 +111,9 @@ export const familie = (lijst, x) => lijst.filter(v => v.soort === x.soort && (!
 
 // Voor een waarde eerst familie(): deze functies vergelijken alle versies van de soort
 const vastgesteld = (lijst, soort) => lijst.filter(x => x.soort === soort && x.status === 'vastgesteld' && geldigeDatum(x.geldigVanaf) && x.geldigVanaf)
-// Nieuwste eerst: hoogste geldigVanaf, dan laatste besluitdatum, dan id
+// Nieuwste eerst: hoogste geldigVanaf, dan laatste besluitdatum, dan het nummer (alleen bij waarden, CK-257), dan id
 const nieuwsteEerst = (a, b) => b.geldigVanaf.localeCompare(a.geldigVanaf)
-  || String(b.besluitdatum).localeCompare(String(a.besluitdatum)) || String(b.id).localeCompare(String(a.id))
+  || String(b.besluitdatum).localeCompare(String(a.besluitdatum)) || (b.nummer || 0) - (a.nummer || 0) || String(b.id).localeCompare(String(a.id))
 
 export function geldendeVersie(lijst, soort, vandaag) {
   return vastgesteld(lijst, soort).filter(x => x.geldigVanaf <= vandaag).sort(nieuwsteEerst)[0] || null
@@ -135,7 +136,8 @@ export function versieStand(x, lijst, vandaag) {
   return geldendeVersie(familie(lijst, x), x.soort, vandaag) === x ? 'geldend' : 'vervangen'
 }
 
-// Versie 1, 2, 3 van een waarde (CK-256): geteld op datum, niet opgeslagen. Een concept krijgt het volgende nummer. De app
+// Versie 1, 2, 3 van een waarde (CK-256): geteld op datum; het opgeslagen nummer telt alleen bij
+// versies van dezelfde dag (CK-257). Een concept krijgt het volgende nummer. De app
 // laat alleen de nieuwste vastgestelde versie verwijderen, dus een nummer verschuift niet.
 export function versieNummer(x, lijst) {
   const vast = vastgesteld(familie(lijst, x), x.soort).sort(nieuwsteEerst).reverse()
@@ -147,16 +149,16 @@ export function versieNummer(x, lijst) {
 export const nieuwsteVast = (lijst, x, behalve = null) =>
   vastgesteld(familie(lijst, x), x.soort).filter(v => v.id !== behalve).sort(nieuwsteEerst)[0] || null
 
-// Waarom deze datum van de ALV niet kan, of '' (CK-256): niet in de toekomst en na de vorige versie. Een versie van vóór
-// CK-256 kan later zijn ingegaan dan het besluit: op die ingangsdatum zelf mag een later besluit dan wel (zie nieuwsteEerst).
+// Waarom deze datum van de ALV niet kan, of '' (CK-256): niet in de toekomst en niet vóór de vorige versie. Dezelfde dag mag
+// (Paul, 20-12-2026): het nummer bepaalt dan welke de laatste is.
 export function waardeDatumFout(datum, x, lijst, vandaag) {
   if (datum > vandaag) return 'De datum mag niet in de toekomst liggen.'
   const vorige = nieuwsteVast(lijst, x, x.id)
-  if (!vorige || datum > vorige.geldigVanaf || (datum === vorige.geldigVanaf && datum > vorige.besluitdatum)) return ''
-  const versie = `ersie ${versieNummer(vorige, lijst.filter(v => v.id !== x.id))}`
+  if (!vorige || datum >= vorige.geldigVanaf) return ''
+  const versie = `Versie ${versieNummer(vorige, lijst.filter(v => v.id !== x.id))}`
   const vanaf = datumVoluit(vorige.geldigVanaf)
-  if (vorige.geldigVanaf > vandaag) return `V${versie} gaat pas in op ${vanaf}. Wijzig eerst het besluit van die versie, of verwijder haar.`
-  return vorige.besluitdatum < vorige.geldigVanaf ? `V${versie} geldt vanaf ${vanaf}. Kies die datum of later.` : `Kies een datum na ${vanaf}, de datum van v${versie}.`
+  return vorige.geldigVanaf > vandaag ? `${versie} gaat pas in op ${vanaf}. Wijzig eerst het besluit van die versie, of verwijder haar.`
+    : `${versie} geldt vanaf ${vanaf}. Kies die datum of later.`
 }
 
 export const conceptVan = (lijst, soort, behalve = null) => lijst.find(x => x.soort === soort && x.status !== 'vastgesteld' && x.id !== behalve) || null

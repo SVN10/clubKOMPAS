@@ -3573,6 +3573,18 @@ describe('CK-250 waarden per stuk', () => {
     assert.equal((await fout(archiveerWaarde(db, CLUB, 'weg', NU))).code, 'not-found')
   })
 
+  test('CK-257 nummer: bij het vaststellen, daarna ligt het vast', async () => {
+    const a2 = { ...WAARDE, ...VAST, nummer: 2 }
+    for (const nummer of [0, 1.5, '2', 1000]) await assertFails(setDoc(ref(db, 'a2'), { ...a2, nummer }))
+    await assertFails(setDoc(ref(db, 'm'), { soort: 'missie', tekst: 'x', ...BASIS, nummer: 1 }))
+    await assertSucceeds(setDoc(ref(db, 'a2'), a2))
+    for (const nummer of [3, deleteField()]) await assertFails(updateDoc(ref(db, 'a2'), { nummer }))
+    assert.equal(toegestaneWijziging(a2, { ...a2, nummer: 3 }, NU), false)
+    await assertSucceeds(updateDoc(ref(db, 'a2'), { uitleg: 'Typefout hersteld.' }))
+    await assertSucceeds(archiveerWaarde(db, CLUB, 'a', NU))
+    assert.equal(waardenNu(await laadIdentiteit(db, CLUB), NU).waarden.length, 0)
+  })
+
   test('volgorde: alle versies van een waarde schuiven mee', async () => {
     const stuks = waardenPerStuk(await laadIdentiteit(db, CLUB), NU)
     assert.deepEqual(stuks.map(w => w.waardeId), ['a', 'b'])

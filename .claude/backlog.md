@@ -1816,3 +1816,5 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Andere opzet van Waarden beheren (Paul koos B, 20-12-2026): per waarde de tekst die nu geldt, een concept met een oranje lijn links, en de eerdere versies ingeklapt.
 - [ ] Testlijst door Paul op de testomgeving.
 - [x] Fout hersteld: een nieuwe versie vaststellen lukte niet als de vorige later inging dan haar besluit (besluit 19, geldig vanaf 20 december); gemeld door Paul, 20-12-2026.
+- [x] Twee versies van een waarde op dezelfde dag vaststellen mag (Paul, 20-12-2026): veld `nummer` bij het vaststellen, de laatste geldt. Nieuwe regel, met tests.
+- [x] Regels met `nummer` gepubliceerd in test (20-12-2026, go van Paul).

@@ -427,12 +427,14 @@ service cloud.firestore {
     // 'waarde' (CK-250): één versie van één waarde. 'waarden' is de oude set; die blijft leesbaar en te herstellen.
     // 'ambitie' (CK-254): één versie van één ambitie (koers/{ambitieId}); alleen de ALV of het bestuur stelt hem vast.
     function geldigeIdentiteit(d) {
-      return d.keys().hasOnly(['soort', 'tekst', 'waarden', 'waardeId', 'ambitieId', 'volgorde', 'naam', 'uitleg', 'titel', 'beschrijving', 'status', 'geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden', 'openbaar', 'gearchiveerd'])
+      return d.keys().hasOnly(['soort', 'tekst', 'waarden', 'waardeId', 'ambitieId', 'volgorde', 'naam', 'uitleg', 'titel', 'beschrijving', 'status', 'geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden', 'openbaar', 'gearchiveerd', 'nummer'])
         && d.keys().hasAll(['soort', 'status', 'geldigVanaf', 'vastgesteldDoor', 'besluitdatum', 'reden', 'openbaar'])
         && ((d.soort == 'missie' && d.size() == 8 && 'tekst' in d && identiteitTekst(d.tekst, 1, 500))
           || (d.soort == 'waarde' && d.keys().hasAll(['waardeId', 'volgorde', 'naam', 'uitleg'])
-            // gearchiveerd (CK-257): alleen bij een gearchiveerde waarde, met de datum
-            && (d.size() == 11 || (d.size() == 12 && d.gearchiveerd != '' && geldigeDatum(d.gearchiveerd)))
+            // CK-257, mogen erbij: gearchiveerd (datum) en nummer (volgorde van versies van dezelfde dag)
+            && d.size() == 11 + ('gearchiveerd' in d ? 1 : 0) + ('nummer' in d ? 1 : 0)
+            && (!('gearchiveerd' in d) || (d.gearchiveerd != '' && geldigeDatum(d.gearchiveerd)))
+            && (!('nummer' in d) || (d.nummer is int && d.nummer >= 1 && d.nummer <= 999))
             && d.waardeId is string && d.waardeId.matches('[A-Za-z0-9_-]{1,60}')
             && d.volgorde is int && d.volgorde >= 1 && d.volgorde <= 99
             && identiteitTekst(d.naam, 1, 40) && identiteitTekst(d.uitleg, 1, 200))
@@ -459,7 +461,8 @@ service cloud.firestore {
         && ((nieuw.geldigVanaf == oud.geldigVanaf
           && nieuw.vastgesteldDoor == oud.vastgesteldDoor
           && nieuw.besluitdatum == oud.besluitdatum
-          && nieuw.reden == oud.reden) || nogNietIngegaan(oud))
+          && nieuw.reden == oud.reden
+          && nieuw.get('nummer', 0) == oud.get('nummer', 0)) || nogNietIngegaan(oud))
         && (nieuw.soort != 'waarden' || nieuw.waarden.size() == oud.waarden.size());
     }
 

@@ -6314,7 +6314,7 @@ async function renderWaardenBeheer(gebruiker) {
         const f = identiteitFouten({ ...x, ...besluit, status: 'vastgesteld', besluitHalf: datum.validity.badInput })
         if (!valideerVelden([['besluit-datum', 'besluit-datum-fout', f.besluitdatum || waardeDatumFout(datum.value, x, lijst, vandaagTekst())], ['besluit-reden', 'besluit-reden-fout', f.reden || '']])) return
         if (!vast) laatsteDatum = datum.value
-        return bewaarUitVenster(k, () => bewaarIdentiteit(db, clubId, { id: x.id, oud: x, velden: { ...x, ...besluit, status: 'vastgesteld' } }),
+        return bewaarUitVenster(k, () => bewaarIdentiteit(db, clubId, { id: x.id, oud: x, velden: { ...x, ...besluit, status: 'vastgesteld', ...(vast ? {} : { nummer: nr(x) }) } }),
           { ...bewaarOpties, bestaat: true, melding: vast ? `Besluit over ${x.naam} gewijzigd.` : `Versie ${nr(x)} van ${x.naam} vastgesteld.` })
       },
     })

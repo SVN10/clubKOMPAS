@@ -19,11 +19,11 @@ test('alleen de nieuwste vastgestelde versie kan weg', () => {
   assert.equal(nieuwsteVast([c], c), null)
 })
 
-test('datum van de ALV: niet in de toekomst en na de vorige versie', () => {
+test('datum van de ALV: niet in de toekomst en niet vóór de vorige versie', () => {
   const fout = d => waardeDatumFout(d, c, lijst, '2026-12-20')
   assert.match(fout('2026-12-21'), /toekomst/)
-  assert.match(fout('2026-06-12'), /na 12 juni 2026, de datum van versie 2/)
-  assert.equal(fout('2026-06-13'), '')
+  assert.match(fout('2026-06-11'), /Versie 2 geldt vanaf 12 juni 2026/)
+  assert.equal(fout('2026-06-12'), '')
   assert.equal(fout('2026-12-20'), '')
   assert.ok(geldigeIdentiteit(v('d', '2026-12-20')))
 })
@@ -58,4 +58,16 @@ test('vorige versie ging later in dan het besluit: op die dag kan een nieuwe ver
   }
   assert.match(fout('2026-12-19', oud), /Versie 1 geldt vanaf 20 december 2026/)
   assert.match(fout('2026-12-20', v('a', '2026-12-19', { geldigVanaf: '2027-01-01' })), /gaat pas in op 1 januari 2027/)
+})
+
+test('twee versies op dezelfde dag: de laatst vastgestelde geldt, wat het id ook is', () => {
+  const dag = '2026-12-20'
+  const l = [v('z', dag), v('m', dag, { nummer: 2 }), v('a', dag, { nummer: 3 })]
+  assert.ok(l.every(geldigeIdentiteit))
+  for (const lijst of [l, [...l].reverse()]) {
+    assert.equal(waardenNu(lijst, dag).stuks[0].geldend.id, 'a')
+    assert.deepEqual(l.map(x => versieNummer(x, lijst)), [1, 2, 3])
+    assert.equal(nieuwsteVast(lijst, l[0]).id, 'a')
+  }
+  for (const nummer of [0, 1.5, '2', 1000]) assert.equal(geldigeIdentiteit({ ...l[0], nummer }), false)
 })
