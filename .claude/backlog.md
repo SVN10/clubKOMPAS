@@ -1900,4 +1900,27 @@ Besluiten van Paul, 20-12-2026: de ALV stelt altijd vast, en elke ambitie is met
 **Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
 
 - [x] De balk staat in elk scherm en venster los van de tabel, zonder lijnen, met tekst erin ("Domein toevoegen").
-- [x] De hele balk is klikbaar.
+- [x] De hele balk is klikbaar (vervallen met CK-268).
+
+### CK-268 — Toevoegbalk: tekst links, alleen de plus is een knop
+**Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
+
+- [x] De tekst staat links in de balk en is gewone tekst; alleen de plus rechts is een knop.
+
+### CK-269 — Lege blokken zonder rand
+**Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
+
+- [x] Meldingen als "Er is nog geen missie." staan op elke pagina en in elk venster zonder rand.
+
+### CK-270 — Te lange tekst in een tabelrij afkappen
+**Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
+
+- [x] Te lange tekst eindigt op één regel met "…", in alle tabellen op de computer; de hele tekst staat in een labeltje bij aanwijzen.
+- [x] Korte gegevens (aantal, status, datum) worden niet afgekapt. Op de telefoon loopt de tekst door.
+- [x] Tabellen met één of twee knoppen geven de tekst meer ruimte.
+
+### CK-271 — Ambities uitklappen op de pagina Visie en strategie
+**Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
+
+- [x] Elke ambitie staat ingeklapt, met titel en beschrijving. Uitgeklapt zie je ook de doelen, de tactieken, het versienummer en de eerdere versies.
+- [x] Beheren blijft zoals het was: daar staat alles open.

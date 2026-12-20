@@ -44,6 +44,7 @@ import {
   documentenPerDomein, zoekDocumenten, laadDocumenten, bewaarDocument, verwijderDocument,
 } from './documenten.js'
 import { bewaarClubprofiel } from './clubprofiel.js'
+import './afkappen.js'
 import { ROLLEN, TOEGANG_ONDERDELEN, toegangVan, magOnderdeel, magActiviteitVan, toegangTekst, toegangFouten, laadGebruikers, bewaarToegang, trekToegangIn, voegGebruikerToe } from './gebruikers.js'
 import { SOORTLIJSTEN, MAX_SOORTEN, soorten, kentSoort, soortNaam, laadSoortlijst, telSoortGebruik, bewaarSoortlijst } from './soortlijsten.js'
 import { inSeizoen, seizoen, seizoenMaanden, plek, plekVandaag, lijstMaand, plannerGroepen, regelNaam } from './planner.js'
@@ -734,12 +735,12 @@ function actieKnopHTML(actie, id, soort, naam, extra = '', reden = '') {
   return `<button class="btn-kaart-actie btn-icoon${klasse}" type="button" data-actie="${esc(actie)}" data-id="${esc(id)}" aria-label="${label}: ${esc(naam)}${reden ? ` (${esc(reden)})` : ''}"${reden ? ' disabled' : ''}${extra}>${menuIcoon(ico)}${tip ? `<span class="tip" aria-hidden="true">${esc(tip)}</span>` : ''}</button>`
 }
 
-// Toevoegbalk onder een lijst of tabel, overal gelijk (CK-267; Paul, 20-12-2026): los van de tabel, zonder lijnen. De hele
-// balk is de knop, met rechts de tekst en een plus op de plek van de prullenbak. In een beheerscherm staat hij buiten de
-// lijst, zodat de knop (en zijn listeners) blijft bestaan als de lijst opnieuw wordt getekend.
+// Toevoegbalk onder een lijst of tabel, overal gelijk (CK-267; Paul, 20-12-2026): los van de tabel, zonder lijnen, met links
+// de tekst en rechts de plus, op de plek van de prullenbak. Alleen de plus is een knop (CK-268). In een beheerscherm staat de
+// balk buiten de lijst, zodat de knop (en zijn listeners) blijft bestaan als de lijst opnieuw wordt getekend.
 // extra: attributen van de knop. reden: waarom toevoegen nu niet kan; de knop is dan inactief, met de reden als tooltip.
 function toevoegRegelHTML(id, label, extra = '', reden = '') {
-  return `<div class="toevoeg-regel"><button class="btn-kaart-actie btn-icoon btn-plus" type="button"${id ? ` id="${esc(id)}"` : ''}${extra}${reden ? ' disabled' : ''}><span>${esc(label)}</span>${menuIcoon('plus')}<span class="tip" aria-hidden="true">${esc(reden)}</span></button></div>`
+  return `<div class="toevoeg-regel"><span aria-hidden="true">${esc(label)}</span><button class="btn-kaart-actie btn-icoon btn-plus" type="button"${id ? ` id="${esc(id)}"` : ''} aria-label="${esc(label)}"${extra}${reden ? ' disabled' : ''}>${menuIcoon('plus')}<span class="tip" aria-hidden="true">${esc(reden)}</span></button></div>`
 }
 
 // Statusregel voor de schermlezer: eerst leeg, na 100 ms gevuld
@@ -1609,7 +1610,7 @@ async function renderKaders(gebruiker) {
                 if (herzienVoorbij(v, vandaag)) ruit = true
                 return `
               <div class="structuur-rij beheer-rij afs-rij" role="row">
-                <span class="cel-naam" role="cell">${esc(k.titel)}</span>${cel('Versie', String(v.nummer), 'cel-versie')}${cel('Vastgesteld op', esc(datumVoluit(v.vastgesteldOp)), 'cel-datum')}${cel('Herzien op', afsHerzienHTML(v, vandaag), 'cel-datum')}
+                <span class="cel-naam" role="cell">${esc(k.titel)}</span>${cel('Versie', String(v.nummer), 'cel-versie cel-kort')}${cel('Vastgesteld op', esc(datumVoluit(v.vastgesteldOp)), 'cel-datum cel-kort')}${cel('Herzien op', afsHerzienHTML(v, vandaag), 'cel-datum cel-kort')}
                 <span class="cel-open" role="cell">${kaderOpenHTML(k.titel, v)}</span>
               </div>`
               }).join('')}
@@ -2016,8 +2017,8 @@ async function renderOnderdeelOverzicht(gebruiker, soort) {
         return `
               <div class="structuur-rij beheer-rij ov-rij" role="row">
                 <span class="cel-naam" role="cell">${detailKnop('project', x.id, esc(x.naam))}</span>
-                ${cel('Status', Object.hasOwn(STATUS_LABEL, x.status) ? STATUS_LABEL[x.status] : leeg('geen status'))}
-                ${cel('Doorlooptijd', periode ? esc(periode) : leeg('geen doorlooptijd'))}
+                ${cel('Status', Object.hasOwn(STATUS_LABEL, x.status) ? STATUS_LABEL[x.status] : leeg('geen status'), 'cel-kort')}
+                ${cel('Doorlooptijd', periode ? esc(periode) : leeg('geen doorlooptijd'), 'cel-kort')}
                 ${cel('Eerstvolgende mijlpaal', mijlpaal)}
                 ${cel('Eerste aanspreekpunt', aanspreekpunt(x))}
               </div>`
@@ -2126,10 +2127,10 @@ const resultaatHTML = x => (x.resultaat ? `<p class="koers-meta"><span class="ko
 // beheer. knoppen: bij het besluit. In een concept ook knoppen bij de tekst (bijTekst), en bij elke regel
 // (bijOnderdeel(o)). nieuw: nog niet geldig, met een oranje lijn links. tov: de versie die nu geldt; wat in het
 // concept hetzelfde is, staat er alleen met zijn titel, in grijs (CK-262; Paul, 20-12-2026)
-function ambitieVersieHTML(x, naam, versies, { nr, nieuw = false, knoppen = '', bijTekst = '', bijOnderdeel = null, tov = null }) {
+function ambitieVersieHTML(x, naam, versies, { nr, nieuw = false, knoppen = '', bijTekst = '', bijOnderdeel = null, tov = null, zonderTekst = false }) {
   const zelfde = (a, b) => !!b && ['titel', 'beschrijving', 'resultaat'].every(k => (a[k] || '') === (b[k] || ''))
   const acties = k => (k ? `<div class="cel-acties id-acties">${k}</div>` : '')
-  const eigen = zelfde(x, tov) ? `<p class="id-besluit-tekst">${x.beschrijving ? 'Beschrijving ongewijzigd' : 'Nog geen beschrijving'}</p>` : `${x.titel === naam ? '' : `<p class="waarde-naam">${esc(x.titel)}</p>`}${x.beschrijving ? `<p class="missie-nu">${esc(x.beschrijving)}</p>` : ''}`
+  const eigen = zonderTekst ? '' : zelfde(x, tov) ? `<p class="id-besluit-tekst">${x.beschrijving ? 'Beschrijving ongewijzigd' : 'Nog geen beschrijving'}</p>` : `${x.titel === naam ? '' : `<p class="waarde-naam">${esc(x.titel)}</p>`}${x.beschrijving ? `<p class="missie-nu">${esc(x.beschrijving)}</p>` : ''}`
   const delen = onderdelenPlat(x.onderdelen, nr).map(o => ({ ...o, gelijk: zelfde(o, tov?.onderdelen.find(y => y.id === o.id)) }))
   return `
                 <li class="ambitie-versie${nieuw ? ' nieuw' : ''}">${eigen || bijTekst ? `
@@ -2145,6 +2146,22 @@ const ambitieBlokHTML = (w, kop, nr, rijen, { versies, open = false }) => `
               <ul class="waarde-versies">${rijen}
               </ul>${eerderHTML(w, kop.titel, open, x => ambitieVersieHTML(x, kop.titel, versies, { nr }))}
             </section>`
+
+// Op de pagina ingeklapt (CK-271; Paul, 20-12-2026): nummer, titel en beschrijving; uitgeklapt ook de doelen, de tactieken,
+// het besluit en de eerdere versies
+const ambitieKlapHTML = (w, nr, versies) => {
+  const x = w.geldend
+  return `
+            <section class="waarde-blok" aria-labelledby="ambitie-${esc(w.waardeId)}">
+              <details class="ambitie-klap">
+                <summary>${menuIcoon('chevron')}<span class="waarde-tekst"><h3 id="ambitie-${esc(w.waardeId)}">${nr}. ${esc(x.titel)}</h3>${x.beschrijving ? `<span class="missie-nu">${esc(x.beschrijving)}</span>` : ''}</span></summary>
+                <div class="ambitie-klap-lijf">
+                  <ul class="waarde-versies">${ambitieVersieHTML(x, x.titel, versies, { nr, zonderTekst: true })}
+                  </ul>${eerderHTML(w, x.titel, false, y => ambitieVersieHTML(y, x.titel, versies, { nr }))}
+                </div>
+              </details>
+            </section>`
+}
 
 async function renderKoersVisie(gebruiker) {
   document.querySelector('#app').innerHTML = koersShell('koers-visie', `
@@ -2165,7 +2182,7 @@ async function renderKoersVisie(gebruiker) {
     const knop = visies.length ? versiesKnop('data-kv-versies', 'Oude visies') : ''
     const komend = alle.flatMap(w => w.komend.map(x => x.geldigVanaf)).sort()[0]
     const inhoud = stuks.length ? `
-            <div>${stuks.map((w, i) => ambitieBlokHTML(w, w.geldend, i + 1, ambitieVersieHTML(w.geldend, w.geldend.titel, versies, { nr: i + 1 }), { versies })).join('')}
+            <div>${stuks.map((w, i) => ambitieKlapHTML(w, i + 1, versies)).join('')}
             </div>${knop ? `
             <div class="id-besluit"><p class="id-besluit-tekst"></p>${knop}</div>` : ''}` : `
 ${leegBlok(`Er zijn nog geen ambities vastgesteld.${komend ? ` Gaat in op ${esc(datumVoluit(komend))}.` : ''}`, { ander: '', doel: 'koers-visiebeheer', link: 'Ambitie toevoegen', extra: knop })}`
@@ -3172,9 +3189,9 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles', vm } =
           <span class="cel-nr" role="cell">${plaats}</span>
           <span class="cel-picto" role="cell">${pictogramHTML(item, 'picto-klein')}</span>
           <span class="cel-naam" role="cell">${esc(item.naam)}</span>
-          <span role="cell">${SOORT_LABEL[item.type] || ''}</span>
+          <span class="cel-kort" role="cell">${SOORT_LABEL[item.type] || ''}</span>
           <span class="cel-functie" role="cell">${functieNaam.get(item.bestuursfunctieId) ? esc(functieNaam.get(item.bestuursfunctieId)) : leeg('nog niet gekozen')}</span>
-          <span class="cel-vermogens" role="cell">${bevat}</span>
+          <span class="cel-vermogens cel-kort" role="cell">${bevat}</span>
           <div class="kaart-acties cel-acties" role="cell">${pijlen}
             ${actieKnopHTML('bewerk', item.id, 'bewerk', item.naam)}
             ${actieKnopHTML('verwijder', item.id, 'verwijder', item.naam)}
@@ -4218,7 +4235,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
         <div class="structuur-rij beheer-rij activiteit-rij" role="row" data-id="${esc(x.id)}">
           <span class="cel-nr" role="cell">${plaats}</span>
           <span class="cel-activiteit" role="cell"><span class="cel-naam">${esc(x.naam)}</span>${periodeHTML(x)}</span>
-          <span class="cel-uitvoeringen" role="cell">${aantalHTML(x)}</span>
+          <span class="cel-uitvoeringen cel-kort" role="cell">${aantalHTML(x)}</span>
           <span class="cel-soort" role="cell">${esc(activiteitSoortLabel(x))}</span>
           <span class="cel-vermogen" role="cell"><span class="cel-label" aria-hidden="true">Vermogen: </span>${verwijzingHTML(vermogens, vermogenVan(x), 'geen vermogen')}</span>
           <span class="cel-commissie" role="cell"><span class="cel-label" aria-hidden="true">Commissie: </span>${verwijzingHTML(commissies, x.commissieId, 'geen commissie')}</span>
@@ -5329,15 +5346,15 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
     const mailCel = cfg.email ? `
           <span class="cel-mail" role="cell"><span class="cel-label" aria-hidden="true">E-mailadres: </span>${x.email ? esc(x.email) : leeg('geen e-mailadres')}</span>` : ''
     const rollenCel = cfg.rollen ? `
-          <span class="cel-rollen" role="cell">${rollenCelHTML(x)}</span>` : cfg.themas ? `
-          <span class="cel-themas" role="cell">${themasCelHTML(x)}</span>` : ''
+          <span class="cel-rollen cel-kort" role="cell">${rollenCelHTML(x)}</span>` : cfg.themas ? `
+          <span class="cel-themas cel-kort" role="cell">${themasCelHTML(x)}</span>` : ''
     const periode = cfg.status ? periodeTekst(x.begindatum, x.einddatum) : ''
     const eigenaar = functieNaam(x.bestuursfunctieId)
     const statusCel = cfg.status ? `
-          <span class="cel-status" role="cell">${Object.hasOwn(STATUS_LABEL, x.status) ? STATUS_LABEL[x.status] : leeg('geen status')}</span>` : ''
+          <span class="cel-status cel-kort" role="cell">${Object.hasOwn(STATUS_LABEL, x.status) ? STATUS_LABEL[x.status] : leeg('geen status')}</span>` : ''
     // Projecten: alleen project, status, doorlooptijd en eerstvolgende mijlpaal; het aanspreekpunt staat in het venster (Paul, 18-12-2026)
     const looptijdCel = cfg.status ? `
-          <span class="cel-looptijd" role="cell"><span class="cel-label" aria-hidden="true">Doorlooptijd: </span>${periode ? esc(periode) : leeg('geen doorlooptijd')}</span>` : ''
+          <span class="cel-looptijd cel-kort" role="cell"><span class="cel-label" aria-hidden="true">Doorlooptijd: </span>${periode ? esc(periode) : leeg('geen doorlooptijd')}</span>` : ''
     const eigenaarCel = cfg.status ? '' : `
           <span class="cel-eigenaar" role="cell"><span class="cel-label" aria-hidden="true">${functieLabel}: </span>${eigenaar ? esc(eigenaar) : leeg('nog niet gekozen')}</span>`
     const mijlpaalCel = cfg.mijlpalen ? `
@@ -6400,7 +6417,7 @@ async function renderKadersBeheer(gebruiker) {
     return `
         <div class="structuur-rij beheer-rij afspraak-rij" role="row" data-id="${esc(k.id)}">
           <span class="cel-nr" role="cell">${i + 1}</span>
-          <span class="cel-naam" role="cell">${esc(k.titel)}</span>${cel('Soort', esc(kaderSoortLabel(k.soort)))}${cel('Versie', laatste ? String(laatste.nummer) : leeg('geen versie'))}${cel('Status', laatste ? esc(VERSIE_STATUS_LABEL[laatste.status] || '') : leeg('geen versie'), laatste ? statusKlasse(laatste.status) : '')}${cel('Herzien op', afsHerzienHTML(geldend, vandaag))}${cel('Openbaar', k.openbaar ? 'Ja' : leeg('nee'))}
+          <span class="cel-naam" role="cell">${esc(k.titel)}</span>${cel('Soort', esc(kaderSoortLabel(k.soort)), 'cel-kort')}${cel('Versie', laatste ? String(laatste.nummer) : leeg('geen versie'), 'cel-kort')}${cel('Status', laatste ? esc(VERSIE_STATUS_LABEL[laatste.status] || '') : leeg('geen versie'), `cel-kort ${laatste ? statusKlasse(laatste.status) : ''}`)}${cel('Herzien op', afsHerzienHTML(geldend, vandaag), 'cel-kort')}${cel('Openbaar', k.openbaar ? 'Ja' : leeg('nee'), 'cel-kort')}
           <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', k.id, 'bewerk', k.titel)}${wegKnopHTML(kaderKanWeg(k), k.id, k.titel, 'Heeft al een vastgestelde versie')}</div>
         </div>`
   }
@@ -6746,7 +6763,7 @@ ${enkelTabKop('Bibliotheek', 'Bibliotheek', 'bibliotheekbeheer', 'Documenten', t
     return `
         <div class="structuur-rij beheer-rij bibliotheek-rij" role="row" data-id="${esc(x.id)}">
           <span class="cel-nr" role="cell">${i + 1}</span>
-          <span class="cel-naam" role="cell">${esc(x.titel)}</span>${cel('Soort', esc(soortLabel(x.soort)))}${cel('Domein', domeinNaam(x.domeinId) ? esc(domeinNaam(x.domeinId)) : leeg('geen domein'))}${cel('Link', x.link ? 'Ja' : leeg('nog geen link'))}${cel('Openbaar', x.openbaar ? 'Ja' : leeg('nee'))}
+          <span class="cel-naam" role="cell">${esc(x.titel)}</span>${cel('Soort', esc(soortLabel(x.soort)))}${cel('Domein', domeinNaam(x.domeinId) ? esc(domeinNaam(x.domeinId)) : leeg('geen domein'))}${cel('Link', x.link ? 'Ja' : leeg('nog geen link'), 'cel-kort')}${cel('Openbaar', x.openbaar ? 'Ja' : leeg('nee'), 'cel-kort')}
           <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', x.id, 'bewerk', x.titel)}${actieKnopHTML('verwijder', x.id, 'verwijder', x.titel)}</div>
         </div>`
   }
@@ -8493,9 +8510,9 @@ function renderClubBeheer(gebruiker, { succes = '' } = {}) {
               </div>
               <div class="structuur-rij beheer-rij club-rij" role="row">
                 <span class="cel-naam" role="cell">${p.naam ? esc(p.naam) : leeg('Nog niet ingevuld')}</span>
-                <span role="cell"><span class="cel-label" aria-hidden="true">Afkorting: </span>${p.afkorting ? esc(p.afkorting) : leeg('Nog niet ingevuld')}</span>
+                <span class="cel-kort" role="cell"><span class="cel-label" aria-hidden="true">Afkorting: </span>${p.afkorting ? esc(p.afkorting) : leeg('Nog niet ingevuld')}</span>
                 <span role="cell"><span class="cel-label" aria-hidden="true">Slogan: </span>${p.slogan ? esc(p.slogan) : leeg('Nog niet ingevuld')}</span>
-                <span role="cell"><span class="cel-label" aria-hidden="true">Opgericht: </span>${datumVoluit(p.oprichtingsdatum) || leeg('Nog niet ingevuld')}</span>
+                <span class="cel-kort" role="cell"><span class="cel-label" aria-hidden="true">Opgericht: </span>${datumVoluit(p.oprichtingsdatum) || leeg('Nog niet ingevuld')}</span>
                 <span role="cell"><span class="cel-label" aria-hidden="true">Maildomein: </span>${p.maildomein ? `@${esc(p.maildomein)}` : leeg('Geen controle')}</span>
                 <span class="cel-logo" role="cell">${LOGO_VELDEN.map(v => kleinLogoHTML(p, v)).join('') || leeg('Geen logo')}</span>
                 <div class="kaart-acties cel-acties" role="cell">

@@ -1023,31 +1023,29 @@ a.btn { text-decoration: none; }
 }
 .venster-veldfouten-lijst { margin: 0; padding-left: 18px; }
 .venster-veldfouten-lijst li + li { margin-top: 4px; }   /* geen lege ruimte onder het veld; een foutmelding maakt de rij wel hoger */
-/* Toevoegbalk (CK-267; Paul, 20-12-2026): overal gelijk, los van de tabel en zonder lijnen. De hele balk is de knop:
-   rechts de tekst en de plus, de plus op de plek van de prullenbak */
-.toevoeg-regel > .btn-plus { display: flex; justify-content: flex-end; gap: 8px; box-sizing: border-box; width: 100%; height: auto; min-height: 46px;
-  padding: 6px 19px 6px 12px; border: 0; background: var(--card); font-size: var(--fs-toelichting); line-height: 24px; text-align: right; }
-.toevoeg-regel > .btn-plus svg { flex: none; }
-.toevoeg-regel > .btn-plus:hover:not(:disabled, [aria-disabled="true"]) { color: var(--petrol); text-decoration: underline; text-underline-offset: 3px; }
-.uv-tabel > .toevoeg-regel { margin-top: 8px; }
-.uv-tabel > .toevoeg-regel > .btn-plus { background: var(--surface); }   /* in een venster: lichtgroen, want het venster is wit */
+/* Toevoegbalk (CK-267, CK-268; Paul, 20-12-2026): overal gelijk, los van de tabel en zonder lijnen. Links de tekst, rechts
+   de plus op de plek van de prullenbak; alleen de plus is een knop */
+.toevoeg-regel { display: flex; justify-content: space-between; align-items: center; gap: 12px; box-sizing: border-box; min-height: 46px; padding: 6px 12px;
+  background: var(--card); font-size: var(--fs-toelichting); line-height: 24px; color: var(--muted); }
+.uv-tabel > .toevoeg-regel { margin-top: 8px; background: var(--surface); }   /* in een venster: lichtgroen, want het venster is wit */
 .beheer-balk[hidden] ~ .toevoeg-regel { display: none; }   /* laden of laadfout: geen toevoegen */
 .beheer-balk:not(:has(*)) { display: none; }               /* Rollen: de balk is leeg sinds de plusregel */
 .btn-plus:disabled { cursor: not-allowed; }
-.btn-plus:disabled > :is(svg, span:not(.tip)) { opacity: .45; }   /* alleen het pictogram: de tooltip met de reden blijft leesbaar */
+.btn-plus:disabled svg { opacity: .35; }   /* alleen het pictogram: de tooltip met de reden blijft leesbaar */
 /* Inactieve knop in een rij: alleen het pictogram vervaagt, de tooltip met de reden blijft leesbaar */
 .cel-acties .btn-icoon:disabled { cursor: default; color: var(--muted); }
 .cel-acties .btn-icoon:disabled svg { opacity: .35; }
 .btn-plus:disabled:hover { color: var(--muted); }
 .structuur-rij.beheer-rij *:not(.tip, .tip *) { font-size: inherit; }
-.cel-acties .btn-kaart-actie, .uv-regel .btn-kaart-actie, .logo-rij .btn-kaart-actie {
+.cel-acties .btn-kaart-actie, .uv-regel .btn-kaart-actie, .toevoeg-regel .btn-kaart-actie, .logo-rij .btn-kaart-actie {
   flex: none; box-sizing: border-box; width: 32px; height: 32px; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
 }
 .btn-icoon.gevaar:focus-visible { color: var(--fout); }
 /* Zonder lijn (Paul, 19-12-2026): alleen het pictogram; bij aanwijzen een lichtgroen vlak. Geldt ook voor bezig en uitgeschakeld */
-:is(.cel-acties, .uv-regel, .logo-rij) .btn-kaart-actie, :is(.cel-acties, .uv-regel, .logo-rij) .btn-kaart-actie:hover { border-color: transparent; }
-:is(.cel-acties, .uv-regel, .logo-rij) .btn-kaart-actie:hover:not(:disabled, [aria-disabled="true"]) { background: var(--surface); }
+:is(.cel-acties, .uv-regel, .toevoeg-regel, .logo-rij) .btn-kaart-actie, :is(.cel-acties, .uv-regel, .toevoeg-regel, .logo-rij) .btn-kaart-actie:hover { border-color: transparent; }
+:is(.cel-acties, .uv-regel, .toevoeg-regel, .logo-rij) .btn-kaart-actie:hover:not(:disabled, [aria-disabled="true"]) { background: var(--surface); }
+.uv-tabel > .toevoeg-regel .btn-plus:hover:not(:disabled, [aria-disabled="true"]) { background: var(--card); }
 .btn-icoon .tip {
   display: none; position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 40;
   padding: 4px 8px; white-space: nowrap;
@@ -1093,7 +1091,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 /* Rasters met de smallere actiekolom (152px) */
 #structuur-lijst { container-type: inline-size; }
 .domein-rij  { grid-template-columns: 28px 24px minmax(120px, 1.2fr) 140px minmax(120px, 1fr) 152px; }
-@container (max-width: 660px) {
+@container (max-width: 860px) {
   .beheer-rij.beheer-kop.domein-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } /* alleen voor de schermlezer (CK-050) */
   .domein-rij { grid-template-columns: 24px 24px 1fr; row-gap: 4px; }
   .domein-rij > :nth-child(4), .domein-rij > :nth-child(5), .domein-rij > :nth-child(6) { grid-column: 3; }
@@ -1146,7 +1144,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .groep-uitleg { padding-top: 6px; font-size: var(--fs-toelichting); line-height: 19px; color: var(--text); }
 .lijst-voetnoot, .lijst-laden { font-size: var(--fs-toelichting); line-height: 19px; color: var(--muted); }
 .leeg-blok {
-  background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--petrol);  padding: 16px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start;
+  background: var(--card); padding: 16px 12px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start;
 }
 .leeg-blok h3 { font-size: var(--fs-paragraaf); line-height: 22px; font-weight: 400; color: var(--petrol); }
 .leeg-blok p { font-size: var(--fs-lopend); line-height: 21px; }   /* volle breedte, geen grens van 60 tekens (Paul, 11-12-2026) */
@@ -1238,7 +1236,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
   font-size: var(--fs-label); font-weight: 400; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .uv-kop > span:first-child { text-align: right; }
 .uv-regels { list-style: none; margin: 0; padding: 0; width: 100%; }
-.uv-leeg { margin: 0; padding: 10px 12px; background: var(--card); border: 1px solid var(--border); }
+.uv-leeg { margin: 0; padding: 10px 12px; }   /* zonder rand, zoals .leeg-blok (CK-269) */
 .uv-nr { font-size: var(--fs-toelichting); color: var(--muted); text-align: right; line-height: 32px; } /* zoals .cel-nr in de beheertabellen */
 .uv-veld { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 /* Alles midden op de hoogte van een datumveld (32px in de tabel); bij een foutmelding onder het veld blijven ze op die hoogte staan */
@@ -1281,9 +1279,9 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 #structuur-lijst > [role="table"]                             { grid-template-columns: 28px auto auto auto auto auto minmax(0, 1fr) 152px; }
 #onderdeel-lijst > [role="table"]:has(> .project-rij)      { grid-template-columns: 28px auto auto auto auto minmax(0, 1fr) 152px; }
 #onderdeel-lijst > [role="table"]:has(> .samenwerking-rij) { grid-template-columns: 28px auto auto auto minmax(0, 1fr) 152px; }
-#activiteit-lijst > [role="table"]                         { grid-template-columns: 28px auto auto auto auto auto minmax(0, 1fr) 152px; }
+#activiteit-lijst > [role="table"]                         { grid-template-columns: 28px auto auto auto auto auto minmax(0, 1fr) 70px; }   /* twee knoppen (CK-270) */
 /* Gestapeld krijgt ook de tabel zelf één kolom; anders maken de vaste kolommen en afstanden een rij breder dan het scherm (CK-178) */
-@container (max-width: 660px) {
+@container (max-width: 860px) {
   #structuur-lijst > [role="table"] { grid-template-columns: minmax(0, 1fr); }
   #structuur-lijst .beheer-rij.domein-rij { column-gap: 10px; row-gap: 4px; }
 }
@@ -1293,7 +1291,10 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 }
 #structuur-lijst > [role="table"] > *, #onderdeel-lijst > [role="table"] > *, #activiteit-lijst > [role="table"] > * { grid-column: 1 / -1; }
 #structuur-lijst .beheer-rij, #onderdeel-lijst .beheer-rij, #activiteit-lijst .beheer-rij { column-gap: 30px; }
-@container (min-width: 661px) {
+@container (min-width: 861px) and (max-width: 1080px) {
+  #structuur-lijst > [role="table"], #structuur-lijst .beheer-rij.domein-rij { column-gap: 18px; }   /* zeven kolommen: anders breder dan het vak (CK-270) */
+}
+@container (min-width: 861px) {
   #structuur-lijst .beheer-rij.domein-rij { grid-template-columns: subgrid; }
   #structuur-lijst .domein-rij > :last-child { grid-column: -2 / -1; }
 }
@@ -1310,7 +1311,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
   #activiteit-lijst .activiteit-rij > :last-child { grid-column: -2 / -1; }
 }
 /* Club: hetzelfde raster als de andere tabellen (26-11-2026) */
-#club-lijst[role="table"] { display: grid; column-gap: 30px; row-gap: 0; grid-template-columns: auto auto auto auto auto auto minmax(0, 1fr) 152px; }
+#club-lijst[role="table"] { display: grid; column-gap: 30px; row-gap: 0; grid-template-columns: auto auto auto auto auto auto minmax(0, 1fr) 32px; }   /* één knop: de rest van de breedte is voor de tekst (CK-270) */
 @media (max-width: 960px) { #club-lijst[role="table"] { grid-template-columns: minmax(0, 1fr); } }   /* telefoon: anders breder dan het vak */
 #club-lijst[role="table"] > * { grid-column: 1 / -1; }
 #club-lijst .beheer-rij { column-gap: 30px; }
@@ -1329,7 +1330,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .ov-tabel > * { grid-column: 1 / -1; }
 .ov-tabel .beheer-rij { column-gap: 30px; grid-template-columns: subgrid; }
 .beheer-kop:is(.ov-rij, .afs-rij, .bib-rij) > span:first-child { text-align: left; }
-@media (max-width: 960px) {   /* telefoon en tablet: elke regel onder elkaar, met het label ervoor */
+@media (max-width: 1100px) {   /* telefoon en tablet: elke regel onder elkaar, met het label ervoor */
   .ov-tabel { grid-template-columns: minmax(0, 1fr); }
   .ov-tabel .beheer-rij { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
   .beheer-rij.beheer-kop.ov-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
@@ -1378,8 +1379,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
   .filter-keuze select { min-width: 0; width: 100%; height: 46px; }
   .cel-acties .btn-volgorde, .cel-acties .btn-icoon { width: 44px; height: 44px; }
   .cel-acties .btn-icoon.gevaar { margin-left: auto; }
-  .uv-regel .btn-icoon { width: 44px; height: 44px; }
-  .toevoeg-regel > .btn-plus { padding-right: 25px; }
+  .uv-regel .btn-icoon, .toevoeg-regel .btn-icoon { width: 44px; height: 44px; }
 }
 
 /* ── De plaat (CK-021) ── */
@@ -2103,7 +2103,7 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
   .afs-rij .cel-label { display: inline; }
 }
 #kaders-lijst { container-type: inline-size; }
-#kaders-lijst [role="table"] { display: grid; column-gap: 30px; grid-template-columns: 28px minmax(0, 1fr) auto auto auto auto auto 152px; }
+#kaders-lijst [role="table"] { display: grid; column-gap: 30px; grid-template-columns: 28px minmax(0, 1fr) auto auto auto auto auto 70px; }
 #kaders-lijst [role="table"] > * { grid-column: 1 / -1; }
 @container (min-width: 761px) {   /* CK-219: zeven kolommen, eerder stapelen zodat de titel ruimte houdt */
   #kaders-lijst .beheer-rij.afspraak-rij { grid-template-columns: subgrid; column-gap: 30px; }
@@ -2131,7 +2131,7 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
   .versie-blok .uv-regel .vs-acties { grid-column: 3; grid-row: 1 / span 3; align-self: start; }
 }
 #bibliotheek-lijst { container-type: inline-size; }
-#bibliotheek-lijst [role="table"] { display: grid; column-gap: 30px; grid-template-columns: 28px minmax(0, 1fr) auto auto auto auto 152px; }
+#bibliotheek-lijst [role="table"] { display: grid; column-gap: 30px; grid-template-columns: 28px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto auto 70px; }
 #bibliotheek-lijst [role="table"] > * { grid-column: 1 / -1; }
 @container (min-width: 641px) {
   #bibliotheek-lijst .beheer-rij.bibliotheek-rij { grid-template-columns: subgrid; column-gap: 30px; }
@@ -2149,6 +2149,18 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
 
 /* Visie en strategie (CK-260): een blok per ambitie, zoals bij de waarden, met de doelen en tactieken erin. Elke regel heeft
    rechts plek voor eigen knoppen (alleen in een concept); een tactiek springt in onder haar doel. */
+.ambitie-klap { margin-bottom: -8px; }
+.ambitie-klap > summary { list-style: none; display: grid; grid-template-columns: 14px minmax(0, 1fr); column-gap: 10px; padding: 16px 0; cursor: pointer; }
+.ambitie-klap > summary::-webkit-details-marker { display: none; }
+.ambitie-klap > summary:focus-visible { outline: 2px solid var(--orange); outline-offset: 1px; }
+.ambitie-klap > summary > svg { width: 14px; height: 14px; margin-top: 5px; color: var(--muted); transition: transform .15s; }
+.ambitie-klap[open] > summary > svg { transform: rotate(90deg); }
+.ambitie-klap > summary:hover > svg { color: var(--petrol); }
+.ambitie-klap h3 { margin: 0; font-size: var(--fs-paragraaf); line-height: 24px; font-weight: 600; color: var(--petrol); overflow-wrap: anywhere; }
+.ambitie-klap > summary .missie-nu { display: block; margin-top: 8px; }
+.ambitie-klap-lijf { padding: 0 0 8px 24px; }   /* onder de titel, niet onder het pijltje */
+.ambitie-klap-lijf > .waarde-versies .ambitie-delen { margin-top: 0; }
+@media (prefers-reduced-motion: reduce) { .ambitie-klap > summary > svg { transition: none; } }
 .ambitie-versie { padding: 4px 0; margin-bottom: 8px; }
 .ambitie-versie + .ambitie-versie { margin-top: 12px; }
 .ambitie-versie.nieuw { border-left: 2px solid var(--orange); padding-left: 12px; }
@@ -2168,3 +2180,22 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
   .ambitie-rij > .id-acties { margin: 4px 0 0; }
   .ambitie-tactiek { margin-left: 8px; }
 }
+
+/* Te lange tekst in een tabelrij: één regel, afgekapt met ... (CK-270; Paul, 20-12-2026). Alleen als de kolommen naast elkaar
+   staan; op de telefoon en tablet loopt de tekst door. De hele tekst staat bij aanwijzen in het labeltje (src/afkappen.js).
+   Niet bij Herstellen uit een back-up: daar moet elk verschil leesbaar zijn */
+@media (min-width: 961px) {
+  .structuur-rij.beheer-rij > .cel-kort { white-space: nowrap; }   /* aantal, status, datum: nooit afkappen, de namen maken plaats */
+  .structuur-rij.beheer-rij:not(#herstel-lijst *) > [role="cell"]:not(.cel-nr, .cel-picto, .cel-acties, .cel-logo, .cel-open, .cel-kort),
+  .structuur-rij.beheer-rij .detail-knop, .ov-themas, .ov-themas > span {
+    min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .structuur-rij.beheer-rij .detail-knop { vertical-align: bottom; }
+  .structuur-rij.beheer-rij:not(#herstel-lijst *) > [role="cell"]:has(:focus-visible):not(.cel-acties, .cel-kort, .cel-logo, .cel-picto) { overflow: visible; }   /* focusrand niet afsnijden */
+}
+.afkap-tip {
+  position: fixed; z-index: 60; box-sizing: border-box; width: max-content; max-width: min(480px, calc(100vw - 16px)); padding: 4px 8px; pointer-events: none;
+  background: var(--petrol-vlak); color: var(--on-petrol); border: 1px solid var(--on-petrol);
+  font-size: var(--fs-label); line-height: 20px; overflow-wrap: anywhere;
+}
+.afkap-tip[hidden] { display: none; }
