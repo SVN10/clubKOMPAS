@@ -10,7 +10,6 @@ clubKOMPAS heeft twee Firebase-projecten en drie omgevingen:
 | **Ontwikkel** | `localhost:5173` (`npm run dev`) | – | `svn10-clubkompas-test` | petrol: "Ontwikkelomgeving · op deze computer · project svn10-clubkompas-test · fictieve data" | Ontwikkel · Versie … | ONTWIKKEL · clubKOMPAS |
 | **Test** (online) | `tst.clubkompas.svn10.nl` | Preview, branch `test` | `svn10-clubkompas-test` | petrol: "Testomgeving · online · project svn10-clubkompas-test · fictieve data" | Test · Versie … | TEST · clubKOMPAS |
 | **Productie** (live) | `clubkompas.svn10.nl` | Production, branch `main` | `svn10-clubkompas` | **geen** | Productie · Versie … | clubKOMPAS |
-| (oud) | `dev.clubkompas.svn10.nl` | stuurt tijdelijk (307) door naar live | – | – | – | – |
 
 Lokaal tegen de echte data (`npm run dev:productie`, alleen bewust) toont een oranje balk "Let op: echte clubdata" en in de footer "Productie (lokaal)".
 
@@ -225,4 +224,4 @@ Een open sessie van de vertrokken bestuurder krijgt na het intrekken bij elke le
 
 ## Eenmalige stappen (archief)
 
-De eenmalige inrichting van test en productie, de adressen en Vercel (P0e/P0f) en de migratie P0c zijn klaar. Die stappen staan in `.claude/archief/README-eenmalig.md`. Daar staat ook hoe `dev.clubkompas.svn10.nl` wordt opgeheven (op of na 20 december 2026).
+De eenmalige inrichting van test en productie, de adressen en Vercel (P0e/P0f) en de migratie P0c zijn klaar. Die stappen staan in `.claude/archief/README-eenmalig.md`. Het oude adres `dev.clubkompas.svn10.nl` is opgeheven (30-12-2026).

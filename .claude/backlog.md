@@ -335,7 +335,7 @@ Nu wijst `dev.clubkompas.svn10.nl` naar de **live** app (`svn10-clubkompas`) en 
 - [x] Labels zeggen waar je bent: **lokaal "Ontwikkel"** (balk bijv. "Ontwikkelomgeving · project svn10-clubkompas-test", footer "Ontwikkel · Versie …"), **online test "Test"**, **live "Productie"**. Lokaal en tst delen voorlopig het testproject `svn10-clubkompas-test`; een eigen ontwikkelproject of de emulator kan later.
 - [x] Firebase Authentication → Authorized domains: live adres in `svn10-clubkompas`, `tst.` in `svn10-clubkompas-test`
 - [x] `dev.clubkompas.svn10.nl` tijdelijk doorsturen naar het live adres (307, sinds 22 november 2026)
-- [ ] `dev.clubkompas.svn10.nl` opheffen op of na 20 december 2026
+- [x] `dev.clubkompas.svn10.nl` opgeheven (30-12-2026)
 - [x] DNS-records bij svn10.nl volgens Vercel
 
 ---
@@ -2036,14 +2036,19 @@ Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
 - [x] Eén link terug, alleen bovenaan: "← Alle vacatures" (voorstel).
 
 ### CK-288 — Verbeterpunten uit de veiligheidscontrole
-**Status:** code live in v0.69.2 (30-12-2026), instellingen lopen nog · route klein, geen nieuwe regels
+**Status:** live in v0.69.2 (30-12-2026), instellingen nagelopen (30-12-2026) · route klein, geen nieuwe regels
 
 Controle van v0.69.1 op verzoek van Paul (29-12-2026): code, regels, openbare kant en openbare repo. Geen ernstige lekken gevonden.
 
 - [x] Pakketten van de app bijgewerkt (Firebase 13.5.1); `npm audit --omit=dev` geeft geen meldingen. In het hulpmiddel `firebase-tools` (alleen op de Mac) resteren meldingen; die vragen versie 16.
 - [x] De openbare pdf wordt bij dezelfde gegevens niet steeds opnieuw gemaakt.
 - [x] Ook de adressen onder `/api/` vragen Google om ze niet te tonen.
-- [ ] Paul: instellingen in GitHub, Firebase, Vercel en Hostnet, stap voor stap.
+- [x] GitHub: Dependabot alerts, Secret scanning en Push protection aan (gecontroleerd 30-12-2026; geen gelekte sleutels, open meldingen gaan alleen over bouw- en testhulpmiddelen).
+- [x] Firebase: wachtwoord minimaal 8 tekens in test en productie; oude adressen weg uit de toegestane domeinen van productie (gecontroleerd 30-12-2026).
+- [x] `dev.clubkompas.svn10.nl` opgeheven bij Hostnet en Vercel (gecontroleerd 30-12-2026).
+- [x] Tweestapsverificatie aan bij GitHub, Google, Vercel en Hostnet (volgens Paul, 30-12-2026).
+- [x] Besluit Paul (30-12-2026): de repository blijft voorlopig openbaar. Vercel staat op Hobby; privé kan daar het uitrollen blokkeren.
+- [ ] Apart: `firebase-tools` naar versie 16 voor de resterende meldingen.
 - [ ] Apart, vraagt nieuwe regels: de oude collectie `afspraken` afsluiten voor leden (opruimen CK-219).
 
 ### CK-287 — Vacature voor een betaalde functie

@@ -41,7 +41,8 @@ Credits zijn beperkt. Daarom:
 - `npm run regels:test` / `regels:productie` publiceert de Firestore-regels. `npm run test:regels` draait de regeltests in de emulator (Java via Homebrew).
 - Back-up (CK-247): knop bij Instellingen → Back-up, of het script `npm run backup:productie` / `backup:test`; Paul draait het zelf, het bestand komt in `~/clubKOMPAS-back-ups` (nooit in de repo: er staan e-mailadressen in). Nieuwe collectie in de regels: ook in `COLLECTIES` in `src/backup.js`. Herstellen (CK-248, `src/herstel.js`): op hetzelfde tabblad een back-upbestand vergelijken met nu en aanvinken wat terug moet; verwijdert nooit iets. Nieuwe collectie: daar ook toevoegen. Tests: `npm run test:backup`.
 - Uitrol met nieuwe regels: eerst regels in test en productie, dan pas de app. Zijn de regels strenger dan de live app aankan (zoals CK-233), dan eerst de app (Paul, 19-12-2026). Regels nooit terugdraaien.
-- `dev.clubkompas.svn10.nl` opheffen op of na 20 december 2026 (eerst de CNAME bij Hostnet weghalen).
+- `dev.clubkompas.svn10.nl` is opgeheven (30-12-2026).
+- Abonnementen: Vercel Hobby en Firebase Spark (beide gratis). De repo blijft voorlopig openbaar (Paul, 30-12-2026): privé kan bij Hobby het uitrollen blokkeren.
 
 ## Begrippen en vaste besluiten
 
@@ -64,7 +65,7 @@ Credits zijn beperkt. Daarom:
 
 ## Stand (30 december 2026)
 
-- **Live: v0.69.2** (main = test; 30-12-2026), regels in test en productie. CK-288 verbeterpunten uit de veiligheidscontrole; Paul loopt de instellingen in GitHub, Firebase, Vercel en Hostnet nog na.
+- **Live: v0.69.2** (main = test; 30-12-2026), regels in test en productie. CK-288 verbeterpunten uit de veiligheidscontrole; de instellingen in GitHub, Firebase, Vercel en Hostnet zijn nagelopen (30-12-2026).
 - Eerder: v0.69.1 is alleen een versienummer. v0.69.0: CK-287 vinkje voor een betaalde functie bij vacatures.
 - Eerder: v0.68.3 is alleen een versienummer. v0.68.2: CK-286 openbare vacature met middenpunten en één rij links onderaan.
 - Eerder: v0.68.1 is alleen een versienummer. v0.68.0: CK-284 rustiger openbare vacaturepagina, CK-285 openbare vacature delen en als pdf downloaden (`api/vacature-pdf.js`).
