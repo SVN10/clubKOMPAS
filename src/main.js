@@ -1502,7 +1502,7 @@ async function renderIdentiteit(gebruiker, tab = 'identiteit') {
 
 // ── Bibliotheek (CK-211b) ─────────────────────────────────────────────────────
 // Sinds CK-273 staan de open vacatures ertussen, bij hun domein; Openen toont de vacature in een leesvenster (CK-278).
-// Documenten van de club als link naar SharePoint/OneDrive, per domein in de volgorde van het Verenigingsmodel
+// Documenten van de club als link, per domein in de volgorde van het Verenigingsmodel
 // (besluit Paul, 13-12-2026). Per domein een kleine tabel: titel, soort en Openen (nieuw tabblad). Zonder link: "Link volgt".
 // Openen als pictogram (CK-277; Paul, 29-12-2026): vierkant met pijl = nieuw tabblad, oog = in de app zelf
 const openLinkHTML = (link, naam) => `<a class="btn-kaart-actie btn-icoon" href="${esc(link)}" target="_blank" rel="noopener noreferrer" aria-label="Openen: ${esc(naam)} (opent in een nieuw tabblad)">${menuIcoon('extern')}<span class="tip" aria-hidden="true">Openen</span></a>`
@@ -3783,14 +3783,14 @@ const UITLEG_WAARDE_TYPEFOUT = uitlegTekst('Deze waarde is vastgesteld. Herstel 
 const UITLEG_WAARDE_VAST = uitlegTekst('Alleen deze waarde wordt vastgesteld. De andere waarden veranderen niet.',
   'Vastgesteld: de datum van de ALV die het besluit nam. Vanaf die dag geldt deze versie.', UITLEG_ID_REDEN)
 const UITLEG_DOCUMENT = uitlegTekst(`Titel: zonder namen, maximaal ${MAX_TITEL} tekens.`,
-  'Link: alleen SharePoint of OneDrive van de club (https://…sharepoint.com/…). Laat leeg als het document nog niet gedeeld is; dan staat er "Link volgt".',
+  'Link: elk webadres mag, bijvoorbeeld een pagina op de clubwebsite of een gedeeld bestand. Iedereen met een account ziet de link; controleer dus of de lezer het bestand ook mag openen. Laat leeg als er nog geen link is; dan staat er "Link volgt".',
   'Het vinkje Openbaar heeft nog geen effect; dat komt met de openbare plaat.')
 // CK-219: kaders, net als missie en waarden achter de "?"
 const UITLEG_KADER = uitlegTekst(`Titel: zonder namen, maximaal ${MAX_KADER_TITEL} tekens. Titel, soort en openbaar kun je altijd aanpassen.`,
   'Versies: elke versie van het echte stuk heeft een nummer en een eigen link. Een concept zien leden niet. Zodra een nieuwe versie is vastgesteld, vervalt de vorige vanzelf en blijft hij bewaard.',
   'Een kader kan alleen weg (met de prullenbak in de lijst) zolang er nog niets is vastgesteld.',
   'Het vinkje Openbaar heeft nog geen effect; dat komt met de openbare plaat.')
-const UITLEG_KADER_LINK = 'Link (optioneel): naar het stuk van deze versie in SharePoint of OneDrive van de club (https://…sharepoint.com/…), het liefst een vaste PDF. Laat leeg als het stuk nog niet gedeeld is; dan staat er "Link volgt".'
+const UITLEG_KADER_LINK = 'Link (optioneel): naar het stuk van deze versie, het liefst een vaste PDF. Elk webadres mag; controleer of de lezer het bestand ook mag openen. Laat leeg als het stuk nog niet gedeeld is; dan staat er "Link volgt".'
 const UITLEG_KADERVERSIE = uitlegTekst('Een concept kun je nog aanpassen of verwijderen; leden zien het niet.',
   'Vastgesteld: met de datum en wie het vaststelde (ALV, Bestuur of Commissie). Is er al een vastgestelde versie, dan vervalt die vanzelf.',
   'Herzien op (optioneel): wanneer het stuk opnieuw bekeken moet worden. Is die datum voorbij, dan staat er een ruit bij.',
@@ -6479,7 +6479,7 @@ async function renderKadersBeheer(gebruiker) {
                 <span class="form-fout" id="${id}-fout"></span>
               </div>`
   const datumVeld = (id, label, waarde) => veld(id, label, `<input class="form-input" id="${id}" type="date" value="${esc(waarde || '')}" aria-describedby="${id}-fout">`)
-  const linkVeld = waarde => veld('kdv-link', 'Link (optioneel)', `<input class="form-input" id="kdv-link" type="text" inputmode="url" value="${esc(waarde || '')}" maxlength="${MAX_LINK}" autocomplete="off" spellcheck="false" placeholder="Bijv. https://hcalphen.sharepoint.com/…/gedragscode-versie-2.pdf" aria-describedby="kdv-link-fout">`, true)
+  const linkVeld = waarde => veld('kdv-link', 'Link (optioneel)', `<input class="form-input" id="kdv-link" type="text" inputmode="url" value="${esc(waarde || '')}" maxlength="${MAX_LINK}" autocomplete="off" spellcheck="false" placeholder="Bijv. https://www.hcalphen.nl/gedragscode-versie-2.pdf" aria-describedby="kdv-link-fout">`, true)
 
   // Laag 1: identificatie
   const kaderVeldenHTML = w => `${
@@ -6646,7 +6646,7 @@ async function renderKadersBeheer(gebruiker) {
   }
 
   async function verwijder(kader, knop) {
-    if (!(await bevestigVerwijderen('Kader', kader.titel, `${kader.versies.length ? 'Het concept van versie 1 gaat mee. ' : ''}Het bestand in SharePoint blijft bestaan.`))) return
+    if (!(await bevestigVerwijderen('Kader', kader.titel, `${kader.versies.length ? 'Het concept van versie 1 gaat mee. ' : ''}Het bestand achter de link blijft bestaan.`))) return
     await verwijderUitLijst(knop, () => verwijderKader(db, clubId, kader.id), {
       lijstEl, ok: sectieOk, fout: sectieFout, tekst: `Kader ${kader.titel} verwijderd.`, laad: laadEnRender, terug: plus,
       foutTeksten: { 'heeft-versies': 'Er is niets verwijderd. Dit kader heeft intussen een vastgestelde versie en kan niet meer weg. Laat die versie vervallen als het stuk niet meer geldt.' } })
@@ -6742,7 +6742,7 @@ async function renderKadersBeheer(gebruiker) {
 
 // ── Bibliotheek beheren (CK-211b; sinds CK-212 via de knop Beheren op de Bibliotheek) ───────────────────────────────────────────
 // Eén tabel met alle documenten (per domein, dan op titel), een venster per document en een plusregel. Een document mag
-// (nog) zonder link (besluit Paul, 13-12-2026); een link gaat alleen naar SharePoint/OneDrive van de club.
+// (nog) zonder link (besluit Paul, 13-12-2026); een link mag elk webadres zijn (CK-279).
 
 async function renderBibliotheekBeheer(gebruiker) {
   if (geenBeheer(gebruiker, 'bibliotheek')) return
@@ -6847,7 +6847,7 @@ ${enkelTabKop('Bibliotheek', 'Bibliotheek', 'bibliotheekbeheer', 'Documenten', t
               </div>
               <div class="form-groep form-breed">
                 <label class="form-label" for="bib-link">Link (optioneel)</label>
-                <input class="form-input" id="bib-link" type="text" inputmode="url" value="${esc(w.link)}" maxlength="${MAX_LINK}" autocomplete="off" spellcheck="false" placeholder="Bijv. https://hcalphen.sharepoint.com/…" aria-describedby="bib-link-fout">
+                <input class="form-input" id="bib-link" type="text" inputmode="url" value="${esc(w.link)}" maxlength="${MAX_LINK}" autocomplete="off" spellcheck="false" placeholder="Bijv. https://www.hcalphen.nl/statuten" aria-describedby="bib-link-fout">
                 <span class="form-fout" id="bib-link-fout"></span>
               </div>
               <div class="form-groep">
@@ -6905,7 +6905,7 @@ ${enkelTabKop('Bibliotheek', 'Bibliotheek', 'bibliotheekbeheer', 'Documenten', t
   }
 
   async function verwijder(x, knop) {
-    if (!(await bevestigVerwijderen('Document', x.titel, 'Het bestand in SharePoint blijft bestaan.'))) return
+    if (!(await bevestigVerwijderen('Document', x.titel, 'Het bestand achter de link blijft bestaan.'))) return
     await verwijderUitLijst(knop, () => verwijderDocument(db, clubId, x.id), {
       lijstEl, ok: sectieOk, fout: sectieFout, tekst: `Document ${x.titel} verwijderd.`, laad: laadEnRender, terug: plus })
   }

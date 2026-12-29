@@ -3,14 +3,14 @@
 //    en openbaar (een oud document kan nog een eigenaar hebben; die valt weg bij opslaan, CK-259);
 // 2. versies van het echte stuk: clubs/{clubId}/kaders/{kaderId}/versies/{nummer} met nummer (1, 2, 3 ...; het id is
 //    hetzelfde getal), status (concept | vastgesteld | vervallen), vastgesteldOp, vastgesteldDoor, herzienOp en link
-//    (leeg of https naar SharePoint/OneDrive van de club, bij voorkeur een vaste PDF van die versie).
+//    (leeg of een webadres, bij voorkeur een vaste PDF van die versie).
 // Een nieuwe versie volgt altijd op de vorige; zodra die is vastgesteld, vervalt de vorige (in één schrijfactie).
 // Geen omschrijving, geen persoonsgegevens, geen bestanden. Later toont ook de Bibliotheek deze kaders.
 // Pure functies met db en clubId als parameter, zonder DOM.
 
 import { collection, doc, getDoc, getDocsFromServer, setDoc, deleteDoc, writeBatch, runTransaction, query, where } from 'firebase/firestore'
 import { geldigeDatum } from './onderdelen.js'
-import { geldigeLink, normaliseerLink, MAX_LINK } from './documenten.js'
+import { geldigeLink, normaliseerLink, linkFout } from './documenten.js'
 
 export const MAX_TITEL = 80
 export const MAX_VERSIE = 999
@@ -97,13 +97,6 @@ export function kaderFouten(v) {
   else if (v.titel.length > MAX_TITEL) f.titel = `Gebruik maximaal ${MAX_TITEL} tekens (nu ${v.titel.length}).`
   if (!Object.hasOwn(KADER_SOORT_LABEL, v.soort)) f.soort = 'Kies een soort.'
   return f
-}
-
-export function linkFout(link) {
-  if (link.length > MAX_LINK) return `Deze link is te lang (max. ${MAX_LINK} tekens).`
-  if (link && !link.startsWith('https://')) return 'Begin de link met https://, of laat het veld leeg.'
-  if (!geldigeLink(link)) return 'Alleen links naar SharePoint of OneDrive van de club (eindigend op .sharepoint.com).'
-  return ''
 }
 
 // v genormaliseerd (versieVelden) plus vastgesteldHalf/herzienHalf (onvolledige datum in het veld).

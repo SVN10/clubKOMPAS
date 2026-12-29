@@ -3668,20 +3668,22 @@ describe('CK-211b Bibliotheek: documenten als link', () => {
     assert.ok(geldigDocument(DOC))
     assert.ok(geldigDocument({ ...DOC, link: LINK, openbaar: true }))
     for (const extra of [{ titel: '' }, { titel: ' x' }, { titel: 'x'.repeat(81) }, { titel: 'a\nb' }, { soort: 'notulen' }, { domeinId: '' },
-      { link: 'http://hcalphen.sharepoint.com/x' }, { openbaar: 'ja' }, { omschrijving: 'x' }]) {
+      { link: 'ftp://hcalphen.nl/x' }, { openbaar: 'ja' }, { omschrijving: 'x' }]) {
       assert.ok(!geldigDocument({ ...DOC, ...extra }), JSON.stringify(extra))
     }
-    for (const l of ['', LINK, 'https://hcalphen-my.sharepoint.com/:b:/g/personal/x/abc', 'https://a.sharepoint.com']) assert.ok(geldigeLink(l), l)
-    for (const l of ['https://sharepoint.com/x', 'https://evil.com/?.sharepoint.com', 'https://a.sharepoint.com.evil.com/x',
-      'https://a.sharepoint.com@evil.com', 'https://a.sharepoint.com:8443/x', 'https://A.sharepoint.com/x', 'https://a.sharepoint.com/a b',
-      'javascript:alert(1)', 'https://a.sharepoint.com/' + 'x'.repeat(1000)]) assert.ok(!geldigeLink(l), l)
+    for (const l of ['', LINK, 'https://hcalphen-my.sharepoint.com/:b:/g/personal/x/abc', 'https://a.sharepoint.com', 'http://www.hcalphen.nl', 'https://drive.google.com/file/d/1a_B/view?usp=sharing#p=2',
+      'https://A.nl:8443/x', 'https://hcalphen.nl?a=b@c', 'https://één.nl/x']) assert.ok(geldigeLink(l), l)
+    for (const l of ['hcalphen.nl', 'https://', 'https://statuten', 'https://.nl/x', 'https://a.nl@evil.com', 'https://a:b@evil.com', 'https://a.nl\\@evil.com', 'https://a.sharepoint.com/a b',
+      'javascript:alert(1)', 'javascript://a.nl/%0aalert(1)', 'data:text/html,x', 'mailto:a@a.nl', 'file:///x.nl/a', 'https://a.sharepoint.com/' + 'x'.repeat(1000)]) assert.ok(!geldigeLink(l), l)
     assert.deepEqual(documentVelden({ titel: '  Statuten\n HCA ', soort: 'statuten', domeinId: 'leden', link: ' https://a.sharepoint.com/x \n', openbaar: 'ja' }),
       { titel: 'Statuten HCA', soort: 'statuten', domeinId: 'leden', link: 'https://a.sharepoint.com/x', openbaar: false })
     const ids = new Set(['leden'])
     assert.deepEqual(documentFouten(documentVelden({}), ids), { titel: 'Vul een titel in.', soort: 'Kies een soort.', domeinId: 'Kies een domein.' })
     assert.match(documentFouten(documentVelden({ ...DOC, domeinId: 'weg' }), ids).domeinId, /bestaat niet meer/)
-    assert.match(documentFouten(documentVelden({ ...DOC, link: 'www.x.nl' }), ids).link, /https:\/\//)
-    assert.match(documentFouten(documentVelden({ ...DOC, link: 'https://drive.google.com/x' }), ids).link, /sharepoint\.com/)
+    assert.equal(documentVelden({ link: 'www.x.nl' }).link, 'https://www.x.nl')   // aangevuld (CK-279)
+    assert.deepEqual(documentFouten(documentVelden({ ...DOC, link: 'drive.google.com/x' }), ids), {})
+    assert.equal(documentVelden({ link: 'www.hcalphen.nl:443/x' }).link, 'https://www.hcalphen.nl:443/x')
+    assert.match(documentFouten(documentVelden({ ...DOC, link: 'statuten' }), ids).link, /geldig webadres/)
     assert.deepEqual(documentFouten(documentVelden({ ...DOC, link: LINK }), ids), {})
     const lijst = [{ id: 'a', titel: 'Zwemprotocol', domeinId: 'leden' }, { id: 'b', titel: 'Begroting', domeinId: 'fin' },
       { id: 'c', titel: 'Ārbo', domeinId: 'leden' }, { id: 'd', titel: 'Los', domeinId: 'weg' }]
@@ -3721,12 +3723,19 @@ describe('CK-211b Bibliotheek: documenten als link', () => {
     for (const extra of [
       { omschrijving: 'Tekst' }, { volgorde: 1 }, { titel: '' }, { titel: 'x'.repeat(81) }, { titel: ' Statuten' }, { titel: 'a\nb' },
       { titel: 'a\u200bb' }, { titel: 7 }, { soort: 'notulen' }, { soort: '' }, { domeinId: '' }, { domeinId: 'bestaatniet' },
-      { domeinId: 'x'.repeat(101) }, { openbaar: 'nee' }, { link: 'http://hcalphen.sharepoint.com/x' }, { link: 'https://sharepoint.com/x' },
-      { link: 'https://evil.com/?.sharepoint.com' }, { link: 'https://hcalphen.sharepoint.com.evil.com/x' },
-      { link: 'https://hcalphen.sharepoint.com@evil.com/x' }, { link: 'https://hcalphen.sharepoint.com:443/x' },
+      { domeinId: 'x'.repeat(101) }, { openbaar: 'nee' }, { link: 'ftp://hcalphen.nl/x' }, { link: 'https://statuten' },
+      { link: 'hcalphen.nl/x' }, { link: 'javascript://a.nl/%0aalert(1)' }, { link: 'data:text/html,x' },
+      { link: 'https://hcalphen.nl@evil.com/x' }, { link: 'https://a:b@evil.com/x' },
       { link: 'https://hcalphen.sharepoint.com/a b' }, { link: 'https://hcalphen.sharepoint.com/a\u202eb' },
       { link: 'javascript:alert(1)//.sharepoint.com' }, { link: 'https://hcalphen.sharepoint.com/' + 'x'.repeat(1000) }, { link: 7 },
     ]) await assertFails(setDoc(x, { ...DOC, ...extra }), JSON.stringify(extra))
+    // Elk webadres mag (CK-279); app en regels zijn het eens
+    for (const link of ['http://www.hcalphen.nl', 'https://drive.google.com/file/d/1a_B/view?usp=sharing#p=2', 'https://A.nl:8443/x',
+      'https://hcalphen.nl?a=b@c', 'https://één.nl/x']) {
+      assert.ok(geldigeLink(link), link)
+      await assertSucceeds(updateDoc(ref(db, 'd1'), { link }), link)
+    }
+    for (const link of ['https://.nl/x', 'https://a.nl\\@evil.com', 'file:///x.nl/a']) await assertFails(updateDoc(ref(db, 'd1'), { link }), link)
     await assertFails(updateDoc(ref(db, 'd1'), { domeinId: 'bestaatniet' }))
     await assertFails(updateDoc(ref(db, 'd1'), { omschrijving: 'x' }))
   })
@@ -3800,7 +3809,7 @@ describe('CK-219 Kaders', () => {
     }
     for (const x of [CONCEPT, VAST, { ...VAST, status: 'vervallen' }, { ...VAST, herzienOp: '', link: '' }]) assert.ok(geldigeKaderversie(x), JSON.stringify(x))
     for (const extra of [{ nummer: 0 }, { nummer: 1.5 }, { nummer: '1' }, { nummer: 1000 }, { status: 'x' }, { vastgesteldOp: '' },
-      { vastgesteldDoor: 'leden' }, { herzienOp: '2026-06-12' }, { link: 'http://hcalphen.sharepoint.com/x' }, { link: 'https://evil.com/x' },
+      { vastgesteldDoor: 'leden' }, { herzienOp: '2026-06-12' }, { link: 'ftp://hcalphen.nl/x' }, { link: 'https://a.nl@evil.com/x' },
       { documentId: 'd1' }]) {
       assert.ok(!geldigeKaderversie({ ...VAST, ...extra }), JSON.stringify(extra))
     }
@@ -3817,12 +3826,12 @@ describe('CK-219 Kaders', () => {
     assert.deepEqual(Object.keys(kaderFouten(kaderVelden({}))), ['titel', 'soort'])
     assert.deepEqual(kaderFouten(KADER), {})
     assert.ok(geldigKader({ ...KADER, eigenaar: ROL }))   // een oud document (CK-259)
-    assert.deepEqual(Object.keys(versieFouten(versieVelden({ status: 'vastgesteld', link: 'www.x.nl' }))), ['vastgesteldOp', 'vastgesteldDoor', 'link'])
+    assert.deepEqual(Object.keys(versieFouten(versieVelden({ status: 'vastgesteld', link: 'statuten' }))), ['vastgesteldOp', 'vastgesteldDoor', 'link'])
     assert.deepEqual(versieFouten(VAST), {})
     assert.deepEqual(versieFouten(CONCEPT), {})
     assert.match(versieFouten({ ...VAST, herzienOp: '2026-06-12' }).herzienOp, /na Vastgesteld op/)
     assert.match(versieFouten({ ...VAST, nummer: 2 }, { ...VAST, vastgesteldOp: '2027-01-01' }).vastgesteldOp, /vóór de vaststelling van versie 1/)
-    assert.match(versieFouten({ ...VAST, link: 'https://evil.com/x' }).link, /SharePoint/)
+    assert.match(versieFouten({ ...VAST, link: 'https://a.nl@evil.com/x' }).link, /geldig webadres/)
     assert.ok(kaderHerzienVoorbij(VAST, '2028-06-12') && !kaderHerzienVoorbij(VAST, '2028-06-11') && !kaderHerzienVoorbij(null, '2099-01-01'))
     const k = { versies: [{ ...CONCEPT, nummer: 3 }, { ...VAST, nummer: 2 }, { ...VAST, status: 'vervallen' }] }
     assert.equal(geldendeKaderversie(k).nummer, 2)
@@ -3899,7 +3908,7 @@ describe('CK-219 Kaders', () => {
     await assertFails(setDoc(vref(db, 'k4', 1), { ...CONCEPT, nummer: 2 }))
     await assertFails(setDoc(vref(db, 'k4', 1), { ...VAST, status: 'vervallen' }))
     await assertFails(setDoc(vref(db, 'bestaatniet', 1), CONCEPT))
-    for (const extra of [{ link: 'https://evil.com/x' }, { link: 'https://a.sharepoint.com.evil.com/x' }, { vastgesteldDoor: '' },
+    for (const extra of [{ link: 'https://a.nl@evil.com/x' }, { link: 'javascript:alert(1)' }, { vastgesteldDoor: '' },
       { herzienOp: VAST.vastgesteldOp }, { nummer: '1' }, { documentId: '' }]) {
       await assertFails(setDoc(vref(db, 'k4', 1), { ...VAST, ...extra }), JSON.stringify(extra))
     }
@@ -3926,7 +3935,7 @@ describe('CK-219 Kaders', () => {
   test('5: wijzigen na vaststellen, vervallen en verwijderen', async () => {
     await assertSucceeds(updateDoc(vref(db, 'k1', 1), { herzienOp: '', link: '' }))
     for (const extra of [{ vastgesteldOp: '2026-06-13' }, { vastgesteldDoor: 'bestuur' }, { nummer: 2 }, { status: 'concept' },
-      { link: 'https://evil.com/x' }]) {
+      { link: 'https://a.nl@evil.com/x' }]) {
       await assertFails(updateDoc(vref(db, 'k1', 1), extra), JSON.stringify(extra))
     }
     await assertFails(updateDoc(vref(db, 'k1', 1), { status: 'vervallen', link: LINK }))

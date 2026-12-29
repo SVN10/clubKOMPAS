@@ -481,11 +481,11 @@ service cloud.firestore {
 
     // ── Bibliotheek (CK-211b) ──
     // Een document is een link: titel (1-80, één regel, getrimd), soort uit de keuzelijst van de club (CK-221), één bestaand domein, link
-    // leeg of https naar *.sharepoint.com (SharePoint/OneDrive van de club; geen poort, geen gebruikersnaam, geen spaties)
+    // leeg of een webadres (CK-279: elke site; alleen http of https, geen gebruikersnaam, geen spaties)
     // en openbaar (nog zonder effect, P4). Geen omschrijving en geen persoonsgegevens.
     function geldigeLink(v) {
       return v is string && v.size() <= 1000
-        && (v == '' || v.matches('https://([a-z0-9]([a-z0-9-]*[a-z0-9])?[.])+sharepoint[.]com(/[^\\p{Z}\\p{Cc}\\p{Cf}]*)?'));
+        && (v == '' || v.matches('https?://([\\p{L}\\p{N}-]+[.])+[\\p{L}\\p{N}-]+(:[0-9]{1,5})?([/?#][^\\p{Z}\\p{Cc}\\p{Cf}]*)?'));
     }
     function geldigDocument(clubId, d) {
       return d.keys().hasOnly(['titel', 'soort', 'domeinId', 'link', 'openbaar'])
@@ -556,7 +556,7 @@ service cloud.firestore {
     // ── Kaders (CK-219) ──
     // Twee lagen. Een kader is de identificatie van een stuk (titel, soort, openbaar), één
     // keer. Elke versie van het echte stuk staat in kaders/{kaderId}/versies/{nummer}: nummer (1, 2, 3 ...; gelijk aan
-    // het id), status, vastgesteld op en door, herzien op en een link (leeg of SharePoint/OneDrive van de club).
+    // het id), status, vastgesteld op en door, herzien op en een link (leeg of een webadres).
     // Geen omschrijving, geen persoonsgegevens, geen bestanden. Volgt een nieuwe versie altijd op de vorige en is er
     // daardoor hoogstens één concept (de nieuwste) en hoogstens één vastgestelde versie.
     function geldigKader(d) {

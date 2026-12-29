@@ -1,5 +1,5 @@
 // Bibliotheek: documenten van de club als link (CK-211b), modellaag. Elk document staat in clubs/{clubId}/documenten met
-// titel, soort (keuzelijst van de club, CK-221), domeinId (één domein), link (leeg of https naar SharePoint/OneDrive van de club) en openbaar.
+// titel, soort (keuzelijst van de club, CK-221), domeinId (één domein), link (leeg of een webadres, CK-279) en openbaar.
 // Geen omschrijving en geen persoonsgegevens; uploaden kan (nog) niet. Pure functies met db en clubId als parameter, zonder DOM.
 
 import { collection, doc, getDoc, getDocsFromServer, setDoc, deleteDoc } from 'firebase/firestore'
@@ -19,13 +19,21 @@ const VELDEN = ['titel', 'soort', 'domeinId', 'link', 'openbaar']
 const STUUR = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u
 const STUUR_ALLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu
 export const normaliseerTitel = v => String(v ?? '').replace(STUUR_ALLE, ' ').replace(/\s+/g, ' ').trim()
-// Een link heeft nooit spaties: alles wat wit of onzichtbaar is, gaat eruit
-export const normaliseerLink = v => String(v ?? '').replace(STUUR_ALLE, '').replace(/\s+/g, '')
+// Een link heeft nooit spaties: alles wat wit of onzichtbaar is, gaat eruit. Zonder https:// ervoor zetten we dat er zelf voor
+export function normaliseerLink(v) {
+  const l = String(v ?? '').replace(STUUR_ALLE, '').replace(/\s+/g, '')
+  return !l || /^\w+:/.test(l) ? l : `https://${l}`
+}
 
-// Alleen https naar *.sharepoint.com (ook OneDrive van de club: <naam>-my.sharepoint.com), zonder poort of gebruikersnaam.
-// Na de host komt niets of een /. Gelijk aan het patroon in geldigeLink in firestore.rules.
-const LINK = /^https:\/\/([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+sharepoint\.com(\/[^\s\p{Cc}\p{Cf}\p{Z}]*)?$/u
+// Elk webadres mag (CK-279; Paul, 29-12-2026; was alleen SharePoint): http(s) met een punt in de naam van de site. Geen andere
+// soorten zoals javascript:, en geen gebruikersnaam voor een @ (misleidend). Gelijk aan geldigeLink in firestore.rules.
+const LINK = /^https?:\/\/([\p{L}\p{N}-]+\.)+[\p{L}\p{N}-]+(:[0-9]{1,5})?([/?#][^\s\p{Cc}\p{Cf}\p{Z}]*)?$/u
 export const geldigeLink = v => typeof v === 'string' && v.length <= MAX_LINK && (v === '' || LINK.test(v))
+
+export function linkFout(link) {
+  if (link.length > MAX_LINK) return `Deze link is te lang (max. ${MAX_LINK} tekens).`
+  return geldigeLink(link) ? '' : 'Dit is geen geldig webadres. Bijvoorbeeld https://www.hcalphen.nl/statuten, of laat het veld leeg.'
+}
 
 const schoneTitel = v => typeof v === 'string' && v.length >= 1 && v.length <= MAX_TITEL && v === v.trim() && !STUUR.test(v)
 const precies = d => {
@@ -57,9 +65,8 @@ export function documentFouten(v, domeinIds) {
   if (!kentSoort('documentsoorten', v.soort)) f.soort = 'Kies een soort.'
   if (!v.domeinId) f.domeinId = 'Kies een domein.'
   else if (domeinIds && !domeinIds.has(v.domeinId)) f.domeinId = 'Dit domein bestaat niet meer. Kies een ander domein.'
-  if (v.link.length > MAX_LINK) f.link = `Deze link is te lang (max. ${MAX_LINK} tekens).`
-  else if (v.link && !v.link.startsWith('https://')) f.link = 'Begin de link met https://, of laat het veld leeg.'
-  else if (!geldigeLink(v.link)) f.link = 'Alleen links naar SharePoint of OneDrive van de club (eindigend op .sharepoint.com).'
+  const l = linkFout(v.link)
+  if (l) f.link = l
   return f
 }
 
