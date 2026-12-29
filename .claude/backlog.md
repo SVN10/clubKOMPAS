@@ -1985,13 +1985,14 @@ Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
 - [x] Bestaande links blijven werken en openen in een nieuw tabblad.
 
 ### CK-274 — Vacatures op de clubwebsite
-**Status:** gebouwd op 29-12-2026 (go van Paul) volgens `.claude/docs/CK-274.md`; live in v0.67.0 (29-12-2026). Paul moet nog de vacatures invoeren en het HTML-blok plaatsen · route groot (eerste openbare deel van clubKOMPAS)
+**Status:** gebouwd op 29-12-2026 (go van Paul) volgens `.claude/docs/CK-274.md`; live in v0.67.0 (29-12-2026). Het HTML-blok werkt op de clubwebsite (Paul, 29-12-2026); Paul voert de overige vacatures nog in · route groot (eerste openbare deel van clubKOMPAS)
 
 - [x] Openbare pagina, zonder inloggen: alle open vacatures met het vinkje "Ook op de clubwebsite", geordend op domein, om in te sluiten op de clubwebsite.
 - [x] Per vacature een eigen link om te delen.
 - [x] Alleen de gepubliceerde tekst is openbaar; concepten, eerdere versies en de maker nooit.
 - [x] Insluiten toestaan voor alleen deze pagina en alleen vanaf de clubwebsite; de rest van de app blijft geblokkeerd (`vercel.json`).
-- [ ] Paul: Vercel instellen (README), de elf vacatures van de clubwebsite invoeren en het HTML-blok plaatsen.
+- [x] Paul: Vercel instellen (README) en het HTML-blok plaatsen.
+- [ ] Paul: de overige vacatures van de clubwebsite invoeren en de oude daar weghalen.
 - Keuzes bij het ontwerp (Paul, 29-12-2026):
   - Sluiten zet het vinkje uit; bij opnieuw openen kies je opnieuw.
   - De openbare pagina's worden gemaakt bij publiceren, wijzigen en sluiten. De database blijft dicht voor wie niet is ingelogd.

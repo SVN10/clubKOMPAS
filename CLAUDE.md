@@ -75,7 +75,7 @@ Credits zijn beperkt. Daarom:
 
 ## Volgende stappen
 
-- Vacaturebank: ontwerp staat in de backlog (29-12-2026). CK-273 (in de app en de Bibliotheek), CK-275 (overal ordenen op domein) en CK-274 (clubwebsite) zijn live. Paul voert de elf vacatures van de clubwebsite nog in en plaatst daarna het HTML-blok. Zie `.claude/docs/CK-274.md`.
+- Vacaturebank: ontwerp staat in de backlog (29-12-2026). CK-273 (in de app en de Bibliotheek), CK-275 (overal ordenen op domein) en CK-274 (clubwebsite) zijn live. Het HTML-blok staat op de clubwebsite en werkt (Paul, 29-12-2026); in de editor van Lisa blijft het leeg, dat hoort zo. Paul voert de overige vacatures nog in. Zie `.claude/docs/CK-274.md`.
 - Gebruikers (live in v0.55.0): de plusknop heeft zelfregistratie in Firebase nodig: aan in test en productie (Paul, 18-12-2026). Vóór de eerste echte extra gebruiker: de AVG-punten uit CK-049 en de tekst van de Firebase-e-mail. Open: projecten ook een commissie geven (CK-228)?
 - P4: de plaat openbaar op www.hcalphen.nl (bewust publiceren + iframe).
 - CK-049: AVG-basis (Paul), poort vóór ledendata; daarna eerste onderwerp sponsoren met contactgegevens, via de pipeline.
