@@ -1793,7 +1793,7 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Ontwerpsysteem bijgewerkt: Laten vervallen staat niet meer bij Visie en strategie (20-12-2026).
 
 ### CK-256 — Waarden met versienummers, alles per waarde bij elkaar
-**Status:** op test (20 december 2026), nog niet live · vraag en go van Paul, 20-12-2026
+**Status:** live in v0.65.0 (29 december 2026) · eerder: op test (20 december 2026), nog niet live · vraag en go van Paul, 20-12-2026
 
 - [x] Waarden beheren: per waarde één wit blok met de titels Geldt nu, Concept (hoogstens één) en Eerder.
 - [x] Versie 1, 2, 3 per waarde, geteld op datum en niet opgeslagen; een concept krijgt het volgende nummer. Alleen de nieuwste vastgestelde versie en een concept kunnen weg, zodat nummers niet verschuiven.
@@ -1805,14 +1805,14 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [ ] Richtlijn, Huisstijlboek en ontwerpsysteem bijwerken (als Paul erom vraagt).
 
 ### CK-257 — Waarden: hele waarde archiveren en rustiger leespagina
-**Status:** op test (20 december 2026), nog niet live · vraag en go van Paul, 20-12-2026
+**Status:** live in v0.65.0 (29 december 2026) · eerder: op test (20 december 2026), nog niet live · vraag en go van Paul, 20-12-2026
 
 - [x] Waarden beheren: knop Archiveren bij de naam van een waarde. Alle versies gaan mee en blijven bewaard, leden zien de waarde niet meer; onderaan staat de groep Gearchiveerd met Terugzetten (komt dan achteraan).
 - [x] De tekst "Alleen beheerders zien dit" weg bij Waarden beheren.
 - [x] Pagina Waarden: dezelfde opzet als Waarden beheren, met alleen de huidige tekst en de eerdere versies ingeklapt, zonder concept (Paul, 20-12-2026; was: kaartjes even hoog met een pictogram).
 - [x] Nieuwe regel: veld `gearchiveerd` (datum) bij soort `waarde` in `identiteit`, met tests.
 - [x] Regels gepubliceerd in test (20-12-2026, go van Paul).
-- [ ] Regels publiceren in productie, vóór de app.
+- [x] Regels publiceren in productie, vóór de app.
 - [x] Andere opzet van Waarden beheren (Paul koos B, 20-12-2026): per waarde de tekst die nu geldt, een concept met een oranje lijn links, en de eerdere versies ingeklapt.
 - [ ] Testlijst door Paul op de testomgeving.
 - [x] Fout hersteld: een nieuwe versie vaststellen lukte niet als de vorige later inging dan haar besluit (besluit 19, geldig vanaf 20 december); gemeld door Paul, 20-12-2026.
@@ -1820,28 +1820,28 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Regels met `nummer` gepubliceerd in test (20-12-2026, go van Paul).
 
 ### CK-258 — Missie in dezelfde opzet als Waarden
-**Status:** op test (20 december 2026), nog niet live · vraag en go van Paul, 20-12-2026
+**Status:** live in v0.65.0 (29 december 2026) · eerder: op test (20 december 2026), nog niet live · vraag en go van Paul, 20-12-2026
 
 - [x] Pagina Missie en Missie beheren: één wit blok met de tekst die nu geldt, een concept met een oranje lijn (alleen bij beheren) en de eerdere versies ingeklapt.
 - [x] Versie 1, 2, 3; alleen de nieuwste vastgestelde versie en een concept kunnen weg.
 - [x] Vaststellen met Vastgesteld (datum van de ALV) en Reden; twee versies op dezelfde dag mag.
 - [x] Nieuwe regel: veld `nummer` ook bij soort `missie`, met tests.
 - [x] Regels gepubliceerd in test (20-12-2026, go van Paul).
-- [ ] Regels publiceren in productie, vóór de app.
+- [x] Regels publiceren in productie, vóór de app.
 - [ ] Testlijst door Paul op de testomgeving.
 
 ### CK-259 — Eigenaar weg en invoervelden in een logische volgorde
-**Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
+**Status:** live in v0.65.0 (29 december 2026) · eerder: op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
 
 - [x] Geen eigenaar meer bij Visie en strategie en bij Kaders (Paul, 20-12-2026). Een bestaande eigenaar verdwijnt uit de gegevens zodra iemand het onderdeel opslaat; Herstellen zet hem niet terug.
 - [x] Domein: Soort, Naam, Eindverantwoordelijke, Hashtag, Pictogram. Doel of tactiek: Laag, Hoort bij, Titel, Beschrijving, Meetbaar resultaat, Vanaf, Tot en met, Domeinen, Volgorde.
 - [x] Titel en link op de volle breedte (Kaders, Bibliotheek, Visie en strategie); een oude opmaakregel hield dat tegen.
 - [x] Nieuwe regels: `eigenaar` is niet meer verplicht bij `kaders` en `koers`, met tests.
-- [ ] Regels publiceren in test, en daarna in productie, vóór de app.
+- [x] Regels publiceren in test, en daarna in productie, vóór de app.
 - [ ] Testlijst door Paul op de testomgeving.
 
 ### CK-260 — Visie en strategie in dezelfde opzet als Missie en Waarden
-**Status:** op `test`, nog niet live (20 december 2026)
+**Status:** live in v0.65.0 (29 december 2026) · eerder: op `test`, nog niet live (20 december 2026)
 
 Besluiten van Paul, 20-12-2026: de ALV stelt altijd vast, en elke ambitie is met haar doelen en tactieken één blok dat in één keer wordt vastgesteld.
 
@@ -1853,81 +1853,81 @@ Besluiten van Paul, 20-12-2026: de ALV stelt altijd vast, en elke ambitie is met
 - [x] Omzetten met een knop bij Beheren. Vóór het omzetten staat alles al als blok op de pagina. De collecties `koers` en `visie` blijven bewaard; vervallen doelen en tactieken gaan niet mee.
 - [x] Home en Herstellen uit een back-up aangepast.
 - [x] Nieuwe regels in test, daarna gepusht (20-12-2026).
-- [ ] Nieuwe regels in productie, vóór de app.
+- [x] Nieuwe regels in productie, vóór de app.
 - [ ] Paul zet de ambities om in test, en later in productie (vooraf een back-up).
 
 ### CK-261 — Periode en domeinen weg bij Visie en strategie
-**Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
+**Status:** live in v0.65.0 (29 december 2026) · eerder: op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
 
 - [x] Vanaf, Tot en met en Domeinen weg bij ambities, doelen en tactieken: in de vensters, op de pagina en bij het omzetten.
 - [x] Wat al is omgezet, blijft werken; de oude velden vallen weg bij de volgende keer opslaan. Herstellen zet ze niet terug.
 - [x] Nieuwe regels in test, daarna gepusht (20-12-2026).
-- [ ] Nieuwe regels in productie, vóór de app.
+- [x] Nieuwe regels in productie, vóór de app.
 
 ### CK-262 — Visie en strategie: minder lijnen en geen dubbele teksten
-**Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
+**Status:** live in v0.65.0 (29 december 2026) · eerder: op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
 
 - [x] Geen horizontale lijnen meer binnen een blok; alleen de lijn boven de eerdere versies blijft, zoals bij Missie en Waarden.
 - [x] Een concept herhaalt geen teksten die niet zijn veranderd: alleen de titel, in grijs.
 
 ### CK-263 — Eén rij pictogrammen per waarde en per ambitie
-**Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
+**Status:** live in v0.65.0 (29 december 2026) · eerder: op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
 
 - [x] De knoppen van de versie die nu geldt (of van het concept, als er nog niets is vastgesteld) staan naast de naam, bij de pijlen en Archiveren. Missie had al één rij.
 - [x] Visie en strategie: de plus staat bij het vinkje van het concept, zonder eigen regel.
 - [x] De prullenbak heeft de tooltip "Deze versie verwijderen", omdat Archiveren (de hele waarde of ambitie) ernaast staat.
 
 ### CK-264 — Witruimte in de blokken van Missie, Waarden en Visie en strategie
-**Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
+**Status:** live in v0.65.0 (29 december 2026) · eerder: op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
 
 - [x] Meer ruimte tussen de naam, de tekst en het versienummer met het besluit, op de pagina's en in het beheer.
 
 ### CK-265 — Pictogrammen op de versieregel
-**Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
+**Status:** live in v0.65.0 (29 december 2026) · eerder: op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
 
 - [x] Bij Waarden en bij Visie en strategie staat de rij pictogrammen rechts op de versieregel, zoals bij Missie (was: naast de naam, CK-263).
 - [x] Vraag van Paul: krijgt de missie ook een titel? Nee; de club krijgt een slogan (CK-266).
 
 ### CK-266 — Slogan in het clubprofiel
-**Status:** op `test`, nog niet live (20 december 2026) · besluit van Paul, 20-12-2026
+**Status:** live in v0.65.0 (29 december 2026) · eerder: op `test`, nog niet live (20 december 2026) · besluit van Paul, 20-12-2026
 
 - [x] Veld Slogan (optioneel, hoogstens 100 tekens) op het tabblad Club en bij Club beheren. De slogan is: Samen Spelen. Samen Groeien. Samen Doen.
 - [x] Nieuwe regels in test, vóór de app (20-12-2026).
-- [ ] Nieuwe regels in productie, vóór de app.
+- [x] Nieuwe regels in productie, vóór de app.
 - [ ] Paul vult de slogan in.
 
 ### CK-267 — Toevoegbalken overal gelijk
-**Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
+**Status:** live in v0.65.0 (29 december 2026) · eerder: op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
 
 - [x] De balk staat in elk scherm en venster los van de tabel, zonder lijnen, met tekst erin ("Domein toevoegen").
 - [x] De hele balk is klikbaar (vervallen met CK-268).
 
 ### CK-268 — Toevoegbalk: tekst links, alleen de plus is een knop
-**Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
+**Status:** live in v0.65.0 (29 december 2026) · eerder: op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
 
 - [x] De tekst staat links in de balk en is gewone tekst; alleen de plus rechts is een knop.
 
 ### CK-269 — Lege blokken zonder rand
-**Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
+**Status:** live in v0.65.0 (29 december 2026) · eerder: op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
 
 - [x] Meldingen als "Er is nog geen missie." staan op elke pagina en in elk venster zonder rand.
 
 ### CK-270 — Te lange tekst in een tabelrij afkappen
-**Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
+**Status:** live in v0.65.0 (29 december 2026) · eerder: op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
 
 - [x] Te lange tekst eindigt op één regel met "…", in alle tabellen op de computer; de hele tekst staat in een labeltje bij aanwijzen.
 - [x] Korte gegevens (aantal, status, datum) worden niet afgekapt. Op de telefoon loopt de tekst door.
 - [x] Tabellen met één of twee knoppen geven de tekst meer ruimte.
 
 ### CK-271 — Ambities uitklappen op de pagina Visie en strategie
-**Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
+**Status:** live in v0.65.0 (29 december 2026) · eerder: op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
 
 - [x] Elke ambitie staat ingeklapt, met titel en beschrijving. Uitgeklapt zie je ook de doelen, de tactieken, het versienummer en de eerdere versies.
 - [x] Beheren blijft zoals het was: daar staat alles open.
 - [x] Zijn er nog geen doelen vastgesteld, dan staat dat er; een beheerder ziet ook dat er een concept is.
 
 ### CK-272 — Leespagina's tonen alleen de actuele versie
-**Status:** op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
+**Status:** live in v0.65.0 (29 december 2026) · eerder: op `test`, nog niet live (20 december 2026) · vraag van Paul, 20-12-2026
 
 - [x] Missie, Waarden en Visie en strategie tonen alleen wat nu geldt. Eerdere versies staan onder Beheren.
 - [x] De knop Oude visies staat onderaan Visie en strategie beheren; de knop Oude sets is weg (Waarden beheren heeft die lijst al).
@@ -1943,7 +1943,7 @@ Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
 - **Overal ordenen op domein**: vaste structuur voor leden, vrijwilligers en bezoekers (CK-275).
 
 ### CK-273 — Vacatures beheren en tonen in de app
-**Status:** gebouwd op 29-12-2026 volgens `.claude/docs/CK-273.md`; op `test`, wacht op de test van Paul. In productie eerst de regels, dan de app · route groot (nieuwe gegevens en regels)
+**Status:** live in v0.65.0 (29 december 2026) · eerder: gebouwd op 29-12-2026 volgens `.claude/docs/CK-273.md`; op `test`, wacht op de test van Paul. In productie eerst de regels, dan de app · route groot (nieuwe gegevens en regels)
 
 - [x] Menudeel MODULES met Vrijwilligers → Vacatures; Beheren en Terug zoals op de andere pagina's.
 - [x] Velden: naam van de rol, domein (verplicht), commissie, beschrijving, Wat ga je doen?, Iets voor jou?, Hoeveel tijd kost het?. Contact ("Interesse of eerst even sparren?") is het e-mailadres van de commissie. Geen namen van personen.
@@ -1958,7 +1958,7 @@ Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
 - [x] Feedback van Paul op het invoerscherm (29-12-2026): beschrijving 500 tekens, vanzelf bolletjes bij Wat ga je doen?, Iets voor jou? en Hoeveel tijd kost het? als tekst van 300 tekens, een pictogram per vraag, contact als gesloten veld, Publiceren naast Concept opslaan. De nieuwe regels staan in test (29-12-2026).
 
 ### CK-276 — Vacatures: naam van de maker, open sinds, pdf en delen
-**Status:** gebouwd op 29-12-2026; op `test`, regels in test, wacht op de test van Paul. In productie eerst de regels, dan de app · route middel
+**Status:** live in v0.65.0 (29 december 2026) · eerder: gebouwd op 29-12-2026; op `test`, regels in test, wacht op de test van Paul. In productie eerst de regels, dan de app · route middel
 
 - [x] Maker van een versie: de naam uit Mijn account, anders het e-mailadres. Bestaande versies houden wat er stond.
 - [x] Open sinds met datum bij Vacatures, bij Beheren en in de pdf. Heropenen begint opnieuw, een nieuwe versie van een open vacature niet (Paul, 29-12-2026).
@@ -1967,18 +1967,18 @@ Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
 - [x] Heropenen kon al en blijft zoals het is (Paul, 29-12-2026).
 
 ### CK-277 — Openen als pictogram
-**Status:** gebouwd op 29-12-2026; op `test`, wacht op de test van Paul · route klein, geen nieuwe regels
+**Status:** live in v0.65.0 (29 december 2026) · eerder: gebouwd op 29-12-2026; op `test`, wacht op de test van Paul · route klein, geen nieuwe regels
 
 - [x] Bibliotheek en Kaders: pictogram in plaats van de tekstknop Openen, met tooltip.
 
 ### CK-278 — Lezen in de Bibliotheek zelf
-**Status:** vacatures gebouwd op 29-12-2026; op `test`, wacht op de test van Paul · route klein, geen nieuwe regels. Documenten: Paul kiest later
+**Status:** live in v0.65.0 (29 december 2026) · eerder: vacatures gebouwd op 29-12-2026; op `test`, wacht op de test van Paul · route klein, geen nieuwe regels. Documenten: Paul kiest later
 
 - [x] Een vacature opent in een leesvenster; je blijft in de Bibliotheek (Paul, 29-12-2026).
 - [ ] Documenten: SharePoint weigert gewone links in een venster van een andere website. Met een insluitlink kan het soms, maar dan moet de lezer bij Microsoft zijn ingelogd en onder meer Safari blokkeert die inlog. Betrouwbaar kan alleen met een pdf die in clubKOMPAS zelf staat; dat wijkt af van "geen uploads".
 
 ### CK-279 — Een link mag elk webadres zijn
-**Status:** gebouwd op 29-12-2026; op `test`, wacht op de test van Paul · route klein, wel nieuwe regels (in test sinds 29-12-2026; in productie eerst de regels, dan de app)
+**Status:** live in v0.65.0 (29 december 2026) · eerder: gebouwd op 29-12-2026; op `test`, wacht op de test van Paul · route klein, wel nieuwe regels (in test sinds 29-12-2026; in productie eerst de regels, dan de app)
 
 - [x] Bij documenten en kaderversies mag de link naar elke website gaan, niet meer alleen SharePoint (Paul, 29-12-2026).
 - [x] Zonder https:// ervoor zet de app dat er zelf voor. Alleen http en https; geen gebruikersnaam in het adres.
