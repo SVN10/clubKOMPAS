@@ -8,6 +8,7 @@ import {
   bewaarVacature, herstelTypefout, zetOpen, verwijderConcept,
 } from './vacatures.js'
 import { vacaturePdf, downloadBestand } from './vacature-pdf.js'
+import { leesVenster } from './venster.js'
 import { deelVenster } from './vacature-delen.js'
 
 const REGELS_PUNTEN = `Wat ga je doen: met Enter begin je een nieuw punt, het bolletje komt er vanzelf voor. Hoogstens ${MAX_PUNTEN} punten van ${MAX_PUNT} tekens.`
@@ -48,7 +49,7 @@ export function vacatureSchermen(app) {
 ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${inhoud}` })
 
   // ── Vacatures: voor elk lid ──
-  // open: het id van de vacature die meteen uitgeklapt staat (vanuit de Bibliotheek)
+  // open: het id van de vacature die meteen uitgeklapt staat (vanuit een gedeelde link)
   async function renderVacatures(gebruiker, { open = '' } = {}) {
     document.querySelector('#app').innerHTML = shell('vacatures', app.beherenKnop('vacaturesbeheer', 'Vacatures'), [['Vacatures']], `
         <div class="sectie" role="region" aria-labelledby="vac-kop">
@@ -86,7 +87,7 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
     await laad()
   }
 
-  // Vanuit de Bibliotheek of een gedeelde link naar één vacature: uitgeklapt, in beeld en met de focus erop
+  // Vanuit een gedeelde link naar één vacature: uitgeklapt, in beeld en met de focus erop
   async function naarVacature(id, gebruiker, wijze = 'push') {
     await app.navigeer('vacatures', gebruiker, { open: id }, wijze)
     const kop = document.querySelector(`#vac-lijst details[data-vacature="${CSS.escape(id)}"] > summary`)
@@ -103,6 +104,12 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
   }
   const downloadVacature = async (v, domeinen) => downloadBestand(await maakPdf(v, domeinen))
   const deelVacature = (v, domeinen) => deelVenster(v.titel, `${location.origin}${location.pathname}#/vacatures/${encodeURIComponent(v.id)}`, () => maakPdf(v, domeinen))
+
+  // Lezen in de Bibliotheek zelf (CK-278)
+  async function leesVacature(v, domeinen) {
+    const c = (await app.laadCommissies()).find(x => x.id === v.commissieId)
+    leesVenster(v.titel, `<div class="vac-inhoud"><p class="id-besluit-tekst">${esc([domeinen.find(d => d.id === v.domeinId)?.naam, c?.naam, sindsTekst(v)].filter(Boolean).join('. '))}</p>${inhoudHTML(v, c, 3, true)}</div>`)
+  }
 
   // ── Vacatures beheren ──
   async function renderVacaturesBeheer(gebruiker) {
@@ -339,5 +346,5 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
     await laadEnRender()
   }
 
-  return { renderVacatures, renderVacaturesBeheer, naarVacature, downloadVacature, deelVacature }
+  return { renderVacatures, renderVacaturesBeheer, naarVacature, downloadVacature, deelVacature, leesVacature }
 }

@@ -2070,6 +2070,8 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
 .bib-groep .beheer-rij.bib-rij { grid-template-columns: subgrid; column-gap: 30px; }
 .bib-rij .cel-open { display: flex; justify-content: flex-end; }
 .vac-weg { margin-bottom: 20px; }
+.lees-venster .venster-kaart { width: min(720px, 100%); }
+.lees-venster .vac-inhoud > .id-besluit-tekst:first-child { margin-bottom: 12px; }
 .deel-venster .venster-lijf { display: flex; flex-direction: column; gap: 12px; }
 .deel-venster .venster-lijf .btn { align-self: flex-start; }
 .deel-venster .venster-lijf p { margin: 0; line-height: 24px; }

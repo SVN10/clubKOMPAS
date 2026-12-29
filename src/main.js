@@ -1501,7 +1501,7 @@ async function renderIdentiteit(gebruiker, tab = 'identiteit') {
 }
 
 // ── Bibliotheek (CK-211b) ─────────────────────────────────────────────────────
-// Sinds CK-273 staan de open vacatures ertussen, bij hun domein; Openen gaat dan naar de vacature zelf.
+// Sinds CK-273 staan de open vacatures ertussen, bij hun domein; Openen toont de vacature in een leesvenster (CK-278).
 // Documenten van de club als link naar SharePoint/OneDrive, per domein in de volgorde van het Verenigingsmodel
 // (besluit Paul, 13-12-2026). Per domein een kleine tabel: titel, soort en Openen (nieuw tabblad). Zonder link: "Link volgt".
 // Openen als pictogram (CK-277; Paul, 29-12-2026): vierkant met pijl = nieuw tabblad, oog = in de app zelf
@@ -1661,16 +1661,16 @@ ${enkelTabKop('Bibliotheek', 'Bibliotheek', 'bibliotheek', 'Documenten', beheren
     const actie = e.target.closest('[data-actie]')
     const v = actie && lijst.find(x => x.vacature && x.id === actie.dataset.id)
     if (!v) return
-    if (actie.dataset.actie === 'openen') return naarVacature(v.id, gebruiker)
     if (actie.dataset.actie === 'delen') return deelVacature(v, domeinen)
     if (actie.getAttribute('aria-busy') === 'true') return
+    const openen = actie.dataset.actie === 'openen'
     const foutEl = document.getElementById('bib-actiefout')
     foutEl.textContent = ''
     actie.setAttribute('aria-busy', 'true')
-    downloadVacature(v, domeinen).catch(e2 => {
-      console.error('Pdf maken mislukt:', e2?.code || e2?.name)
+    ;(openen ? leesVacature : downloadVacature)(v, domeinen).catch(e2 => {
+      console.error(openen ? 'Vacature openen mislukt:' : 'Pdf maken mislukt:', e2?.code || e2?.name)
       if (!foutEl.isConnected) return
-      foutEl.textContent = 'De pdf kon niet worden gemaakt. Controleer je internet en probeer het opnieuw.'
+      foutEl.textContent = `${openen ? 'De vacature kon niet worden geopend' : 'De pdf kon niet worden gemaakt'}. Controleer je internet en probeer het opnieuw.`
       meldingInBeeld(foutEl)
     }).finally(() => actie.removeAttribute('aria-busy'))
   })
@@ -2763,7 +2763,7 @@ const PAGINA_NAAM = { 'instellingen-backup': 'Back-up', 'instellingen-gebruikers
 const navNaam = id => ZIJMENU.flatMap(g => g.items).find(i => i.id === id)?.naam || PAGINA_NAAM[id] || id
 
 // CK-273: de schermen van Vacatures staan in een eigen bestand en krijgen hier de gedeelde bouwstenen
-const { renderVacatures, renderVacaturesBeheer, naarVacature, downloadVacature, deelVacature } = vacatureSchermen({
+const { renderVacatures, renderVacaturesBeheer, naarVacature, downloadVacature, deelVacature, leesVacature } = vacatureSchermen({
   db, esc, menuIcoon, pictogramHTML, uitlegTekst: (...a) => uitlegTekst(...a), alineaHTML: (...a) => alineaHTML(...a), valideerVelden, metOpslaan, bevestig, stilFocus, toonOk, meldingInBeeld,
   appShellHTML, bindAppShell, bindMeldblokken, enkelTabKop, beherenKnop, terugKnop, leegBlok, meldingenHTML, toevoegRegelHTML, actieKnopHTML, laadfoutHTML, bindHerlaad,
   maakVenster, openTekstVenster, bindAlinea, zetNaVenster, verwijderUitLijst, bevestigVerwijderen, geenBeheer, navigeer, vandaagTekst, datumVoluit,

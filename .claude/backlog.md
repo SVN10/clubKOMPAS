@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-278; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-279; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1970,6 +1970,12 @@ Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
 **Status:** gebouwd op 29-12-2026; op `test`, wacht op de test van Paul · route klein, geen nieuwe regels
 
 - [x] Bibliotheek en Kaders: pictogram in plaats van de tekstknop Openen, met tooltip.
+
+### CK-278 — Lezen in de Bibliotheek zelf
+**Status:** vacatures gebouwd op 29-12-2026; op `test`, wacht op de test van Paul · route klein, geen nieuwe regels. Documenten: Paul kiest later
+
+- [x] Een vacature opent in een leesvenster; je blijft in de Bibliotheek (Paul, 29-12-2026).
+- [ ] Documenten: SharePoint weigert gewone links in een venster van een andere website. Met een insluitlink kan het soms, maar dan moet de lezer bij Microsoft zijn ingelogd en onder meer Safari blokkeert die inlog. Betrouwbaar kan alleen met een pdf die in clubKOMPAS zelf staat; dat wijkt af van "geen uploads".
 
 ### CK-274 — Vacatures op de clubwebsite
 **Status:** ontwerp, na CK-273 · route groot (eerste openbare deel van clubKOMPAS)

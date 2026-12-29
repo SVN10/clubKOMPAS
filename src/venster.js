@@ -299,6 +299,37 @@ export function bevestig(tekst, { titel = 'Weet je het zeker?', ja = 'Verwijdere
   })
 }
 
+// Leesvenster (CK-278; Paul, 29-12-2026): tekst lezen zonder de pagina te verlaten. inhoud: HTML, al veilig gemaakt door de
+// aanroeper. Esc, ✕ en Sluiten sluiten het; de focus gaat daarna zonder ring terug naar de knop die het opende (CK-177).
+let lees = null
+export function leesVenster(titel, inhoud) {
+  if (!lees) {
+    const d = document.createElement('dialog')
+    d.className = 'beheer-venster lees-venster'
+    d.setAttribute('aria-labelledby', 'lees-titel')
+    d.innerHTML = `
+    <div class="venster-kaart">
+      <div class="venster-kop">
+        <h2 class="venster-titel form-label" id="lees-titel"></h2>
+        <button class="venster-sluit" type="button" aria-label="Sluiten" data-sluit><span aria-hidden="true">✕</span></button>
+      </div>
+      <div class="venster-lijf"></div>
+      <div class="form-rij venster-knoppen"><button class="btn" type="button" data-sluit>Sluiten</button></div>
+    </div>`
+    document.body.append(d)
+    lees = { d, terug: null }
+    d.addEventListener('click', e => { if (e.target.closest('[data-sluit]')) d.close() })
+    d.addEventListener('close', () => { d.querySelector('.venster-lijf').replaceChildren(); const t = lees.terug; lees.terug = null; if (t?.isConnected) stilFocus(t) })
+  }
+  const { d } = lees
+  d.querySelector('#lees-titel').textContent = titel
+  d.querySelector('.venster-lijf').innerHTML = inhoud
+  lees.terug = document.activeElement
+  if (!d.open) d.showModal()
+  d.scrollTop = 0
+  stilFocus(d.querySelector('.venster-sluit'))   // bovenaan, zodat een lange tekst bij het begin opent
+}
+
 // Klein venster met alleen informatie (Seizoensplanner, Paul 11-12-2026): titel, een lijst met gegevens en Sluiten.
 // Esc, ✕ en Sluiten sluiten het; de focus gaat daarna zonder ring terug naar de balk die het opende (CK-177).
 let info = null
