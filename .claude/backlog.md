@@ -2005,7 +2005,7 @@ Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
   - De knop Delen geeft de openbare link als de vacature op de clubwebsite staat, anders de link voor leden.
 
 ### CK-280 — Openbare vacaturepagina's mooier
-**Status:** gebouwd op `test` (29-12-2026), wacht op de test van Paul · route klein, geen nieuwe regels
+**Status:** live in v0.67.1 (29-12-2026) · route klein, geen nieuwe regels
 
 - [x] Lijst en losse vacature in de opmaak van hcalphen.nl/welkom-v2 (Paul, 29-12-2026): petrol kop met oranje lijn, witte kaarten, oranje knop.
 - [ ] Na het live zetten één keer Website bijwerken: de pagina's worden dan opnieuw gemaakt. Het HTML-blok op de clubwebsite blijft hetzelfde.

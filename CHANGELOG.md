@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.67.1] – 2026-12-29
+
+De openbare vacaturepagina's in de stijl van de clubwebsite (CK-280; Paul, 29-12-2026). Geen nieuwe regels. Na het live zetten één keer Website bijwerken.
+
+### Gewijzigd
+- De lijst heeft per domein een petrol kop met een oranje lijn, met witte kaarten eronder en per vacature een oranje knop Bekijk de vacature.
+- Op een losse vacature staat het contact in een oranje kader met de knop Stuur een mail.
+
 ## [0.67.0] – 2026-12-29
 
 Vacatures op de clubwebsite, zonder inloggen te lezen (CK-274; Paul, 29-12-2026). Met nieuwe Firestore-regels en instellingen in Vercel: eerst die twee, dan de app.
