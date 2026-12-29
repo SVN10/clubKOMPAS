@@ -729,6 +729,7 @@ const ACTIEKNOP = { bewerk: ['Bewerken', 'potlood', ''], verwijder: ['Verwijdere
   vaststellen: ['Vaststellen', 'vinkje', '', true], besluit: ['Besluit wijzigen', 'vinkje', '', true],
   toevoegen: ['Doel of tactiek toevoegen', 'plus', '', true],
   publiceren: ['Publiceren', 'vinkje', '', true], sluiten: ['Vacature sluiten', 'archief', '', true], heropenen: ['Opnieuw openen', 'terugzetten', '', true],   // CK-273
+  downloaden: ['Downloaden als pdf', 'download', '', true], delen: ['Delen', 'delen', '', true],   // CK-276
   archiveren: ['Archiveren', 'archief', '', true], terugzetten: ['Terugzetten', 'terugzetten', '', true],   // hele waarde (CK-257) of ambitie
 }
 // reden: waarom deze knop in deze rij niet kan; de knop is dan inactief
@@ -1214,7 +1215,7 @@ function toonUitkomst(gebruiker, status) {
   if (status === 'ok') {
     foutPogingen = 0
     setFavicon(huidigProfiel?.logo)
-    navigeer(adresPagina(), gebruiker, {}, 'vervang')   // de pagina uit het adres (CK-231), anders Home
+    naarAdres(gebruiker)   // de pagina uit het adres (CK-231), anders Home
   } else if (status === 'geen-club') {
     foutPogingen = 0
     renderGeenClub(gebruiker)
@@ -1503,7 +1504,7 @@ async function renderIdentiteit(gebruiker, tab = 'identiteit') {
 // Sinds CK-273 staan de open vacatures ertussen, bij hun domein; Openen gaat dan naar de vacature zelf.
 // Documenten van de club als link naar SharePoint/OneDrive, per domein in de volgorde van het Verenigingsmodel
 // (besluit Paul, 13-12-2026). Per domein een kleine tabel: titel, soort en Openen (nieuw tabblad). Zonder link: "Link volgt".
-const bibOpenHTML = x => (x.vacature ? `<button class="btn bib-open" type="button" data-vacature="${esc(x.id)}" aria-label="Openen: vacature ${esc(x.titel)}">Openen</button>` : x.link && geldigeLink(x.link)
+const bibOpenHTML = x => (x.vacature ? `<span class="cel-acties">${actieKnopHTML('downloaden', x.id, 'downloaden', x.titel)}${actieKnopHTML('delen', x.id, 'delen', x.titel)}</span><button class="btn bib-open" type="button" data-vacature="${esc(x.id)}" aria-label="Openen: vacature ${esc(x.titel)}">Openen</button>` : x.link && geldigeLink(x.link)
   ? `<a class="btn bib-open" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer" aria-label="Openen: ${esc(x.titel)} (opent in een nieuw tabblad)">Openen</a>`
   : '<span class="bib-volgt">Link volgt</span>')
 
@@ -1601,7 +1602,8 @@ async function renderKaders(gebruiker) {
 async function renderBibliotheek(gebruiker) {
   document.querySelector('#app').innerHTML = appShellHTML({ actief: 'bibliotheek', kruimels: [['Home', 'home'], ['Bibliotheek', 'bibliotheek'], ['Documenten']], inhoud: `
 ${enkelTabKop('Bibliotheek', 'Bibliotheek', 'bibliotheek', 'Documenten', beherenKnop('bibliotheekbeheer', 'Documenten'))}
-        <div class="sectie" role="region" aria-labelledby="bib-kop">
+        ${meldingenHTML(null, 'bib-actiefout')}
+        <div class="sectie" data-meldblok role="region" aria-labelledby="bib-kop">
           <div class="sectie-kop">
             <h2 id="bib-kop">Documenten</h2>
           </div>
@@ -1642,7 +1644,7 @@ ${enkelTabKop('Bibliotheek', 'Bibliotheek', 'bibliotheek', 'Documenten', beheren
   async function laad() {
     try {
       const [documenten, vacatures, alleDomeinen] = await Promise.all([laadDocumenten(db, huidigClubId), laadOpenVacatures(db, huidigClubId), laadStructuurelementen(), laadSoorten('documentsoorten')])
-      lijst = [...documenten, ...vacatures.map(({ id, titel, domeinId }) => ({ id, titel, domeinId, vacature: true }))]
+      lijst = [...documenten, ...vacatures.map(v => ({ ...v, vacature: true }))]
       domeinen = alleDomeinen
     } catch (e) {
       console.error('Bibliotheek laden mislukt:', e?.code)
@@ -1655,7 +1657,21 @@ ${enkelTabKop('Bibliotheek', 'Bibliotheek', 'bibliotheek', 'Documenten', beheren
   zoekEl.addEventListener('input', teken)
   lijstEl.addEventListener('click', e => {
     const knop = e.target.closest('[data-vacature]')
-    if (knop) naarVacature(knop.dataset.vacature, gebruiker)
+    if (knop) return naarVacature(knop.dataset.vacature, gebruiker)
+    const actie = e.target.closest('[data-actie]')
+    const v = actie && lijst.find(x => x.vacature && x.id === actie.dataset.id)
+    if (!v) return
+    if (actie.dataset.actie === 'delen') return deelVacature(v, domeinen)
+    if (actie.getAttribute('aria-busy') === 'true') return
+    const foutEl = document.getElementById('bib-actiefout')
+    foutEl.textContent = ''
+    actie.setAttribute('aria-busy', 'true')
+    downloadVacature(v, domeinen).catch(e2 => {
+      console.error('Pdf maken mislukt:', e2?.code || e2?.name)
+      if (!foutEl.isConnected) return
+      foutEl.textContent = 'De pdf kon niet worden gemaakt. Controleer je internet en probeer het opnieuw.'
+      meldingInBeeld(foutEl)
+    }).finally(() => actie.removeAttribute('aria-busy'))
   })
   bindHerlaad(lijstEl, 'bib-herlaad', laad, () => zoekEl)
   await laad()
@@ -2702,6 +2718,8 @@ const MENU_ICOON = {
   terugzetten: '<path d="M18 9 L8 19 L18 29"/><path d="M8 19 H29 A10 10 0 0 1 29 39 H17"/>',
   // De vragen van een vacature (CK-273; Paul, 29-12-2026), samen met persoon
   lijst: '<path d="M6 12 L10 16 L17 8"/><path d="M24 12 H42"/><path d="M6 25 L10 29 L17 21"/><path d="M24 25 H42"/><path d="M6 38 L10 42 L17 34"/><path d="M24 38 H42"/>',
+  download: '<path d="M24 7 V30"/><path d="M14 21 L24 31 L34 21"/><path d="M8 33 V41 H40 V33"/>',
+  delen: '<circle cx="12" cy="24" r="5"/><circle cx="36" cy="11" r="5"/><circle cx="36" cy="37" r="5"/><path d="M16.5 21.5 L31.5 13.5"/><path d="M16.5 26.5 L31.5 34.5"/>',
   klok: '<circle cx="24" cy="24" r="18"/><path d="M24 13 V24 L32 29"/>',
   envelop: '<rect x="6" y="11" width="36" height="27" rx="2"/><path d="M7 13 L24 27 L41 13"/>',
   vinkje: '<path d="M9 25 L20 36 L39 13"/>',   // Vaststellen en Besluit wijzigen (CK-251, CK-252)
@@ -2742,10 +2760,13 @@ const PAGINA_NAAM = { 'instellingen-backup': 'Back-up', 'instellingen-gebruikers
 const navNaam = id => ZIJMENU.flatMap(g => g.items).find(i => i.id === id)?.naam || PAGINA_NAAM[id] || id
 
 // CK-273: de schermen van Vacatures staan in een eigen bestand en krijgen hier de gedeelde bouwstenen
-const { renderVacatures, renderVacaturesBeheer, naarVacature } = vacatureSchermen({
+const { renderVacatures, renderVacaturesBeheer, naarVacature, downloadVacature, deelVacature } = vacatureSchermen({
   db, esc, menuIcoon, pictogramHTML, uitlegTekst: (...a) => uitlegTekst(...a), alineaHTML: (...a) => alineaHTML(...a), valideerVelden, metOpslaan, bevestig, stilFocus, toonOk, meldingInBeeld,
   appShellHTML, bindAppShell, bindMeldblokken, enkelTabKop, beherenKnop, terugKnop, leegBlok, meldingenHTML, toevoegRegelHTML, actieKnopHTML, laadfoutHTML, bindHerlaad,
   maakVenster, openTekstVenster, bindAlinea, zetNaVenster, verwijderUitLijst, bevestigVerwijderen, geenBeheer, navigeer, vandaagTekst, datumVoluit,
+  club: () => ({ naam: huidigProfiel?.naam || '', logo: veiligLogo(huidigProfiel?.logo) }),
+  // De naam uit het inlogbewijs, want daarmee vergelijken de regels; anders het e-mailadres (CK-276)
+  maker: async () => { const { name = '', email } = (await huidigGebruiker.getIdTokenResult()).claims; return name.trim() === name && name && name.length <= 254 ? name : email },
   clubId: () => huidigClubId, magVacatureVan: commissieId => magVacatureVan(huidigeToegang, commissieId),
   laadDomeinen: laadStructuurelementen, laadCommissies: () => laadOnderdelen(db, huidigClubId, 'commissies'), laadRollen: () => laadCommissierollen(db, huidigClubId),
 })
@@ -2806,7 +2827,12 @@ let huidigePagina = 'home'
 // Elke pagina een eigen adres achter # (CK-231), bijv. #/organogram: de knop Terug van de browser werkt, verversen
 // blijft op de pagina en een adres is te bewaren of te delen. stap telt de pagina's in dit tabblad, zodat een
 // geannuleerde Terug of Vooruit weer naar de juiste plek kan.
-const adresPagina = () => { const id = location.hash.replace(/^#\/?/, ''); return NAV_DOEL.has(id) ? id : 'home' }
+// Een gedeelde vacature heeft haar id erachter: #/vacatures/{id} (CK-276)
+const naarAdres = gebruiker => {
+  const [id, deel = ''] = location.hash.replace(/^#\/?/, '').split('/')
+  if (id === 'vacatures' && /^[A-Za-z0-9_-]{1,100}$/.test(deel)) return naarVacature(deel, gebruiker, 'vervang')
+  return navigeer(NAV_DOEL.has(id) && !deel ? id : 'home', gebruiker, {}, 'vervang')
+}
 const paginaAdres = id => `${location.pathname}${location.search}${id === 'home' ? '' : `#/${id}`}`
 let stap = history.state?.stap || 0
 let terugZetten = false
@@ -2832,7 +2858,7 @@ window.addEventListener('popstate', async e => {
   sluitVensters()
   document.querySelectorAll('dialog[open]').forEach(d => d.close())
   stap = naar
-  navigeer(adresPagina(), huidigGebruiker, {}, 'vervang')
+  naarAdres(huidigGebruiker)
 })
 
 // wijze: 'push' = nieuwe stap in de geschiedenis van de browser, 'vervang' = zelfde stap
@@ -8725,7 +8751,10 @@ ${enkelTabKop('Mijn account', 'Mijn account', 'account', 'Mijn gegevens')}
     opslaan: async knop => {
       const naam = el('geb-naam').value.trim()
       if (!valideerVelden([['geb-naam', 'geb-naam-fout', minFout(naam, 2)]])) return
-      const uitkomst = await metOpslaan(knop, () => updateProfile(huidigGebruiker, { displayName: naam }), {
+      const uitkomst = await metOpslaan(knop, async () => {
+        await updateProfile(huidigGebruiker, { displayName: naam })
+        await huidigGebruiker.getIdToken(true).catch(() => {})   // de naam ook in het inlogbewijs, voor de maker van een vacature (CK-276)
+      }, {
         soort: 'formulier', fout: el('geb-statusfout'),
       })
       if (uitkomst !== 'ok' || !lijstEl.isConnected) return

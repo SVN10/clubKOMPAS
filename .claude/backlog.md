@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-276; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-277; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1956,6 +1956,15 @@ Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
 - [x] Een coördinator voor bepaalde commissies beheert alleen vacatures van die commissies, maar leest wel alle concepten (akkoord Paul, 29-12-2026).
 - [x] Een domein of commissie met vacatures kan niet weg.
 - [x] Feedback van Paul op het invoerscherm (29-12-2026): beschrijving 500 tekens, vanzelf bolletjes bij Wat ga je doen?, Iets voor jou? en Hoeveel tijd kost het? als tekst van 300 tekens, een pictogram per vraag, contact als gesloten veld, Publiceren naast Concept opslaan. De nieuwe regels staan in test (29-12-2026).
+
+### CK-276 — Vacatures: naam van de maker, open sinds, pdf en delen
+**Status:** gebouwd op 29-12-2026; op `test`, regels in test, wacht op de test van Paul. In productie eerst de regels, dan de app · route middel
+
+- [x] Maker van een versie: de naam uit Mijn account, anders het e-mailadres. Bestaande versies houden wat er stond.
+- [x] Open sinds met datum bij Vacatures, bij Beheren en in de pdf. Heropenen begint opnieuw, een nieuwe versie van een open vacature niet (Paul, 29-12-2026).
+- [x] Bibliotheek: een vacature downloaden als pdf (A4, huisstijl, clublogo), gemaakt in de browser.
+- [x] Bibliotheek: delen met de pdf (voor iedereen) of een link `#/vacatures/{id}` (voor wie kan inloggen) (Paul, 29-12-2026).
+- [x] Heropenen kon al en blijft zoals het is (Paul, 29-12-2026).
 
 ### CK-274 — Vacatures op de clubwebsite
 **Status:** ontwerp, na CK-273 · route groot (eerste openbare deel van clubKOMPAS)

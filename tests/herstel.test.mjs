@@ -47,7 +47,7 @@ const basis = {
   [`${C}/kaders/q2`]: { titel: 'Protocol', soort: 'protocol', openbaar: false },
   [`${C}/kaders/q2/versies/1`]: versie(1, 'concept'),
   // Zelfde id als een kader: de versies mogen niet door elkaar lopen (CK-273)
-  [`${C}/vacatures/q1`]: { ...vac, nummer: 2, status: 'open' },
+  [`${C}/vacatures/q1`]: { ...vac, nummer: 2, status: 'open', openSinds: '2026-11-02' },
   [`${C}/vacatures/q1/versies/1`]: vacVersie(1, 'vervallen', { titel: 'Leider' }),
   [`${C}/vacatures/q1/versies/2`]: vacVersie(2, 'gepubliceerd'),
   [`${C}/vacatures/q1/versies/3`]: vacVersie(3, 'concept', { titel: 'Teamleider', doen: [] }),
@@ -292,7 +292,7 @@ test('vacatures (CK-273): teksten en een verdwenen concept terug, sluiten en pub
   assert.deepEqual(p[0].wijzigingen[0].verschillen, [{ veld: 'Hoeveel tijd', nu: '3 uur', wordt: '2 uur' }])
   goed(await terug(['vacatures/q1']))
   const nu = await stand()
-  assert.deepEqual(nu[`${C}/vacatures/q1`], { ...basis[`${C}/vacatures/q1`], status: 'gesloten' })
+  assert.deepEqual(nu[`${C}/vacatures/q1`], { ...basis[`${C}/vacatures/q1`], status: 'gesloten', openSinds: '' })
   for (const n of [1, 2, 3]) assert.deepEqual(nu[`${C}/vacatures/q1/versies/${n}`], basis[`${C}/vacatures/q1/versies/${n}`])
   assert.deepEqual(await plan(), [])
 })

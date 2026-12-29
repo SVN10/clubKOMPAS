@@ -3,15 +3,18 @@
 // Alles staat per domein, in de volgorde van het Verenigingsmodel (CK-275; Paul, 29-12-2026).
 
 import {
-  MAX_TITEL, MAX_BESCHRIJVING, MAX_PUNTEN, MAX_PUNT, MAX_VOOR_JOU, MAX_TIJD, VERSIE_LABEL, metBollen, vacatureVelden, vacatureFouten,
+  MAX_TITEL, MAX_BESCHRIJVING, MAX_PUNTEN, MAX_PUNT, MAX_VOOR_JOU, MAX_TIJD, VERSIE_LABEL, VRAGEN, metBollen, vacatureVelden, vacatureFouten,
   conceptVan, gepubliceerdeVan, vervallenVan, vacaturesPerDomein, laadOpenVacatures, laadVacatures,
   bewaarVacature, herstelTypefout, zetOpen, verwijderConcept,
 } from './vacatures.js'
+import { vacaturePdf, downloadBestand } from './vacature-pdf.js'
+import { deelVenster } from './vacature-delen.js'
 
 const REGELS_PUNTEN = `Wat ga je doen: met Enter begin je een nieuw punt, het bolletje komt er vanzelf voor. Hoogstens ${MAX_PUNTEN} punten van ${MAX_PUNT} tekens.`
 const UITLEG = ['Een concept zien leden niet. Na Publiceren staat de vacature bij Vrijwilligers en in de Bibliotheek.',
   REGELS_PUNTEN,
   'Gebruik geen namen van personen. Als contact staat vanzelf het algemene e-mailadres van de commissie erbij.',
+  'Bij een versie staat wie hem maakte: je naam uit Mijn account, of anders je e-mailadres. Alleen wie vacatures beheert, ziet dat.',
   'Is de vacature al gepubliceerd, dan zien leden de oude versie tot je de nieuwe publiceert. Dat geldt ook voor het domein en de commissie.']
 const UITLEG_TYPEFOUT = ['Deze versie is gepubliceerd. Herstel hier alleen een typefout; leden zien dat meteen. Verandert de inhoud, kies dan het potlood (Wijzigen).']
 const FOUT = {
@@ -23,9 +26,7 @@ export function vacatureSchermen(app) {
   const { db, esc, menuIcoon, pictogramHTML, uitlegTekst, alineaHTML, valideerVelden, metOpslaan, bevestig, stilFocus, toonOk, meldingInBeeld } = app
 
   const lijstHTML = punten => `<ul class="vac-punten">${punten.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`
-  // De vaste vragen van het sjabloon, elk met een eigen pictogram; gelijk in het venster en op de pagina's
-  const VRAAG = { doen: ['lijst', 'Wat ga je doen?'], voorJou: ['persoon', 'Iets voor jou?'], tijd: ['klok', 'Hoeveel tijd kost het?'], contact: ['envelop', 'Interesse of eerst even sparren?'] }
-  const vraag = (k, tekst = VRAAG[k][1]) => `<span class="vac-vraag">${menuIcoon(VRAAG[k][0])}${tekst}</span>`
+  const vraag = (k, tekst = VRAGEN[k][1]) => `<span class="vac-vraag">${menuIcoon(VRAGEN[k][0])}${tekst}</span>`
   const deel = (k, inhoud, niveau) => `<h${niveau} class="vac-kop">${vraag(k)}</h${niveau}>${inhoud || '<p class="id-besluit-tekst">Nog niet ingevuld</p>'}`
   // De vaste onderdelen van het sjabloon; niveau = het kopniveau van de vragen
   function inhoudHTML(v, commissie, niveau, metBeschrijving = false) {
@@ -36,6 +37,7 @@ export function vacatureSchermen(app) {
       deel('tijd', v.tijd ? `<p>${esc(v.tijd)}</p>` : '', niveau)}${
       deel('contact', email ? `<p>Mail naar <a class="tussen-link" href="mailto:${esc(encodeURIComponent(email).replace('%40', '@'))}?subject=${encodeURIComponent(`Vacature ${v.titel}`)}">${esc(email)}</a></p>` : '<p class="id-besluit-tekst">De commissie heeft nog geen e-mailadres</p>', niveau)}`
   }
+  const sindsTekst = v => (v.openSinds ? `Open sinds ${app.datumVoluit(v.openSinds)}` : '')
   const groepHTML = (domein, inhoud) => `
           <div class="vermogen-groep vac-groep">
             <h3 class="groep-kop"><span class="groep-picto">${domein ? pictogramHTML(domein, 'picto-klein') : ''}</span><span class="groep-naam">${esc(domein?.naam || 'Zonder domein')}</span></h3>
@@ -67,29 +69,40 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
         return false
       }
       if (!lijstEl.isConnected) return false
-      lijstEl.innerHTML = lijst.length ? `<div class="bib-groepen">${vacaturesPerDomein(lijst, domeinen).map(({ domein, vacatures }) => groepHTML(domein, vacatures.map(v => {
+      const weg = open && !lijst.some(v => v.id === open) ? '<div class="melding melding-info vac-weg" role="status">Deze vacature staat niet meer open.</div>' : ''
+      lijstEl.innerHTML = weg + (lijst.length ? `<div class="bib-groepen">${vacaturesPerDomein(lijst, domeinen).map(({ domein, vacatures }) => groepHTML(domein, vacatures.map(v => {
         const c = commissies.find(x => x.id === v.commissieId)
         return `
               <section class="waarde-blok" aria-labelledby="vac-${esc(v.id)}">
                 <details class="ambitie-klap" data-vacature="${esc(v.id)}"${v.id === open ? ' open' : ''}>
-                  <summary>${menuIcoon('chevron')}<span class="waarde-tekst"><h4 id="vac-${esc(v.id)}">${esc(v.titel)}</h4><span class="id-besluit-tekst">${esc(c?.naam || '')}</span><span class="missie-nu">${esc(v.beschrijving)}</span></span></summary>
+                  <summary>${menuIcoon('chevron')}<span class="waarde-tekst"><h4 id="vac-${esc(v.id)}">${esc(v.titel)}</h4><span class="id-besluit-tekst">${esc([c?.naam, sindsTekst(v)].filter(Boolean).join('. '))}</span><span class="missie-nu">${esc(v.beschrijving)}</span></span></summary>
                   <div class="ambitie-klap-lijf vac-inhoud">${inhoudHTML(v, c, 5)}</div>
                 </details>
               </section>`
-      }).join(''))).join('')}</div>` : app.leegBlok('Er zijn nu geen open vacatures.', { ander: '', doel: 'vacaturesbeheer', link: 'Vacature toevoegen' })
+      }).join(''))).join('')}</div>` : app.leegBlok('Er zijn nu geen open vacatures.', { ander: '', doel: 'vacaturesbeheer', link: 'Vacature toevoegen' }))
       return true
     }
     app.bindHerlaad(lijstEl, 'vac-herlaad', laad, () => document.getElementById('inhoud'))
     await laad()
   }
 
-  // Vanuit de Bibliotheek naar één vacature: uitgeklapt, in beeld en met de focus erop
-  async function naarVacature(id, gebruiker) {
-    await app.navigeer('vacatures', gebruiker, { open: id })
+  // Vanuit de Bibliotheek of een gedeelde link naar één vacature: uitgeklapt, in beeld en met de focus erop
+  async function naarVacature(id, gebruiker, wijze = 'push') {
+    await app.navigeer('vacatures', gebruiker, { open: id }, wijze)
     const kop = document.querySelector(`#vac-lijst details[data-vacature="${CSS.escape(id)}"] > summary`)
     kop?.focus({ preventScroll: true })
     kop?.scrollIntoView({ block: 'start' })
   }
+
+  // Pdf en delen (CK-276): v is een open vacature, domeinen de lijst van de club
+  async function maakPdf(v, domeinen) {
+    const commissies = await app.laadCommissies()
+    const { naam, logo } = app.club()
+    return vacaturePdf(v, { domein: domeinen.find(d => d.id === v.domeinId), commissie: commissies.find(c => c.id === v.commissieId), clubnaam: naam, logo,
+      icoon: menuIcoon, sinds: v.openSinds ? app.datumVoluit(v.openSinds) : '', gemaakt: app.datumVoluit(app.vandaagTekst()) })
+  }
+  const downloadVacature = async (v, domeinen) => downloadBestand(await maakPdf(v, domeinen))
+  const deelVacature = (v, domeinen) => deelVenster(v.titel, `${location.origin}${location.pathname}#/vacatures/${encodeURIComponent(v.id)}`, () => maakPdf(v, domeinen))
 
   // ── Vacatures beheren ──
   async function renderVacaturesBeheer(gebruiker) {
@@ -149,7 +162,7 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
     }
     function vacatureHTML(v) {
       const oud = vervallenVan(v)
-      const stand = { concept: 'Nog niet gepubliceerd', open: 'Open', gesloten: 'Gesloten' }[v.status]
+      const stand = { concept: 'Nog niet gepubliceerd', open: sindsTekst(v) || 'Open', gesloten: 'Gesloten' }[v.status]
       return `
               <section class="waarde-blok" aria-labelledby="vac-${esc(v.id)}">
                 <div class="waarde-kop"><h4 id="vac-${esc(v.id)}">${esc(v.titel)}</h4><p class="id-besluit-tekst">${esc([commissieVan(v.commissieId)?.naam, stand].filter(Boolean).join('. '))}</p></div>
@@ -246,7 +259,7 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
         const w = lees(basis)
         if (!toonFouten(foutenVan(w, { compleet: publiceren }))) return
         if (publiceren && !(await bevestig(PUBLICEER_VRAAG(w), { titel: 'Publiceren', ja: 'Publiceren' }))) return
-        await voerUit(knop, () => bewaarVacature(db, clubId, { id: v?.id || null, concept, vanaf: v?.nummer || 0, velden: w, publiceren, door: gebruiker.email, vandaag: app.vandaagTekst() }),
+        await voerUit(knop, async () => bewaarVacature(db, clubId, { id: v?.id || null, concept, vanaf: v?.nummer || 0, velden: w, publiceren, door: await app.maker(), vandaag: app.vandaagTekst() }),
           uit => eersteKnop(uit.id), publiceren ? `${w.titel} gepubliceerd.` : `Concept van ${w.titel} opgeslagen.`, !!v)
       }
       app.openTekstVenster(venster, {
@@ -284,7 +297,7 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
       async publiceren(v, knop) {
         const x = conceptVan(v)
         if (!(await bevestig(PUBLICEER_VRAAG(x), { titel: 'Publiceren', ja: 'Publiceren' }))) return
-        await lijstActie(knop, () => bewaarVacature(db, clubId, { id: v.id, concept: x, velden: x, publiceren: true, door: gebruiker.email, vandaag: app.vandaagTekst() }), `${x.titel} gepubliceerd.`, () => eersteKnop(v.id))
+        await lijstActie(knop, () => bewaarVacature(db, clubId, { id: v.id, concept: x, velden: x, publiceren: true, vandaag: app.vandaagTekst() }), `${x.titel} gepubliceerd.`, () => eersteKnop(v.id))
       },
       async sluiten(v, knop) {
         if (!(await bevestig(`${v.titel} sluiten? Leden zien de vacature dan niet meer. Alles blijft bewaard en je kunt haar later opnieuw openen.`, { titel: 'Vacature sluiten', ja: 'Vacature sluiten' }))) return
@@ -292,7 +305,7 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
       },
       async heropenen(v, knop) {
         if (!(await bevestig(`${v.titel} opnieuw openen? Leden zien dan weer versie ${v.nummer}.`, { titel: 'Opnieuw openen', ja: 'Opnieuw openen' }))) return
-        await lijstActie(knop, () => zetOpen(db, clubId, v.id, true), `${v.titel} staat weer open.`, () => knopVan('sluiten', v.id) || plus())
+        await lijstActie(knop, () => zetOpen(db, clubId, v.id, true, app.vandaagTekst()), `${v.titel} staat weer open.`, () => knopVan('sluiten', v.id) || plus())
       },
       async verwijder(v, knop) {
         const x = conceptVan(v)
@@ -326,5 +339,5 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
     await laadEnRender()
   }
 
-  return { renderVacatures, renderVacaturesBeheer, naarVacature }
+  return { renderVacatures, renderVacaturesBeheer, naarVacature, downloadVacature, deelVacature }
 }

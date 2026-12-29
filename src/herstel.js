@@ -300,7 +300,7 @@ export function maakPlan(stand, standNu, { clubId, vandaag }) {
             const verschillen = y ? verschilTekst(naam, y, x) : []
             // Wat leden zien (of het eerste concept): het document gaat mee
             if (x.nummer === n.nummer) {
-              zet(e, { hoofd: true, pad: pad(naam, id), nu: n, doel: { ...d, status: n.status }, titel: '', weg: false, verschillen, reden })
+              zet(e, { hoofd: true, pad: pad(naam, id), nu: n, doel: { ...d, status: n.status, openSinds: n.openSinds || '' }, titel: '', weg: false, verschillen, reden })
               versie(x, { reden })
             } else versie(x, { verschillen, reden })
           }

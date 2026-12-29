@@ -5245,22 +5245,55 @@ describe('CK-273: vacatures', () => {
     await bewaar(baas, { id, concept: c, publiceren: true })
     c = await versie(id, 1)
     assert.deepEqual([c.status, c.gemaaktDoor, c.gepubliceerdOp], ['gepubliceerd', 'club@test.nl', vandaag])
-    assert.deepEqual(await lees('vacatures', id), { ...V(), nummer: 1, status: 'open' })
+    assert.deepEqual(await lees('vacatures', id), { ...V(), nummer: 1, status: 'open', openSinds: vandaag })
     // Een nieuwe versie in concept verandert niet wat leden zien, ook het domein niet
     await bewaar(club, { id, vanaf: 1, velden: V({ titel: 'Teamleider', domeinId: 'leden' }) }, 'club')
     assert.equal((await lees('vacatures', id)).titel, 'Teammanager')
     assert.equal((await fout(bewaar(baas, { id, vanaf: 1 }))).code, 'concept-bestaat')
     await bewaar(club, { id, concept: await versie(id, 2), velden: V({ titel: 'Teamleider', domeinId: 'leden' }), publiceren: true }, 'club')
     assert.deepEqual([(await versie(id, 1)).status, (await versie(id, 2)).status], ['vervallen', 'gepubliceerd'])
-    assert.deepEqual(await lees('vacatures', id), { ...V({ titel: 'Teamleider', domeinId: 'leden' }), nummer: 2, status: 'open' })
+    assert.deepEqual(await lees('vacatures', id), { ...V({ titel: 'Teamleider', domeinId: 'leden' }), nummer: 2, status: 'open', openSinds: vandaag })
     await zetOpen(club, CLUB, id, false)
     assert.deepEqual(await laadOpenVacatures(lezer, CLUB), [])
-    await zetOpen(club, CLUB, id, true)
+    await zetOpen(club, CLUB, id, true, vandaag)
     assert.equal((await laadOpenVacatures(lezer, CLUB)).length, 1)
     // In één keer publiceren kan ook, voor een nieuwe vacature en een nieuwe versie
     await bewaar(club, { id, vanaf: 2, publiceren: true }, 'club')
     assert.equal((await versie(id, 2)).status, 'vervallen')
     assert.equal((await lees('vacatures', (await bewaar(club, { publiceren: true }, 'club')).id)).status, 'open')
+  })
+
+  test('open sinds: blijft bij een nieuwe versie, begint opnieuw bij heropenen (CK-276)', async () => {
+    const { id } = await bewaar(club, {}, 'club')
+    const sinds = async () => (await lees('vacatures', id)).openSinds
+    assert.equal(await sinds(), '')
+    await bewaar(club, { id, concept: await versie(id, 1), publiceren: true }, 'club')
+    await bewaar(club, { id, vanaf: 1, publiceren: true, vandaag: '2027-02-01' }, 'club')
+    assert.equal(await sinds(), vandaag)
+    await zetOpen(club, CLUB, id, false)
+    assert.equal(await sinds(), '')
+    await zetOpen(club, CLUB, id, true, '2027-03-01')
+    assert.equal(await sinds(), '2027-03-01')
+    // Een nieuwe versie van een gesloten vacature opent haar weer
+    await zetOpen(club, CLUB, id, false)
+    await bewaar(club, { id, vanaf: 2, publiceren: true, vandaag: '2027-04-01' }, 'club')
+    assert.equal(await sinds(), '2027-04-01')
+    for (const openSinds of ['gisteren', 5]) await assertFails(updateDoc(vac(baas, id), { openSinds }))
+    await assertFails(updateDoc(vac(baas, id), { status: 'gesloten' }))
+    // Van vóór CK-276: zonder datum; een nieuwe versie neemt de publicatiedatum over
+    await admin(a => updateDoc(vac(a, id), { openSinds: deleteField() }))
+    await bewaar(club, { id, vanaf: 3, publiceren: true, vandaag: '2027-05-01' }, 'club')
+    assert.equal(await sinds(), '2027-04-01')
+  })
+
+  test('maker: de eigen naam of het eigen e-mailadres (CK-276)', async () => {
+    const met = env.authenticatedContext('club', { email: 'club@test.nl', name: 'Sanne de Vries' }).firestore()
+    const { id } = await bewaar(met, { door: 'Sanne de Vries' })
+    assert.equal((await versie(id, 1)).gemaaktDoor, 'Sanne de Vries')
+    await bewaar(met, {}, 'club')
+    await assertFails(bewaar(met, { door: 'Iemand Anders' }))
+    await assertFails(bewaar(club, { door: 'Sanne de Vries' }))
+    await assertFails(bewaar(club, { door: '' }))
   })
 
   test('de langste inhoud past binnen de regels', async () => {
@@ -5333,7 +5366,7 @@ describe('CK-273: vacatures', () => {
     for (const id of ['a', 'b']) await zet(id, 'gepubliceerd')
     await zet('c', 'concept')
     assert.equal((await laadOpenVacatures(lezer, CLUB))[0].voorJou, 'Je regelt graag. Je bent sociaal')
-    await zetOpen(club, CLUB, 'a', false); await zetOpen(club, CLUB, 'a', true)
+    await zetOpen(club, CLUB, 'a', false); await zetOpen(club, CLUB, 'a', true, vandaag)
     const was = (await van('a')).versies[0]
     await herstelTypefout(club, CLUB, 'a', was, { ...was, tijd: '3 uur' })
     assert.equal((await versie('a', 1)).voorJou, 'Je regelt graag. Je bent sociaal')

@@ -657,8 +657,9 @@ service cloud.firestore {
         && (v.status == 'concept' ? (x.status == 'concept' && x.nummer == 1) : x.status == 'gepubliceerd');
     }
     function geldigeVacature(clubId, id, d) {
-      return d.keys().hasOnly(vacatureInhoud().concat(['status', 'nummer'])) && d.keys().hasAll(vacatureInhoud().concat(['status', 'nummer']))
+      return d.keys().hasOnly(vacatureInhoud().concat(['status', 'nummer', 'openSinds'])) && d.keys().hasAll(vacatureInhoud().concat(['status', 'nummer']))
         && d.status in ['concept', 'open', 'gesloten'] && d.nummer is int
+        && geldigeDatum(d.get('openSinds', '')) && (d.status == 'open' || d.get('openSinds', '') == '')   // CK-276
         && vacatureKlopt(d, getAfter(vacatureversiePad(clubId, id, d.nummer)).data);
     }
     // De plek van een versie in haar vacature, na de schrijfactie: versie `nummer` is wat leden zien (of het eerste concept),
@@ -1044,13 +1045,13 @@ service cloud.firestore {
         allow delete: if magVacature(clubId, resource.data.commissieId) && resource.data.status == 'concept'
           && !existsAfter(vacatureversiePad(clubId, id, 1));
 
-        // De maker is wie is ingelogd; een beheerder mag een ander adres zetten, voor het herstellen uit een back-up
+        // De maker is wie is ingelogd: de naam uit Mijn account of het e-mailadres (CK-276); een beheerder mag een ander adres zetten, voor het herstellen uit een back-up
         match /versies/{nummer} {
           allow read: if beheertVacatures(clubId);
           allow create: if magVacature(clubId, request.resource.data.commissieId)
             && magVacature(clubId, getAfter(vacaturePad(clubId, id)).data.commissieId)
             && nummer == string(request.resource.data.nummer)
-            && (isBeheerder(clubId) || (request.resource.data.gemaaktDoor == request.auth.token.email && request.resource.data.status != 'vervallen'))
+            && (isBeheerder(clubId) || (request.resource.data.gemaaktDoor in [request.auth.token.email, request.auth.token.get('name', '')] && request.resource.data.status != 'vervallen'))
             && geldigeVacatureversie(clubId, request.resource.data)
             && vacatureversiePast(clubId, id, request.resource.data);
           // Laten vervallen hoort bij het publiceren van de volgende versie: dan telt de commissie van de vacature ervoor

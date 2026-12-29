@@ -2069,6 +2069,12 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
 .bib-groep [role="table"] > * { grid-column: 1 / -1; }
 .bib-groep .beheer-rij.bib-rij { grid-template-columns: subgrid; column-gap: 30px; }
 .bib-rij .cel-open { display: flex; justify-content: flex-end; }
+.bib-rij .cel-open > .cel-acties { margin-right: 8px; }
+.vac-weg { margin-bottom: 20px; }
+.deel-venster .venster-lijf { display: flex; flex-direction: column; gap: 12px; }
+.deel-venster .venster-lijf .btn { align-self: flex-start; }
+.deel-venster .venster-lijf p { margin: 0; line-height: 24px; }
+.deel-status { min-height: 24px; color: var(--muted); }
 .btn.bib-open { min-height: 32px; padding-top: 4px; padding-bottom: 4px; text-decoration: none; }
 .bib-volgt { font-size: var(--fs-toelichting); font-style: italic; color: var(--muted); white-space: nowrap; }
 @container (max-width: 520px) {
@@ -2078,6 +2084,8 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
   .bib-groep .beheer-rij.bib-rij { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
   .bib-rij .cel-naam, .bib-rij .cel-functie { grid-column: 1; }
   .bib-rij .cel-open { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+  .bib-rij .cel-open:has(> .cel-acties) { grid-column: 1 / -1; grid-row: auto; }   /* vacature: knoppen onder de titel (CK-276) */
+  .bib-rij .cel-open > .cel-acties { margin: 0 auto 0 -12px; }
 }
 /* CK-211c Afspraken: per soort een kleine tabel (titel, versie, vastgesteld op, herzien op, document) */
 .afs-groep [role="table"] { display: grid; column-gap: 30px; grid-template-columns: minmax(0, 1fr) auto auto auto auto; }
