@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-277; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-278; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1965,6 +1965,11 @@ Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
 - [x] Bibliotheek: een vacature downloaden als pdf (A4, huisstijl, clublogo), gemaakt in de browser.
 - [x] Bibliotheek: delen met de pdf (voor iedereen) of een link `#/vacatures/{id}` (voor wie kan inloggen) (Paul, 29-12-2026).
 - [x] Heropenen kon al en blijft zoals het is (Paul, 29-12-2026).
+
+### CK-277 — Openen als pictogram
+**Status:** gebouwd op 29-12-2026; op `test`, wacht op de test van Paul · route klein, geen nieuwe regels
+
+- [x] Bibliotheek en Kaders: pictogram in plaats van de tekstknop Openen, met tooltip.
 
 ### CK-274 — Vacatures op de clubwebsite
 **Status:** ontwerp, na CK-273 · route groot (eerste openbare deel van clubKOMPAS)

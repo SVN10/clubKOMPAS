@@ -729,7 +729,7 @@ const ACTIEKNOP = { bewerk: ['Bewerken', 'potlood', ''], verwijder: ['Verwijdere
   vaststellen: ['Vaststellen', 'vinkje', '', true], besluit: ['Besluit wijzigen', 'vinkje', '', true],
   toevoegen: ['Doel of tactiek toevoegen', 'plus', '', true],
   publiceren: ['Publiceren', 'vinkje', '', true], sluiten: ['Vacature sluiten', 'archief', '', true], heropenen: ['Opnieuw openen', 'terugzetten', '', true],   // CK-273
-  downloaden: ['Downloaden als pdf', 'download', '', true], delen: ['Delen', 'delen', '', true],   // CK-276
+  downloaden: ['Downloaden als pdf', 'download', '', true], delen: ['Delen', 'delen', '', true], openen: ['Openen', 'oog', '', true],   // CK-276, CK-277
   archiveren: ['Archiveren', 'archief', '', true], terugzetten: ['Terugzetten', 'terugzetten', '', true],   // hele waarde (CK-257) of ambitie
 }
 // reden: waarom deze knop in deze rij niet kan; de knop is dan inactief
@@ -1504,9 +1504,11 @@ async function renderIdentiteit(gebruiker, tab = 'identiteit') {
 // Sinds CK-273 staan de open vacatures ertussen, bij hun domein; Openen gaat dan naar de vacature zelf.
 // Documenten van de club als link naar SharePoint/OneDrive, per domein in de volgorde van het Verenigingsmodel
 // (besluit Paul, 13-12-2026). Per domein een kleine tabel: titel, soort en Openen (nieuw tabblad). Zonder link: "Link volgt".
-const bibOpenHTML = x => (x.vacature ? `<span class="cel-acties">${actieKnopHTML('downloaden', x.id, 'downloaden', x.titel)}${actieKnopHTML('delen', x.id, 'delen', x.titel)}</span><button class="btn bib-open" type="button" data-vacature="${esc(x.id)}" aria-label="Openen: vacature ${esc(x.titel)}">Openen</button>` : x.link && geldigeLink(x.link)
-  ? `<a class="btn bib-open" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer" aria-label="Openen: ${esc(x.titel)} (opent in een nieuw tabblad)">Openen</a>`
-  : '<span class="bib-volgt">Link volgt</span>')
+// Openen als pictogram (CK-277; Paul, 29-12-2026): vierkant met pijl = nieuw tabblad, oog = in de app zelf
+const openLinkHTML = (link, naam) => `<a class="btn-kaart-actie btn-icoon" href="${esc(link)}" target="_blank" rel="noopener noreferrer" aria-label="Openen: ${esc(naam)} (opent in een nieuw tabblad)">${menuIcoon('extern')}<span class="tip" aria-hidden="true">Openen</span></a>`
+const bibOpenHTML = x => (x.vacature
+  ? `<span class="cel-acties">${['downloaden', 'delen', 'openen'].map(a => actieKnopHTML(a, x.id, a, x.titel)).join('')}</span>`
+  : x.link && geldigeLink(x.link) ? `<span class="cel-acties">${openLinkHTML(x.link, x.titel)}</span>` : '<span class="bib-volgt">Link volgt</span>')
 
 function bibGroepHTML({ domein, documenten }) {
   const naam = domein?.naam || 'Zonder domein'
@@ -1537,7 +1539,7 @@ function afsHerzienHTML(x, vandaag) {
 }
 // Knop naar het stuk van deze versie; zonder (geldige) link: "Link volgt"
 const kaderOpenHTML = (titel, v) => (v?.link && geldigeLink(v.link)
-  ? `<a class="btn bib-open" href="${esc(v.link)}" target="_blank" rel="noopener noreferrer" aria-label="Openen: ${esc(titel)}, versie ${v.nummer} (opent in een nieuw tabblad)">Openen</a>`
+  ? `<span class="cel-acties">${openLinkHTML(v.link, `${titel}, versie ${v.nummer}`)}</span>`
   : '<span class="bib-volgt">Link volgt</span>')
 
 async function renderKaders(gebruiker) {
@@ -1656,11 +1658,10 @@ ${enkelTabKop('Bibliotheek', 'Bibliotheek', 'bibliotheek', 'Documenten', beheren
   }
   zoekEl.addEventListener('input', teken)
   lijstEl.addEventListener('click', e => {
-    const knop = e.target.closest('[data-vacature]')
-    if (knop) return naarVacature(knop.dataset.vacature, gebruiker)
     const actie = e.target.closest('[data-actie]')
     const v = actie && lijst.find(x => x.vacature && x.id === actie.dataset.id)
     if (!v) return
+    if (actie.dataset.actie === 'openen') return naarVacature(v.id, gebruiker)
     if (actie.dataset.actie === 'delen') return deelVacature(v, domeinen)
     if (actie.getAttribute('aria-busy') === 'true') return
     const foutEl = document.getElementById('bib-actiefout')
@@ -2720,6 +2721,8 @@ const MENU_ICOON = {
   lijst: '<path d="M6 12 L10 16 L17 8"/><path d="M24 12 H42"/><path d="M6 25 L10 29 L17 21"/><path d="M24 25 H42"/><path d="M6 38 L10 42 L17 34"/><path d="M24 38 H42"/>',
   download: '<path d="M24 7 V30"/><path d="M14 21 L24 31 L34 21"/><path d="M8 33 V41 H40 V33"/>',
   delen: '<circle cx="12" cy="24" r="5"/><circle cx="36" cy="11" r="5"/><circle cx="36" cy="37" r="5"/><path d="M16.5 21.5 L31.5 13.5"/><path d="M16.5 26.5 L31.5 34.5"/>',
+  extern: '<path d="M22 10 H9 V39 H38 V26"/><path d="M28 8 H40 V20"/><path d="M40 8 L22 26"/>',
+  oog: '<path d="M5 24 C10 15 16 11 24 11 C32 11 38 15 43 24 C38 33 32 37 24 37 C16 37 10 33 5 24 Z"/><circle cx="24" cy="24" r="6"/>',
   klok: '<circle cx="24" cy="24" r="18"/><path d="M24 13 V24 L32 29"/>',
   envelop: '<rect x="6" y="11" width="36" height="27" rx="2"/><path d="M7 13 L24 27 L41 13"/>',
   vinkje: '<path d="M9 25 L20 36 L39 13"/>',   // Vaststellen en Besluit wijzigen (CK-251, CK-252)
