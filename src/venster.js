@@ -23,7 +23,7 @@ export function stilFocus(el) {
 
 // CK-208: alle meldingen van een venster op één plek (Paul, 13-12-2026). De fout van een veld blijft in de pagina
 // staan (verborgen, voor de schermlezer via aria-describedby en voor de bestaande code), maar is zichtbaar
-// in het meldingenvlak onderaan het venster, met de naam van het veld ervoor: "Datum mijlpaal 3: …".
+// in de vaste balk onderin het venster, boven de knoppen (CK-289), met de naam van het veld ervoor: "Datum mijlpaal 3: …".
 // Het veld zelf krijgt de rode rand. Werkt voor elke tekst in een .form-fout, hoe die er ook in komt.
 const schoon = t => t.replace(/\s+/g, ' ').replace(/\s*\(optioneel\)/i, '').trim()
 function veldNaam(fout) {
@@ -38,17 +38,14 @@ function veldNaam(fout) {
   }
   return schoon(label)
 }
-function verzamelVeldfouten(lijf) {
-  const vlak = document.createElement('div')
-  vlak.className = 'melding melding-fout venster-veldfouten'
+function verzamelVeldfouten(lijf, vlak) {
   let vorige = ''
+  // De balk met fouten kan net over het veld met de focus vallen, en een andere foutmelding staat onderaan de inhoud
+  const inBeeld = el => el?.scrollIntoView({ block: 'nearest' })
   function werkBij() {
     const fouten = [...lijf.querySelectorAll('.form-fout')]
-      .filter(f => !vlak.contains(f) && !f.querySelector('button') && f.textContent.trim())
+      .filter(f => !f.querySelector('button') && f.textContent.trim())
       .map(f => { const naam = veldNaam(f); const tekst = schoon(f.textContent); return naam ? `${naam}: ${tekst}` : tekst })
-    // In het laatste meldingenvlak van het venster, bovenaan; anders onderaan het venster
-    const doel = [...lijf.querySelectorAll('.meldingen')].pop() || lijf
-    if (vlak.parentNode !== doel) doel.prepend(vlak)
     const sleutel = fouten.join('\n')
     if (sleutel === vorige) return
     vorige = sleutel
@@ -58,6 +55,7 @@ function verzamelVeldfouten(lijf) {
       for (const f of fouten) { const li = document.createElement('li'); li.textContent = f; ul.append(li) }
       vlak.replaceChildren(ul)
     } else vlak.replaceChildren(...fouten)
+    if (fouten.length && lijf.contains(document.activeElement)) inBeeld(document.activeElement)
   }
   // Zelf weggeklikt (CK-245) en daarna weer Opslaan: dezelfde fouten opnieuw tonen
   lijf.closest('dialog').addEventListener('click', e => {
@@ -65,9 +63,12 @@ function verzamelVeldfouten(lijf) {
   }, true)
   let gepland = false
   new MutationObserver(lijst => {
-    if (gepland || lijst.every(m => vlak.contains(m.target) || m.target === vlak)) return
+    const nieuw = lijst.find(m => m.type === 'childList' && m.target.matches?.('.melding-fout') && m.target.textContent.trim()
+      && [...m.addedNodes].some(k => !k.matches?.('.melding-sluit')))
+    if (nieuw) inBeeld(nieuw.target)
+    if (gepland) return
     gepland = true
-    queueMicrotask(() => { gepland = false; if (!lijf.contains(vlak) || !vlak.isConnected) { vorige = ''; vlak.replaceChildren() } werkBij() })   // nieuwe inhoud: oude meldingen weg (CK-219)
+    queueMicrotask(() => { gepland = false; werkBij() })
   }).observe(lijf, { subtree: true, childList: true, characterData: true })
 }
 
@@ -99,11 +100,14 @@ export function beheerVenster(houder) {
         <button class="venster-sluit" type="button" aria-label="Sluiten" data-venster="sluit"><span aria-hidden="true">✕</span></button>
       </div>
       <div class="venster-lijf"></div>
+      <div class="venster-voet">
       <div class="venster-uitleg" id="${id}-uitleg" hidden></div>
+      <div class="melding melding-fout venster-veldfouten"></div>
       <div class="form-rij venster-knoppen">
         <button class="btn venster-uitleg-knop" type="button" aria-label="Uitleg" aria-expanded="false" aria-controls="${id}-uitleg" hidden><span aria-hidden="true">?</span></button>
         <button class="btn" type="button" data-venster="sluit">Annuleren</button>
         <button class="btn opslaan" type="button" data-venster="opslaan">Opslaan</button>
+      </div>
       </div>
     </div>`
   houder.append(dialoog)
@@ -114,14 +118,14 @@ export function beheerVenster(houder) {
   const knoppenBalk = dialoog.querySelector('.venster-knoppen')
   const uitlegBlok = dialoog.querySelector('.venster-uitleg')
   const uitlegKnop = dialoog.querySelector('.venster-uitleg-knop')
-  verzamelVeldfouten(lijf)
+  verzamelVeldfouten(lijf, dialoog.querySelector('.venster-veldfouten'))
 
   // Uitleg (CK-192): de tips en gebruiksteksten van een venster staan achter de knop "?" linksonder,
   // in een blok dat boven de knoppenbalk openklapt. Bij elk nieuw venster staat de uitleg dicht.
   function zetUitleg(open) {
     uitlegBlok.hidden = !open
     uitlegKnop.setAttribute('aria-expanded', open ? 'true' : 'false')
-    if (open) uitlegBlok.scrollIntoView({ block: 'nearest' })
+    if (open) uitlegBlok.scrollTop = 0
   }
   uitlegKnop.addEventListener('click', () => zetUitleg(uitlegBlok.hidden))
 

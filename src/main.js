@@ -736,15 +736,20 @@ const ACTIEKNOP = { bewerk: ['Bewerken', 'potlood', ''], verwijder: ['Verwijdere
   downloaden: ['Downloaden als pdf', 'download', '', true], delen: ['Delen', 'delen', '', true], openen: ['Openen', 'oog', '', true],   // CK-276, CK-277
   archiveren: ['Archiveren', 'archief', '', true], terugzetten: ['Terugzetten', 'terugzetten', '', true],   // hele waarde (CK-257) of ambitie
 }
+// Op de telefoon is er geen muis om aan te wijzen: daar staat de betekenis als tekst in de knop (CK-289). Kort, en altijd een
+// deel van de naam voor de schermlezer; zonder korte tekst de hele naam
+const KNOP_KORT = { typefout: 'Typefout', versieweg: 'Verwijderen', intrekken: 'Intrekken', toevoegen: 'Toevoegen', sluiten: 'Sluiten',
+  website: 'Op de clubwebsite', websiteweg: 'Van de clubwebsite', downloaden: 'Pdf' }
+const knopTekstHTML = tekst => `<span class="knop-tekst" aria-hidden="true">${esc(tekst)}</span>`
 // reden: waarom deze knop in deze rij niet kan; de knop is dan inactief
 function actieKnopHTML(actie, id, soort, naam, extra = '', reden = '') {
   const [label, ico, klasse, metTip] = ACTIEKNOP[soort]
   const tip = reden || (metTip ? label : '')
-  return `<button class="btn-kaart-actie btn-icoon${klasse}" type="button" data-actie="${esc(actie)}" data-id="${esc(id)}" aria-label="${label}: ${esc(naam)}${reden ? ` (${esc(reden)})` : ''}"${reden ? ' disabled' : ''}${extra}>${menuIcoon(ico)}${tip ? `<span class="tip" aria-hidden="true">${esc(tip)}</span>` : ''}</button>`
+  return `<button class="btn-kaart-actie btn-icoon${klasse}" type="button" data-actie="${esc(actie)}" data-id="${esc(id)}" aria-label="${label}: ${esc(naam)}${reden ? ` (${esc(reden)})` : ''}"${reden ? ' disabled' : ''}${extra}>${menuIcoon(ico)}${metTip ? knopTekstHTML(KNOP_KORT[soort] || label) : ''}${tip ? `<span class="tip" aria-hidden="true">${esc(tip)}</span>` : ''}</button>`
 }
 
 // Toevoegbalk onder een lijst of tabel, overal gelijk (CK-267; Paul, 20-12-2026): los van de tabel, zonder lijnen, met links
-// de tekst en rechts de plus, op de plek van de prullenbak. Alleen de plus is een knop (CK-268). In een beheerscherm staat de
+// de tekst en rechts de plus, op de plek van de prullenbak. De hele balk werkt als knop (CK-289; was alleen de plus, CK-268). In een beheerscherm staat de
 // balk buiten de lijst, zodat de knop (en zijn listeners) blijft bestaan als de lijst opnieuw wordt getekend.
 // extra: attributen van de knop. reden: waarom toevoegen nu niet kan; de knop is dan inactief, met de reden als tooltip.
 function toevoegRegelHTML(id, label, extra = '', reden = '') {
@@ -876,7 +881,8 @@ function sessieLabel() {
   return gebruikersNaam()
 }
 
-function footerHTML() {
+// Onderaan het scherm; op de telefoon onderaan de inhoud, zodat hij meescrolt (CK-289). klasse: 'voet-telefoon' voor die tweede
+function footerHTML(klasse = '') {
   // Links het product, rechts OMGEVING · VERSIE (bouwdatum als tooltip)
   const gebouwd = new Date(__APP_BUILD__).toLocaleString('nl-NL', { dateStyle: 'long', timeStyle: 'short' })
   const toonProject = SOORT !== 'productie'
@@ -884,7 +890,7 @@ function footerHTML() {
     ? `<span class="omgeving-label--waarschuwing">${esc(OMGEVING_LABEL)}</span>`
     : esc(OMGEVING_LABEL)
   return `
-    <footer>
+    <footer${klasse ? ` class="${klasse}"` : ''}>
       <span>clubKOMPAS · een product van SVN10</span>
       <span class="voet-versie">${label} · Versie ${version}<span class="tip voet-tip">${toonProject ? `Project ${esc(projectId)} · ` : ''}Gebouwd op ${esc(gebouwd)}</span></span>
     </footer>`
@@ -1245,16 +1251,22 @@ function toonUitkomst(gebruiker, status) {
 
 // Home (CK-232): wat er binnenkort is, en voor wie iets mag beheren wat er nog moet gebeuren.
 const HOME_MAX = 8
+const HOME_MAX_VACATURES = 5
 async function renderHome(gebruiker) {
   document.querySelector('#app').innerHTML = appShellHTML({ actief: 'home', kruimels: [[navNaam('home')]], inhoud: `
 ${enkelTabKop(`Welkom, ${esc(gebruikersNaam())}`, 'Home', 'home', 'Overzicht')}
+        <div class="meldingen">${meldingHTML('home-melding', 'info')}</div>
         <div id="home-binnenkort"><p class="lijst-laden">De agenda wordt geladen...</p></div>
+        <div id="home-vacatures"></div>
         <div id="home-taken"></div>
 ` })
   bindAppShell(gebruiker)
   const clubId = huidigClubId
   const el = document.getElementById('home-binnenkort')
   const takenEl = document.getElementById('home-taken')
+  const vacEl = document.getElementById('home-vacatures')
+  let vacatures = []
+  let domeinen = []
   let items = []
   let g = null
 
@@ -1272,7 +1284,7 @@ ${enkelTabKop(`Welkom, ${esc(gebruikersNaam())}`, 'Home', 'home', 'Overzicht')}
       ...g.uitvoeringen.filter(u => g.activiteitVan.has(u.activiteitId) && (u.einddatum || u.begindatum) >= vandaag).map(u => {
         const a = g.activiteitVan.get(u.activiteitId)
         const c = g.commissieVan?.get(a.commissieId)
-        return { van: u.begindatum, datum: datumTekst(u.begindatum, u.einddatum), naam: uitvoeringNaam(a, u), bij: c ? naamKort(c) : '', open: () => toonUitvoering(u, g) }
+        return { van: u.begindatum, datum: datumTekst(u.begindatum, u.einddatum), naam: uitvoeringNaam(a, u), bij: c ? korteNaamHTML(c, { smal: true }) : '', open: () => toonUitvoering(u, g) }
       }),
       ...g.mijlpalen.filter(m => m.datum >= vandaag && projectVan.has(m.projectId)).map(m => {
         const p = projectVan.get(m.projectId)
@@ -1282,14 +1294,28 @@ ${enkelTabKop(`Welkom, ${esc(gebruikersNaam())}`, 'Home', 'home', 'Overzicht')}
       .sort((x, y) => x.van.localeCompare(y.van) || x.naam.localeCompare(y.naam, 'nl')).slice(0, HOME_MAX)
     el.innerHTML = blok('home-kop', 'Binnenkort', items.length ? `
             <ul class="pl-lijst home-lijst" role="list">${items.map((x, i) => `
-              <li class="pl-lijstregel"><span class="pl-datum">${esc(x.datum)}</span><span class="pl-lnaam">${detailKnop('home', String(i), esc(x.naam))}</span><span class="pl-ldom">${esc(x.bij)}</span></li>`).join('')}
+              <li class="pl-lijstregel"><span class="pl-datum">${esc(x.datum)}</span><span class="pl-lnaam">${detailKnop('home', String(i), esc(x.naam))}</span><span class="pl-ldom">${x.bij}</span></li>`).join('')}
             </ul>
             <p class="home-verder"><a href="#/seizoensplanner" class="tussen-link" data-nav="seizoensplanner">Naar het Seizoensplan</a></p>`
       : leegBlok('Er staan geen activiteiten of mijlpalen gepland.', { doel: 'seizoensplannerbeheer', link: 'Activiteit toevoegen', ander: '' }))
   }
 
+  // Open vacatures (CK-289), de nieuwste eerst; de naam opent het leesvenster, zoals in de Bibliotheek. Zijn er geen, dan geen blok
+  function tekenVacatures() {
+    const getoond = vacatures.slice(0, HOME_MAX_VACATURES)
+    vacEl.innerHTML = !getoond.length ? '' : blok('home-vac-kop', 'Open vacatures', `
+            <ul class="pl-lijst home-lijst" role="list">${getoond.map(v => {
+              const c = g.commissieVan?.get(v.commissieId)
+              return `
+              <li class="pl-lijstregel home-vacature"><span class="pl-lnaam">${detailKnop('vacature', v.id, esc(v.titel))}</span><span>${esc(v.tijd || '')}</span><span class="pl-ldom">${c ? korteNaamHTML(c, { smal: true }) : ''}</span></li>`
+            }).join('')}
+            </ul>
+            <p class="home-verder"><a href="#/vacatures" class="tussen-link" data-nav="vacatures">${vacatures.length > getoond.length ? `Alle ${vacatures.length} vacatures` : 'Naar Vrijwilligers'}</a></p>`)
+  }
+
   async function laad() {
     const nietFataal = (wat, belofte) => belofte.catch(e => { console.error(`${wat} laden mislukt:`, e?.code); return null })
+    const vacBelofte = nietFataal('Vacatures', Promise.all([laadOpenVacatures(db, clubId), laadStructuurelementen()]))
     try {
       const [activiteiten, uitvoeringen, vermogens, commissies, projecten, mijlpalen] = await Promise.all([
         laadActiviteiten(db, clubId), laadUitvoeringen(db, clubId), laadVermogens(db, clubId),
@@ -1305,12 +1331,17 @@ ${enkelTabKop(`Welkom, ${esc(gebruikersNaam())}`, 'Home', 'home', 'Overzicht')}
     }
     if (!el.isConnected) return false
     tekenBinnenkort()
+    const vac = await vacBelofte
+    if (!vacEl.isConnected) return false
+    vacatures = (vac?.[0] || []).sort((a, b) => String(b.openSinds || '').localeCompare(String(a.openSinds || '')) || a.titel.localeCompare(b.titel, 'nl'))
+    domeinen = vac?.[1] || []
+    tekenVacatures()
     const taken = await homeTaken(g)
     if (!takenEl.isConnected) return false
     takenEl.innerHTML = !taken ? '' : blok('home-taken-kop', 'Nog te doen', `${taken.mislukt ? `
             <div class="meldingen">${meldingHTML('home-taken-fout', 'letop', { tekst: 'Niet alles kon worden geladen; deze lijst is misschien niet compleet. Herlaad de pagina om het opnieuw te proberen.' })}</div>` : ''}${taken.lijst.length ? `
-            <ul class="pl-lijst home-lijst" role="list">${taken.lijst.map(([waar, tekst, doel]) => `
-              <li class="pl-lijstregel"><span class="pl-datum">${waar}</span><span class="pl-lnaam">${esc(tekst)}</span><span class="pl-ldom"><a href="#/${doel}" class="tussen-link" data-nav="${doel}" aria-label="Openen: ${waar}, ${esc(tekst)}">Openen</a></span></li>`).join('')}
+            <ul class="pl-lijst home-lijst" role="list">${taken.lijst.map(([waar, tekst, doel, ids = []]) => `
+              <li class="pl-lijstregel"><span class="pl-datum">${waar}</span><span class="pl-lnaam">${esc(tekst)}</span><span class="pl-ldom"><a href="#/${doel}" class="tussen-link" data-nav="${doel}"${ids.length ? ` data-items="${esc(ids.join(' '))}"` : ''} aria-label="Openen: ${waar}, ${esc(tekst)}">Openen</a></span></li>`).join('')}
             </ul>` : taken.mislukt ? '' : leegBlok('Alles is ingevuld en bijgewerkt.')}`)
     return true
   }
@@ -1318,12 +1349,16 @@ ${enkelTabKop(`Welkom, ${esc(gebruikersNaam())}`, 'Home', 'home', 'Overzicht')}
     const k = e.target.closest('[data-home]')
     if (k) items[+k.dataset.home]?.open()
   })
+  vacEl.addEventListener('click', e => {
+    const v = vacatures.find(x => x.id === e.target.closest('[data-vacature]')?.dataset.vacature)
+    if (v) leesVacature(v, domeinen).catch(e2 => { console.error('Vacature openen mislukt:', e2?.code); navigeer('vacatures', gebruiker, { open: v.id }) })
+  })
   bindHerlaad(el, 'home-herlaad', laad, () => document.getElementById('inhoud'))
   await laad()
 }
 
 // Wat nog ingevuld, vastgesteld of herzien moet worden, alleen voor onderdelen die deze gebruiker mag beheren (CK-232).
-// Geeft null als de gebruiker niets beheert, anders { lijst: [[waar, tekst, beheerpagina]], mislukt }
+// Geeft null als de gebruiker niets beheert, anders { lijst: [[waar, tekst, beheerpagina, ids]], mislukt }; ids: waar het om gaat
 async function homeTaken(g) {
   const clubId = huidigClubId
   const mag = { kaders: 'identiteit-kadersbeheer', missie: 'identiteitbeheer', waarden: 'identiteit-waardenbeheer', koers: 'koers-visiebeheer', projecten: 'projectenbeheer',
@@ -1341,7 +1376,7 @@ async function homeTaken(g) {
   const meld = (waar, doel, gevonden, een, meer) => {
     if (!gevonden?.length || !magNaar(doel)) return
     const namen = gevonden.map(x => x.naam || x.titel)
-    lijst.push([waar, gevonden.length === 1 ? `${namen[0]} ${een}` : `${gevonden.length} ${meer}: ${namen.slice(0, 3).join(', ')}${namen.length > 3 ? ' en meer' : ''}`, doel])
+    lijst.push([waar, gevonden.length === 1 ? `${namen[0]} ${een}` : `${gevonden.length} ${meer}: ${namen.slice(0, 3).join(', ')}${namen.length > 3 ? ' en meer' : ''}`, doel, gevonden.map(x => x.id).filter(Boolean)])
   }
   const los = (waar, doel, tekst) => lijst.push([waar, tekst, doel])
   if (domeinen) {
@@ -1523,12 +1558,13 @@ async function renderIdentiteit(gebruiker, tab = 'identiteit') {
 }
 
 // ── Bibliotheek (CK-211b) ─────────────────────────────────────────────────────
+// Sinds CK-289 staan ook de kaders met een vastgestelde versie ertussen (de Bibliotheek als totaalplaatje).
 // Sinds CK-273 staan de open vacatures ertussen, bij hun domein; Openen toont de vacature in een leesvenster (CK-278).
 // Documenten van de club als link, per domein in de volgorde van het Verenigingsmodel
 // (besluit Paul, 13-12-2026). Per domein een kleine tabel: titel, soort en Openen (nieuw tabblad). Zonder link: "Link volgt".
 // Openen als pictogram (CK-277; Paul, 29-12-2026): vierkant met pijl = nieuw tabblad, oog = in de app zelf
-const openLinkHTML = (link, naam) => `<a class="btn-kaart-actie btn-icoon" href="${esc(link)}" target="_blank" rel="noopener noreferrer" aria-label="Openen: ${esc(naam)} (opent in een nieuw tabblad)">${menuIcoon('extern')}<span class="tip" aria-hidden="true">Openen</span></a>`
-const bibOpenHTML = x => (x.vacature
+const openLinkHTML = (link, naam) => `<a class="btn-kaart-actie btn-icoon" href="${esc(link)}" target="_blank" rel="noopener noreferrer" aria-label="Openen: ${esc(naam)} (opent in een nieuw tabblad)">${menuIcoon('extern')}${knopTekstHTML('Openen')}<span class="tip" aria-hidden="true">Openen</span></a>`
+const bibOpenHTML = x => (x.kader ? kaderOpenHTML(x.titel, x.kader) : x.vacature
   ? `<span class="cel-acties">${['downloaden', 'delen', 'openen'].map(a => actieKnopHTML(a, x.id, a, x.titel)).join('')}</span>`
   : x.link && geldigeLink(x.link) ? `<span class="cel-acties">${openLinkHTML(x.link, x.titel)}</span>` : '<span class="bib-volgt">Link volgt</span>')
 
@@ -1565,11 +1601,11 @@ function bibGroepHTML({ domein, items }) {
   return `
           <div class="vermogen-groep bib-groep">
             ${domeinKopHTML(domein)}
-            <div role="table" aria-label="Documenten en vacatures van ${esc(naam)}">
+            <div role="table" aria-label="Documenten, kaders en vacatures van ${esc(naam)}">
               <div class="beheer-rij beheer-kop bib-rij" role="row"><span role="columnheader">Titel</span><span role="columnheader">Soort</span><span role="columnheader"><span class="sr-only">Document</span></span></div>${items.map(x => `
               <div class="structuur-rij beheer-rij bib-rij" role="row">
                 <span class="cel-naam" role="cell">${esc(x.titel)}</span>
-                <span class="cel-functie" role="cell">${x.vacature ? 'Vacature' : esc(soortLabel(x.soort))}</span>
+                <span class="cel-functie" role="cell">${x.vacature ? 'Vacature' : esc(x.kader ? kaderSoortLabel(x.soort) : soortLabel(x.soort))}</span>
                 <span class="cel-open" role="cell">${bibOpenHTML(x)}</span>
               </div>`).join('')}
             </div>
@@ -1690,8 +1726,9 @@ ${enkelTabKop('Bibliotheek', 'Bibliotheek', 'bibliotheek', 'Documenten', beheren
 
   async function laad() {
     try {
-      const [documenten, vacatures, alleDomeinen] = await Promise.all([laadDocumenten(db, huidigClubId), laadOpenVacatures(db, huidigClubId), laadStructuurelementen(), laadSoorten('documentsoorten')])
-      lijst = [...documenten, ...vacatures.map(v => ({ ...v, vacature: true }))]
+      const [documenten, vacatures, alleDomeinen, kaders] = await Promise.all([laadDocumenten(db, huidigClubId), laadOpenVacatures(db, huidigClubId), laadStructuurelementen(), laadKaders(db, huidigClubId, leesbaar()), laadSoorten('documentsoorten')])
+      lijst = [...documenten, ...vacatures.map(v => ({ ...v, vacature: true })),
+        ...kaders.filter(geldendeKaderversie).map(k => ({ ...k, kader: geldendeKaderversie(k) }))]
       domeinen = alleDomeinen
     } catch (e) {
       console.error('Bibliotheek laden mislukt:', e?.code)
@@ -2058,7 +2095,7 @@ async function renderOnderdeelOverzicht(gebruiker, soort) {
       const thema = extra ? [...extra.values()].reduce((n, l) => n + l.length, 0) : NIET_GELADEN
       const met = lijst.filter(x => functies?.some(f => f.id === x.bestuursfunctieId)).length
       cijfers = kerncijferHTML(lijst.length, 'Samenwerking', 'Samenwerkingen') + kerncijferHTML(thema, 'Thema', "Thema's")
-        + kerncijferHTML(functies ? met : NIET_GELADEN, 'Met eerste aanspreekpunt') + kerncijferHTML(functies ? lijst.length - met : NIET_GELADEN, 'Zonder eerste aanspreekpunt')
+        + kerncijferHTML(functies ? met : NIET_GELADEN, 'Met eerste aanspreekpunt') + (magNaar('samenwerkingenbeheer') ? kerncijferHTML(functies ? lijst.length - met : NIET_GELADEN, 'Zonder eerste aanspreekpunt') : '')   // alleen nuttig voor wie het kan aanvullen (CK-289)
       // Elk thema op een eigen regel, met het eerste aanspreekpunt als dat gekozen is (CK-232)
       const themaCel = x => {
         if (!extra) return leeg('niet geladen')
@@ -2279,7 +2316,7 @@ function toonUitvoering(u, g) {
     [isPeildag(u.koppeling?.vorm) ? 'Peildag' : 'Periode', koppelingTekst(u.koppeling)],
     ['Soort', activiteitSoortLabel(a)],
     vermogens.length ? [vermogens.length === 1 ? 'Vermogen' : 'Vermogens', vermogens.join(', ')] : null,
-    commissie ? ['Commissie', naamKort(commissie), commissie.naam] : null,
+    commissie ? ['Commissie', commissie.naam] : null,
   ].filter(x => x && x[1]))
 }
 // Project (CK-204): looptijd, eerste aanspreekpunt en alle mijlpalen, ook buiten dit seizoen
@@ -2316,6 +2353,8 @@ async function renderSeizoensplanner(gebruiker) {
     jaar: seizoenOp(null, vandaag),
     weergave: leesKeuze('seizoensplan-weergave', window.matchMedia('(max-width: 700px)').matches ? 'lijst' : 'jaar') === 'lijst' ? 'lijst' : 'jaar',
     domein: leesKeuze('seizoensplan-domein', '', 'sessionStorage'),
+    commissie: leesKeuze('seizoensplan-commissie', '', 'sessionStorage'),   // CK-289
+    eerder: false,   // Lijst: de voorbije maanden uitgeklapt
     periodes: false,
   }
   try { staat.periodes = localStorage.getItem(PLAN_PERIODES_SLEUTEL) === '1' } catch {}
@@ -2331,7 +2370,9 @@ async function renderSeizoensplanner(gebruiker) {
     const uitvoeringen = gegevens.uitvoeringen.filter(u => seizoenInPlan(gegevens.seizoenen, u) === staat.jaar)
     const alle = plannerGroepen({ ...gegevens, uitvoeringen }, s)
     const naseizoen = ankerDatums(z || { jaar: staat.jaar, periodes: {} }, 'naseizoen')
-    const groepen = staat.domein ? alle.filter(g => (g.domein?.id || 'zonder') === staat.domein) : alle
+    // Een project hoort niet bij een commissie en valt dus weg als je op commissie filtert
+    const groepen = alle.filter(g => !staat.domein || (g.domein?.id || 'zonder') === staat.domein)
+      .map(g => (staat.commissie ? { ...g, regels: g.regels.filter(r => r.activiteit?.commissieId === staat.commissie) } : g)).filter(g => g.regels.length)
     const maanden = seizoenMaanden(s)
     op = new Map()
     // Wat van het seizoen getoond wordt: { naam, soort, u: begin en eind }; leeg als het vinkje uit staat
@@ -2366,7 +2407,11 @@ async function renderSeizoensplanner(gebruiker) {
           <div class="pl-filter">
             <label class="sr-only" for="pl-domein">Domein</label>
             <select class="form-input" id="pl-domein"><option value="alles"${staat.domein ? '' : ' selected'}>Alle domeinen</option>${domeinOpties}</select>
-          </div>
+          </div>${gegevens.commissies?.length ? `
+          <div class="pl-filter">
+            <label class="sr-only" for="pl-commissie">Commissie</label>
+            <select class="form-input" id="pl-commissie"><option value="alles"${staat.commissie ? '' : ' selected'}>Alle commissies</option>${gegevens.commissies.map(c => `<option value="${esc(c.id)}"${c.id === staat.commissie ? ' selected' : ''}>${esc(c.naam)}</option>`).join('')}</select>
+          </div>` : ''}
           <fieldset class="pl-weergave"><legend class="sr-only">Weergave</legend>${wk('jaar', 'Jaar')}${wk('lijst', 'Lijst')}</fieldset>
           <label class="soort-optie"><input type="checkbox" id="pl-periodes"${staat.periodes ? ' checked' : ''}> Periodes en peildagen</label>
           <div class="pl-seizoen">
@@ -2389,7 +2434,7 @@ async function renderSeizoensplanner(gebruiker) {
       ? `Seizoen ${seizoenNaam(staat.jaar)} heeft nog geen periodes. ${isBeheerder() ? `Je vult ze in bij ${PAD_SEIZOENEN}.` : 'Een beheerder vult ze in.'}` : '')
     zetMelding('pl-noot-leeg', !groepen.length && metSeizoen ? 'Er staan nog geen activiteiten of lopende projecten in dit seizoen.' : '')
     if (!groepen.length && !metSeizoen) {
-      el.innerHTML = cijfers + blok(`${leegBlok(`Er staan geen activiteiten of lopende projecten met een datum van ${datumTekst(s.begin)} tot en met ${datumTekst(s.eind)}${staat.domein ? ' in dit domein' : ''}.`,
+      el.innerHTML = cijfers + blok(`${leegBlok(`Er staan geen activiteiten of lopende projecten met een datum van ${datumTekst(s.begin)} tot en met ${datumTekst(s.eind)}${staat.domein && staat.commissie ? ' bij dit domein en deze commissie' : staat.domein ? ' in dit domein' : staat.commissie ? ' van deze commissie' : ''}.`,
         { doel: 'seizoensplannerbeheer', link: 'Activiteit toevoegen' })}`)
       return
     }
@@ -2478,7 +2523,7 @@ async function renderSeizoensplanner(gebruiker) {
       const zetSeizoen = (u, naam, soort) => { if (inSeizoen(u, s)) perMaand.get(lijstMaand(u, s))?.push({ u, r: null, naam, soort }) }
       if (staat.periodes) peildagen(z).forEach(([k, vorm]) => zetSeizoen({ begindatum: ankerDatums(z, k)[vorm] }, peildagNaam(k, vorm), 'Peildag'))
       ;[...periodes.filter(x => x.k === 'naseizoen'), ...vakanties].forEach(x => zetSeizoen(x.u, x.naam, x.soort))
-      inhoud = maanden.filter(m => perMaand.get(m.sleutel).length).map(m => {
+      const maandHTML = m => {
         const rijen = perMaand.get(m.sleutel).sort((x, y) => x.u.begindatum.localeCompare(y.u.begindatum) || x.naam.localeCompare(y.naam, 'nl'))
         return `
         <section class="pl-maandblok" aria-labelledby="pl-m-${m.sleutel}">
@@ -2490,7 +2535,17 @@ async function renderSeizoensplanner(gebruiker) {
           }).join('')}
           </ul>
         </section>`
-      }).join('')
+      }
+      // De voorbije maanden staan ingeklapt, zodat de lijst bij deze maand begint (CK-289). Is alles voorbij, dan staat alles open
+      const gevuld = maanden.filter(m => perMaand.get(m.sleutel).length)
+      const nu = vandaag.slice(0, 7)
+      const maandNaam = m => m.lang.replace(/ \d+$/, '')
+      const eerder = gevuld.filter(m => m.sleutel < nu)
+      const straks = gevuld.filter(m => m.sleutel >= nu)
+      inhoud = (eerder.length && straks.length ? `
+        <details class="pl-eerder"${staat.eerder ? ' open' : ''}>
+          <summary>${menuIcoon('chevron')}Eerder: ${maandNaam(eerder[0])}${eerder.length > 1 ? ` t/m ${maandNaam(eerder.at(-1))}` : ''}</summary>${eerder.map(maandHTML).join('')}
+        </details>` : eerder.map(maandHTML).join('')) + straks.map(maandHTML).join('')
     }
     el.innerHTML = cijfers + blok(inhoud)
     if (staat.weergave === 'jaar') {
@@ -2534,6 +2589,7 @@ async function renderSeizoensplanner(gebruiker) {
       return
     }
   })
+  el.addEventListener('toggle', e => { if (e.target.matches('.pl-eerder')) staat.eerder = e.target.open }, true)
   el.addEventListener('change', e => {
     if (e.target.name === 'pl-weergave') {
       staat.weergave = e.target.value
@@ -2547,6 +2603,13 @@ async function renderSeizoensplanner(gebruiker) {
       try { localStorage.setItem(PLAN_PERIODES_SLEUTEL, staat.periodes ? '1' : '0') } catch {}
       teken()
       document.getElementById('pl-periodes')?.focus()
+      return
+    }
+    if (e.target.id === 'pl-commissie') {
+      staat.commissie = e.target.value === 'alles' ? '' : e.target.value
+      bewaarKeuze('seizoensplan-commissie', staat.commissie, 'sessionStorage')
+      teken()
+      document.getElementById('pl-commissie')?.focus()
       return
     }
     if (e.target.id !== 'pl-domein') return
@@ -2571,10 +2634,11 @@ async function renderSeizoensplanner(gebruiker) {
       ])
       if (!el.isConnected) return false
       if (staat.domein && staat.domein !== 'zonder' && !domeinen.some(d => d.id === staat.domein)) staat.domein = ''   // intussen weg
+      if (!commissies?.some(c => c.id === staat.commissie)) staat.commissie = ''
       if (!gegevens) staat.jaar = seizoenOp(seizoenen, vandaag)   // pas bij de eerste keer laden bekend
       const projectenFout = !projecten || !mijlpalen
       gegevens = {
-        activiteiten, uitvoeringen, vermogens, domeinen,
+        activiteiten, uitvoeringen, vermogens, domeinen, commissies,
         projecten: projectenFout ? [] : projecten, mijlpalen: projectenFout ? [] : mijlpalen, projectenFout, seizoenen,
         functieNaam: functies ? naamVan(functies) : null,
         activiteitVan: new Map(activiteiten.map(a => [a.id, a])),
@@ -2627,7 +2691,8 @@ async function renderOrganogram(gebruiker) {
     laatste = [functies, domeinen, commissies, koppelingen]
     // Overkoepelende domeinen (Projecten, Samenwerkingen) lopen dwars door de club: niet in een kolom. Het blok
     // Overkoepelend onder de boom is vervallen; die staan op het Domeinoverzicht (Paul, 13-12-2026)
-    const kolommen = organogramKolommen(functies, domeinen.filter(d => d.type !== 'overkoepelend'), commissies)
+    // De kolom zonder bestuursfunctie staat er alleen als er in deze weergave iets in staat (CK-289)
+    const kolommen = organogramKolommen(functies, metCommissies ? [] : domeinen.filter(d => d.type !== 'overkoepelend'), metCommissies ? commissies : [])
     if (!kolommen.length) {
       orgEl.innerHTML = leegBlok('Er zijn nog geen bestuursfuncties. Het organogram toont per bestuursfunctie de commissies en domeinen die eronder vallen. Een bestuursfunctie is een clubrol met het vinkje Bestuursfunctie.',
         { doel: 'instellingen-keuzelijsten', link: 'Clubrollen openen', ander: 'Een beheerder richt ze in.' })
@@ -2654,7 +2719,7 @@ async function renderOrganogram(gebruiker) {
     // Keuzerondjes Domeinen of Commissies (Paul, 11-12-2026; waren schakelknoppen in tabbladstijl)
     const knop = (aan, tekst) => `<label class="soort-optie"><input type="radio" name="org-tonen" value="${aan ? '1' : '0'}"${metCommissies === aan ? ' checked' : ''}> ${tekst}</label>`
     // Kerncijfers: wie doet wat. Rollen = de rollen in commissies; "bezet/open" kan pas als rollen aan personen gekoppeld
-    // zijn. Zonder bestuursfunctie = domeinen en commissies in de kolom zonder bestuursfunctie. Geen Projecten en
+    // zijn. Zonder bestuursfunctie = wat er in die kolom staat, dus alleen de gekozen soort, en alleen voor wie het kan aanvullen (CK-289). Geen Projecten en
     // Samenwerkingen meer: die staan op het Domeinoverzicht (Paul, 13-12-2026)
     const commissieIds = new Set(commissies.map(c => c.id))
     const zonder = kolommen.find(k => !k.id)
@@ -2663,7 +2728,7 @@ async function renderOrganogram(gebruiker) {
           ${kerncijferHTML(kolommen.filter(k => k.id).length, 'Bestuursfunctie', 'Bestuursfuncties')}
           ${kerncijferHTML(commissies.length, 'Commissie', 'Commissies')}
           ${kerncijferHTML(koppelingen ? koppelingen.filter(k => commissieIds.has(k.commissieId)).length : NIET_GELADEN, 'Rol', 'Rollen')}
-          ${kerncijferHTML(zonder ? zonder.domeinen.length + zonder.commissies.length : 0, 'Zonder bestuursfunctie')}
+          ${magNaar('organogrambeheer') ? kerncijferHTML(zonder ? zonder.domeinen.length + zonder.commissies.length : 0, 'Zonder bestuursfunctie') : ''}
         </div>
         <div class="sectie" role="region" aria-labelledby="org-kop">
           <div class="sectie-kop"><h2 id="org-kop">Organogram</h2></div>
@@ -2823,7 +2888,27 @@ let huidigePagina = 'home'
 const naarAdres = gebruiker => {
   const [id, deel = ''] = location.hash.replace(/^#\/?/, '').split('/')
   if (id === 'vacatures' && /^[A-Za-z0-9_-]{1,100}$/.test(deel)) return naarVacature(deel, gebruiker, 'vervang')
-  return navigeer(NAV_DOEL.has(id) && !deel ? id : 'home', gebruiker, {}, 'vervang')
+  const bestaat = NAV_DOEL.has(id) && !deel
+  const klaar = navigeer(bestaat ? id : 'home', gebruiker, {}, 'vervang')
+  // Niet stil naar Home (CK-289): zeg waarom. De melding staat er al, ook als de agenda nog laadt
+  if (id && !(bestaat && magNaar(id))) {
+    const melding = document.getElementById('home-melding')
+    if (melding) melding.textContent = bestaat ? 'Je hebt geen toegang tot die pagina. Je bent nu op Home. Heb je de pagina nodig, vraag dan een beheerder.' : 'Die pagina bestaat niet of niet meer. Je bent nu op Home.'
+  }
+  return klaar
+}
+// Vanaf Home (CK-289): na het openen van de beheerpagina de rijen waar het om gaat markeren en de eerste in beeld zetten,
+// met de focus op de eerste knop ervan
+async function naarItems(ga, ids) {
+  await ga
+  const inhoud = document.getElementById('inhoud')
+  const rijen = [...new Set(ids.map(id => inhoud?.querySelector(`[data-id="${CSS.escape(id)}"]`)?.closest('.structuur-rij, .waarde-blok')).filter(Boolean))]
+  if (!rijen.length) return
+  rijen.forEach(r => r.classList.add('aandacht'))
+  const eerste = rijen.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))[0]
+  eerste.scrollIntoView({ block: 'center' })
+  const knop = eerste.querySelector('button:not(:disabled)')
+  if (knop) { knop.focus({ preventScroll: true }); stilFocus(knop) }
 }
 const paginaAdres = id => `${location.pathname}${location.search}${id === 'home' ? '' : `#/${id}`}`
 let stap = history.state?.stap || 0
@@ -2950,6 +3035,7 @@ function appShellHTML({ actief, kruimels, inhoud }) {
           <div class="wrap">
 ${inhoud}
           </div>
+          ${footerHTML('voet-telefoon')}
         </main>
       </div>
     </div>
@@ -3057,7 +3143,8 @@ function bindAppShell(gebruiker) {
     if (link && NAV_DOEL.has(link.dataset.nav)) {
       if (e.metaKey || e.ctrlKey || e.shiftKey) return   // nieuw tabblad of venster: dat doet de browser
       e.preventDefault()
-      navigeer(link.dataset.nav, gebruiker, link.dataset.filter ? { filter: link.dataset.filter } : {})
+      const ga = navigeer(link.dataset.nav, gebruiker, link.dataset.filter ? { filter: link.dataset.filter } : {})
+      if (link.dataset.items) naarItems(ga, link.dataset.items.split(' '))
     }
   })
 }
@@ -4232,24 +4319,29 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
     if (!perActiviteit) return ''
     const { stand, uitvoering } = eerstvolgendeUitvoering(uitvoeringenVan(x.id), vandaag)
     if (stand === 'geen') return ''
-    const titel = uitvoering.titel ? `${esc(uitvoering.titel)}, ` : ''
-    const datum = `${titel}${esc(uvDatum(uitvoering))}`
-    const breekt = titel ? ' met-titel' : ''   // een titel mag afbreken, een losse datum niet
-    if (stand === 'komend') return `<span class="cel-periode komend${breekt}"><span class="sr-only">, eerstvolgende </span>${datum}</span>`
-    return `<span class="cel-periode ${stand}${breekt}"><span class="sr-only">, </span>${stand === 'bezig' ? 'bezig' : 'laatst'}: ${datum}</span>`
+    const datum = esc(uvDatum(uitvoering))
+    if (stand === 'komend') return `<span class="cel-periode komend"><span class="sr-only">eerstvolgende </span>${datum}</span>`
+    return `<span class="cel-periode ${stand}">${stand === 'bezig' ? 'bezig' : 'laatst'}: ${datum}</span>`
+  }
+
+  // Eigen titel van die uitvoering (CK-224), achter de naam van de activiteit
+  function uvTitelHTML(x) {
+    const titel = perActiviteit && eerstvolgendeUitvoering(uitvoeringenVan(x.id), vandaag).uitvoering?.titel
+    return titel ? `<span class="cel-uvtitel">${esc(titel)}</span>` : ''
   }
 
   function aantalHTML(x) {
     if (!perActiviteit) return leeg('niet geladen')
     const n = uitvoeringenVan(x.id).length
-    return n ? `<span class="uv-aantal-cel">${uitvoeringenTekst(n)}</span>` : '<span class="uv-aantal-cel geen">Geen uitvoeringen</span>'
+    return n ? `<span class="uv-aantal-cel">${n}<span class="uv-eenheid"> ${n === 1 ? 'uitvoering' : 'uitvoeringen'}</span></span>` : '<span class="uv-aantal-cel geen">Geen<span class="uv-eenheid"> uitvoeringen</span></span>'
   }
 
   function rijHTML(x, plaats) {
     return `
         <div class="structuur-rij beheer-rij activiteit-rij" role="row" data-id="${esc(x.id)}">
           <span class="cel-nr" role="cell">${plaats}</span>
-          <span class="cel-activiteit" role="cell"><span class="cel-naam">${esc(x.naam)}</span>${periodeHTML(x)}</span>
+          <span class="cel-activiteit" role="cell"><span class="cel-naam">${esc(x.naam)}</span>${uvTitelHTML(x)}</span>
+          <span class="cel-wanneer cel-kort" role="cell">${periodeHTML(x) || leeg('geen datum')}</span>
           <span class="cel-uitvoeringen cel-kort" role="cell">${aantalHTML(x)}</span>
           <span class="cel-soort" role="cell">${esc(activiteitSoortLabel(x))}</span>
           <span class="cel-vermogen" role="cell"><span class="cel-label" aria-hidden="true">Vermogen: </span>${verwijzingHTML(vermogens, vermogenVan(x), 'geen vermogen')}</span>
@@ -4284,7 +4376,7 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
     const bekend = !!vermogens && !!domeinen
     const domeinVan = x => vermogens.find(v => v.id === vermogenVan(x))?.domeinId
     const groepen = bekend ? perDomein(activiteiten, domeinen, domeinVan) : [{ domein: null, items: activiteiten }]
-    lijstEl.innerHTML = domeinTabellenHTML(metNummers(groepen, x => lijst.includes(x)), 'Activiteiten', `<div class="beheer-rij beheer-kop activiteit-rij" role="row"><span role="columnheader">#</span><span role="columnheader">Activiteit</span><span role="columnheader">Uitvoeringen</span><span role="columnheader">Soort</span><span role="columnheader">Vermogen</span><span role="columnheader">Commissie</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>`,
+    lijstEl.innerHTML = domeinTabellenHTML(metNummers(groepen, x => lijst.includes(x)), 'Activiteiten', `<div class="beheer-rij beheer-kop activiteit-rij" role="row"><span role="columnheader">#</span><span role="columnheader">Activiteit</span><span role="columnheader">Datum</span><span role="columnheader">Aantal</span><span role="columnheader">Soort</span><span role="columnheader">Vermogen</span><span role="columnheader">Commissie</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>`,
       ({ x, nr }) => rijHTML(x, nr), { zonderKop: !bekend })
   }
 
@@ -8526,7 +8618,7 @@ function renderClub(gebruiker) {
               <div class="beheer-rij beheer-kop clubinfo-rij" role="row">
                 <span role="columnheader">Gegeven</span>
                 <span role="columnheader">Waarde</span>
-              </div>${regel('Clubnaam', p.naam ? esc(p.naam) : leeg('Nog niet ingevuld'))}${regel('Afkorting', p.afkorting ? esc(p.afkorting) : leeg('Nog niet ingevuld'))}${regel('Slogan', p.slogan ? esc(p.slogan) : leeg('Nog niet ingevuld'))}${regel('Opgericht', datumVoluit(p.oprichtingsdatum) || leeg('Nog niet ingevuld'))}${regel('Logo', kleinLogoHTML(p, LOGO_VELDEN[0]) || leeg('Geen logo'))}${regel('Logo donkere modus', kleinLogoHTML(p, LOGO_VELDEN[1]) || leeg('Geen logo'))}
+              </div>${regel('Clubnaam', p.naam ? esc(p.naam) : leeg('Nog niet ingevuld'))}${regel('Afkorting', p.afkorting ? esc(p.afkorting) : leeg('Nog niet ingevuld'))}${regel('Slogan', p.slogan ? esc(p.slogan) : leeg('Nog niet ingevuld'))}${regel('Opgericht', datumVoluit(p.oprichtingsdatum) || leeg('Nog niet ingevuld'))}${regel('Logo', kleinLogoHTML(p, LOGO_VELDEN[0]) || leeg('Geen logo'))}${isBeheerder() ? regel('Logo donkere modus', kleinLogoHTML(p, LOGO_VELDEN[1]) || leeg('Geen logo')) : ''}
             </div>
           </div>
         </div>

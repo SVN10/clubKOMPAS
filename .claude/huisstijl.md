@@ -70,7 +70,7 @@ nieuwe kleuren zonder besluit.
   de kolomkop. Kolomkop, rijen en toevoegbalk elk 46px, binnenruimte
   12px links en rechts; de sectiekop 50px (lijnen meegerekend). (CK-188)
 - Toevoegbalk (CK-267, Paul 20-12-2026): overal gelijk en los van de tabel of de blokken erboven (20px, in een venster 8px),
-  zonder lijnen. Links de tekst "Domein toevoegen" in grijs, rechts de plus op de plek van de prullenbak; alleen de plus is een knop (CK-268).
+  zonder lijnen. Links de tekst "Domein toevoegen" in grijs, rechts de plus op de plek van de prullenbak; de hele balk is klikbaar (CK-289; was alleen de plus, CK-268).
   Wit op het lichtgroene vlak, in een venster lichtgroen. Kan toevoegen niet, dan is de plus vervaagd, met de reden in de tooltip.
 - Te lange tekst in een tabelrij (CK-270, Paul 20-12-2026): één regel, afgekapt met "…"; de hele tekst staat bij aanwijzen in
   het petrol labeltje. Alleen namen en andere vrije tekst worden afgekapt; korte gegevens (aantal, status, datum, klasse
@@ -83,7 +83,10 @@ nieuwe kleuren zonder besluit.
   petrol balk. Regels als tabelrijen: 46px, 12px binnenruimte, dunne lijnen ertussen; in een vlak met lege ruimte
   eronder ook een lijn onder de laatste regel. (CK-188)
 - Kerncijfers (`.cijfers`/`.cijfer`): wit vlak, rand petrol-rand, getal 28px petrol, label eronder.
-- Voetregel onderaan in petrol met witte tekst.
+- Voetregel onderaan in petrol met witte tekst; op de telefoon onderaan de inhoud, zodat hij meescrolt (CK-289).
+- Kerncijfers op de telefoon: klein achter elkaar in één wit vlak (CK-289). Cijfers over wat nog ontbreekt alleen voor wie het kan aanvullen.
+- Pictogramknop die uitleg nodig heeft: op de telefoon staat de tekst in de knop, want daar is geen tooltip (`.knop-tekst`, CK-289).
+- Rij die aandacht vraagt (vanuit Home, Nog te doen): oranje lijn van 4px links (`.aandacht`, CK-289).
 
 ## Knoppen
 
@@ -109,9 +112,9 @@ Focus met het toetsenbord: alleen een oranje rand van 2px, zonder zwarte of witt
 - Keuzelijst met meer dan 10 keuzes (CK-207, Paul 13-12-2026): bovenin de opengeklapte lijst een zoekveld over de volle breedte (invoervlak, 46px, "Zoeken", dunne lijn eronder); de lijst filtert op een stukje van de tekst, zonder treffer "Niets gevonden.". Pijltjes en Enter werken vanuit het zoekveld.
 - Vinkje en keuzerondje (11-12-2026): eigen ontwerp, 22px, wit met een petrol rand van 2px; aangewezen het invoervlak. Vinkje: rechte hoeken; aan: petrol vlak met een wit vinkje. Keuzerondje: rond (Paul, 13-12-2026; was vierkant); aan: een rond petrol stipje van 10px in het midden. Focus oranje, fout donkerrood. In een tabelkolom staat het vinkje recht onder de kolomtitel, zonder herhaalde tekst ernaast.
 - Venster (`.venster-kaart`): maximaal 960px breed (Paul, 18-12-2026; was 760px), met maar één veld 480px, een bevestigvraag 440px; wit, rand petrol-rand, links een petrol lijn van 4px; witte kop met dunne
-  lijn eronder; knoppenbalk vast onderin.
+  lijn eronder; knoppenbalk vast onderin en altijd in beeld, ook bij een lang formulier (CK-289, Paul 30-12-2026). Op de telefoon staan de knoppen naast elkaar.
 - Pictogrammen Downloaden (pijl omlaag in een bakje) en Delen (drie bolletjes met lijnen) staan in de Bibliotheek voor Openen (CK-276). Openen is ook een pictogram (CK-277, Paul 29-12-2026), helemaal rechts: een vierkant met een pijl naar buiten bij documenten en kaders (nieuw tabblad), een oog bij een vacature: die opent in een leesvenster (`leesVenster()` uit `src/venster.js`, 720px breed, alleen Sluiten), zonder de Bibliotheek te verlaten (CK-278, Paul 29-12-2026).
-- Vacature (CK-273, Paul 29-12-2026): elke vaste vraag heeft een pictogram van 20px in petrol voor de kop (lijst met vinkjes, persoon, klok, envelop), gelijk in het venster en op de pagina. Een veld dat vaststaat, is wit met een dunne rand (`.veld-vast`). Een tweede actie zoals Publiceren staat direct links van de opslaanknop, op de telefoon eronder.
+- Vacature (CK-273, Paul 29-12-2026): elke vaste vraag heeft een pictogram van 20px in petrol voor de kop (lijst met vinkjes, persoon, klok, envelop), gelijk in het venster en op de pagina. Een veld dat vaststaat, is wit met een dunne rand (`.veld-vast`). Een tweede actie zoals Publiceren staat direct links van de opslaanknop, op de telefoon ernaast of erboven.
 - Openbare pagina's (CK-274, Paul 29-12-2026): eigen stijl in `public/openbaar.css`, altijd licht, zonder scripts behalve het ene dat de hoogte doorgeeft (CK-282). De ingesloten lijst begint met de titel Vacatures en een korte introductie, zonder menu of logo; een losse vacature heeft geen kopbalk; onder de titel staat "Domein Leden · Commissie · Open sinds ...", met middenpunten (·) als scheiding, en onderaan staan in één rij Alle vacatures, delen en downloaden als links met een pictogram (CK-284, CK-285, CK-286). Opmaak als hcalphen.nl/welkom-v2 (CK-280): per domein een petrol kop met wit pictogram en oranje lijn van 4px, daaronder witte kaarten met dun randje op lichtgroen, tekst 18px, titels petrol, en per vacature één oranje knop met zwarte tekst; contact in een oranje kader. Alleen op deze pagina's mag oranje zo als knop. Op de clubwebsite zetten en eraf halen: wereldbol, met en zonder streep.
 - Knoppen in een venster (CK-253, Paul 20-12-2026): het kruisje, de "?" en Annuleren hebben geen omlijning, alleen petrol tekst; bij aanwijzen een licht vlak. Opslaan blijft een petrol vlak.
 - Bevestigvraag (CK-194): nooit `confirm()` van de browser, maar `bevestig()` uit `src/venster.js`: een smal venster (440px) met titel, één zin, Annuleren en de actieknop (Verwijderen, donkerrood bij aanwijzen). Esc en ✕ = Annuleren, focus eerst op Annuleren.
@@ -127,7 +130,7 @@ Focus met het toetsenbord: alleen een oranje rand van 2px, zonder zwarte of witt
 - Eén vaste plek op elke pagina: alle meldingen staan in `.meldingen` tussen de tabbladen en de inhoud, 20px eronder en erboven (CK-246, Paul 19-12-2026; was onder de filterbalk en boven de tabel).
   Uitzonderingen: een venster, "laden mislukt" op de plek van de inhoud die ontbreekt, en een melding bij één blok op Home
   (`meldingenHTML(okId, foutId, extra)`, extra met `meldingHTML(id, soort)`). Geen losse hints of voetnoten.
-  In een venster staan alle fouten in één `.melding-fout` onderaan het venster, met de naam van het veld ervoor
+  In een venster staan alle fouten in één `.melding-fout` direct boven de knoppenbalk, altijd in beeld (CK-289), met de naam van het veld ervoor
   ("Datum mijlpaal 3: …"), meer dan één als lijstje (CK-208, Paul 13-12-2026). Het veld zelf krijgt alleen de rode rand;
   de fouttekst blijft verborgen bij het veld voor de schermlezer.
 - Uitleg in een venster (CK-192, aangescherpt in CK-212, Paul 13-12-2026): alle tips staan achter de knop "?"

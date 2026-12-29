@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-289; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-290; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -2034,6 +2034,24 @@ Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
 - [x] Een regel wit onder de titel Vacatures en iets meer wit onder de naam van een rol (Paul, 29-12-2026).
 - [x] Losse vacature zonder petrol balk; het domein staat vóór de commissie in de regel onder de titel (Paul, 29-12-2026). De clubnaam staat alleen boven de titel als de vacature buiten de clubwebsite wordt geopend.
 - [x] Eén link terug, alleen bovenaan: "← Alle vacatures" (voorstel).
+
+### CK-289 — Verbeterpunten uit de UX-analyse
+**Status:** gebouwd op 30-12-2026 (go van Paul: alles in één keer); op `test`, wacht op de test van Paul · geen nieuwe regels
+
+- [x] Vensters: de knoppen blijven onderin in beeld, met de foutenlijst erboven.
+- [x] Telefoon: kerncijfers klein achter elkaar, de voetregel scrolt mee, knoppen van een venster naast elkaar.
+- [x] Seizoensplan: de lijst begint bij deze maand; eerdere maanden zijn ingeklapt. Nieuw filter op commissie (projecten vallen dan weg).
+- [x] Activiteiten beheren: datum in een eigen kolom; de kolom Uitvoeringen heet Aantal.
+- [x] Home: blok Open vacatures (hoogstens vijf, nieuwste eerst), hele naam van de commissie op de computer.
+- [x] Home, Nog te doen: Openen gaat naar de rij waar het om gaat, met een oranje lijn links.
+- [x] Telefoon: tekst bij pictogrammen die uitleg nodig hebben.
+- [x] Bibliotheek: ook de kaders met een vastgestelde versie.
+- [x] Organogram: namen passen in hun kolom; "Zonder bestuursfunctie" telt alleen wat je ziet.
+- [x] Onbekend adres of geen toegang: melding op Home.
+- [x] Alleen voor wie het kan beheren: Logo donkere modus, "Zonder eerste aanspreekpunt" en "Zonder bestuursfunctie".
+- [x] Toevoegbalk: de hele balk is klikbaar (herziet CK-268).
+- [ ] Paul: testen, ook op een echte telefoon. Staat een kader ook als document in de Bibliotheek, dan staat het er nu dubbel: het document weghalen.
+- [ ] Ontwerpsysteem "Huisstijl HCA" op claude.ai bijwerken (loopt al achter sinds CK-256).
 
 ### CK-288 — Verbeterpunten uit de veiligheidscontrole
 **Status:** live in v0.69.2 (30-12-2026), instellingen nagelopen (30-12-2026) · route klein, geen nieuwe regels

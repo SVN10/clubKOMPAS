@@ -457,7 +457,6 @@ footer {
 
 /* ── Responsief ── */
 @media (max-width: 700px) {
-  .cijfers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .form-rij { flex-direction: column; }
 }
 
@@ -621,7 +620,6 @@ input:is([type="checkbox"], [type="radio"]):disabled { opacity: 0.5; cursor: def
 .pagina-titel { font-size: var(--fs-titel); line-height: 1.1; font-weight: 400; color: var(--petrol); }
 @media (max-width: 700px) {
   .pagina-titel { font-size: var(--fs-hoofdstuk); }
-  .cijfers, .cijfers.cijfers-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* Kopbalken alleen met de titel links (geen toelichting rechts) */
@@ -790,7 +788,7 @@ body:has(> #app > .app-shell) { height: 100dvh; min-height: 0; overflow: hidden;
 /* Alleen de inhoud scrolt, onder het kruimelpad: de schuifbalk begint onder de lijn van het kruimelpad en die lijn loopt
    helemaal tot rechts. De ruimte voor de schuifbalk blijft altijd vrij, zodat het beeld niet verspringt tussen lange en
    korte pagina's (Paul, 13-12-2026) */
-.app-kolom > main { min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
+.app-kolom > main { min-height: 0; overflow-y: auto; scrollbar-gutter: stable; position: relative; }   /* relative: verborgen tekst (sr-only) hoort bij de inhoud, anders kan het hele scherm verschuiven (CK-289) */
 .app-kolom > .kruimelpad { flex: none; position: relative; z-index: 2; }   /* z-index onder het clublogo (3) */
 .zijmenu-binnen { position: static; height: 100%; padding-top: 0; }
 /* Lage viewport (bijv. 320 px breed bij 400 % zoom, WCAG 1.4.10): niets staat vast, de hele pagina scrolt (CK-052) */
@@ -814,6 +812,16 @@ body:has(> #app > .app-shell) { height: 100dvh; min-height: 0; overflow: hidden;
 }
 
 /* Home: welkomspagina */
+
+/* Voetregel: op de telefoon scrolt hij mee, onderaan de inhoud (CK-289) */
+.voet-telefoon { display: none; }
+@media (max-width: 700px) {
+  .app-shell > footer { display: none; }
+  .voet-telefoon { display: flex; }
+  .app-kolom > main { display: flex; flex-direction: column; padding-bottom: 0; }
+  .app-kolom > main > .wrap { flex: 1 0 auto; width: 100%; box-sizing: border-box; padding-top: 12px; padding-bottom: 32px; }
+  .app-kolom > main > footer { flex: none; }
+}
 
 /* Mobiel: uitschuifpaneel */
 @media (max-width: 700px) {
@@ -1025,9 +1033,13 @@ a.btn { text-decoration: none; }
 .venster-veldfouten-lijst { margin: 0; padding-left: 18px; }
 .venster-veldfouten-lijst li + li { margin-top: 4px; }   /* geen lege ruimte onder het veld; een foutmelding maakt de rij wel hoger */
 /* Toevoegbalk (CK-267, CK-268; Paul, 20-12-2026): overal gelijk, los van de tabel en zonder lijnen. Links de tekst, rechts
-   de plus op de plek van de prullenbak; alleen de plus is een knop */
+   de plus op de plek van de prullenbak. De hele balk is klikbaar (CK-289): de knop ligt er onzichtbaar overheen */
 .toevoeg-regel { display: flex; justify-content: space-between; align-items: center; gap: 12px; box-sizing: border-box; min-height: 46px; padding: 6px 12px;
   background: var(--card); font-size: var(--fs-toelichting); line-height: 24px; color: var(--muted); }
+.toevoeg-regel { position: relative; }
+.toevoeg-regel .btn-plus { position: static; }
+.toevoeg-regel .btn-plus::before { content: ""; position: absolute; inset: 0; }
+.toevoeg-regel:hover:has(.btn-plus:not(:disabled, [aria-disabled="true"])) { color: var(--petrol); }
 .uv-tabel > .toevoeg-regel { margin-top: 8px; background: var(--surface); }   /* in een venster: lichtgroen, want het venster is wit */
 .beheer-balk[hidden] ~ .toevoeg-regel { display: none; }   /* laden of laadfout: geen toevoegen */
 .beheer-balk:not(:has(*)) { display: none; }               /* Rollen: de balk is leeg sinds de plusregel */
@@ -1057,6 +1069,15 @@ a.btn { text-decoration: none; }
 .btn-icoon .tip::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 6px; }
 .btn-icoon:hover .tip:not(:empty) { display: block; }   /* alleen bij muisover (Paul, 26-11-2026); de knop heeft een aria-label */
 .tip-uit .btn-icoon .tip { display: none; }
+.knop-tekst { display: none; }
+/* Telefoon (CK-289): bij een pictogram dat uitleg nodig heeft, staat de tekst in de knop; de knoppen lopen door op een volgende regel */
+@media (max-width: 700px) {
+  .cel-acties:has(.knop-tekst) { flex-wrap: wrap; }
+  .id-acties:has(.knop-tekst) { justify-content: flex-start; margin-left: -8px; }   /* pictogram recht onder de tekst */
+  .cel-acties .btn-icoon:has(> .knop-tekst) { width: auto; min-width: 44px; padding: 0 8px; gap: 6px; font-size: var(--fs-label); text-decoration: none; }
+  .btn-icoon .knop-tekst { display: inline; white-space: nowrap; }
+  .btn-icoon:has(> .knop-tekst):hover .tip:not(:empty) { display: none; }
+}
 
 /* CK-194: tooltip bij de versie in de voetregel, in plaats van die van de browser (title). Leesbaar voor een
    schermlezer (verborgen met clip, niet met display: none); zichtbaar bij aanwijzen. */
@@ -1203,13 +1224,13 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 
 /* Activiteiten en uitvoeringen (CK-170, CK-172, CK-174) */
 #activiteit-lijst { container-type: inline-size; }
-.activiteit-rij { grid-template-columns: 28px minmax(140px, 1.4fr) auto auto minmax(110px, 1fr) minmax(110px, 1fr) 152px; } /* terugval zonder subgrid */
+.activiteit-rij { grid-template-columns: 28px minmax(140px, 1.4fr) auto auto auto minmax(110px, 1fr) minmax(110px, 1fr) 152px; } /* terugval zonder subgrid */
 .cel-activiteit { min-width: 0; overflow-wrap: anywhere; }
 
-/* Datum achter de naam: komend gewoon, bezig petrol, voorbij gedempt */
-.cel-activiteit .cel-periode.komend  { color: var(--text); }
-.cel-activiteit .cel-periode.bezig   { color: var(--petrol); font-weight: 400; }
-.cel-activiteit .cel-periode.voorbij { color: var(--muted); font-style: italic; }
+/* Datum in een eigen kolom (CK-289; stond achter de naam en viel daar weg): komend gewoon, bezig petrol, voorbij gedempt */
+.cel-wanneer .cel-periode.komend  { color: var(--text); }
+.cel-wanneer .cel-periode.bezig   { color: var(--petrol); font-weight: 400; }
+.cel-wanneer .cel-periode.voorbij { color: var(--muted); font-style: italic; }
 
 /* Korte naam van een commissie (CK-224): kort in beeld, volledig voor de schermlezer en bij muisover in het petrol labeltje.
    .smal: de volledige naam, en pas op de telefoon de korte */
@@ -1228,7 +1249,8 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
   .kort-naam.smal .vol { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   .kort-naam.smal:hover .tip { display: block; }
 }
-.cel-activiteit .cel-periode.met-titel { white-space: normal; }
+@container (min-width: 761px) { .uv-eenheid { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }   /* in de tabel alleen het getal, onder de kop Aantal */
+.cel-uvtitel { margin-left: 8px; color: var(--muted); }
 
 /* Uitvoeringen in het formulier (CK-174) */
 .uv-blok { border: 0; padding: 0; margin: 4px 0 0; min-width: 0; width: 100%; max-width: 640px;
@@ -1269,12 +1291,12 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
   #activiteit-lijst .beheer-rij.activiteit-rij { grid-template-columns: 24px auto 1fr; row-gap: 6px; column-gap: 10px; }
   .activiteit-rij .cel-nr           { grid-column: 1;      grid-row: 1; }
   .activiteit-rij .cel-activiteit   { grid-column: 2 / -1; grid-row: 1; }
-  .activiteit-rij .cel-activiteit .cel-periode { white-space: normal; } /* mag afbreken: geen horizontale scroll op 320px */
-  .activiteit-rij .cel-soort        { grid-column: 2;      grid-row: 2; }
-  .activiteit-rij .cel-vermogen     { grid-column: 3;      grid-row: 2; font-size: var(--fs-toelichting); }
-  .activiteit-rij .cel-commissie    { grid-column: 2 / -1; grid-row: 3; font-size: var(--fs-toelichting); }
-  .activiteit-rij .cel-uitvoeringen { grid-column: 2 / -1; grid-row: 4; }
-  .activiteit-rij .cel-acties       { grid-column: 1 / -1; grid-row: 5; justify-content: flex-start; flex-wrap: wrap; }
+  .activiteit-rij .cel-wanneer      { grid-column: 2 / -1; grid-row: 2; }
+  .activiteit-rij .cel-soort        { grid-column: 2;      grid-row: 3; }
+  .activiteit-rij .cel-vermogen     { grid-column: 3;      grid-row: 3; font-size: var(--fs-toelichting); }
+  .activiteit-rij .cel-commissie    { grid-column: 2 / -1; grid-row: 4; font-size: var(--fs-toelichting); }
+  .activiteit-rij .cel-uitvoeringen { grid-column: 2 / -1; grid-row: 5; }
+  .activiteit-rij .cel-acties       { grid-column: 1 / -1; grid-row: 6; justify-content: flex-start; flex-wrap: wrap; }
   .activiteit-rij .cel-label        { display: inline; }
 }
 
@@ -1287,7 +1309,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 #structuur-lijst > [role="table"]                             { grid-template-columns: 28px auto auto auto auto auto minmax(0, 1fr) 152px; }
 #onderdeel-lijst > .dom-groepen                            { grid-template-columns: 28px auto auto auto auto minmax(0, 1fr) 152px; }
 #onderdeel-lijst > [role="table"]:has(> .samenwerking-rij) { grid-template-columns: 28px auto auto auto minmax(0, 1fr) 152px; }
-#activiteit-lijst > .dom-groepen                           { grid-template-columns: 28px auto auto auto auto auto minmax(0, 1fr) 70px; }   /* twee knoppen (CK-270) */
+#activiteit-lijst > .dom-groepen                           { grid-template-columns: 28px minmax(190px, auto) auto auto auto auto auto minmax(0, 1fr) 70px; }   /* twee knoppen (CK-270) */
 /* Gestapeld krijgt ook de tabel zelf één kolom; anders maken de vaste kolommen en afstanden een rij breder dan het scherm (CK-178) */
 @container (max-width: 860px) {
   #structuur-lijst > [role="table"] { grid-template-columns: minmax(0, 1fr); }
@@ -1301,6 +1323,9 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 #structuur-lijst .beheer-rij, #onderdeel-lijst .beheer-rij, #activiteit-lijst .beheer-rij { column-gap: 30px; }
 @container (min-width: 861px) and (max-width: 1080px) {
   #structuur-lijst > [role="table"], #structuur-lijst .beheer-rij.domein-rij { column-gap: 18px; }   /* zeven kolommen: anders breder dan het vak (CK-270) */
+}
+@container (min-width: 761px) and (max-width: 1080px) {
+  #activiteit-lijst > .dom-groepen, #activiteit-lijst .beheer-rij.activiteit-rij { column-gap: 18px; }   /* met een eigen kolom voor de datum (CK-289) */
 }
 @container (min-width: 861px) {
   #structuur-lijst .beheer-rij.domein-rij { grid-template-columns: subgrid; }
@@ -1376,8 +1401,16 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 @media (max-width: 900px) {
   .cijfers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* Telefoon (CK-289): klein achter elkaar in één vlak, zodat de inhoud hoger begint */
+@media (max-width: 700px) {
+  .cijfers { display: flex; flex-wrap: wrap; gap: 0 16px; padding: 8px 12px; background: var(--card); border: 1px solid var(--border); margin-bottom: 12px; }
+  .cijfer { flex-direction: row; align-items: baseline; gap: 5px; padding: 0; border: 0; background: none; }
+  .cijfer .n { font-size: var(--fs-lopend); line-height: 24px; }
+  .cijfer .l { line-height: 24px; letter-spacing: 0; }
+}
 /* Vermogensoverzicht (CK-046): vijf kerncijfers op een rij vanaf 900px */
 @media (min-width: 901px) {
+  .cijfers:has(> .cijfer:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }   /* leden zien er soms drie (CK-289) */
   .cijfers.cijfers-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 
@@ -1531,13 +1564,20 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 
 /* ── Venster voor toevoegen en bewerken (CK-176) ──
    De laag over het scherm scrolt, niet de kaart. Zo knipt niets de eigen keuzelijst en de datumkiezer af:
-   die klappen over de rand van de kaart heen, zoals op een gewone pagina. Kop en knoppen zijn bewust niet sticky:
-   het blok Uitvoeringen is een container (eigen stapellaag), en dan zou een sticky balk over de datumkiezer vallen. */
+   die klappen over de rand van de kaart heen, zoals op een gewone pagina. De knoppen, met de fouten erboven, blijven onderin
+   in beeld (CK-289). Een open keuzelijst of datumkiezer valt daar overheen: zie .uv-blok:has(.open) hieronder. */
 .beheer-venster {
   position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
   margin: 0; padding: 16px; border: 0; box-sizing: border-box;
   background: transparent; color: var(--text); overflow-y: auto; overscroll-behavior: contain;
+  scroll-padding-bottom: 100px;   /* een veld met de focus blijft boven de knoppenbalk */
 }
+.beheer-venster:has(.venster-veldfouten:not(:empty)) { scroll-padding-bottom: 260px; }
+.venster-voet, .venster-kaart > .venster-knoppen { position: sticky; bottom: -16px; z-index: 2; background: var(--card); }
+.venster-veldfouten:not(:empty) { max-height: min(180px, 22dvh); box-sizing: border-box; overflow-y: auto; }
+.venster-voet > .venster-uitleg { max-height: 40dvh; box-sizing: border-box; overflow-y: auto; }
+.uv-blok:has(.open) { position: relative; z-index: 3; }   /* het blok is een eigen stapellaag */
+@media (max-height: 500px) { .venster-voet, .venster-kaart > .venster-knoppen { position: static; } }
 .beheer-venster[open] { display: flex; }
 .beheer-venster:focus { outline: none; }   /* de focus staat bij openen op het venster zelf, niet op een veld */
 .beheer-venster::backdrop { background: var(--dimlaag); }
@@ -1579,8 +1619,14 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .venster-knoppen .btn, .venster-knoppen .btn:hover { border-color: transparent; }
 .venster-knoppen .btn:not(.opslaan):hover:not([aria-disabled="true"]), .venster-uitleg-knop[aria-expanded="true"] { background: var(--surface); }
 .venster-knoppen .btn.opslaan:hover:not(:disabled, [aria-disabled="true"]) { background: color-mix(in srgb, var(--petrol-vlak) 88%, var(--text)); }
-/* Rechtsonder: Annuleren, dan Opslaan in de hoek (26-11-2026). Op de telefoon onder elkaar met Opslaan bovenaan. */
-@media (max-width: 700px) { .venster-knoppen { flex-direction: column-reverse; } }
+/* Rechtsonder: Annuleren, dan Opslaan in de hoek (26-11-2026). Op de telefoon naast elkaar over de hele breedte. */
+@media (max-width: 700px) {   /* het venster vult het scherm, zonder ruimte eromheen */
+  .venster-voet, .venster-kaart > .venster-knoppen { bottom: 0; }
+}
+@media (max-width: 700px) {   /* zo laag mogelijk, want de balk staat vast (CK-289; stond onder elkaar) */
+  .venster-knoppen { flex-direction: row; flex-wrap: wrap; }
+  .venster-knoppen .btn:not(.venster-uitleg-knop) { flex: 1 1 auto; padding-inline: 10px; }
+}
 /* Uitleg (CK-192): knop "?" linksonder in de knoppenbalk; het blok klapt open boven de balk */
 .venster-uitleg-knop { width: 46px; min-width: 46px; padding: 0; margin-right: auto; font-size: var(--fs-paragraaf); letter-spacing: 0; }
 .venster-uitleg-knop[hidden] { display: none; }
@@ -1588,10 +1634,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .venster-uitleg p { margin: 0; }
 .venster-uitleg p + p { margin-top: 6px; }
 @media (max-width: 700px) {
-  /* Telefoon: Opslaan over de hele breedte bovenaan, daaronder "?" en Annuleren naast elkaar */
-  .venster-knoppen.met-uitleg { display: grid; grid-template-columns: 46px minmax(0, 1fr); }
-  .venster-knoppen.met-uitleg .opslaan { grid-column: 1 / -1; grid-row: 1; }
-  .venster-knoppen.met-uitleg .venster-uitleg-knop { grid-row: 2; margin-right: 0; }
+  .venster-uitleg-knop { margin-right: 0; }
 }
 /* Velden in het venster: altijd twee vaste kolommen, zodat alles recht onder elkaar staat.
    De begin- en einddatum lopen gelijk met die kolommen. Een venster met één veld is smal en heeft één kolom. */
@@ -1852,6 +1895,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .org-commissie details[open] > summary svg { transform: rotate(90deg); }
 .org-sub { display: block; color: var(--muted); font-size: var(--fs-toelichting); font-style: italic; }
 .org-rol { padding: 6px 12px 6px 24px; border-top: 1px solid var(--border); }
+@container (max-width: 1100px) { .org-kolom-kop { padding-inline: 8px; letter-spacing: 0; hyphens: auto; overflow-wrap: anywhere; } }   /* smalle kolommen: de hele naam past (CK-289) */
 @container (max-width: 900px) { .org-kolommen { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (max-width: 600px) { .org-kolommen { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (max-width: 480px) { .org-kolommen { grid-template-columns: minmax(0, 1fr); } }
@@ -1860,7 +1904,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 /* ── Seizoensplanner (CK-197): tabblad van Verenigingsmodel, alleen lezen ──
    Jaar: per domein een petrol kopbalk, per activiteit een regel met balken op twaalf maanden (juli–juni).
    Plekken komen via --l (begin) en --b (breedte) als deel van 1, gezet met CSSOM (CSP). */
-.pl-bediening { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin: 0; }
+.pl-bediening { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin: 0; }
 .pl-seizoen { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 7px; background: var(--card); box-sizing: border-box; }   /* wit vlak zoals de keuzelijst (Paul, 11-12-2026) */
 .pl-seizoen .btn-kaart-actie { border-color: transparent; }
 .pl-seizoen .btn-kaart-actie:hover { border-color: var(--border); }
@@ -1868,8 +1912,8 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .pl-seizoen .btn-kaart-actie { width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .pl-seizoen .btn-kaart-actie svg { width: 18px; height: 18px; }
 .pl-seizoen [data-seizoen="-1"] svg { transform: rotate(180deg); }
-.pl-weergave { display: flex; gap: 8px 24px; margin: 0; padding: 0; border: 0; }
-.pl-filter .form-input { min-width: 14em; }
+.pl-weergave { display: flex; gap: 8px 16px; margin: 0; padding: 0; border: 0; }
+.pl-filter { width: 11em; }   /* twee filters en de seizoenskeuze op één regel; een lange naam wordt afgekapt */
 .pl-seizoen { margin-left: auto; }   /* seizoenskeuze rechts (Paul, 11-12-2026) */
 
 .pl-scroll { overflow-x: auto; overflow-y: hidden; background: var(--card); }   /* geen rand, zoals de tabellen (Paul, 11-12-2026); alleen een horizontale schuifbalk, en alleen als het plan niet past (Paul, 18-12-2026) */
@@ -1980,14 +2024,30 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .detail-knop:hover { color: var(--text); }
 .detail-knop:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 .home-lijst { background: var(--card); }
+.home-vacature { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(8em, 14em); }
+#home-vacatures:empty { display: none; }
+/* Rijen die vanaf Home (Nog te doen) aandacht vragen (CK-289) */
+.aandacht { box-shadow: inset 4px 0 0 var(--orange); }
+/* Seizoensplan, Lijst: de voorbije maanden ingeklapt (CK-289) */
+.pl-eerder { background: var(--card); }
+.pl-eerder > summary { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 12px; box-sizing: border-box; list-style: none; cursor: pointer; color: var(--petrol); }
+.pl-eerder > summary::-webkit-details-marker { display: none; }
+.pl-eerder > summary:hover { color: var(--text); }
+.pl-eerder > summary:focus-visible { outline: 2px solid var(--orange); outline-offset: -2px; }
+.pl-eerder > summary > svg { width: 14px; height: 14px; flex: none; transition: transform .15s; }
+.pl-eerder[open] > summary > svg { transform: rotate(90deg); }
+.pl-eerder .pl-maandkop, .pl-eerder + .pl-maandblok .pl-maandkop { border-top: 1px solid var(--border); }
+@media (prefers-reduced-motion: reduce) { .pl-eerder > summary > svg { transition: none; } }
 .home-verder { margin: 0; }
 #home-taken:empty { display: none; }
 .pl-ldom { color: var(--text); }
 @media (max-width: 700px) {
   .pl-jaar { --naam: 130px; }
+  .pl-bediening { gap: 8px 16px; }
+  .pl-filter { flex: 1 1 130px; width: auto; min-width: 0; }
   .pl-seizoen-naam { min-width: 0; }
   .pl-seizoen { margin-left: 0; }
-  .pl-lijstregel { grid-template-columns: 1fr; gap: 0; }
+  .pl-lijstregel, .home-vacature { grid-template-columns: 1fr; gap: 0; }
 }
 
 /* CK-211a Onze identiteit: missie als wit blok in het lichtgroene vak (CK-212), waarden als witte kaartjes; Beheer → Identiteit */
@@ -2051,7 +2111,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
   .waarde-versie > .id-acties { margin: 4px 0 0; }
   /* Tot zeven knoppen op één rij: ze worden smaller als het niet past (CK-265) */
   .waarde-versie > .id-acties, .ambitie-besluit > .id-acties { gap: 0; }
-  :is(.waarde-versie, .ambitie-besluit) > .id-acties > * { flex: 0 1 44px; min-width: 0; padding-inline: 0; }
+  :is(.waarde-versie, .ambitie-besluit) > .id-acties > :not(:has(.knop-tekst)) { flex: 0 1 44px; min-width: 0; padding-inline: 0; }
 }
 .id-waarden { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); grid-auto-rows: 1fr; gap: 8px; }   /* alle kaartjes even hoog, ook over de rijen heen (CK-257) */
 .id-waarde { background: var(--card); display: flex; flex-direction: column; min-width: 0; }
@@ -2212,10 +2272,6 @@ textarea.form-input.id-tekst-veld:is(#vac-voorJou, #vac-tijd) { min-height: 96px
 .form-input.veld-vast, .form-input.veld-vast:is(:hover, :focus) { background: var(--card); border-color: var(--border); cursor: default; }   /* staat vast: wit met een dunne rand, zoals een datum uit het seizoen */
 .form-input.veld-vast:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 .venster-knoppen .id-extra.vac-publiceer { margin-right: 0; }   /* naast Concept opslaan, niet los links */
-@media (max-width: 700px) {   /* telefoon: Publiceren onder Concept opslaan, daaronder "?" en Annuleren */
-  .venster-knoppen.met-uitleg .vac-publiceer { grid-column: 1 / -1; grid-row: 2; }
-  .venster-knoppen.met-uitleg:has(.vac-publiceer) .venster-uitleg-knop { grid-row: 3; }
-}
 .vac-versie { min-width: 0; }
 .vac-versie > summary { list-style: none; display: grid; grid-template-columns: 14px minmax(0, 1fr); column-gap: 10px; font-size: var(--fs-toelichting); line-height: 24px; font-style: italic; color: var(--muted); overflow-wrap: anywhere; cursor: pointer; }
 .vac-versie > summary::-webkit-details-marker { display: none; }

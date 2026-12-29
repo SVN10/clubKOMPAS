@@ -1,5 +1,24 @@
 # Changelog
 
+## Nog niet uitgebracht
+
+Verbeterpunten uit de UX-analyse (CK-289; Paul, 30-12-2026). Geen nieuwe regels.
+
+### Toegevoegd
+- Home: blok met de open vacatures.
+- Seizoensplan: filter op commissie.
+- Bibliotheek: ook de vastgestelde kaders.
+- Melding op Home bij een onbekend adres of een pagina zonder toegang.
+
+### Gewijzigd
+- Vensters: knoppen en foutmeldingen blijven onderin in beeld.
+- Telefoon: kleinere kerncijfers, voetregel scrolt mee, tekst bij pictogrammen.
+- Seizoensplan als lijst begint bij deze maand; eerdere maanden zijn ingeklapt.
+- Activiteiten beheren: de datum staat in een eigen kolom.
+- Openen bij Nog te doen gaat naar de rij waar het om gaat.
+- De hele toevoegbalk is klikbaar.
+- Leden zien geen cijfers meer over wat nog ingevuld moet worden.
+
 ## [0.69.2] – 2026-12-30
 
 Verbeterpunten uit de veiligheidscontrole van v0.69.1 (CK-288). Geen nieuwe regels.
