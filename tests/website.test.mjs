@@ -68,7 +68,7 @@ test('alleen open vacatures met vinkje, en alleen de openbare velden', async () 
   assert.deepEqual(Object.keys(JSON.parse(opslag.inhoud).vacatures), ['open'])
   for (const x of ['ALLEEN-LEDEN', 'ZONDER-VELD', 'GESLOTEN', 'CONCEPT', 'GEHEIM', 'gemaakt', 'nummer', 'd2', 'c1']) assert.ok(!opslag.inhoud.includes(x), x)
   const { html } = await toonWebsite({ id: 'open', opslag })
-  for (const x of ['Teammanager', 'Vrijwilligers. Jeugd. Open sinds 29 december 2026', 'Rijschema maken', 'Je regelt graag', '2 uur', 'mailto:jeugd@test.nl?subject=Vacature%20Teammanager', 'Testclub']) assert.ok(html.includes(x), x)
+  for (const x of ['Teammanager', '<span>Vrijwilligers</span></header>', 'Testclub. Jeugd. Open sinds 29 december 2026', 'Rijschema maken', 'Je regelt graag', '2 uur', 'mailto:jeugd@test.nl?subject=Vacature%20Teammanager', 'Testclub']) assert.ok(html.includes(x), x)
 })
 
 test('wie mag bijwerken: beheerder en coördinator met Vacatures; de opslag blijft bij een ander onaangeraakt', async () => {
@@ -149,7 +149,7 @@ test('volgorde van het Verenigingsmodel; een lege club en lijst kan', () => {
   assert.ok(maakWebsite({ domeinen: [], commissies: [], vacatures: [] }).lijst.includes('geen open vacatures'))
 })
 
-test('vercel.json: insluiten alleen de lijst en alleen op de clubwebsite', () => {
+test('vercel.json: insluiten alleen de vacatures en alleen op de clubwebsite', () => {
   const { headers } = JSON.parse(readFileSync('vercel.json', 'utf-8'))
   const beleid = pad => {
     const past = headers.filter(h => new RegExp(`^${h.source}$`).test(pad))
@@ -157,7 +157,7 @@ test('vercel.json: insluiten alleen de lijst en alleen op de clubwebsite', () =>
     return past[0].headers.find(h => h.key === 'Content-Security-Policy').value
   }
   const ouders = pad => /frame-ancestors (.*)$/.exec(beleid(pad))[1]
-  for (const pad of ['/', '/index.html', '/openbaar.css', '/api/website', '/api/vacatures', '/vacaturesx', '/x/vacatures', '/vacatures/abc', '/vacatures/']) if (pad !== '/vacatures/') assert.equal(ouders(pad), "'none'", pad)
-  assert.equal(ouders('/vacatures'), 'https://www.hcalphen.nl')
+  for (const pad of ['/', '/index.html', '/openbaar.css', '/api/website', '/api/vacatures', '/vacaturesx', '/x/vacatures']) assert.equal(ouders(pad), "'none'", pad)
+  for (const pad of ['/vacatures', '/vacatures/abc']) assert.equal(ouders(pad), 'https://www.hcalphen.nl')
   for (const pad of ['/vacatures', '/vacatures/abc']) assert.ok(beleid(pad).startsWith("default-src 'none'") && !beleid(pad).includes('script-src'))
 })

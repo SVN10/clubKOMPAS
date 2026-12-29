@@ -50,18 +50,21 @@ function lijstHTML(vacatures, domeinen, club) {
 <h3>${esc(v.titel)}</h3>
 <p class="regel">${regelHTML([v.commissie, v.sinds && `Open sinds ${v.sinds}`])}</p>
 <p>${esc(v.beschrijving)}</p>
-<div class="actie"><a class="knop" href="/vacatures/${esc(encodeURIComponent(v.id))}" target="_blank" rel="noopener">Bekijk de vacature<span class="alleen-voorlezen">: ${esc(v.titel)} (opent in een nieuw tabblad)</span></a>${v.email ? `
+<div class="actie"><a class="knop" href="/vacatures/${esc(encodeURIComponent(v.id))}">Bekijk de vacature<span class="alleen-voorlezen">: ${esc(v.titel)}</span></a>${v.email ? `
 <p>Of mail naar ${mailHTML(v)}</p>` : ''}</div>
 </li>`).join('')}
 </ul>
 </section>`).join('')
   return pagina({ titel: 'Vacatures', club, klasse: 'lijst', inhoud: `<main>
-<h1 class="alleen-voorlezen">Open vacatures</h1>${groepen || '\n<p>Er zijn nu geen open vacatures.</p>'}
+<div class="intro">
+<h1>Vacatures</h1>
+<p>${esc(club || 'Onze club')} draait op vrijwilligers. ${groepen ? 'Hieronder zie je waar we nu iemand voor zoeken. Zit er iets voor je bij? Bekijk de vacature of stuur een mail. Eerst even sparren mag ook, je zit nergens aan vast.' : 'Er zijn nu geen open vacatures.'}</p>
+</div>${groepen}
 </main>` })
 }
 
-const kopHTML = club => (club ? `<header>${esc(club)}</header>\n` : '')
-const naarLijst = '<p class="naar-lijst"><a href="/vacatures">Alle open vacatures</a></p>'
+const kopHTML = (tekst, picto = '') => (tekst ? `<header>${picto}<span>${esc(tekst)}</span></header>\n` : '')
+const naarLijst = '<p class="naar-lijst"><a href="/vacatures">← Alle open vacatures</a></p>'
 
 function vacatureHTML(v, domein, club) {
   const deel = (k, inhoud, klasse = 'deel') => (inhoud ? `
@@ -69,9 +72,10 @@ function vacatureHTML(v, domein, club) {
 <h2>${menuIcoon(VRAGEN[k][0])}<span>${esc(VRAGEN[k][1])}</span></h2>
 ${inhoud}
 </section>` : '')
-  return pagina({ titel: v.titel, club, beschrijving: v.beschrijving, klasse: 'vacature', inhoud: `${kopHTML(club)}<main>
+  return pagina({ titel: v.titel, club, beschrijving: v.beschrijving, klasse: 'vacature', inhoud: `${kopHTML(domein?.naam || club, pictoHTML(domein))}<main>
+${naarLijst}
 <h1>${esc(v.titel)}</h1>
-<p class="regel">${regelHTML([domein?.naam, v.commissie, v.sinds && `Open sinds ${v.sinds}`])}</p>
+<p class="regel">${regelHTML([club, v.commissie, v.sinds && `Open sinds ${v.sinds}`])}</p>
 <p class="inleiding">${esc(v.beschrijving)}</p>${
   deel('doen', v.doen.length && `<ul>${v.doen.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`)}${
   deel('voorJou', v.voorJou && `<p>${esc(v.voorJou)}</p>`)}${

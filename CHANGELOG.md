@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.67.3] – 2026-12-29
+
+Vacatures lezen binnen de clubwebsite (CK-281; Paul, 29-12-2026). Geen nieuwe regels. Na het live zetten één keer Website bijwerken.
+
+### Toegevoegd
+- Boven de openbare lijst de titel Vacatures en een korte introductie.
+
+### Gewijzigd
+- Een vacature opent in het ingesloten blok zelf, met een link terug naar alle open vacatures. Daarom mogen ook de losse vacatures op www.hcalphen.nl worden ingesloten.
+- Een losse vacature heeft dezelfde petrol kop met domein als de lijst.
+
+## [0.67.2] – 2026-12-29
+
+Alleen een nieuw versienummer, niet apart live gezet.
+
 ## [0.67.1] – 2026-12-29
 
 De openbare vacaturepagina's in de stijl van de clubwebsite (CK-280; Paul, 29-12-2026). Geen nieuwe regels. Na het live zetten één keer Website bijwerken.
