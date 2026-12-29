@@ -135,6 +135,19 @@ test('onbekend, gesloten en concept geven precies hetzelfde antwoord', async () 
   assert.equal((await fout(toonWebsite({ id: null, opslag: maakOpslag() }))).status, 503)
 })
 
+test('betaalde functie (CK-287): vermelding en vaste tekst, alleen als het zo is', async () => {
+  const opslag = maakOpslag()
+  const teksten = ['Betaalde functie', 'Wat krijg je ervoor?', 'verdien je iets bij', 'Bij een betaalde functie']
+  await bij('baas', opslag)
+  for (const x of teksten) assert.ok(!opslag.inhoud.includes(x), x)
+  await wijzig('vacatures/open', { betaald: true })
+  await bij('baas', opslag)
+  const [een, lijst] = [(await toonWebsite({ id: 'open', opslag })).html, (await toonWebsite({ id: null, opslag })).html]
+  assert.ok(een.includes('Jeugd · Betaalde functie · Open sinds') && een.includes(teksten[1]) && een.includes(teksten[2]))
+  assert.ok(lijst.includes('Jeugd · Betaalde functie · Open sinds') && lijst.includes(teksten[3]))
+  assert.equal((await maakPdf({ id: 'open', opslag })).status, 200)
+})
+
 test('pdf en delen: alleen voor een vacature op de website, met het openbare adres', async () => {
   const opslag = maakOpslag()
   // een logo van 1 bij 1 pixel; de tweede club heeft een logo dat niet te lezen is

@@ -2,7 +2,7 @@
 // openbare pagina's op de server (api/vacature-pdf.js, CK-285); tekenVacature is voor beide gelijk. De bibliotheek (jsPDF) en
 // het lettertype worden pas opgehaald als iemand een pdf vraagt. Er gaat niets naar een andere dienst.
 
-import { VRAGEN } from './vacatures.js'
+import { VRAGEN, BETAALD_LABEL, BETAALD_TEKST } from './vacatures.js'
 
 const PETROL = '#46797B', ORANJE = '#FF9E16', TEKST = '#111212', GRIJS = '#6F6E6E', LIJN = '#C9D7D7'
 const LETTER = 'Barlow'
@@ -67,7 +67,7 @@ export async function tekenVacature(v, { domein, commissie, clubnaam, logo, sind
   }
   tekst('VACATURE', RAND, { kleur: GRIJS, maat: 10, breed: kopBreed })
   tekst(v.titel, RAND, { stijl: 'bold', maat: 24, kleur: PETROL, regel: 10, breed: kopBreed })
-  tekst([domein?.naam, commissie?.naam].filter(Boolean).join(' · '), RAND, { kleur: GRIJS, breed: kopBreed })
+  tekst([domein?.naam, commissie?.naam, v.betaald && BETAALD_LABEL].filter(Boolean).join(' · '), RAND, { kleur: GRIJS, breed: kopBreed })
   if (sinds) tekst(`Open sinds ${sinds}`, RAND, { kleur: GRIJS, breed: kopBreed })
   y = Math.max(y, RAND + 20) + 4
   pdf.setDrawColor(ORANJE).setLineWidth(.6).line(RAND, y, BREED - RAND, y)
@@ -76,6 +76,7 @@ export async function tekenVacature(v, { domein, commissie, clubnaam, logo, sind
 
   const x = RAND + 9
   for (const [k, [ico, kop]] of Object.entries(VRAGEN)) {
+    if (k === 'betaald' && !v.betaald) continue
     y += 6
     ruimte(16)   // een kop nooit los onderaan een pagina
     pdf.addImage(await hulp.pictogram(ico), 'PNG', RAND, y + .3, 6, 6)
@@ -92,7 +93,7 @@ export async function tekenVacature(v, { domein, commissie, clubnaam, logo, sind
         const na = x + pdf.getTextWidth('Mail naar ')
         pdf.setTextColor(PETROL).textWithLink(mail, na, y - REGEL * .3, { url: `mailto:${encodeURIComponent(mail).replace('%40', '@')}?subject=${encodeURIComponent(`Vacature ${v.titel}`)}` })
       }
-    } else tekst(v[k], x)
+    } else tekst(k === 'betaald' ? BETAALD_TEKST : v[k], x)
   }
 
   const aantal = pdf.getNumberOfPages()

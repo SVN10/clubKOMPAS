@@ -3,7 +3,7 @@
 // Alles staat per domein, in de volgorde van het Verenigingsmodel (CK-275; Paul, 29-12-2026).
 
 import {
-  MAX_TITEL, MAX_BESCHRIJVING, MAX_PUNTEN, MAX_PUNT, MAX_VOOR_JOU, MAX_TIJD, VERSIE_LABEL, VRAGEN, metBollen, vacatureVelden, vacatureFouten,
+  MAX_TITEL, MAX_BESCHRIJVING, MAX_PUNTEN, MAX_PUNT, MAX_VOOR_JOU, MAX_TIJD, VERSIE_LABEL, VRAGEN, BETAALD_LABEL, BETAALD_TEKST, metBollen, vacatureVelden, vacatureFouten,
   conceptVan, gepubliceerdeVan, vervallenVan, vacaturesPerDomein, laadOpenVacatures, laadVacatures,
   bewaarVacature, herstelTypefout, zetOpen, zetWebsite, verwijderConcept,
 } from './vacatures.js'
@@ -15,6 +15,7 @@ import { werkWebsiteBij, openbaarAdres } from './website.js'
 const REGELS_PUNTEN = `Wat ga je doen: met Enter begin je een nieuw punt, het bolletje komt er vanzelf voor. Hoogstens ${MAX_PUNTEN} punten van ${MAX_PUNT} tekens.`
 const UITLEG = ['Een concept zien leden niet. Na Publiceren staat de vacature bij Vrijwilligers en in de Bibliotheek.',
   REGELS_PUNTEN,
+  'Betaalde functie: de vaste tekst komt dan vanzelf in de vacature. Aan- of uitzetten kan na het publiceren alleen in een nieuwe versie.',
   'Bij het publiceren kies je of de vacature ook op de clubwebsite komt. Dat kun je later wijzigen met de wereldbol.',
   'Gebruik geen namen van personen. Als contact staat vanzelf het algemene e-mailadres van de commissie erbij.',
   'Bij een versie staat wie hem maakte: je naam uit Mijn account, of anders je e-mailadres. Alleen wie vacatures beheert, ziet dat.',
@@ -38,6 +39,7 @@ export function vacatureSchermen(app) {
       deel('doen', v.doen.length ? lijstHTML(v.doen) : '', niveau)}${
       deel('voorJou', v.voorJou ? `<p>${esc(v.voorJou)}</p>` : '', niveau)}${
       deel('tijd', v.tijd ? `<p>${esc(v.tijd)}</p>` : '', niveau)}${
+      v.betaald ? deel('betaald', `<p>${esc(BETAALD_TEKST)}</p>`, niveau) : ''}${
       deel('contact', email ? `<p>Mail naar <a class="tussen-link" href="mailto:${esc(encodeURIComponent(email).replace('%40', '@'))}?subject=${encodeURIComponent(`Vacature ${v.titel}`)}">${esc(email)}</a></p>` : '<p class="id-besluit-tekst">De commissie heeft nog geen e-mailadres</p>', niveau)}`
   }
   const sindsTekst = v => (v.openSinds ? `Open sinds ${app.datumVoluit(v.openSinds)}` : '')
@@ -78,7 +80,7 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
         return `
               <section class="waarde-blok" aria-labelledby="vac-${esc(v.id)}">
                 <details class="ambitie-klap" data-vacature="${esc(v.id)}"${v.id === open ? ' open' : ''}>
-                  <summary>${menuIcoon('chevron')}<span class="waarde-tekst"><h4 id="vac-${esc(v.id)}">${esc(v.titel)}</h4><span class="id-besluit-tekst">${esc([c?.naam, sindsTekst(v)].filter(Boolean).join('. '))}</span><span class="missie-nu">${esc(v.beschrijving)}</span></span></summary>
+                  <summary>${menuIcoon('chevron')}<span class="waarde-tekst"><h4 id="vac-${esc(v.id)}">${esc(v.titel)}</h4><span class="id-besluit-tekst">${esc([c?.naam, v.betaald && BETAALD_LABEL, sindsTekst(v)].filter(Boolean).join('. '))}</span><span class="missie-nu">${esc(v.beschrijving)}</span></span></summary>
                   <div class="ambitie-klap-lijf vac-inhoud">${inhoudHTML(v, c, 5)}</div>
                 </details>
               </section>`
@@ -110,7 +112,7 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
   // Lezen in de Bibliotheek zelf (CK-278)
   async function leesVacature(v, domeinen) {
     const c = (await app.laadCommissies()).find(x => x.id === v.commissieId)
-    leesVenster(v.titel, `<div class="vac-inhoud"><p class="id-besluit-tekst">${esc([domeinen.find(d => d.id === v.domeinId)?.naam, c?.naam, sindsTekst(v)].filter(Boolean).join('. '))}</p>${inhoudHTML(v, c, 3, true)}</div>`)
+    leesVenster(v.titel, `<div class="vac-inhoud"><p class="id-besluit-tekst">${esc([domeinen.find(d => d.id === v.domeinId)?.naam, c?.naam, v.betaald && BETAALD_LABEL, sindsTekst(v)].filter(Boolean).join('. '))}</p>${inhoudHTML(v, c, 3, true)}</div>`)
   }
 
   // ── Vacatures beheren ──
@@ -175,7 +177,7 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
       const stand = { concept: 'Nog niet gepubliceerd', open: `${sindsTekst(v) || 'Open'}. ${v.website ? 'Op de clubwebsite' : 'Alleen voor leden'}`, gesloten: 'Gesloten' }[v.status]
       return `
               <section class="waarde-blok" aria-labelledby="vac-${esc(v.id)}">
-                <div class="waarde-kop"><h4 id="vac-${esc(v.id)}">${esc(v.titel)}</h4><p class="id-besluit-tekst">${esc([commissieVan(v.commissieId)?.naam, stand].filter(Boolean).join('. '))}</p></div>
+                <div class="waarde-kop"><h4 id="vac-${esc(v.id)}">${esc(v.titel)}</h4><p class="id-besluit-tekst">${esc([commissieVan(v.commissieId)?.naam, v.betaald && BETAALD_LABEL, stand].filter(Boolean).join('. '))}</p></div>
                 <ul class="waarde-versies">${[gepubliceerdeVan(v), conceptVan(v)].filter(Boolean).map(x => versieHTML(v, x)).join('')}
                 </ul>${oud.length ? `
                 <details class="waarde-eerder" data-versie="${esc(v.id)}"${uitgeklapt.has(v.id) ? ' open' : ''}>
@@ -214,7 +216,7 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
 
     const VELDEN = [['titel'], ['domein', 'domeinId'], ['commissie', 'commissieId'], ['beschrijving'], ['doen'], ['voorJou'], ['tijd']]
     // Wat er in het venster staat; een veld dat er niet is (typefout), komt uit basis
-    const lees = basis => vacatureVelden(Object.fromEntries(VELDEN.map(([id, k = id]) => [k, el(`vac-${id}`)?.value ?? basis[k]])))
+    const lees = basis => vacatureVelden({ ...Object.fromEntries(VELDEN.map(([id, k = id]) => [k, el(`vac-${id}`)?.value ?? basis[k]])), betaald: el('vac-betaald')?.checked ?? basis.betaald })
     const toonFouten = f => valideerVelden(VELDEN.filter(([id]) => el(`vac-${id}`)).map(([id, k = id]) => [`vac-${id}`, `vac-${id}-fout`, f[k] || '']))
 
     function veldenHTML(w, typefout) {
@@ -227,6 +229,13 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
         veld('vac-doen', vraag('doen'), `<textarea class="form-input id-tekst-veld" id="vac-doen" data-punten rows="4" placeholder="• Bijv. Wedstrijden en rijschema regelen" aria-describedby="vac-doen-fout">${esc(metBollen(w.doen.join('\n')).tekst)}</textarea>`)}${
         alineaHTML('vac-voorJou', vraag('voorJou'), w.voorJou, MAX_VOOR_JOU, 2, 'Bijv. Je vindt organiseren leuk en houdt graag overzicht.')}${
         alineaHTML('vac-tijd', vraag('tijd'), w.tijd, MAX_TIJD, 2, 'Bijv. Ongeveer 2 uur per week, in het seizoen vooral op zaterdag.')}${typefout ? '' : `
+              <div class="form-groep form-breed">
+                <span class="form-label">${vraag('betaald', 'Vergoeding')}</span>
+                <div class="vink-veld">
+                  <label class="soort-optie"><input type="checkbox" id="vac-betaald"${w.betaald ? ' checked' : ''} aria-describedby="vac-betaald-tekst"> Dit is een betaalde functie</label>
+                </div>
+                <p class="id-besluit-tekst" id="vac-betaald-tekst"${w.betaald ? '' : ' hidden'}>In de vacature staat dan: ${esc(BETAALD_TEKST)}</p>
+              </div>
               <div class="form-groep form-breed">
                 <label class="form-label" for="vac-contact">${vraag('contact', 'Contact')}</label>
                 <input class="form-input veld-vast" id="vac-contact" type="text" readonly value="${esc(contactTekst(w.commissieId))}">
@@ -292,6 +301,7 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
       knop.addEventListener('click', () => { if (knop.getAttribute('aria-disabled') !== 'true') bewaar(knop, true) })
       venster.opslaanKnop.before(knop)
       el('vac-commissie').addEventListener('change', e => { el('vac-contact').value = contactTekst(e.target.value) })
+      el('vac-betaald').addEventListener('change', e => { el('vac-betaald-tekst').hidden = !e.target.checked })
     }
 
     function typefout(v) {

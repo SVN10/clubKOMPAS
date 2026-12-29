@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-287; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-288; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -2034,6 +2034,15 @@ Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
 - [x] Een regel wit onder de titel Vacatures en iets meer wit onder de naam van een rol (Paul, 29-12-2026).
 - [x] Losse vacature zonder petrol balk; het domein staat vóór de commissie in de regel onder de titel (Paul, 29-12-2026). De clubnaam staat alleen boven de titel als de vacature buiten de clubwebsite wordt geopend.
 - [x] Eén link terug, alleen bovenaan: "← Alle vacatures" (voorstel).
+
+### CK-287 — Vacature voor een betaalde functie
+**Status:** live in v0.69.0 (29-12-2026) · route middel, regels in test en productie
+
+- [x] Vinkje "Dit is een betaalde functie" in het venster van een vacature, standaard uit (Paul, 29-12-2026). Hoort bij de inhoud: na publiceren alleen in een nieuwe versie te wijzigen.
+- [x] "Betaalde functie" in de regel onder de titel en het kopje "Wat krijg je ervoor?" met één vaste tekst, zonder bedrag (tekst gekozen door Paul, 29-12-2026): in de app, op de clubwebsite en in de pdf. De tekst staat in `BETAALD_TEKST` in `src/vacatures.js`.
+- [x] De introductie op de clubwebsite krijgt een zin erbij zolang er een betaalde functie openstaat.
+- [x] Regels gepubliceerd in test en productie (Paul, 29-12-2026).
+- [ ] Bestuur: vergoeding en minimumleeftijd voor barhoofden nakijken vóór het publiceren van die vacature.
 
 ### CK-286 — Openbare vacature: middenpunten en één rij links
 **Status:** live in v0.68.2 (29-12-2026) · route klein, geen nieuwe regels

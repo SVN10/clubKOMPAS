@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.69.0] – 2026-12-29
+
+Vacatures voor een betaalde functie (CK-287; Paul, 29-12-2026). Nieuwe regels, in test en productie gepubliceerd.
+
+### Toegevoegd
+- Vinkje "Dit is een betaalde functie" bij een vacature. Is het aan, dan staat "Betaalde functie" onder de titel en komt er een kopje "Wat krijg je ervoor?" met een vaste tekst, in de app, op de clubwebsite en in de pdf.
+- De introductie op de clubwebsite meldt het zolang er een betaalde functie openstaat.
+
+## [0.68.3] – 2026-12-29
+
+Alleen een nieuw versienummer, niet apart live gezet.
+
 ## [0.68.2] – 2026-12-29
 
 Openbare vacaturepagina: middenpunten en één rij links (CK-286; Paul, 29-12-2026). Geen nieuwe regels.

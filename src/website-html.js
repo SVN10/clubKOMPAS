@@ -1,7 +1,7 @@
 // De openbare vacaturepagina's (CK-274): gegevens → kant-en-klare HTML. Zonder DOM en inline stijl, en met
 // precies één script (HOOGTE_SCRIPT): het beveiligingsbeleid in vercel.json laat niets anders toe. Alleen de velden die openbaar() met naam noemt, komen naar buiten.
 
-import { VRAGEN, vacatureVelden, vacaturesPerDomein } from './vacatures.js'
+import { VRAGEN, BETAALD_LABEL, BETAALD_TEKST, vacatureVelden, vacaturesPerDomein } from './vacatures.js'
 import { datumVoluit } from './identiteit.js'
 import { menuIcoon } from './icoon.js'
 
@@ -10,10 +10,10 @@ const tekst = v => (typeof v === 'string' ? v : '')
 
 // Eén vacature zoals de buitenwereld haar mag zien; al het andere (versie, maker, bestuursfunctie) valt hier weg
 function openbaar(v, commissies) {
-  const { titel, beschrijving, doen, voorJou, tijd, domeinId, commissieId } = vacatureVelden(v)
+  const { titel, beschrijving, doen, voorJou, tijd, betaald, domeinId, commissieId } = vacatureVelden(v)
   const c = commissies.find(x => x.id === commissieId)
   const email = /^[a-z0-9][a-z0-9._%+-]*@[a-z0-9.-]+$/.test(tekst(c?.email)) ? c.email : ''
-  return { id: v.id, titel, beschrijving, doen: doen.filter(p => typeof p === 'string'), voorJou, tijd, domeinId, sinds: datumVoluit(tekst(v.openSinds)), commissie: tekst(c?.naam), email }
+  return { id: v.id, titel, beschrijving, doen: doen.filter(p => typeof p === 'string'), voorJou, tijd, betaald: !!betaald, domeinId, sinds: datumVoluit(tekst(v.openSinds)), commissie: tekst(c?.naam), email }
 }
 
 const mailHTML = (v, label = v.email, klasse = '') => `<a${klasse && ` class="${klasse}"`} href="mailto:${esc(encodeURIComponent(v.email).replace('%40', '@'))}?subject=${esc(encodeURIComponent(`Vacature ${v.titel}`))}">${esc(label)}</a>`
@@ -54,7 +54,7 @@ function lijstHTML(vacatures, domeinen, club) {
 <ul class="vacatures">${items.map(v => `
 <li>
 <h3>${esc(v.titel)}</h3>
-<p class="regel">${regelHTML([v.commissie, v.sinds && `Open sinds ${v.sinds}`])}</p>
+<p class="regel">${regelHTML([v.commissie, v.betaald && BETAALD_LABEL, v.sinds && `Open sinds ${v.sinds}`])}</p>
 <p>${esc(v.beschrijving)}</p>
 <div class="actie"><a class="knop" href="/vacatures/${esc(encodeURIComponent(v.id))}">Bekijk de vacature<span class="alleen-voorlezen">: ${esc(v.titel)}</span></a>${v.email ? `
 <p>Of mail naar ${mailHTML(v)}</p>` : ''}</div>
@@ -64,7 +64,7 @@ function lijstHTML(vacatures, domeinen, club) {
   return pagina({ titel: 'Vacatures', club, klasse: 'lijst', inhoud: `<main>
 <div class="intro">
 <h1>Vacatures</h1>
-<p>${esc(club || 'Onze club')} draait op vrijwilligers. ${groepen ? 'Hieronder zie je waar we nu iemand voor zoeken. Zit er iets voor je bij? Bekijk de vacature of stuur een mail. Eerst even sparren mag ook, je zit nergens aan vast.' : 'Er zijn nu geen open vacatures.'}</p>
+<p>${esc(club || 'Onze club')} draait op vrijwilligers. ${groepen ? 'Hieronder zie je waar we nu iemand voor zoeken. Zit er iets voor je bij? Bekijk de vacature of stuur een mail. Eerst even sparren mag ook, je zit nergens aan vast.' + (vacatures.some(v => v.betaald) ? ' Bij een betaalde functie staat dat erbij.' : '') : 'Er zijn nu geen open vacatures.'}</p>
 </div>${groepen}
 </main>` })
 }
@@ -94,11 +94,12 @@ ${inhoud}
 </section>` : '')
   return pagina({ titel: v.titel, club, beschrijving: v.beschrijving, klasse: 'vacature', inhoud: `<main>
 ${kopHTML(club)}<h1>${esc(v.titel)}</h1>
-<p class="regel">${regelHTML([domein?.naam && `Domein ${domein.naam}`, v.commissie, v.sinds && `Open sinds ${v.sinds}`])}</p>
+<p class="regel">${regelHTML([domein?.naam && `Domein ${domein.naam}`, v.commissie, v.betaald && BETAALD_LABEL, v.sinds && `Open sinds ${v.sinds}`])}</p>
 <p class="inleiding">${esc(v.beschrijving)}</p>${
   deel('doen', v.doen.length && `<ul>${v.doen.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`)}${
   deel('voorJou', v.voorJou && `<p>${esc(v.voorJou)}</p>`)}${
   deel('tijd', v.tijd && `<p>${esc(v.tijd)}</p>`)}${
+  deel('betaald', v.betaald && `<p>${esc(BETAALD_TEKST)}</p>`)}${
   deel('contact', v.email && `<p>Mail naar ${esc(v.email)}</p>
 ${mailHTML(v, 'Stuur een mail', 'knop')}`, 'contact')}
 ${deelHTML(v, adres)}

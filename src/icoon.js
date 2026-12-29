@@ -43,6 +43,7 @@ const MENU_ICOON = {
   terugzetten: '<path d="M18 9 L8 19 L18 29"/><path d="M8 19 H29 A10 10 0 0 1 29 39 H17"/>',
   // De vragen van een vacature (CK-273; Paul, 29-12-2026), samen met persoon
   lijst: '<path d="M6 12 L10 16 L17 8"/><path d="M24 12 H42"/><path d="M6 25 L10 29 L17 21"/><path d="M24 25 H42"/><path d="M6 38 L10 42 L17 34"/><path d="M24 38 H42"/>',
+  euro: '<circle cx="24" cy="24" r="18"/><path d="M31 17 A9.5 9.5 0 1 0 31 31"/><path d="M12.5 21.5 H25"/><path d="M12.5 26.5 H25"/>',   // Betaalde functie (CK-287)
   terug: '<path d="M41 24 H8"/><path d="M20 11 L7 24 L20 37"/>',
   download: '<path d="M24 7 V30"/><path d="M14 21 L24 31 L34 21"/><path d="M8 33 V41 H40 V33"/>',
   delen: '<circle cx="12" cy="24" r="5"/><circle cx="36" cy="11" r="5"/><circle cx="36" cy="37" r="5"/><path d="M16.5 21.5 L31.5 13.5"/><path d="M16.5 26.5 L31.5 34.5"/>',

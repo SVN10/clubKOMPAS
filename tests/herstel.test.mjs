@@ -312,6 +312,13 @@ test('vacatures (CK-273): teksten en een verdwenen concept terug, sluiten en pub
   assert.deepEqual(await plan(), [])
 })
 
+test('betaalde functie (CK-287): een concept krijgt het vinkje terug', async () => {
+  const oud = { ...basis, [`${C}/vacatures/w2`]: { ...basis[`${C}/vacatures/w2`], betaald: true }, [`${C}/vacatures/w2/versies/1`]: { ...basis[`${C}/vacatures/w2/versies/1`], betaald: true } }
+  const e = maakPlan(oud, await stand(), { clubId: 'c1', vandaag }).find(x => x.sleutel === 'vacatures/w2')
+  assert.deepEqual(e.wijzigingen[0].verschillen, [{ veld: 'Betaalde functie', nu: 'leeg', wordt: 'ja' }])
+  assert.deepEqual(e.wijzigingen.map(w => w.doel.betaald), [true, true])
+})
+
 test('clubwebsite (CK-274): een back-up zet nooit iets op de website; wat er nu staat, blijft', async () => {
   const oud = { ...basis, [`${C}/vacatures/q1`]: { ...basis[`${C}/vacatures/q1`], website: true } }
   const doel = async () => maakPlan(oud, await stand(), { clubId: 'c1', vandaag }).find(e => e.sleutel === 'vacatures/q1')?.wijzigingen.find(w => w.pad === `${C}/vacatures/q1`).doel

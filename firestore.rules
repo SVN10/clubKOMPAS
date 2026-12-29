@@ -644,12 +644,13 @@ service cloud.firestore {
     }
     // Alles behalve een concept is compleet. Domein en commissie moeten bestaan, behalve bij een vervallen versie.
     function geldigeVacatureversie(clubId, d) {
-      return d.keys().hasOnly(vacatureInhoud().concat(['nummer', 'status', 'gemaaktDoor', 'gemaaktOp', 'gepubliceerdOp']))
+      return d.keys().hasOnly(vacatureInhoud().concat(['betaald', 'nummer', 'status', 'gemaaktDoor', 'gemaaktOp', 'gepubliceerdOp']))
         && d.keys().hasAll(vacatureInhoud().concat(['nummer', 'status', 'gemaaktDoor', 'gemaaktOp', 'gepubliceerdOp']))
         && d.nummer is int && d.nummer >= 1 && d.nummer <= 999
         && d.status in ['concept', 'gepubliceerd', 'vervallen']
         && koersTekst(d.titel, true, 80) && koersTekst(d.beschrijving, true, 500) && koersTekst(d.tijd, false, 300)
         // voorJou was op 29-12-2026 kort een lijst met punten; zo'n vacature blijft bruikbaar
+        && d.get('betaald', true) == true   // CK-287: het veld staat er alleen bij een betaalde functie
         && geldigePunten(d.doen) && (d.voorJou is list ? geldigePunten(d.voorJou) : koersTekst(d.voorJou, false, 300))
         && d.domeinId is string && d.domeinId.matches('[A-Za-z0-9_-]{1,100}')
         && d.commissieId is string && d.commissieId.matches('[A-Za-z0-9_-]{1,100}')
@@ -664,10 +665,11 @@ service cloud.firestore {
     function vacatureKlopt(v, x) {
       return v.titel == x.titel && v.domeinId == x.domeinId && v.commissieId == x.commissieId && v.beschrijving == x.beschrijving
         && v.doen == x.doen && v.voorJou == x.voorJou && v.tijd == x.tijd && v.nummer == x.nummer
+        && v.get('betaald', false) == x.get('betaald', false)
         && (v.status == 'concept' ? (x.status == 'concept' && x.nummer == 1) : x.status == 'gepubliceerd');
     }
     function geldigeVacature(clubId, id, d) {
-      return d.keys().hasOnly(vacatureInhoud().concat(['status', 'nummer', 'openSinds', 'website'])) && d.keys().hasAll(vacatureInhoud().concat(['status', 'nummer']))
+      return d.keys().hasOnly(vacatureInhoud().concat(['betaald', 'status', 'nummer', 'openSinds', 'website'])) && d.keys().hasAll(vacatureInhoud().concat(['status', 'nummer']))
         && d.status in ['concept', 'open', 'gesloten'] && d.nummer is int
         && geldigeDatum(d.get('openSinds', '')) && (d.status == 'open' || d.get('openSinds', '') == '')   // CK-276
         // Ook op de clubwebsite (CK-274): alleen wat open staat. Ontbreekt het veld, dan alleen voor leden

@@ -5409,7 +5409,7 @@ describe('CK-273: vacatures', () => {
   })
 
   test('de langste inhoud past binnen de regels', async () => {
-    const vol = V({ titel: 't'.repeat(80), beschrijving: 'é'.repeat(500), doen: Array(8).fill('a'.repeat(120)), voorJou: 'b'.repeat(300), tijd: 'c'.repeat(300) })
+    const vol = V({ titel: 't'.repeat(80), beschrijving: 'é'.repeat(500), doen: Array(8).fill('a'.repeat(120)), voorJou: 'b'.repeat(300), tijd: 'c'.repeat(300), betaald: true })
     const { id } = await bewaar(club, { velden: vol, publiceren: true }, 'club')
     await bewaar(club, { id, vanaf: 1, velden: vol, publiceren: true }, 'club')
     await bewaar(co, { velden: vol, publiceren: true }, 'co')
@@ -5451,6 +5451,31 @@ describe('CK-273: vacatures', () => {
     // Een beheerder zet hem over naar een andere commissie
     await bewaar(baas, { id: eigen, vanaf: 2, velden: V({ commissieId: 'c2' }), publiceren: true })
     await assertFails(zetOpen(co, CLUB, eigen, false))
+  })
+
+  test('betaalde functie (CK-287): hoort bij de inhoud, alleen in een nieuwe versie te wijzigen', async () => {
+    const betaald = async id => [(await lees('vacatures', id)).betaald, (await versie(id, (await lees('vacatures', id)).nummer)).betaald]
+    const { id } = await bewaar(co, { velden: V({ betaald: true }), publiceren: true }, 'co')
+    assert.deepEqual(await betaald(id), [true, true])
+    assert.equal((await laadOpenVacatures(lezer, CLUB))[0].betaald, true)
+    // Een typefout, sluiten en openen laten het staan; aan- of uitzetten kan niet in de gepubliceerde versie
+    await herstelTypefout(co, CLUB, id, await versie(id, 1), V({ titel: 'Barhoofd' }))
+    await zetOpen(co, CLUB, id, false); await zetOpen(co, CLUB, id, true, vandaag)
+    assert.deepEqual(await betaald(id), [true, true])
+    const beide = (fs, wat) => { const b = writeBatch(fs); b.update(vac(fs, id), wat); b.update(ver(fs, id, 1), wat); return b.commit() }
+    await assertFails(beide(baas, { betaald: deleteField() }))
+    await assertFails(updateDoc(vac(baas, id), { betaald: deleteField() }))
+    await bewaar(co, { id, vanaf: 1, publiceren: true }, 'co')
+    assert.deepEqual(await betaald(id), [undefined, undefined])
+    await assertFails(updateDoc(vac(baas, id), { betaald: true }))
+    // Alleen het vinkje anders is ook een wijziging van de inhoud
+    const c = await bewaar(club, {}, 'club')
+    assert.equal((await fout(bewaar(club, { id: c.id, concept: { ...await versie(c.id, 1), betaald: true } }, 'club'))).code, 'intussen-gewijzigd')
+    for (const x of [false, 'ja', 1, null]) {
+      const b = writeBatch(club), d = { ...V({ betaald: x }), nummer: 1, status: 'concept' }
+      b.set(vac(club, 'fout'), d); b.set(ver(club, 'fout', 1), { ...d, gemaaktDoor: 'club@test.nl', gemaaktOp: vandaag, gepubliceerdOp: '' })
+      await assertFails(b.commit(), String(x))
+    }
   })
 
   test('typefout: alleen teksten, evenveel punten, dezelfde versie', async () => {

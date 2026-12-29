@@ -1,6 +1,7 @@
 // Vacatures van de club (CK-273), modellaag. Twee lagen:
 // 1. clubs/{clubId}/vacatures/{id}: status (concept | open | gesloten), nummer, openSinds, website en de inhoud. Dit is wat leden zien, zonder maker.
 //    De inhoud is altijd gelijk aan die van versie `nummer`: de gepubliceerde, of versie 1 zolang er niets is gepubliceerd.
+//    betaald (CK-287): true = een betaalde functie; hoort bij de inhoud, en het veld staat er alleen als het zo is.
 //    website (CK-274): true = ook op de clubwebsite; het veld staat er alleen als het zo is, en alleen bij een open vacature.
 // 2. clubs/{clubId}/vacatures/{id}/versies/{nummer}: dezelfde inhoud plus nummer, status (concept | gepubliceerd | vervallen),
 //    gemaaktDoor (naam uit Mijn account, anders het e-mailadres), gemaaktOp en gepubliceerdOp. Alleen te lezen voor wie vacatures beheert.
@@ -20,9 +21,13 @@ export const MAX_TIJD = 300
 export const VERSIE_LABEL = { concept: 'Concept', gepubliceerd: 'Gepubliceerd', vervallen: 'Vervallen' }
 
 // De vaste vragen van het sjabloon: pictogram en kop; gelijk op de pagina's, in het venster en in de pdf
-export const VRAGEN = { doen: ['lijst', 'Wat ga je doen?'], voorJou: ['persoon', 'Iets voor jou?'], tijd: ['klok', 'Hoeveel tijd kost het?'], contact: ['envelop', 'Interesse of eerst even sparren?'] }
+export const VRAGEN = { doen: ['lijst', 'Wat ga je doen?'], voorJou: ['persoon', 'Iets voor jou?'], tijd: ['klok', 'Hoeveel tijd kost het?'], betaald: ['euro', 'Wat krijg je ervoor?'], contact: ['envelop', 'Interesse of eerst even sparren?'] }
 
-export const INHOUD = ['titel', 'domeinId', 'commissieId', 'beschrijving', 'doen', 'voorJou', 'tijd']
+// Bij een betaalde functie overal dezelfde tekst, zonder bedrag (CK-287; Paul, 29-12-2026)
+export const BETAALD_LABEL = 'Betaalde functie'
+export const BETAALD_TEKST = 'Met deze functie verdien je iets bij en help je meteen de club. Hoeveel je verdient, vertellen we je als we elkaar spreken.'
+
+export const INHOUD = ['titel', 'domeinId', 'commissieId', 'beschrijving', 'doen', 'voorJou', 'tijd', 'betaald']
 const TEKSTEN = ['titel', 'beschrijving', 'doen', 'voorJou', 'tijd']   // wat bij een typefout nog mag veranderen
 
 const kies = (d, velden) => Object.fromEntries(velden.map(k => [k, d[k]]))
@@ -53,6 +58,7 @@ export function vacatureVelden(v = {}) {
     doen: Array.isArray(v.doen) ? v.doen : puntenVan(v.doen),
     // Was op 29-12-2026 kort een lijst met punten; zo'n vacature leest als één tekst
     voorJou: normaliseerRegel(Array.isArray(v.voorJou) ? v.voorJou.join('. ') : v.voorJou), tijd: normaliseerRegel(v.tijd),
+    ...(v.betaald === true && { betaald: true }),
   }
 }
 

@@ -87,7 +87,7 @@ const VELDNAAM = {
   onderdelen: 'Doelen en tactieken', titel: 'Titel', koppeling: 'Wanneer', link: 'Link', openbaar: 'Openbaar', resultaat: 'Meetbaar resultaat', bovenId: 'Hoort bij',
   domeinen: 'Domeinen', vanaf: 'Vanaf', tot: 'Tot', tekst: 'Tekst', uitleg: 'Uitleg', waarden: 'Waarden', geldigVanaf: 'Geldig vanaf', vastgesteldDoor: 'Vastgesteld door',
   besluitdatum: 'Besluitdatum', reden: 'Reden', vastgesteldOp: 'Vastgesteld op', herzienOp: 'Herzien op', namen: 'Lijst', periodes: 'Datums',
-  doen: 'Wat ga je doen', voorJou: 'Iets voor jou', tijd: 'Hoeveel tijd',
+  doen: 'Wat ga je doen', voorJou: 'Iets voor jou', tijd: 'Hoeveel tijd', betaald: 'Betaalde functie',
 }
 const FUNCTIE_NAAM = { structuurelementen: 'Eindverantwoordelijke', commissies: 'Bestuursfunctie' }
 const veldnaam = (soort, k) => (k === 'bestuursfunctieId' ? FUNCTIE_NAAM[soort] || 'Eerste aanspreekpunt' : VELDNAAM[k] || k)
