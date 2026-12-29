@@ -1985,7 +1985,7 @@ Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
 - [x] Bestaande links blijven werken en openen in een nieuw tabblad.
 
 ### CK-274 — Vacatures op de clubwebsite
-**Status:** gebouwd op 29-12-2026 (go van Paul) volgens `.claude/docs/CK-274.md`; staat op `test`, regels en Vercel zijn voor test ingesteld (29-12-2026), wacht op de test van Paul. In productie eerst de regels, dan de app · route groot (eerste openbare deel van clubKOMPAS)
+**Status:** gebouwd op 29-12-2026 (go van Paul) volgens `.claude/docs/CK-274.md`; live in v0.67.0 (29-12-2026). Paul moet nog de vacatures invoeren en het HTML-blok plaatsen · route groot (eerste openbare deel van clubKOMPAS)
 
 - [x] Openbare pagina, zonder inloggen: alle open vacatures met het vinkje "Ook op de clubwebsite", geordend op domein, om in te sluiten op de clubwebsite.
 - [x] Per vacature een eigen link om te delen.

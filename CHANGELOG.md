@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.67.0] – 2026-12-29
+
+Vacatures op de clubwebsite, zonder inloggen te lezen (CK-274; Paul, 29-12-2026). Met nieuwe Firestore-regels en instellingen in Vercel: eerst die twee, dan de app.
+
+### Toegevoegd
+- Bij Publiceren en Opnieuw openen het vinkje "Ook op de clubwebsite", standaard uit. Met de wereldbol bij Vacatures beheren zet je een open vacature op de website of haal je haar eraf.
+- Openbare lijst per domein op `/vacatures` en een eigen pagina per vacature, niet vindbaar in Google. De lijst kan alleen op www.hcalphen.nl worden ingesloten.
+- Knop Website bijwerken bij Vacatures beheren, voor als het bijwerken een keer niet lukte.
+
+### Gewijzigd
+- Delen geeft een link voor iedereen als de vacature op de website staat, en anders de link voor leden.
+- Sluiten haalt een vacature van de website; bij opnieuw openen kies je opnieuw.
+- Herstellen uit een back-up zet een vacature nooit vanzelf op de website.
+
+## [0.66.1] – 2026-12-29
+
+Alleen een nieuw versienummer, niet apart live gezet.
+
 ## [0.66.0] – 2026-12-29
 
 Overal ordenen op domein (CK-275; Paul, 29-12-2026). Met nieuwe Firestore-regels: eerst de regels in productie, dan de app.
