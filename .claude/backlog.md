@@ -1993,7 +1993,7 @@ Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
 - [ ] Insluiten toestaan voor alleen deze pagina en alleen vanaf de clubwebsite; de rest van de app blijft geblokkeerd (`vercel.json`).
 
 ### CK-275 — Overal ordenen op domein
-**Status:** gebouwd op `test` (29-12-2026, go van Paul), getest en akkoord door Paul (29-12-2026), nog niet live; ontwerp in `.claude/docs/CK-275.md` · route groot (nieuwe velden en regels)
+**Status:** gebouwd op `test` (29-12-2026, go van Paul), live in v0.66.0 (29-12-2026), getest door Paul; ontwerp in `.claude/docs/CK-275.md` · route groot (nieuwe velden en regels)
 
 Vaste vorm: per domein een groep met pictogram en naam, in de volgorde van het Verenigingsmodel; lege domeinen vallen weg. Zo doet de Bibliotheek het al.
 
@@ -2001,7 +2001,7 @@ Vaste vorm: per domein een groep met pictogram en naam, in de volgorde van het V
 - [x] Domein is bekend, nu in groepen: Documenten beheren, Activiteiten beheren (domein via het vermogen).
 - [x] Kaders en Projecten krijgen een verplicht domein (Paul, 29-12-2026): nieuw veld en nieuwe regels. Er komt geen groep "Hele club": ook een kader voor de hele club hoort bij een domein, zoals de statuten bij Bestuur.
 - [x] Kaders: groepen per domein in plaats van per soort; de soort wordt een kolom.
-- [ ] Bestaande kaders en projecten krijgen eenmalig een domein (Paul kiest); tot die tijd staan ze onder "Zonder domein".
+- [ ] In productie: bestaande projecten krijgen eenmalig een domein (Paul kiest; kaders zijn daar nog leeg); tot die tijd staan ze onder "Zonder domein".
 - [x] Keuzes bij het ontwerp (Paul, 29-12-2026):
   - Domeinoverzicht en Seizoensplan blijven zoals ze zijn: projecten staan daar samen onder het overkoepelende domein Projecten.
   - Bij een kader of project kun je uit alle domeinen kiezen, ook de overkoepelende.
@@ -2014,4 +2014,4 @@ Vaste vorm: per domein een groep met pictogram en naam, in de volgorde van het V
 - [x] Vastgelegd in `.claude/huisstijl.md`.
 - [x] Ontwerpsysteem "Huisstijl HCA" bijgewerkt (29-12-2026): nieuw onderdeel Domeingroepen.
 - [x] Regels gepubliceerd in test (Paul, 29-12-2026).
-- [ ] Regels publiceren in productie (Paul), vóór de app live gaat.
+- [x] Regels gepubliceerd in productie (Paul, 29-12-2026).
