@@ -14,6 +14,7 @@
     "test:regels": "firebase emulators:exec --only firestore --project demo-clubkompas \"node --test tests/regels.test.mjs\"",
     "test:waarden": "node --test tests/waarden.test.mjs",
     "test:backup": "firebase emulators:exec --only firestore --project demo-clubkompas \"node --test --test-concurrency=1 tests/backup.test.mjs tests/herstel.test.mjs\"",
+    "test:website": "firebase emulators:exec --only firestore --project demo-clubkompas \"node --test tests/website.test.mjs\"",
     "backup:test": "node scripts/backup.mjs --omgeving=test",
     "backup:productie": "node scripts/backup.mjs --omgeving=productie",
     "vermogens:import": "node scripts/inrichten-vermogens-hca.mjs",
@@ -27,6 +28,7 @@
     "vite": "^8.3.6"
   },
   "dependencies": {
+    "@vercel/blob": "^3.0.1",
     "firebase": "^13.2.0",
     "jspdf": "^4.2.1"
   }

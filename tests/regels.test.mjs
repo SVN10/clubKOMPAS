@@ -5288,7 +5288,7 @@ describe('CK-228: coördinator voor commissies', () => {
 // ── CK-273: vacatures ──
 import {
   puntenVan, metBollen, vacatureVelden, vacatureFouten, vacaturesPerDomein, laadOpenVacatures, laadVacatures, telVacaturesVan,
-  bewaarVacature, herstelTypefout, zetOpen, verwijderConcept,
+  bewaarVacature, herstelTypefout, zetOpen, zetWebsite, verwijderConcept,
 } from '../src/vacatures.js'
 import { magVacatureVan } from '../src/gebruikers.js'
 
@@ -5361,6 +5361,41 @@ describe('CK-273: vacatures', () => {
     await admin(a => updateDoc(vac(a, id), { openSinds: deleteField() }))
     await bewaar(club, { id, vanaf: 3, publiceren: true, vandaag: '2027-05-01' }, 'club')
     assert.equal(await sinds(), '2027-04-01')
+  })
+
+  test('ook op de clubwebsite (CK-274): alleen bij open, zonder nieuwe versie, en uit bij sluiten', async () => {
+    const { id } = await bewaar(club, { publiceren: true, website: true }, 'club')
+    const website = async () => (await lees('vacatures', id)).website
+    assert.equal(await website(), true)
+    // Een typefout en een nieuwe versie houden de keuze vast; een concept verandert niets
+    await herstelTypefout(club, CLUB, id, await versie(id, 1), V({ titel: 'Teamleider' }))
+    await bewaar(club, { id, vanaf: 1 }, 'club')
+    assert.equal(await website(), true)
+    await bewaar(club, { id, concept: await versie(id, 2), publiceren: true }, 'club')
+    assert.equal(await website(), true)
+    await bewaar(club, { id, vanaf: 2, publiceren: true, website: false }, 'club')
+    assert.equal(await website(), undefined)
+    await zetWebsite(co, CLUB, id, true)
+    assert.equal((await lees('vacatures', id)).nummer, 3)
+    // Sluiten haalt het eraf, heropenen zet het niet vanzelf terug
+    await zetOpen(club, CLUB, id, false)
+    assert.equal(await website(), undefined)
+    assert.equal((await fout(zetWebsite(club, CLUB, id, true))).code, 'intussen-gewijzigd')
+    await assertFails(updateDoc(vac(baas, id), { website: true }))
+    await zetOpen(club, CLUB, id, true, vandaag)
+    assert.equal(await website(), undefined)
+    await zetOpen(club, CLUB, id, true, vandaag, true)
+    assert.equal(await website(), true)
+    await assertFails(updateDoc(vac(baas, id), { status: 'gesloten', openSinds: '' }))
+    for (const x of ['ja', 1, null]) await assertFails(updateDoc(vac(baas, id), { website: x }))
+    await assertSucceeds(updateDoc(vac(baas, id), { website: false }))
+    for (const fs of [lezer, als('ander'), als('vreemd'), env.unauthenticatedContext().firestore()]) await assertFails(updateDoc(vac(fs, id), { website: true }))
+    // Concept: nooit; een andere commissie: niet door een coördinator voor commissies
+    const c = (await bewaar(club, { website: true }, 'club')).id
+    assert.equal((await lees('vacatures', c)).website, undefined)
+    await assertFails(updateDoc(vac(baas, c), { website: true }))
+    const c2 = (await bewaar(club, { velden: V({ commissieId: 'c2' }), publiceren: true }, 'club')).id
+    await assertFails(zetWebsite(co, CLUB, c2, true))
   })
 
   test('maker: de eigen naam of het eigen e-mailadres (CK-276)', async () => {

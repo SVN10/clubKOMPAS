@@ -1,5 +1,5 @@
 // Een vacature delen (CK-276; Paul, 29-12-2026): de pdf versturen via het deelmenu van het apparaat, of de link kopiëren.
-// De pdf werkt voor iedereen, de link alleen voor wie kan inloggen; een openbare link komt met CK-274.
+// De pdf werkt voor iedereen. De link ook als de vacature op de clubwebsite staat (CK-274), anders alleen voor wie kan inloggen.
 
 import { stilFocus } from './venster.js'
 import { downloadBestand } from './vacature-pdf.js'
@@ -31,7 +31,8 @@ async function zetPdf(voor) {
   knop.disabled = false
 }
 
-export function deelVenster(titel, link, maakPdf) {
+// iedereen: de link is openbaar
+export function deelVenster(titel, link, maakPdf, iedereen = false) {
   if (!d) {
     d = document.createElement('dialog')
     d.className = 'beheer-venster bevestig-venster deel-venster'
@@ -46,7 +47,7 @@ export function deelVenster(titel, link, maakPdf) {
         <p id="deel-uitleg"></p>
         <button class="btn opslaan" type="button" data-deel="pdf" aria-describedby="deel-uitleg"></button>
         <div class="form-groep">
-          <label class="form-label" for="deel-link">Link voor leden met een account</label>
+          <label class="form-label" for="deel-link" id="deel-label"></label>
           <input class="form-input veld-vast" id="deel-link" type="text" readonly>
         </div>
         <button class="btn" type="button" data-deel="link">Link kopiëren</button>
@@ -75,6 +76,7 @@ export function deelVenster(titel, link, maakPdf) {
     })
   }
   d.querySelector('#deel-titel').textContent = `${titel} delen`
+  d.querySelector('#deel-label').textContent = iedereen ? 'Link voor iedereen' : 'Link voor leden met een account'
   d.querySelector('#deel-link').value = link
   d.querySelector('#deel-status').textContent = ''
   nu = { terug: document.activeElement, bestand: null, maakPdf }

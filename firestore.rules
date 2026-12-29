@@ -667,9 +667,11 @@ service cloud.firestore {
         && (v.status == 'concept' ? (x.status == 'concept' && x.nummer == 1) : x.status == 'gepubliceerd');
     }
     function geldigeVacature(clubId, id, d) {
-      return d.keys().hasOnly(vacatureInhoud().concat(['status', 'nummer', 'openSinds'])) && d.keys().hasAll(vacatureInhoud().concat(['status', 'nummer']))
+      return d.keys().hasOnly(vacatureInhoud().concat(['status', 'nummer', 'openSinds', 'website'])) && d.keys().hasAll(vacatureInhoud().concat(['status', 'nummer']))
         && d.status in ['concept', 'open', 'gesloten'] && d.nummer is int
         && geldigeDatum(d.get('openSinds', '')) && (d.status == 'open' || d.get('openSinds', '') == '')   // CK-276
+        // Ook op de clubwebsite (CK-274): alleen wat open staat. Ontbreekt het veld, dan alleen voor leden
+        && d.get('website', false) is bool && (d.status == 'open' || !d.get('website', false))
         && vacatureKlopt(d, getAfter(vacatureversiePad(clubId, id, d.nummer)).data);
     }
     // De plek van een versie in haar vacature, na de schrijfactie: versie `nummer` is wat leden zien (of het eerste concept),

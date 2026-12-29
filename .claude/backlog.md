@@ -1985,12 +1985,23 @@ Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
 - [x] Bestaande links blijven werken en openen in een nieuw tabblad.
 
 ### CK-274 — Vacatures op de clubwebsite
-**Status:** ontwerp, na CK-273 · route groot (eerste openbare deel van clubKOMPAS)
+**Status:** gebouwd op 29-12-2026 (go van Paul) volgens `.claude/docs/CK-274.md`; staat op `test`, regels en Vercel zijn voor test ingesteld (29-12-2026), wacht op de test van Paul. In productie eerst de regels, dan de app · route groot (eerste openbare deel van clubKOMPAS)
 
-- [ ] Openbare pagina, zonder inloggen: alle open vacatures, geordend op domein, om in te sluiten op de clubwebsite.
-- [ ] Per vacature een eigen link om te delen.
-- [ ] Alleen de gepubliceerde tekst is openbaar; concepten, eerdere versies en de maker nooit.
-- [ ] Insluiten toestaan voor alleen deze pagina en alleen vanaf de clubwebsite; de rest van de app blijft geblokkeerd (`vercel.json`).
+- [x] Openbare pagina, zonder inloggen: alle open vacatures met het vinkje "Ook op de clubwebsite", geordend op domein, om in te sluiten op de clubwebsite.
+- [x] Per vacature een eigen link om te delen.
+- [x] Alleen de gepubliceerde tekst is openbaar; concepten, eerdere versies en de maker nooit.
+- [x] Insluiten toestaan voor alleen deze pagina en alleen vanaf de clubwebsite; de rest van de app blijft geblokkeerd (`vercel.json`).
+- [ ] Paul: Vercel instellen (README), de elf vacatures van de clubwebsite invoeren en het HTML-blok plaatsen.
+- Keuzes bij het ontwerp (Paul, 29-12-2026):
+  - Sluiten zet het vinkje uit; bij opnieuw openen kies je opnieuw.
+  - De openbare pagina's worden gemaakt bij publiceren, wijzigen en sluiten. De database blijft dicht voor wie niet is ingelogd.
+  - De lijst wordt ingesloten op de clubwebsite; de url hoeft er maar één keer op. Een vacature opent als eigen pagina.
+  - Adres: `clubkompas.svn10.nl/vacatures`.
+  - Het e-mailadres van de commissie is openbaar.
+  - Per vacature een vinkje "Ook op de clubwebsite", standaard uit. Dit vervangt "alle open vacatures" uit het eerste besluit.
+  - Gesloten: "Deze vacature staat niet meer open", met een link naar alle open vacatures.
+  - Niet vindbaar in Google.
+  - De knop Delen geeft de openbare link als de vacature op de clubwebsite staat, anders de link voor leden.
 
 ### CK-275 — Overal ordenen op domein
 **Status:** gebouwd op `test` (29-12-2026, go van Paul), live in v0.66.0 (29-12-2026), getest door Paul; ontwerp in `.claude/docs/CK-275.md` · route groot (nieuwe velden en regels)

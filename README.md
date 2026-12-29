@@ -84,9 +84,21 @@ Moet een HCA-tester meekijken, geef dan liever een **Shareable Link** van Vercel
 - zelfregistratie (Authentication → Settings → User actions → "Enable create (sign-up)"): **aan** in test en productie sinds 18-12-2026, omdat de app anders geen gebruikers kan toevoegen (CK-227). Wie zelf een account maakt, heeft geen toegang tot clubgegevens;
 - na de testperiode zet je de bescherming weer aan, en je noteert in de backlog van wanneer tot wanneer hij uit stond.
 
+#### Vacatures op de clubwebsite (CK-274)
+
+De openbare pagina's (`/vacatures`) worden gemaakt door `api/website.js` en getoond door `api/vacatures.js`. Eenmalig instellen in Vercel, vóór de app met CK-274 op die omgeving komt:
+
+1. Project → Storage → Create Storage → Blob. Toegang **Private**, regio Frankfurt (`fra1`). Koppel deze opslag alleen aan **Preview**.
+2. Maak op dezelfde manier een tweede opslag en koppel die alleen aan **Production**. Test en productie delen nooit een opslag.
+3. Settings → Environment Variables: `WEBSITE_CLUB_ID`, met voor Preview het id van de testclub en voor Production dat van HCA. Het id staat in een back-upbestand van die omgeving, achter `"clubId"`. Het is geen geheim.
+4. Settings → Build and Deployment: Node.js-versie 22 of hoger.
+5. Daarna opnieuw publiceren (Redeploy), anders kent de app de instellingen nog niet. Klik in de app bij Vacatures beheren op **Website bijwerken**.
+
+"Nog niet ingesteld" na Website bijwerken: stap 3 of 5 ontbreekt. "Nog niet bijgewerkt": kijk in Vercel bij Logs en controleer de koppeling uit stap 1 of 2.
+
 #### Uitwijkroute als Vercel uitvalt
 
-Schort Vercel het account op (bijvoorbeeld vanwege de niet-commercieel-voorwaarde van het Hobby-plan) of is het langdurig onbereikbaar, dan kan de app naar een andere host, want het is een statische Vite-build. Bouw met de productiewaarden (`npm run build` met de `VITE_FIREBASE_*` en `VITE_OMGEVING=Productie` als omgevingsvariabelen), zet de map `dist/` bij de nieuwe host (bijvoorbeeld Firebase Hosting of Netlify), zet bij Hostnet de CNAME `clubkompas` om naar de waarde die de nieuwe host opgeeft, en voeg het eventuele nieuwe adres van de host toe aan de Authorized domains van `svn10-clubkompas`. De data staat in Firebase en blijft daar ongemoeid.
+Schort Vercel het account op (bijvoorbeeld vanwege de niet-commercieel-voorwaarde van het Hobby-plan) of is het langdurig onbereikbaar, dan kan de app naar een andere host, want het is een statische Vite-build (behalve de openbare vacaturepagina's van CK-274: die vallen dan weg). Bouw met de productiewaarden (`npm run build` met de `VITE_FIREBASE_*` en `VITE_OMGEVING=Productie` als omgevingsvariabelen), zet de map `dist/` bij de nieuwe host (bijvoorbeeld Firebase Hosting of Netlify), zet bij Hostnet de CNAME `clubkompas` om naar de waarde die de nieuwe host opgeeft, en voeg het eventuele nieuwe adres van de host toe aan de Authorized domains van `svn10-clubkompas`. De data staat in Firebase en blijft daar ongemoeid.
 
 #### Als `tst.` niet klopt
 

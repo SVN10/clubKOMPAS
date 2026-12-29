@@ -282,6 +282,7 @@ export function maakPlan(stand, standNu, { clubId, vandaag }) {
           verschillen: oud.filter(([k, t]) => huidig.find(([x]) => x === k)?.[1] !== t).map(([k, t]) => ({ veld: t, nu: huidig.find(([x]) => x === k)?.[1] || 'weg', wordt: t })),
           reden: dubbel ? 'Er zouden twee soorten met dezelfde naam zijn.' : opties.length > MAX_SOORTEN ? `De lijst zou meer dan ${MAX_SOORTEN} soorten krijgen.` : '' })
       } else if (naam === 'vacatures') {
+        const { website: _, ...kern } = d   // CK-274: een back-up zet nooit iets op de clubwebsite; wat er nu staat, blijft
         const versiesVan = kaart => new Map([...kaart('vacatureversies')].filter(([k]) => k.startsWith(`${id}/`)).map(([, x]) => [x.nummer, x]))
         const toen = versiesVan(was), nuV = versiesVan(nu)
         const bestaat = x => ['domeinId', 'commissieId'].map(k => (x.status === 'vervallen' ? '' : verwijs(e, WIJST_NAAR[k], x[k], k === 'domeinId' ? 'Het domein' : 'De commissie'))).find(Boolean) || ''
@@ -289,7 +290,7 @@ export function maakPlan(stand, standNu, { clubId, vandaag }) {
         const zelfde = x => { const y = nuV.get(x.nummer); return !!y && ['status', 'gemaaktDoor', 'gemaaktOp', 'gepubliceerdOp'].every(k => x[k] === y[k]) }
         if (!n) {
           const reden = toen.has(d.nummer) ? [...toen.values()].map(bestaat).find(Boolean) || '' : 'De back-up van deze vacature is niet compleet.'
-          zet(e, { hoofd: true, pad: pad(naam, id), nu: n, doel: d, titel: '', weg: true, verschillen: [], reden })
+          zet(e, { hoofd: true, pad: pad(naam, id), nu: n, doel: kern, titel: '', weg: true, verschillen: [], reden })
           e.reden = reden
           for (const x of [...toen.values()].sort((a, b) => a.nummer - b.nummer)) versie(x)
         } else {
@@ -301,7 +302,7 @@ export function maakPlan(stand, standNu, { clubId, vandaag }) {
             const verschillen = y ? verschilTekst(naam, y, x) : []
             // Wat leden zien (of het eerste concept): het document gaat mee
             if (x.nummer === n.nummer) {
-              zet(e, { hoofd: true, pad: pad(naam, id), nu: n, doel: { ...d, status: n.status, openSinds: n.openSinds || '' }, titel: '', weg: false, verschillen, reden })
+              zet(e, { hoofd: true, pad: pad(naam, id), nu: n, doel: { ...kern, status: n.status, openSinds: n.openSinds || '', ...(n.website ? { website: true } : {}) }, titel: '', weg: false, verschillen, reden })
               versie(x, { reden })
             } else versie(x, { verschillen, reden })
           }

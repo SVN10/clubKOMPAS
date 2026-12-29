@@ -1,6 +1,7 @@
 // Vacatures van de club (CK-273), modellaag. Twee lagen:
-// 1. clubs/{clubId}/vacatures/{id}: status (concept | open | gesloten), nummer, openSinds en de inhoud. Dit is wat leden zien, zonder maker.
+// 1. clubs/{clubId}/vacatures/{id}: status (concept | open | gesloten), nummer, openSinds, website en de inhoud. Dit is wat leden zien, zonder maker.
 //    De inhoud is altijd gelijk aan die van versie `nummer`: de gepubliceerde, of versie 1 zolang er niets is gepubliceerd.
+//    website (CK-274): true = ook op de clubwebsite; het veld staat er alleen als het zo is, en alleen bij een open vacature.
 // 2. clubs/{clubId}/vacatures/{id}/versies/{nummer}: dezelfde inhoud plus nummer, status (concept | gepubliceerd | vervallen),
 //    gemaaktDoor (naam uit Mijn account, anders het e-mailadres), gemaaktOp en gepubliceerdOp. Alleen te lezen voor wie vacatures beheert.
 // Verandert de inhoud, dan komt er een nieuwe versie; een typefout herstel je in de gepubliceerde versie zelf.
@@ -112,6 +113,8 @@ export async function telVacaturesVan(db, clubId, veld, id) {
   return (await laadVacatures(db, clubId)).filter(v => v[veld] === id || conceptVan(v)?.[veld] === id).length
 }
 
+const metWebsite = aan => (aan ? { website: true } : {})
+
 async function leesVacature(tx, ref) {
   const s = await tx.get(ref)
   if (!s.exists()) throw { code: 'not-found' }
@@ -121,8 +124,9 @@ async function leesVacature(tx, ref) {
 // Een concept opslaan of publiceren; geeft { id, nummer }.
 // id leeg: nieuwe vacature. id zonder concept: een nieuwe versie na `vanaf` (het nummer dat nu is gepubliceerd).
 // concept: de versie zoals de gebruiker hem zag. door: naam of e-mailadres van de gebruiker, zoals in het inlogbewijs.
+// website: ook op de clubwebsite; undefined = zoals het was. Telt alleen bij publiceren.
 // Fouten: not-found, concept-bestaat (iemand anders begon al) en intussen-gewijzigd.
-export async function bewaarVacature(db, clubId, { id = null, concept = null, vanaf = 0, velden, publiceren = false, door, vandaag }) {
+export async function bewaarVacature(db, clubId, { id = null, concept = null, vanaf = 0, velden, publiceren = false, website, door, vandaag }) {
   const inhoud = vacatureVelden(velden)
   const ref = id ? doc(kolom(db, clubId), id) : doc(kolom(db, clubId))
   const nummer = concept?.nummer || (id ? vanaf + 1 : 1)
@@ -144,7 +148,7 @@ export async function bewaarVacature(db, clubId, { id = null, concept = null, va
     if (publiceren && vorige) tx.set(vorige.ref, { ...vorige.data(), status: 'vervallen' })
     // Een later concept verandert niets aan wat leden zien. Een nieuwe versie van een open vacature houdt de datum (CK-276).
     const openSinds = !publiceren ? '' : nu?.status === 'open' ? nu.openSinds || vorige.data().gepubliceerdOp : vandaag
-    if (publiceren || nummer === 1) tx.set(ref, { ...inhoud, nummer, status: publiceren ? 'open' : 'concept', openSinds })
+    if (publiceren || nummer === 1) tx.set(ref, { ...inhoud, nummer, status: publiceren ? 'open' : 'concept', openSinds, ...metWebsite(publiceren && (website ?? nu?.website)) })
   })
   return { id: ref.id, nummer }
 }
@@ -162,13 +166,24 @@ export async function herstelTypefout(db, clubId, id, was, velden) {
   })
 }
 
-// Een gepubliceerde vacature sluiten of opnieuw openen; bij heropenen begint Open sinds opnieuw (Paul, 29-12-2026)
-export async function zetOpen(db, clubId, id, open, vandaag) {
+// Een gepubliceerde vacature sluiten of opnieuw openen; bij heropenen begint Open sinds opnieuw (Paul, 29-12-2026).
+// Sluiten haalt haar ook van de clubwebsite; bij heropenen kies je opnieuw (CK-274).
+export async function zetOpen(db, clubId, id, open, vandaag, website = false) {
   const ref = doc(kolom(db, clubId), id)
   await runTransaction(db, async tx => {
-    const nu = await leesVacature(tx, ref)
+    const { website: _, ...nu } = await leesVacature(tx, ref)
     if (nu.status === 'concept') throw { code: 'intussen-gewijzigd' }
-    tx.set(ref, { ...nu, status: open ? 'open' : 'gesloten', openSinds: open ? vandaag : '' })
+    tx.set(ref, { ...nu, status: open ? 'open' : 'gesloten', openSinds: open ? vandaag : '', ...metWebsite(open && website) })
+  })
+}
+
+// Een open vacature op de clubwebsite zetten of eraf halen, zonder nieuwe versie (CK-274)
+export async function zetWebsite(db, clubId, id, aan) {
+  const ref = doc(kolom(db, clubId), id)
+  await runTransaction(db, async tx => {
+    const { website: _, ...nu } = await leesVacature(tx, ref)
+    if (nu.status !== 'open') throw { code: 'intussen-gewijzigd' }
+    tx.set(ref, { ...nu, ...metWebsite(aan) })
   })
 }
 

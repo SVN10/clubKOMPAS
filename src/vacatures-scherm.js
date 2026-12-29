@@ -5,15 +5,17 @@
 import {
   MAX_TITEL, MAX_BESCHRIJVING, MAX_PUNTEN, MAX_PUNT, MAX_VOOR_JOU, MAX_TIJD, VERSIE_LABEL, VRAGEN, metBollen, vacatureVelden, vacatureFouten,
   conceptVan, gepubliceerdeVan, vervallenVan, vacaturesPerDomein, laadOpenVacatures, laadVacatures,
-  bewaarVacature, herstelTypefout, zetOpen, verwijderConcept,
+  bewaarVacature, herstelTypefout, zetOpen, zetWebsite, verwijderConcept,
 } from './vacatures.js'
 import { vacaturePdf, downloadBestand } from './vacature-pdf.js'
 import { leesVenster } from './venster.js'
 import { deelVenster } from './vacature-delen.js'
+import { werkWebsiteBij, openbaarAdres } from './website.js'
 
 const REGELS_PUNTEN = `Wat ga je doen: met Enter begin je een nieuw punt, het bolletje komt er vanzelf voor. Hoogstens ${MAX_PUNTEN} punten van ${MAX_PUNT} tekens.`
 const UITLEG = ['Een concept zien leden niet. Na Publiceren staat de vacature bij Vrijwilligers en in de Bibliotheek.',
   REGELS_PUNTEN,
+  'Bij het publiceren kies je of de vacature ook op de clubwebsite komt. Dat kun je later wijzigen met de wereldbol.',
   'Gebruik geen namen van personen. Als contact staat vanzelf het algemene e-mailadres van de commissie erbij.',
   'Bij een versie staat wie hem maakte: je naam uit Mijn account, of anders je e-mailadres. Alleen wie vacatures beheert, ziet dat.',
   'Is de vacature al gepubliceerd, dan zien leden de oude versie tot je de nieuwe publiceert. Dat geldt ook voor het domein en de commissie.']
@@ -103,7 +105,7 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
       icoon: menuIcoon, sinds: v.openSinds ? app.datumVoluit(v.openSinds) : '', gemaakt: app.datumVoluit(app.vandaagTekst()) })
   }
   const downloadVacature = async (v, domeinen) => downloadBestand(await maakPdf(v, domeinen))
-  const deelVacature = (v, domeinen) => deelVenster(v.titel, `${location.origin}${location.pathname}#/vacatures/${encodeURIComponent(v.id)}`, () => maakPdf(v, domeinen))
+  const deelVacature = (v, domeinen) => deelVenster(v.titel, v.website ? openbaarAdres(v.id) : `${location.origin}${location.pathname}#/vacatures/${encodeURIComponent(v.id)}`, () => maakPdf(v, domeinen), !!v.website)
 
   // Lezen in de Bibliotheek zelf (CK-278)
   async function leesVacature(v, domeinen) {
@@ -121,6 +123,7 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
           <div class="sectie-lijf">
             <div id="vac-lijst"><p class="lijst-laden">De vacatures worden geladen...</p></div>
             ${app.toevoegRegelHTML('vac-plus', 'Vacature toevoegen')}
+            <button class="btn" type="button" id="vac-website">Website bijwerken</button>
           </div>
         </div>`)
     app.bindAppShell(gebruiker)
@@ -158,7 +161,7 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
           + actieKnop('verwijder', v.status === 'concept' ? 'verwijder' : 'versieweg', v)
       } else if (x.status === 'gepubliceerd') {
         knoppen = actieKnop('typefout', 'typefout', v) + actieKnop('wijzigen', 'wijzigen', v, conceptVan(v) ? 'Er is al een concept van een nieuwe versie' : '')
-          + (v.status === 'open' ? actieKnop('sluiten', 'sluiten', v) : actieKnop('heropenen', 'heropenen', v))
+          + (v.status === 'open' ? (v.website ? actieKnop('websiteweg', 'websiteweg', v) : actieKnop('website', 'website', v)) + actieKnop('sluiten', 'sluiten', v) : actieKnop('heropenen', 'heropenen', v))
       }
       return `
                 <li class="ambitie-versie${x.status === 'concept' ? ' nieuw' : ''}"><div class="ambitie-rij">
@@ -169,7 +172,7 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
     }
     function vacatureHTML(v) {
       const oud = vervallenVan(v)
-      const stand = { concept: 'Nog niet gepubliceerd', open: sindsTekst(v) || 'Open', gesloten: 'Gesloten' }[v.status]
+      const stand = { concept: 'Nog niet gepubliceerd', open: `${sindsTekst(v) || 'Open'}. ${v.website ? 'Op de clubwebsite' : 'Alleen voor leden'}`, gesloten: 'Gesloten' }[v.status]
       return `
               <section class="waarde-blok" aria-labelledby="vac-${esc(v.id)}">
                 <div class="waarde-kop"><h4 id="vac-${esc(v.id)}">${esc(v.titel)}</h4><p class="id-besluit-tekst">${esc([commissieVan(v.commissieId)?.naam, stand].filter(Boolean).join('. '))}</p></div>
@@ -230,8 +233,18 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
               </div>`}`
     }
 
+    // ── Clubwebsite (CK-274) ──
+    const WEBSITE_UITLEG = 'Iedereen kan de vacature dan lezen, ook zonder account. Gebruik geen namen van personen.'
+    const vraagMetWebsite = (tekst, titel, aan) => bevestig(tekst, { titel, ja: titel, vinkje: { label: 'Ook op de clubwebsite', uitleg: WEBSITE_UITLEG, aan } })
+    // Na een geslaagde actie, zonder erop te wachten; de vacature zelf is dan al opgeslagen
+    async function seinWebsite() {
+      const tekst = await werkWebsiteBij()
+      if (tekst && fout.isConnected) { fout.textContent = tekst; meldingInBeeld(fout) }
+    }
+    const volgt = ' Op de clubwebsite zie je het binnen enkele minuten.'
+
     // Een actie vanuit het venster; melding(uitkomst) is de tekst als het is gelukt
-    async function voerUit(knop, actie, terug, melding, bestaat) {
+    async function voerUit(knop, actie, terug, melding, bestaat, website = false) {
       const formFout = el('tekst-vfout')
       const wegMelding = document.createElement('div')
       let code = ''
@@ -250,6 +263,7 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
       if (uitkomst === 'weg') return app.zetNaVenster(fout, wegMelding)
       toonOk(ok, melding)
       meldingInBeeld(ok)
+      if (website) seinWebsite()
     }
     const PUBLICEER_VRAAG = v => `${v.titel} publiceren? Alle leden zien de vacature dan, ook in de Bibliotheek.`
 
@@ -261,9 +275,11 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
       async function bewaar(knop, publiceren) {
         const w = lees(basis)
         if (!toonFouten(foutenVan(w, { compleet: publiceren }))) return
-        if (publiceren && !(await bevestig(PUBLICEER_VRAAG(w), { titel: 'Publiceren', ja: 'Publiceren' }))) return
-        await voerUit(knop, async () => bewaarVacature(db, clubId, { id: v?.id || null, concept, vanaf: v?.nummer || 0, velden: w, publiceren, door: await app.maker(), vandaag: app.vandaagTekst() }),
-          uit => eersteKnop(uit.id), publiceren ? `${w.titel} gepubliceerd.` : `Concept van ${w.titel} opgeslagen.`, !!v)
+        const keuze = publiceren && await vraagMetWebsite(PUBLICEER_VRAAG(w), 'Publiceren', !!v?.website)
+        if (publiceren && !keuze) return
+        const website = keuze ? keuze.vinkje : undefined
+        await voerUit(knop, async () => bewaarVacature(db, clubId, { id: v?.id || null, concept, vanaf: v?.nummer || 0, velden: w, publiceren, website, door: await app.maker(), vandaag: app.vandaagTekst() }),
+          uit => eersteKnop(uit.id), publiceren ? `${w.titel} gepubliceerd.${website ? volgt : ''}` : `Concept van ${w.titel} opgeslagen.`, !!v, publiceren && (website || v?.website))
       }
       app.openTekstVenster(venster, {
         titel: v ? `${v.titel}, versie ${nummer}` : 'Vacature toevoegen', knop: 'Concept opslaan', uitleg: uitlegTekst(...UITLEG), alleenBijWijziging: !!v,
@@ -287,28 +303,42 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
           const w = lees(was)
           // Alleen de tekstvelden staan in dit venster; een fout bij domein of commissie hoort hier niet
           const { domeinId, commissieId, ...f } = vacatureFouten(w, { compleet: true, was })
-          if (toonFouten(f)) return voerUit(k, () => herstelTypefout(db, clubId, v.id, was, w), () => knopVan('typefout', v.id) || plus(), `${w.titel} opgeslagen.`, true)
+          if (toonFouten(f)) return voerUit(k, () => herstelTypefout(db, clubId, v.id, was, w), () => knopVan('typefout', v.id) || plus(), `${w.titel} opgeslagen.`, true, v.website)
         },
       })
     }
 
     // ── Acties in de lijst ──
-    const lijstActie = (knop, actie, tekst, terug) => app.verwijderUitLijst(knop, actie, { lijstEl, ok, fout, tekst, laad: laadEnRender, terug, foutTeksten: {
+    // website: de openbare pagina's moeten mee
+    async function lijstActie(knop, actie, tekst, terug, website = false) {
+      let gelukt = false
+      await app.verwijderUitLijst(knop, async () => { await actie(); gelukt = true }, { lijstEl, ok, fout, tekst, laad: laadEnRender, terug, foutTeksten: {
       'intussen-gewijzigd': 'Iemand anders heeft deze vacature intussen gewijzigd. De lijst is bijgewerkt; kijk of je actie nog nodig is.' } })
+      if (gelukt && website) seinWebsite()
+    }
     const acties = {
       bewerk: schrijf, wijzigen: schrijf, typefout,
       async publiceren(v, knop) {
         const x = conceptVan(v)
-        if (!(await bevestig(PUBLICEER_VRAAG(x), { titel: 'Publiceren', ja: 'Publiceren' }))) return
-        await lijstActie(knop, () => bewaarVacature(db, clubId, { id: v.id, concept: x, velden: x, publiceren: true, vandaag: app.vandaagTekst() }), `${x.titel} gepubliceerd.`, () => eersteKnop(v.id))
+        const keuze = await vraagMetWebsite(PUBLICEER_VRAAG(x), 'Publiceren', !!v.website)
+        if (!keuze) return
+        await lijstActie(knop, () => bewaarVacature(db, clubId, { id: v.id, concept: x, velden: x, publiceren: true, website: keuze.vinkje, vandaag: app.vandaagTekst() }), `${x.titel} gepubliceerd.${keuze.vinkje ? volgt : ''}`, () => eersteKnop(v.id), keuze.vinkje || v.website)
       },
       async sluiten(v, knop) {
-        if (!(await bevestig(`${v.titel} sluiten? Leden zien de vacature dan niet meer. Alles blijft bewaard en je kunt haar later opnieuw openen.`, { titel: 'Vacature sluiten', ja: 'Vacature sluiten' }))) return
-        await lijstActie(knop, () => zetOpen(db, clubId, v.id, false), `${v.titel} gesloten.`, () => knopVan('heropenen', v.id) || plus())
+        if (!(await bevestig(`${v.titel} sluiten? Leden zien de vacature dan niet meer${v.website ? ', en ze gaat van de clubwebsite' : ''}. Alles blijft bewaard en je kunt haar later opnieuw openen.`, { titel: 'Vacature sluiten', ja: 'Vacature sluiten' }))) return
+        await lijstActie(knop, () => zetOpen(db, clubId, v.id, false), `${v.titel} gesloten.`, () => knopVan('heropenen', v.id) || plus(), v.website)
       },
       async heropenen(v, knop) {
-        if (!(await bevestig(`${v.titel} opnieuw openen? Leden zien dan weer versie ${v.nummer}.`, { titel: 'Opnieuw openen', ja: 'Opnieuw openen' }))) return
-        await lijstActie(knop, () => zetOpen(db, clubId, v.id, true, app.vandaagTekst()), `${v.titel} staat weer open.`, () => knopVan('sluiten', v.id) || plus())
+        const keuze = await vraagMetWebsite(`${v.titel} opnieuw openen? Leden zien dan weer versie ${v.nummer}.`, 'Opnieuw openen', false)
+        if (!keuze) return
+        await lijstActie(knop, () => zetOpen(db, clubId, v.id, true, app.vandaagTekst(), keuze.vinkje), `${v.titel} staat weer open.${keuze.vinkje ? volgt : ''}`, () => knopVan('sluiten', v.id) || plus(), keuze.vinkje)
+      },
+      async website(v, knop) {
+        if (!(await bevestig(`${v.titel} op de clubwebsite zetten? ${WEBSITE_UITLEG}`, { titel: 'Op de clubwebsite zetten', ja: 'Op de clubwebsite' }))) return
+        await lijstActie(knop, () => zetWebsite(db, clubId, v.id, true), `${v.titel} komt op de clubwebsite.${volgt}`, () => knopVan('websiteweg', v.id) || plus(), true)
+      },
+      async websiteweg(v, knop) {
+        await lijstActie(knop, () => zetWebsite(db, clubId, v.id, false), `${v.titel} gaat van de clubwebsite.${volgt}`, () => knopVan('website', v.id) || plus(), true)
       },
       async verwijder(v, knop) {
         const x = conceptVan(v)
@@ -328,6 +358,20 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
       t.setSelectionRange(plek, plek)
     })
     plus().addEventListener('click', () => schrijf())
+    el('vac-website').addEventListener('click', async e => {
+      const knop = e.currentTarget
+      if (knop.getAttribute('aria-disabled') === 'true') return
+      knop.setAttribute('aria-disabled', 'true')
+      knop.textContent = 'Bezig...'
+      ok.textContent = fout.textContent = ''
+      const tekst = await werkWebsiteBij({ zelf: true })
+      if (!knop.isConnected) return
+      knop.removeAttribute('aria-disabled')
+      knop.textContent = 'Website bijwerken'
+      if (tekst) fout.textContent = tekst
+      else toonOk(ok, 'De clubwebsite is bijgewerkt. Je ziet het binnen enkele minuten.')
+      meldingInBeeld(tekst ? fout : ok)
+    })
     lijstEl.addEventListener('click', e => {
       const knop = e.target.closest('[data-actie]')
       if (!knop || knop.getAttribute('aria-disabled') === 'true' || lijstEl.getAttribute('aria-busy') === 'true') return

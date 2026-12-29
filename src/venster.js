@@ -251,7 +251,8 @@ export function beheerVenster(houder) {
 // Esc en ✕ zijn Annuleren; een klik op de achtergrond sluit niet. De focus staat eerst op Annuleren (veilig bij Enter),
 // zonder zichtbare focusring tot je een toets gebruikt, en gaat daarna zonder ring terug naar waar hij was (CK-177).
 let vraag = null
-export function bevestig(tekst, { titel = 'Weet je het zeker?', ja = 'Verwijderen' } = {}) {
+// vinkje: { label, uitleg, aan } zet een extra keuze onder de vraag; het antwoord is dan { vinkje: true of false }, of false bij Annuleren
+export function bevestig(tekst, { titel = 'Weet je het zeker?', ja = 'Verwijderen', vinkje = null } = {}) {
   if (!vraag) {
     const d = document.createElement('dialog')
     d.className = 'beheer-venster bevestig-venster'
@@ -264,7 +265,8 @@ export function bevestig(tekst, { titel = 'Weet je het zeker?', ja = 'Verwijdere
         <h2 class="venster-titel form-label" id="bevestig-titel"></h2>
         <button class="venster-sluit" type="button" aria-label="Sluiten" data-antwoord="nee"><span aria-hidden="true">✕</span></button>
       </div>
-      <div class="venster-lijf"><p id="bevestig-tekst"></p></div>
+      <div class="venster-lijf"><p id="bevestig-tekst"></p>
+        <div class="bevestig-keuze" hidden><label class="soort-optie"><input type="checkbox" id="bevestig-vinkje" aria-describedby="bevestig-uitleg"> <span id="bevestig-label"></span></label><p id="bevestig-uitleg"></p></div></div>
       <div class="form-rij venster-knoppen">
         <button class="btn" type="button" data-antwoord="nee">Annuleren</button>
         <button class="btn gevaar bevestig-ja" type="button" data-antwoord="ja"></button>
@@ -285,13 +287,17 @@ export function bevestig(tekst, { titel = 'Weet je het zeker?', ja = 'Verwijdere
   d.querySelector('#bevestig-titel').textContent = titel
   d.querySelector('#bevestig-tekst').textContent = tekst
   d.querySelector('.bevestig-ja').textContent = ja
+  d.querySelector('.bevestig-keuze').hidden = !vinkje
+  d.querySelector('#bevestig-vinkje').checked = !!vinkje?.aan
+  d.querySelector('#bevestig-label').textContent = vinkje?.label || ''
+  d.querySelector('#bevestig-uitleg').textContent = vinkje?.uitleg || ''
   const terug = document.activeElement
   return new Promise(resolve => {
     vraag.klaar = antwoord => {
       vraag.klaar = null
       if (d.open) d.close()
       if (terug?.isConnected && terug !== document.body) stilFocus(terug)
-      resolve(antwoord)
+      resolve(antwoord && vinkje ? { vinkje: d.querySelector('#bevestig-vinkje').checked } : antwoord)
     }
     d.showModal()
     // Focus op Annuleren zonder zichtbare rand (CK-177); bij een toets (Tab, Enter) komt de rand terug

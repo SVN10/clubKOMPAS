@@ -1547,6 +1547,10 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .bevestig-venster .venster-kaart { width: min(440px, 100%); min-height: 0; }
 .bevestig-venster .venster-lijf { display: block; }
 .bevestig-venster .venster-lijf p { margin: 0; overflow-wrap: anywhere; }
+.bevestig-keuze { margin-top: 16px; }   /* extra keuze onder de vraag (CK-274) */
+.bevestig-keuze[hidden] { display: none; }
+.bevestig-keuze .soort-optie { min-height: 44px; }
+#bevestig-uitleg { color: var(--muted); }
 @media (max-width: 700px) {
   .bevestig-venster { padding: 16px; }
   .bevestig-venster .venster-kaart { min-height: 0; align-self: center; border: 1px solid var(--border); border-left: 4px solid var(--petrol); }
@@ -2077,6 +2081,7 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
 .bib-groep .beheer-rij.bib-rij { grid-template-columns: subgrid; column-gap: 30px; }
 .bib-rij .cel-open { display: flex; justify-content: flex-end; }
 .vac-weg { margin-bottom: 20px; }
+#vac-website { margin-top: 20px; }   /* Website bijwerken (CK-274) */
 .lees-venster .venster-kaart { width: min(720px, 100%); }
 .lees-venster .vac-inhoud > .id-besluit-tekst:first-child { margin-bottom: 12px; }
 .deel-venster .venster-lijf { display: flex; flex-direction: column; gap: 12px; }

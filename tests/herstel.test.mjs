@@ -312,6 +312,18 @@ test('vacatures (CK-273): teksten en een verdwenen concept terug, sluiten en pub
   assert.deepEqual(await plan(), [])
 })
 
+test('clubwebsite (CK-274): een back-up zet nooit iets op de website; wat er nu staat, blijft', async () => {
+  const oud = { ...basis, [`${C}/vacatures/q1`]: { ...basis[`${C}/vacatures/q1`], website: true } }
+  const doel = async () => maakPlan(oud, await stand(), { clubId: 'c1', vandaag }).find(e => e.sleutel === 'vacatures/q1')?.wijzigingen.find(w => w.pad === `${C}/vacatures/q1`).doel
+  assert.equal(await doel(), undefined)
+  await zet('vacatures/q1', { ...vac, tijd: '3 uur', nummer: 2, status: 'open', openSinds: '2026-11-02' }); await zet('vacatures/q1/versies/2', vacVersie(2, 'gepubliceerd', { tijd: '3 uur' }))
+  assert.ok(!('website' in await doel()))
+  await zet('vacatures/q1', { ...vac, tijd: '3 uur', nummer: 2, status: 'open', openSinds: '2026-11-02', website: true })
+  assert.equal((await doel()).website, true)
+  await weg('vacatures/q1', 'vacatures/q1/versies/1', 'vacatures/q1/versies/2', 'vacatures/q1/versies/3')
+  assert.ok(!('website' in await doel()))
+})
+
 test('een vacature neemt haar commissie mee', async () => {
   await weg('commissies/c1', 'rolkoppelingen/k1', 'vacatures/w2', 'vacatures/w2/versies/1')
   assert.ok(metNodig(await plan(), ['vacatures/w2']).some(e => e.sleutel === 'commissies/c1'))
