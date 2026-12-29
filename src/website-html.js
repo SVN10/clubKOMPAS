@@ -16,7 +16,7 @@ function openbaar(v, commissies) {
   return { id: v.id, titel, beschrijving, doen: doen.filter(p => typeof p === 'string'), voorJou, tijd, domeinId, sinds: datumVoluit(tekst(v.openSinds)), commissie: tekst(c?.naam), email }
 }
 
-const mailHTML = v => (v.email ? `<a href="mailto:${esc(encodeURIComponent(v.email).replace('%40', '@'))}?subject=${esc(encodeURIComponent(`Vacature ${v.titel}`))}">${esc(v.email)}</a>` : '')
+const mailHTML = (v, label = v.email, klasse = '') => `<a${klasse && ` class="${klasse}"`} href="mailto:${esc(encodeURIComponent(v.email).replace('%40', '@'))}?subject=${esc(encodeURIComponent(`Vacature ${v.titel}`))}">${esc(label)}</a>`
 const pictoHTML = d => (/^[a-z]{1,30}$/.test(tekst(d?.icoon)) ? `<img src="/pictogrammen/${d.icoon}.svg" alt="" width="24" height="24">` : '')
 const regelHTML = delen => esc(delen.filter(Boolean).join('. '))
 
@@ -47,10 +47,11 @@ function lijstHTML(vacatures, domeinen, club) {
 <h2>${pictoHTML(domein)}<span>${esc(domein?.naam || 'Overig')}</span></h2>
 <ul class="vacatures">${items.map(v => `
 <li>
-<h3><a href="/vacatures/${esc(encodeURIComponent(v.id))}" target="_blank" rel="noopener">${esc(v.titel)}<span class="alleen-voorlezen"> (opent in een nieuw tabblad)</span></a></h3>
+<h3>${esc(v.titel)}</h3>
 <p class="regel">${regelHTML([v.commissie, v.sinds && `Open sinds ${v.sinds}`])}</p>
-<p>${esc(v.beschrijving)}</p>${v.email ? `
-<p>Interesse? Mail naar ${mailHTML(v)}</p>` : ''}
+<p>${esc(v.beschrijving)}</p>
+<div class="actie"><a class="knop" href="/vacatures/${esc(encodeURIComponent(v.id))}" target="_blank" rel="noopener">Bekijk de vacature<span class="alleen-voorlezen">: ${esc(v.titel)} (opent in een nieuw tabblad)</span></a>${v.email ? `
+<p>Of mail naar ${mailHTML(v)}</p>` : ''}</div>
 </li>`).join('')}
 </ul>
 </section>`).join('')
@@ -63,17 +64,20 @@ const kopHTML = club => (club ? `<header>${esc(club)}</header>\n` : '')
 const naarLijst = '<p class="naar-lijst"><a href="/vacatures">Alle open vacatures</a></p>'
 
 function vacatureHTML(v, domein, club) {
-  const deel = (k, inhoud) => (inhoud ? `
+  const deel = (k, inhoud, klasse = 'deel') => (inhoud ? `
+<section class="${klasse}">
 <h2>${menuIcoon(VRAGEN[k][0])}<span>${esc(VRAGEN[k][1])}</span></h2>
-${inhoud}` : '')
+${inhoud}
+</section>` : '')
   return pagina({ titel: v.titel, club, beschrijving: v.beschrijving, klasse: 'vacature', inhoud: `${kopHTML(club)}<main>
 <h1>${esc(v.titel)}</h1>
 <p class="regel">${regelHTML([domein?.naam, v.commissie, v.sinds && `Open sinds ${v.sinds}`])}</p>
-<p>${esc(v.beschrijving)}</p>${
+<p class="inleiding">${esc(v.beschrijving)}</p>${
   deel('doen', v.doen.length && `<ul>${v.doen.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`)}${
   deel('voorJou', v.voorJou && `<p>${esc(v.voorJou)}</p>`)}${
   deel('tijd', v.tijd && `<p>${esc(v.tijd)}</p>`)}${
-  deel('contact', v.email && `<p>Mail naar ${mailHTML(v)}</p>`)}
+  deel('contact', v.email && `<p>Mail naar ${esc(v.email)}</p>
+${mailHTML(v, 'Stuur een mail', 'knop')}`, 'contact')}
 ${naarLijst}
 </main>` })
 }

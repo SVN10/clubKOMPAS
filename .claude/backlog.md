@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-280; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-281; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -2003,6 +2003,12 @@ Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
   - Gesloten: "Deze vacature staat niet meer open", met een link naar alle open vacatures.
   - Niet vindbaar in Google.
   - De knop Delen geeft de openbare link als de vacature op de clubwebsite staat, anders de link voor leden.
+
+### CK-280 — Openbare vacaturepagina's mooier
+**Status:** gebouwd op `test` (29-12-2026), wacht op de test van Paul · route klein, geen nieuwe regels
+
+- [x] Lijst en losse vacature in de opmaak van hcalphen.nl/welkom-v2 (Paul, 29-12-2026): petrol kop met oranje lijn, witte kaarten, oranje knop.
+- [ ] Na het live zetten één keer Website bijwerken: de pagina's worden dan opnieuw gemaakt. Het HTML-blok op de clubwebsite blijft hetzelfde.
 
 ### CK-275 — Overal ordenen op domein
 **Status:** gebouwd op `test` (29-12-2026, go van Paul), live in v0.66.0 (29-12-2026), getest door Paul; ontwerp in `.claude/docs/CK-275.md` · route groot (nieuwe velden en regels)

@@ -3,35 +3,52 @@
 @font-face { font-family: 'Barlow Semi Condensed'; font-weight: 600; font-display: swap; src: url('/fonts/barlow-semi-condensed/barlow-semi-condensed-latin-600-normal.woff2') format('woff2'); }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-body { font: 400 16px/24px "D-DIN", "Barlow Semi Condensed", Arial, sans-serif; color: #111212; background: #FFFFFF; overflow-wrap: anywhere; }
-main { max-width: 760px; margin: 0 auto; padding: 24px 16px 40px; }
-header { background: #46797B; color: #FFFFFF; font-weight: 600; padding: 12px max(16px, calc((100% - 728px) / 2)); }
+body { font: 400 18px/28px "D-DIN", "Barlow Semi Condensed", Arial, sans-serif; color: #111212; background: #FFFFFF; overflow-wrap: anywhere; }
+main { max-width: 760px; margin: 0 auto; padding: 32px 16px 48px; }
+header { background: #46797B; color: #FFFFFF; font-weight: 600; padding: 16px max(16px, calc((100% - 728px) / 2)); border-bottom: 4px solid #FF9E16; }
 a { color: #46797B; text-underline-offset: 3px; }
 a:hover { color: #111212; }
 a:focus-visible { outline: 2px solid #FF9E16; outline-offset: 2px; }
-.regel { color: #6F6E6E; }
+p a { display: inline-block; padding: 8px 0; }
+.regel { color: #6F6E6E; font-size: 16px; line-height: 24px; }
+.knop { display: inline-block; padding: 10px 24px; background: #FF9E16; color: #111212; font-weight: 600; text-decoration: none; }
+.knop:hover { text-decoration: underline; }
+.knop:focus-visible { outline-color: #111212; }   /* oranje valt weg op een oranje knop */
 .alleen-voorlezen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-h1 { font-size: 32px; line-height: 38px; font-weight: 600; margin-bottom: 4px; hyphens: auto; }
-@media (max-width: 480px) { h1 { font-size: 26px; line-height: 32px; } }
-h2 { display: flex; align-items: center; gap: 8px; font-weight: 600; color: #46797B; }
-h2 > :is(img, svg) { flex: none; width: 24px; height: 24px; }
+h1 { font-size: 40px; line-height: 46px; font-weight: 600; color: #46797B; margin-bottom: 4px; hyphens: auto; hyphenate-limit-chars: 16; }
+h2 { display: flex; align-items: center; gap: 12px; font-size: 22px; line-height: 28px; font-weight: 600; color: #46797B; }
+h2 > :is(img, svg) { flex: none; width: 28px; height: 28px; }
 
-/* De lijst, ingesloten op de clubwebsite */
+/* De lijst, ingesloten op de clubwebsite: per domein een petrol kop met oranje lijn, daaronder witte kaarten op lichtgroen */
 .lijst main { max-width: none; padding: 4px; }   /* ruimte voor de focusrand binnen het blok */
+.lijst section { background: #F2F6F6; }
 .lijst section + section { margin-top: 32px; }
-.lijst h2 { font-size: 20px; line-height: 28px; margin-bottom: 12px; }
-.vacatures { list-style: none; display: grid; gap: 12px; }
-.vacatures > li { background: #F2F6F6; padding: 8px 16px 12px; }
-.vacatures h3 { font-size: 18px; font-weight: 600; }
-.vacatures h3 a { display: inline-block; padding: 10px 0; }
-.vacatures p + p { margin-top: 8px; }
-.lijst p a, .vacature p a { display: inline-block; padding: 10px 0; }
+.lijst h2 { background: #46797B; color: #FFFFFF; padding: 16px 24px; border-bottom: 4px solid #FF9E16; }
+.lijst h2 > img { filter: brightness(0) invert(1); }   /* petrol pictogram wordt wit */
+.vacatures { list-style: none; display: grid; gap: 24px; padding: 24px; }
+.vacatures > li { background: #FFFFFF; border: 1px solid #C9D7D7; padding: 24px; }
+.vacatures h3 { font-size: 24px; line-height: 30px; font-weight: 600; color: #46797B; hyphens: auto; hyphenate-limit-chars: 16; }
+.vacatures .regel { margin-bottom: 12px; }
+.actie { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: 20px; }
 
 /* Eén vacature */
-.vacature h1 + p + p { margin-top: 16px; }
-.vacature h2 { font-size: 18px; margin: 28px 0 4px; }
-.vacature h2 ~ :is(p:not(.naar-lijst), ul) { margin-left: 32px; }
+.inleiding { margin-top: 20px; }
+.deel { margin-top: 32px; }
+.deel h2 { margin-bottom: 4px; }
+.deel > :not(h2) { margin-left: 40px; }
 .vacature ul { padding-left: 20px; }
-.vacature li::marker { color: #46797B; }
-.naar-lijst { margin-top: 28px; padding-top: 12px; border-top: 1px solid #C9D7D7; }
+.vacature li::marker { color: #FF9E16; }
+.contact { margin-top: 40px; padding: 24px; border: 2px solid #FF9E16; }
+.contact .knop { margin-top: 16px; }
+.naar-lijst { margin-top: 32px; }
+
+@media (max-width: 480px) {
+  h1 { font-size: 28px; line-height: 34px; }
+  .lijst h2 { padding: 14px 16px; }
+  .vacatures { gap: 12px; padding: 12px; }
+  .vacatures > li { padding: 16px; }
+  .vacatures h3 { font-size: 21px; line-height: 27px; }
+  .deel > :not(h2) { margin-left: 0; }
+  .contact { padding: 16px; }
+}
