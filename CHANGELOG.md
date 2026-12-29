@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.69.2] – 2026-12-30
+
+Verbeterpunten uit de veiligheidscontrole van v0.69.1 (CK-288). Geen nieuwe regels.
+
+### Gewijzigd
+- Pakketten van de app bijgewerkt, waaronder Firebase 13.5.1.
+- De openbare pdf van een vacature wordt bij dezelfde gegevens niet steeds opnieuw gemaakt.
+- Ook de adressen onder `/api/` vragen zoekmachines om ze niet te tonen.
+
+## [0.69.1] – 2026-12-29
+
+Alleen een nieuw versienummer, niet apart live gezet.
+
 ## [0.69.0] – 2026-12-29
 
 Vacatures voor een betaalde functie (CK-287; Paul, 29-12-2026). Nieuwe regels, in test en productie gepubliceerd.

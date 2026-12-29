@@ -157,6 +157,13 @@ test('pdf en delen: alleen voor een vacature op de website, met het openbare adr
     const { status, pdf, naam } = await maakPdf({ id: 'open', opslag })
     assert.deepEqual([status, pdf.subarray(0, 5).toString(), naam], [200, '%PDF-', 'Vacature Teammanager.pdf'])
   }
+  // Zelfde gegevens: dezelfde pdf, niet opnieuw gemaakt (CK-288). Andere gegevens: een nieuwe
+  const eerste = await maakPdf({ id: 'open', opslag })
+  assert.equal((await maakPdf({ id: 'open', opslag })).pdf, eerste.pdf)
+  await wijzig('vacatures/open', { titel: 'Teamleider' })
+  await bij('baas', opslag, { adres: 'https://voorbeeld.nl' })
+  const nieuw = await maakPdf({ id: 'open', opslag })
+  assert.ok(nieuw.pdf !== eerste.pdf && nieuw.naam === 'Vacature Teamleider.pdf')
   for (const id of ['leden', 'oud', 'bestaatniet', '__proto__', 'constructor', null]) assert.deepEqual(await maakPdf({ id, opslag }), { status: 404 }, String(id))
   const { html } = await toonWebsite({ id: 'open', opslag })
   assert.ok(html.includes(encodeURIComponent('https://voorbeeld.nl/vacatures/open')) && html.includes('href="/vacatures/open/pdf"'))
@@ -186,9 +193,13 @@ test('volgorde van het Verenigingsmodel; een lege club en lijst kan', () => {
 test('vercel.json: insluiten alleen de vacatures en alleen op de clubwebsite', () => {
   const { headers } = JSON.parse(readFileSync('vercel.json', 'utf-8'))
   const beleid = pad => {
-    const past = headers.filter(h => new RegExp(`^${h.source}$`).test(pad))
+    const past = headers.filter(h => new RegExp(`^${h.source}$`).test(pad) && h.headers.some(x => x.key === 'Content-Security-Policy'))
     assert.equal(past.length, 1, pad)   // nooit twee tegenstrijdige regels
     return past[0].headers.find(h => h.key === 'Content-Security-Policy').value
+  }
+  // Niet in Google, ook niet via het adres van het programma zelf (CK-288)
+  for (const pad of ['/vacatures', '/vacatures/abc', '/vacatures/abc/pdf', '/api/vacatures', '/api/vacature-pdf']) {
+    assert.ok(headers.some(h => new RegExp(`^${h.source}$`).test(pad) && h.headers.some(x => x.key === 'X-Robots-Tag' && x.value === 'noindex')), pad)
   }
   const ouders = pad => /frame-ancestors (.*)$/.exec(beleid(pad))[1]
   for (const pad of ['/', '/index.html', '/openbaar.css', '/api/website', '/api/vacatures', '/vacaturesx', '/x/vacatures']) assert.equal(ouders(pad), "'none'", pad)

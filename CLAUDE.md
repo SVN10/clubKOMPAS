@@ -62,9 +62,10 @@ Credits zijn beperkt. Daarom:
 - **Gebruikers** (CK-226, Instellingen → Gebruikers): drie rollen in `leden/{uid}`: beheerder (alles), coördinator (leest alles, past alleen aangevinkte onderdelen aan: Activiteiten, Projecten, Samenwerkingen, Bibliotheek, Vacatures) en lezer. Een coördinator geldt voor de hele club of alleen voor één of meer commissies (veld `commissies`, CK-228): dan alleen activiteiten met uitvoeringen en vacatures (CK-273) van die commissies. Een beheerder wijzigt nooit zijn eigen rol. Een beheerder voegt gebruikers toe in de app en die kiezen een wachtwoord via een e-mail van Firebase; intrekken zet de rol op `geen` en is terug te draaien (CK-227; Paul, 18-12-2026).
 - Bewuste WCAG-afwijking (CK-177): velden zonder rand in rust, geen focusring na sluiten van een venster. Tweede afwijking (Paul, 11-12-2026): de focusrand is alleen oranje (2px), zonder zwarte binnenrand, ook al haalt oranje op wit het contrast van 3:1 niet.
 
-## Stand (29 december 2026)
+## Stand (30 december 2026)
 
-- **Live: v0.69.0** (main = test; 29-12-2026), regels in test en productie. CK-287 vinkje voor een betaalde functie bij vacatures.
+- **Live: v0.69.2** (main = test; 30-12-2026), regels in test en productie. CK-288 verbeterpunten uit de veiligheidscontrole; Paul loopt de instellingen in GitHub, Firebase, Vercel en Hostnet nog na.
+- Eerder: v0.69.1 is alleen een versienummer. v0.69.0: CK-287 vinkje voor een betaalde functie bij vacatures.
 - Eerder: v0.68.3 is alleen een versienummer. v0.68.2: CK-286 openbare vacature met middenpunten en één rij links onderaan.
 - Eerder: v0.68.1 is alleen een versienummer. v0.68.0: CK-284 rustiger openbare vacaturepagina, CK-285 openbare vacature delen en als pdf downloaden (`api/vacature-pdf.js`).
 - Eerder: v0.67.8 is alleen een versienummer. v0.67.7: CK-283 openbare vacaturepagina's vanzelf opnieuw gemaakt na een uitrol.

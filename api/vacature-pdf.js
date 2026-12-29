@@ -13,16 +13,27 @@ const hulp = {
   pictogram: async naam => `data:image/png;base64,${await base64('api', '_pdf', `${naam}.png`)}`,
 }
 
+// De laatste pdf's (CK-288): met iets achter het adres (?x=1) slaat iemand de tussenopslag van Vercel over. Dezelfde gegevens op
+// dezelfde dag geven daarom dezelfde pdf terug, zonder hem opnieuw te maken.
+const klaar = new Map()
+const MAX_KLAAR = 20
+
 // { status, pdf, naam }; los van Vercel, zodat de tests hem kunnen draaien
 export async function maakPdf({ id, opslag }) {
   const g = await pdfGegevens({ id, opslag })
   if (!g) return { status: 404 }
   const { v, club, logo } = g
+  const gemaakt = datumVoluit(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' }))
+  const stand = JSON.stringify([g, gemaakt])
+  if (klaar.get(id)?.stand === stand) return klaar.get(id).uit
   const pdf = await tekenVacature(v, {
-    domein: { naam: v.domein }, commissie: { naam: v.commissie, email: v.email }, clubnaam: club, logo: await logoVorm(logo), sinds: v.sinds,
-    gemaakt: datumVoluit(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' })),
+    domein: { naam: v.domein }, commissie: { naam: v.commissie, email: v.email }, clubnaam: club, logo: await logoVorm(logo), sinds: v.sinds, gemaakt,
   }, hulp)
-  return { status: 200, pdf: Buffer.from(pdf.output('arraybuffer')), naam: pdfNaam(v.titel) }
+  const uit = { status: 200, pdf: Buffer.from(pdf.output('arraybuffer')), naam: pdfNaam(v.titel) }
+  klaar.delete(id)
+  if (klaar.size >= MAX_KLAAR) klaar.delete(klaar.keys().next().value)   // de oudste eruit
+  klaar.set(id, { stand, uit })
+  return uit
 }
 
 // Een logo dat niet te lezen is, houdt de pdf niet tegen

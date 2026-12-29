@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-288; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-289; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -2034,6 +2034,17 @@ Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
 - [x] Een regel wit onder de titel Vacatures en iets meer wit onder de naam van een rol (Paul, 29-12-2026).
 - [x] Losse vacature zonder petrol balk; het domein staat vóór de commissie in de regel onder de titel (Paul, 29-12-2026). De clubnaam staat alleen boven de titel als de vacature buiten de clubwebsite wordt geopend.
 - [x] Eén link terug, alleen bovenaan: "← Alle vacatures" (voorstel).
+
+### CK-288 — Verbeterpunten uit de veiligheidscontrole
+**Status:** code live in v0.69.2 (30-12-2026), instellingen lopen nog · route klein, geen nieuwe regels
+
+Controle van v0.69.1 op verzoek van Paul (29-12-2026): code, regels, openbare kant en openbare repo. Geen ernstige lekken gevonden.
+
+- [x] Pakketten van de app bijgewerkt (Firebase 13.5.1); `npm audit --omit=dev` geeft geen meldingen. In het hulpmiddel `firebase-tools` (alleen op de Mac) resteren meldingen; die vragen versie 16.
+- [x] De openbare pdf wordt bij dezelfde gegevens niet steeds opnieuw gemaakt.
+- [x] Ook de adressen onder `/api/` vragen Google om ze niet te tonen.
+- [ ] Paul: instellingen in GitHub, Firebase, Vercel en Hostnet, stap voor stap.
+- [ ] Apart, vraagt nieuwe regels: de oude collectie `afspraken` afsluiten voor leden (opruimen CK-219).
 
 ### CK-287 — Vacature voor een betaalde functie
 **Status:** live in v0.69.0 (29-12-2026) · route middel, regels in test en productie
