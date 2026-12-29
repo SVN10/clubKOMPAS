@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-283; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-284; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -2008,20 +2008,25 @@ Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
 **Status:** live in v0.67.1 (29-12-2026) · route klein, geen nieuwe regels
 
 - [x] Lijst en losse vacature in de opmaak van hcalphen.nl/welkom-v2 (Paul, 29-12-2026): petrol kop met oranje lijn, witte kaarten, oranje knop.
-- [ ] Na het live zetten één keer Website bijwerken: de pagina's worden dan opnieuw gemaakt. Het HTML-blok op de clubwebsite blijft hetzelfde.
+- [x] Na het live zetten één keer Website bijwerken: de pagina's worden dan opnieuw gemaakt. Het HTML-blok op de clubwebsite blijft hetzelfde.
 
 ### CK-281 — Vacature lezen binnen de clubwebsite
 **Status:** live in v0.67.3 (29-12-2026) · route klein, geen nieuwe regels
 
 - [x] Een vacature opent in het ingesloten blok zelf, met boven- en onderaan een link terug naar de lijst (Paul, 29-12-2026; vervangt "opent als eigen pagina" uit CK-274). Daarom mogen nu ook de losse vacatures worden ingesloten, alleen op www.hcalphen.nl. De gedeelde link blijft werken als eigen pagina.
 - [x] Boven de lijst de titel Vacatures en een korte introductie. De tekst staat vast in `src/website-html.js`.
-- [ ] Na het live zetten één keer Website bijwerken.
+- [x] Na het live zetten één keer Website bijwerken.
 
 ### CK-282 — Vacatureblok groeit mee
 **Status:** live in v0.67.5 (29-12-2026) · route klein, geen nieuwe regels
 
 - [x] Geen eigen scrollbalk meer in het blok op de clubwebsite; het scrollen gaat via de clubwebsite zelf (Paul, 29-12-2026).
-- [ ] Paul: na het live zetten Website bijwerken, en daarna het HTML-blok op de clubwebsite vervangen (staat in `.claude/docs/CK-274.md`).
+- [x] Paul: na het live zetten Website bijwerken, en daarna het HTML-blok op de clubwebsite vervangen (staat in `.claude/docs/CK-274.md`).
+
+### CK-283 — Website bijwerken vanzelf na een uitrol
+**Status:** live in v0.67.7 (29-12-2026) · route klein, geen nieuwe regels
+
+- [x] Opent iemand die vacatures beheert de app na een nieuwe uitrol, dan worden de openbare vacaturepagina's vanzelf opnieuw gemaakt (Paul, 29-12-2026). Eén keer per apparaat per uitrol; mislukt het, dan volgt een nieuwe poging bij de volgende keer openen. De knop Website bijwerken blijft.
 
 ### CK-275 — Overal ordenen op domein
 **Status:** gebouwd op `test` (29-12-2026, go van Paul), live in v0.66.0 (29-12-2026), getest door Paul; ontwerp in `.claude/docs/CK-275.md` · route groot (nieuwe velden en regels)

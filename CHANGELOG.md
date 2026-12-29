@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.67.7] – 2026-12-29
+
+De openbare vacaturepagina's gaan vanzelf mee met een nieuwe versie van de app (CK-283; Paul, 29-12-2026). Geen nieuwe regels.
+
+### Toegevoegd
+- Opent iemand die vacatures beheert de app na een nieuwe uitrol, dan worden de openbare vacaturepagina's op de achtergrond opnieuw gemaakt. De knop Website bijwerken blijft.
+
+## [0.67.6] – 2026-12-29
+
+Alleen een nieuw versienummer, niet apart live gezet.
+
 ## [0.67.5] – 2026-12-29
 
 Het vacatureblok op de clubwebsite groeit mee met de inhoud (CK-282; Paul, 29-12-2026). Geen nieuwe regels. Na het live zetten één keer Website bijwerken en het HTML-blok op de clubwebsite vervangen.

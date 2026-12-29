@@ -762,6 +762,15 @@ function zetStatus(el, tekst) {
 // Lukt dat niet, dan komt dat bij de foutmelding van het scherm te staan; de wijziging zelf is wel opgeslagen.
 const seinWebsite = foutEl => werkWebsiteBij().then(tekst => { if (tekst && foutEl?.isConnected) foutEl.textContent = tekst })
 
+// Na een nieuwe uitrol van de app kan de opmaak van de openbare pagina's anders zijn: de eerste die vacatures beheert en de app
+// opent, laat ze opnieuw maken (CK-283). Eén keer per apparaat; verandert er niets, dan schrijft het programma niet. Mislukt
+// het, dan blijft het stil en volgt bij de volgende keer openen een nieuwe poging.
+async function werkWebsiteBijNaUitrol() {
+  const sleutel = 'website-bijgewerkt-voor'
+  if (!magOnderdeel(huidigeToegang, 'vacatures') || leesKeuze(sleutel, '') === __APP_BUILD__) return
+  if (!await werkWebsiteBij()) bewaarKeuze(sleutel, __APP_BUILD__)
+}
+
 // Laadfout: één melding met "Opnieuw laden", op elke pagina gelijk (CK-048).
 // regelsVoor: in test/ontwikkel bij permission-denied een hint over de Firestore-regels.
 function laadfoutHTML(tekst, knopId, e, regelsVoor = '') {
@@ -8863,6 +8872,7 @@ if (configFout) {
       clearTimeout(laadTimer)
       laadTimer = null
       toonUitkomst(gebruiker, status)
+      werkWebsiteBijNaUitrol()
     } else {
       huidigClubId = null
       huidigGebruiker = null
