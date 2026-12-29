@@ -1,4 +1,5 @@
-// Een vacature als pdf (CK-276; Paul, 29-12-2026): één A4 in de huisstijl, gemaakt in de browser. De bibliotheek (jsPDF) en
+// Een vacature als pdf (CK-276; Paul, 29-12-2026): één A4 in de huisstijl. De app maakt hem in de browser (vacaturePdf), de
+// openbare pagina's op de server (api/vacature-pdf.js, CK-285); tekenVacature is voor beide gelijk. De bibliotheek (jsPDF) en
 // het lettertype worden pas opgehaald als iemand een pdf vraagt. Er gaat niets naar een andere dienst.
 
 import { VRAGEN } from './vacatures.js'
@@ -30,12 +31,21 @@ const pictogram = svg => alsPng(`data:image/svg+xml,${encodeURIComponent(svg.rep
 export const pdfNaam = titel => `Vacature ${titel.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim()}.pdf`
 
 // v: de open vacature. domein, commissie: { naam, email }. logo: data-adres of ''. icoon: naam → svg. sinds, gemaakt: datum als tekst.
-export async function vacaturePdf(v, { domein, commissie, clubnaam, logo, icoon, sinds, gemaakt }) {
-  const [{ jsPDF }, ...fonts] = await Promise.all([import('jspdf'), ...FONTS.map(async ([dikte]) => {
-    const r = await fetch(`/fonts/barlow-semi-condensed/barlow-semi-condensed-latin-${dikte}-normal.ttf`)
-    if (!r.ok) throw { code: 'unavailable' }
-    return alsBase64(await r.blob())
-  })])
+export async function vacaturePdf(v, { logo, icoon, ...rest }) {
+  const pdf = await tekenVacature(v, { ...rest, logo: logo ? await alsPng(logo, 360) : null }, {
+    async lettertype(dikte) {
+      const r = await fetch(`/fonts/barlow-semi-condensed/barlow-semi-condensed-latin-${dikte}-normal.ttf`)
+      if (!r.ok) throw { code: 'unavailable' }
+      return alsBase64(await r.blob())
+    },
+    pictogram: async naam => (await pictogram(icoon(naam))).data,
+  })
+  return new File([pdf.output('blob')], pdfNaam(v.titel), { type: 'application/pdf' })
+}
+
+// Zonder DOM. logo: { data, vorm } of null. hulp: { lettertype(dikte) → ttf in base64, pictogram(naam) → png als data-adres }
+export async function tekenVacature(v, { domein, commissie, clubnaam, logo, sinds, gemaakt }, hulp) {
+  const [{ jsPDF }, ...fonts] = await Promise.all([import('jspdf'), ...FONTS.map(([dikte]) => hulp.lettertype(dikte))])
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true })
   FONTS.forEach(([dikte, stijl], i) => { pdf.addFileToVFS(`${dikte}.ttf`, fonts[i]); pdf.addFont(`${dikte}.ttf`, LETTER, stijl) })
   pdf.setLanguage('nl')
@@ -51,9 +61,8 @@ export async function vacaturePdf(v, { domein, commissie, clubnaam, logo, icoon,
 
   let kopBreed = BREED - 2 * RAND
   if (logo) {
-    const l = await alsPng(logo, 360)
-    const b = Math.min(45, 20 * l.vorm)
-    pdf.addImage(l.data, 'PNG', BREED - RAND - b, RAND, b, b / l.vorm)
+    const b = Math.min(45, 20 * logo.vorm)
+    pdf.addImage(logo.data, 'PNG', BREED - RAND - b, RAND, b, b / logo.vorm)
     kopBreed -= b + 8
   }
   tekst('VACATURE', RAND, { kleur: GRIJS, maat: 10, breed: kopBreed })
@@ -69,7 +78,7 @@ export async function vacaturePdf(v, { domein, commissie, clubnaam, logo, icoon,
   for (const [k, [ico, kop]] of Object.entries(VRAGEN)) {
     y += 6
     ruimte(16)   // een kop nooit los onderaan een pagina
-    pdf.addImage((await pictogram(icoon(ico))).data, 'PNG', RAND, y + .3, 6, 6)
+    pdf.addImage(await hulp.pictogram(ico), 'PNG', RAND, y + .3, 6, 6)
     tekst(kop, x, { stijl: 'bold', maat: 13, kleur: PETROL, regel: 7 })
     if (k === 'doen') for (const punt of v.doen) {
       ruimte(REGEL)
@@ -94,7 +103,7 @@ export async function vacaturePdf(v, { domein, commissie, clubnaam, logo, icoon,
     pdf.text([clubnaam, `Gemaakt op ${gemaakt}`].filter(Boolean).join(' · '), RAND, HOOG - RAND + 5)
     if (aantal > 1) pdf.text(`${p} van ${aantal}`, BREED - RAND, HOOG - RAND + 5, { align: 'right' })
   }
-  return new File([pdf.output('blob')], pdfNaam(v.titel), { type: 'application/pdf' })
+  return pdf
 }
 
 export function downloadBestand(bestand) {

@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-284; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-286; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -2027,6 +2027,20 @@ Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
 **Status:** live in v0.67.7 (29-12-2026) · route klein, geen nieuwe regels
 
 - [x] Opent iemand die vacatures beheert de app na een nieuwe uitrol, dan worden de openbare vacaturepagina's vanzelf opnieuw gemaakt (Paul, 29-12-2026). Eén keer per apparaat per uitrol; mislukt het, dan volgt een nieuwe poging bij de volgende keer openen. De knop Website bijwerken blijft.
+
+### CK-284 — Vacaturepagina rustiger
+**Status:** live in v0.68.0 (29-12-2026) · route klein, geen nieuwe regels
+
+- [x] Een regel wit onder de titel Vacatures en iets meer wit onder de naam van een rol (Paul, 29-12-2026).
+- [x] Losse vacature zonder petrol balk; het domein staat vóór de commissie in de regel onder de titel (Paul, 29-12-2026). De clubnaam staat alleen boven de titel als de vacature buiten de clubwebsite wordt geopend.
+- [x] Eén link terug, alleen bovenaan: "← Alle vacatures" (voorstel).
+
+### CK-285 — Openbare vacature delen en downloaden
+**Status:** live in v0.68.0 (29-12-2026) · route klein, geen nieuwe regels
+
+- [x] Onder een vacature: Deel via WhatsApp, Deel via e-mail en Download als pdf (Paul, 29-12-2026). Gewone links, zonder script of volgers.
+- [x] De pdf is dezelfde als in de app en wordt op de server gemaakt (`api/vacature-pdf.js`, adres `/vacatures/{id}/pdf`), alleen uit de openbare gegevens. Van een gesloten vacature is er geen pdf.
+- [ ] Op tst de pdf downloaden: het maken op Vercel zelf is lokaal niet te testen.
 
 ### CK-275 — Overal ordenen op domein
 **Status:** gebouwd op `test` (29-12-2026, go van Paul), live in v0.66.0 (29-12-2026), getest door Paul; ontwerp in `.claude/docs/CK-275.md` · route groot (nieuwe velden en regels)

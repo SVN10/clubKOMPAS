@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.68.0] – 2026-12-29
+
+Openbare vacatures delen en downloaden, en een rustiger vacaturepagina (CK-284, CK-285; Paul, 29-12-2026). Geen nieuwe regels.
+
+### Toegevoegd
+- Onder een openbare vacature: Deel via WhatsApp, Deel via e-mail en Download als pdf. De pdf is dezelfde als in de app.
+
+### Gewijzigd
+- Een losse vacature heeft geen petrol balk meer en nog maar één link terug, bovenaan. Het domein staat vóór de commissie.
+- Meer wit onder de titel Vacatures en onder de naam van een rol.
+
+## [0.67.8] – 2026-12-29
+
+Alleen een nieuw versienummer, niet apart live gezet.
+
 ## [0.67.7] – 2026-12-29
 
 De openbare vacaturepagina's gaan vanzelf mee met een nieuwe versie van de app (CK-283; Paul, 29-12-2026). Geen nieuwe regels.

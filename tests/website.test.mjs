@@ -8,6 +8,7 @@ import { initializeTestEnvironment } from '@firebase/rules-unit-testing'
 import { doc, setDoc, updateDoc, deleteField } from 'firebase/firestore'
 import { maakWebsite, HOOGTE_SCRIPT } from '../src/website-html.js'
 import { werkWebsiteBij, toonWebsite } from '../src/website-server.js'
+import { maakPdf } from '../api/vacature-pdf.js'
 
 const PROJECT = 'demo-clubkompas'
 const CLUB = 'site'
@@ -69,7 +70,7 @@ test('alleen open vacatures met vinkje, en alleen de openbare velden', async () 
   assert.deepEqual(Object.keys(JSON.parse(opslag.inhoud).vacatures), ['open'])
   for (const x of ['ALLEEN-LEDEN', 'ZONDER-VELD', 'GESLOTEN', 'CONCEPT', 'GEHEIM', 'gemaakt', 'nummer', 'd2', 'c1']) assert.ok(!opslag.inhoud.includes(x), x)
   const { html } = await toonWebsite({ id: 'open', opslag })
-  for (const x of ['Teammanager', '<span>Vrijwilligers</span></header>', 'Testclub. Jeugd. Open sinds 29 december 2026', 'Rijschema maken', 'Je regelt graag', '2 uur', 'mailto:jeugd@test.nl?subject=Vacature%20Teammanager', 'Testclub']) assert.ok(html.includes(x), x)
+  for (const x of ['Teammanager', 'Vrijwilligers. Jeugd. Open sinds 29 december 2026', 'Rijschema maken', 'Je regelt graag', '2 uur', 'mailto:jeugd@test.nl?subject=Vacature%20Teammanager', 'Testclub']) assert.ok(html.includes(x), x)
 })
 
 test('wie mag bijwerken: beheerder en coördinator met Vacatures; de opslag blijft bij een ander onaangeraakt', async () => {
@@ -132,6 +133,23 @@ test('onbekend, gesloten en concept geven precies hetzelfde antwoord', async () 
   assert.equal(eerste.status, 404)
   for (const x of rest) assert.deepEqual(x, eerste)
   assert.equal((await fout(toonWebsite({ id: null, opslag: maakOpslag() }))).status, 503)
+})
+
+test('pdf en delen: alleen voor een vacature op de website, met het openbare adres', async () => {
+  const opslag = maakOpslag()
+  // een logo van 1 bij 1 pixel; de tweede club heeft een logo dat niet te lezen is
+  for (const logo of ['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'data:image/png;base64,AAAA']) {
+    await zet('instellingen/profiel', { naam: 'Testclub', logo })
+    await bij('baas', opslag, { adres: 'https://voorbeeld.nl' })
+    const { status, pdf, naam } = await maakPdf({ id: 'open', opslag })
+    assert.deepEqual([status, pdf.subarray(0, 5).toString(), naam], [200, '%PDF-', 'Vacature Teammanager.pdf'])
+  }
+  for (const id of ['leden', 'oud', 'bestaatniet', '__proto__', 'constructor', null]) assert.deepEqual(await maakPdf({ id, opslag }), { status: 404 }, String(id))
+  const { html } = await toonWebsite({ id: 'open', opslag })
+  assert.ok(html.includes(encodeURIComponent('https://voorbeeld.nl/vacatures/open')) && html.includes('href="/vacatures/open/pdf"'))
+  await wijzig('vacatures/open', { status: 'gesloten', website: deleteField() })
+  await bij('baas', opslag)
+  assert.deepEqual(await maakPdf({ id: 'open', opslag }), { status: 404 })
 })
 
 test('kwaadaardige tekst wordt onschadelijk, in elk veld', () => {

@@ -15,23 +15,23 @@ p a { display: inline-block; padding: 8px 0; }
 .knop:focus-visible { outline-color: #111212; }   /* oranje valt weg op een oranje knop */
 .alleen-voorlezen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-h1 { font-size: 40px; line-height: 46px; font-weight: 600; color: #46797B; margin-bottom: 4px; hyphens: auto; hyphenate-limit-chars: 16; }
+h1 { font-size: 40px; line-height: 46px; font-weight: 600; color: #46797B; margin-bottom: 12px; hyphens: auto; hyphenate-limit-chars: 16; }
 h2 { display: flex; align-items: center; gap: 12px; font-size: 22px; line-height: 28px; font-weight: 600; color: #46797B; }
 h2 > :is(img, svg) { flex: none; width: 28px; height: 28px; }
 
-/* Petrol kop met oranje lijn: boven een vacature en boven elk domein in de lijst */
-header, .lijst h2 { display: flex; align-items: center; gap: 12px; font-size: 22px; line-height: 28px; font-weight: 600; background: #46797B; color: #FFFFFF; padding: 16px 24px; border-bottom: 4px solid #FF9E16; }
-header { padding-inline: max(16px, calc((100% - 728px) / 2)); }
-:is(header, .lijst h2) > img { flex: none; width: 28px; height: 28px; filter: brightness(0) invert(1); }   /* petrol pictogram wordt wit */
+/* Petrol kop met oranje lijn boven elk domein in de lijst */
+.lijst h2 { display: flex; align-items: center; gap: 12px; font-size: 22px; line-height: 28px; font-weight: 600; background: #46797B; color: #FFFFFF; padding: 16px 24px; border-bottom: 4px solid #FF9E16; }
+.lijst h2 > img { flex: none; width: 28px; height: 28px; filter: brightness(0) invert(1); }   /* petrol pictogram wordt wit */
 
 /* De lijst, ingesloten op de clubwebsite: per domein een petrol kop met oranje lijn, daaronder witte kaarten op lichtgroen */
 .lijst main { max-width: none; padding: 4px; }   /* ruimte voor de focusrand binnen het blok */
 .lijst section { background: #F2F6F6; }
 .lijst section + section { margin-top: 32px; }
 .intro { margin-bottom: 32px; }
+.intro h1 { margin-bottom: 28px; }   /* één regel wit */
 .vacatures { list-style: none; display: grid; gap: 24px; padding: 24px; }
 .vacatures > li { background: #FFFFFF; border: 1px solid #C9D7D7; padding: 24px; }
-.vacatures h3 { font-size: 24px; line-height: 30px; font-weight: 600; color: #46797B; hyphens: auto; hyphenate-limit-chars: 16; }
+.vacatures h3 { font-size: 24px; line-height: 30px; font-weight: 600; color: #46797B; margin-bottom: 10px; hyphens: auto; hyphenate-limit-chars: 16; }
 .vacatures .regel { margin-bottom: 12px; }
 .actie { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: 20px; }
 
@@ -44,8 +44,16 @@ header { padding-inline: max(16px, calc((100% - 728px) / 2)); }
 .vacature li::marker { color: #FF9E16; }
 .contact { margin-top: 40px; padding: 24px; border: 2px solid #FF9E16; }
 .contact .knop { margin-top: 16px; }
-.vacature main { padding-top: 12px; }
-h1 ~ .naar-lijst { margin-top: 32px; }
+.vacature h1 { margin-top: 16px; }
+.club { margin-top: 20px; color: #46797B; font-weight: 600; }
+.club + h1 { margin-top: 0; }
+.ingesloten .club { display: none; }   /* op de clubwebsite is de club al duidelijk */
+.ingesloten .club + h1 { margin-top: 16px; }
+.vacature .delen { list-style: none; display: flex; flex-wrap: wrap; gap: 0 28px; margin-top: 24px; padding: 0; }
+.delen a { display: inline-flex; align-items: center; gap: 8px; padding: 8px 0; }
+.delen svg { flex: none; width: 22px; height: 22px; }
+.vacature main { padding-top: 16px; }
+.ingesloten .vacature main { max-width: none; padding: 4px; }   /* zelfde linkerkant als de lijst */
 
 @media (max-width: 480px) {
   h1 { font-size: 28px; line-height: 34px; }

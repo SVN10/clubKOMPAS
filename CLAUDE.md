@@ -64,7 +64,8 @@ Credits zijn beperkt. Daarom:
 
 ## Stand (29 december 2026)
 
-- **Live: v0.67.7** (main = test; 29-12-2026), regels in test en productie. CK-283 openbare vacaturepagina's vanzelf opnieuw gemaakt na een uitrol.
+- **Live: v0.68.0** (main = test; 29-12-2026), regels in test en productie. CK-284 rustiger openbare vacaturepagina, CK-285 openbare vacature delen en als pdf downloaden (`api/vacature-pdf.js`).
+- Eerder: v0.67.8 is alleen een versienummer. v0.67.7: CK-283 openbare vacaturepagina's vanzelf opnieuw gemaakt na een uitrol.
 - Eerder: v0.67.6 is alleen een versienummer. v0.67.5: CK-282 het vacatureblok op de clubwebsite groeit mee; het HTML-blok staat in `.claude/docs/CK-274.md`.
 - Eerder: v0.67.4 is alleen een versienummer. v0.67.3: CK-281 een vacature opent binnen het blok op de clubwebsite, met titel en introductie boven de lijst.
 - Eerder: v0.67.2 is alleen een versienummer. v0.67.1: CK-280 openbare vacaturepagina's in de stijl van de clubwebsite; een wijziging aan die opmaak gaat sinds CK-283 vanzelf mee zodra iemand die vacatures beheert de app opent.

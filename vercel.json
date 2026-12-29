@@ -11,8 +11,17 @@
     {
       "source": "/vacatures/:id",
       "destination": "/api/vacatures?id=:id"
+    },
+    {
+      "source": "/vacatures/:id/pdf",
+      "destination": "/api/vacature-pdf?id=:id"
     }
   ],
+  "functions": {
+    "api/vacature-pdf.js": {
+      "includeFiles": "{api/_pdf/*.png,public/fonts/barlow-semi-condensed/*.ttf}"
+    }
+  },
   "headers": [
     {
       "source": "/((?!vacatures(?:/|$)).*)",
@@ -44,7 +53,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'none'; script-src 'sha256-+9rhDwhVY+porEdjvQzDsdpZADC5fpQ63JuBq/xFL0Y='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors https://www.hcalphen.nl"
+          "value": "default-src 'none'; script-src 'sha256-UPDGoyj5B01hpZwSOFEoi0PsRb8/o2XUAyQ8Dx0Tq9w='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors https://www.hcalphen.nl"
         },
         {
           "key": "X-Robots-Tag",
@@ -73,7 +82,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'none'; script-src 'sha256-+9rhDwhVY+porEdjvQzDsdpZADC5fpQ63JuBq/xFL0Y='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors https://www.hcalphen.nl"
+          "value": "default-src 'none'; script-src 'sha256-UPDGoyj5B01hpZwSOFEoi0PsRb8/o2XUAyQ8Dx0Tq9w='; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors https://www.hcalphen.nl"
         },
         {
           "key": "X-Robots-Tag",

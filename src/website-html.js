@@ -20,9 +20,10 @@ const mailHTML = (v, label = v.email, klasse = '') => `<a${klasse && ` class="${
 const pictoHTML = d => (/^[a-z]{1,30}$/.test(tekst(d?.icoon)) ? `<img src="/pictogrammen/${d.icoon}.svg" alt="" width="24" height="24">` : '')
 const regelHTML = delen => esc(delen.filter(Boolean).join('. '))
 
-// Meldt aan de clubwebsite hoe hoog de pagina is, zodat het blok daar meegroeit (CK-282). nieuw: de eerste melding van een pagina.
+// Meldt aan de clubwebsite hoe hoog de pagina is, zodat het blok daar meegroeit (CK-282), en zet
+// de klasse ingesloten voor de opmaak binnen het blok. nieuw: de eerste melding van een pagina.
 // Verandert hier één teken, dan moet de sha256 in vercel.json mee; de test website.test.mjs bewaakt dat.
-export const HOOGTE_SCRIPT = `if(parent!==window){let nieuw=true;new ResizeObserver(()=>{parent.postMessage({hoogte:Math.ceil(document.documentElement.getBoundingClientRect().height),nieuw},'https://www.hcalphen.nl');nieuw=false}).observe(document.documentElement)}`
+export const HOOGTE_SCRIPT = `if(parent!==window){document.documentElement.className='ingesloten';let nieuw=true;new ResizeObserver(()=>{parent.postMessage({hoogte:Math.ceil(document.documentElement.getBoundingClientRect().height),nieuw},'https://www.hcalphen.nl');nieuw=false}).observe(document.documentElement)}`
 
 function pagina({ titel, club, beschrijving = '', klasse, inhoud }) {
   const t = esc([titel, club].filter(Boolean).join(' | '))
@@ -68,45 +69,61 @@ function lijstHTML(vacatures, domeinen, club) {
 </main>` })
 }
 
-const kopHTML = (tekst, picto = '') => (tekst ? `<header>${picto}<span>${esc(tekst)}</span></header>\n` : '')
-const naarLijst = '<p class="naar-lijst"><a href="/vacatures">← Alle open vacatures</a></p>'
+// Eén link terug, bovenaan. De clubnaam staat er alleen buiten de clubwebsite: in het blok verbergt de opmaak hem
+const kopHTML = club => `<p class="naar-lijst"><a href="/vacatures">← Alle vacatures</a></p>${club ? `
+<p class="club">${esc(club)}</p>` : ''}`
 
-function vacatureHTML(v, domein, club) {
+// Delen en downloaden (CK-285): gewone links, dus geen script; WhatsApp krijgt pas iets als de bezoeker erop klikt
+function deelHTML(v, adres) {
+  const pad = `/vacatures/${encodeURIComponent(v.id)}`
+  const tekst = encodeURIComponent(`Vacature: ${v.titel}\n${adres}${pad}`)
+  const link = (href, icoon, label, extra = '') => `<li><a href="${esc(href)}"${extra}>${menuIcoon(icoon)}<span>${label}</span></a></li>`
+  return `<ul class="delen" aria-label="Delen en downloaden">
+${link(`https://wa.me/?text=${tekst}`, 'delen', 'Deel via WhatsApp<span class="alleen-voorlezen"> (opent in een nieuw tabblad)</span>', ' target="_blank" rel="noopener noreferrer"')}
+${link(`mailto:?subject=${encodeURIComponent(`Vacature ${v.titel}`)}&body=${tekst}`, 'envelop', 'Deel via e-mail')}
+${link(`${pad}/pdf`, 'download', 'Download als pdf', ' download')}
+</ul>`
+}
+
+function vacatureHTML(v, domein, club, adres) {
   const deel = (k, inhoud, klasse = 'deel') => (inhoud ? `
 <section class="${klasse}">
 <h2>${menuIcoon(VRAGEN[k][0])}<span>${esc(VRAGEN[k][1])}</span></h2>
 ${inhoud}
 </section>` : '')
-  return pagina({ titel: v.titel, club, beschrijving: v.beschrijving, klasse: 'vacature', inhoud: `${kopHTML(domein?.naam || club, pictoHTML(domein))}<main>
-${naarLijst}
+  return pagina({ titel: v.titel, club, beschrijving: v.beschrijving, klasse: 'vacature', inhoud: `<main>
+${kopHTML(club)}
 <h1>${esc(v.titel)}</h1>
-<p class="regel">${regelHTML([club, v.commissie, v.sinds && `Open sinds ${v.sinds}`])}</p>
+<p class="regel">${regelHTML([domein?.naam, v.commissie, v.sinds && `Open sinds ${v.sinds}`])}</p>
 <p class="inleiding">${esc(v.beschrijving)}</p>${
   deel('doen', v.doen.length && `<ul>${v.doen.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`)}${
   deel('voorJou', v.voorJou && `<p>${esc(v.voorJou)}</p>`)}${
   deel('tijd', v.tijd && `<p>${esc(v.tijd)}</p>`)}${
   deel('contact', v.email && `<p>Mail naar ${esc(v.email)}</p>
 ${mailHTML(v, 'Stuur een mail', 'knop')}`, 'contact')}
-${naarLijst}
+${deelHTML(v, adres)}
 </main>` })
 }
 
 // Gesloten, van de website gehaald, concept of nooit bestaan: altijd precies deze pagina
-const wegHTML = club => pagina({ titel: 'Vacature', club, klasse: 'vacature', inhoud: `${kopHTML(club)}<main>
+const wegHTML = club => pagina({ titel: 'Vacature', club, klasse: 'vacature', inhoud: `<main>
+${kopHTML(club)}
 <h1>Deze vacature staat niet meer open</h1>
 <p>Misschien past een andere vacature bij je.</p>
-${naarLijst}
 </main>` })
 
 /**
- * Alles wat de buitenwereld ziet, als één geheel: { lijst, weg, vacatures: { id: html } }.
+ * Alles wat de buitenwereld ziet, als één geheel: { lijst, weg, vacatures: { id: html }, pdf: { club, logo, vacatures: { id: gegevens } } }.
+ * adres: het begin van het openbare adres (https://...), voor de links om te delen.
  * Neemt alleen open vacatures met website: true mee, ook als er meer in de invoer zit.
  */
-export function maakWebsite({ vacatures, domeinen, commissies, club = '' }) {
+export function maakWebsite({ vacatures, domeinen, commissies, club = '', logo = '', adres = '' }) {
   const items = vacatures.filter(v => v.status === 'open' && v.website === true).map(v => openbaar(v, commissies))
   return {
     lijst: lijstHTML(items, domeinen, club),
     weg: wegHTML(club),
-    vacatures: Object.fromEntries(items.sort((a, b) => (a.id < b.id ? -1 : 1)).map(v => [v.id, vacatureHTML(v, domeinen.find(d => d.id === v.domeinId), club)])),
+    vacatures: Object.fromEntries(items.sort((a, b) => (a.id < b.id ? -1 : 1)).map(v => [v.id, vacatureHTML(v, domeinen.find(d => d.id === v.domeinId), club, adres)])),
+    pdf: { club, logo: /^data:image\/(png|jpeg);base64,/.test(tekst(logo)) ? logo : '',
+      vacatures: Object.fromEntries(items.map(({ id, domeinId, ...v }) => [id, { ...v, domein: tekst(domeinen.find(d => d.id === domeinId)?.naam) }])) },
   }
 }

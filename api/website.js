@@ -10,6 +10,8 @@ export async function POST(request) {
       projectId: (process.env.VITE_FIREBASE_PROJECT_ID || '').trim(),
       clubId: (process.env.WEBSITE_CLUB_ID || '').trim(),
       opslag,
+      // De links om te delen: live altijd het vaste adres, op tst dat van de testomgeving zelf
+      adres: process.env.VERCEL_ENV === 'production' ? 'https://clubkompas.svn10.nl' : new URL(request.url).origin,
     }))
   } catch (e) {
     console.error('Website bijwerken mislukt:', e?.code || e?.name)   // nooit het inlogbewijs of de tekst

@@ -61,7 +61,8 @@ function database({ bewijs, projectId, clubId, basis = FIRESTORE }) {
     ])
     const v = d => (typeof d.volgorde === 'number' ? d.volgorde : Infinity)
     domeinen.sort((a, b) => v(a) - v(b) || String(a.naam).localeCompare(String(b.naam), 'nl'))
-    return { vacatures, domeinen, commissies, club: profiel.find(p => p.id === 'profiel')?.naam || '' }
+    const { naam, logo } = profiel.find(p => p.id === 'profiel') || {}
+    return { vacatures, domeinen, commissies, club: naam || '', logo: logo || '' }
   }
 
   return { controleer, lees }
@@ -71,14 +72,14 @@ function database({ bewijs, projectId, clubId, basis = FIRESTORE }) {
  * Maakt alle pagina's opnieuw. Geeft { gewijzigd } of gooit { status, code }.
  * Het kenmerk wordt vóór de database gelezen: schrijft iemand anders intussen, dan is dat te zien en beginnen we opnieuw.
  */
-export async function werkWebsiteBij({ bewijs, projectId, clubId, opslag, basis }) {
+export async function werkWebsiteBij({ bewijs, projectId, clubId, opslag, basis, adres = '' }) {
   if (!projectId || !ID.test(clubId || '')) stop(503, 'niet-ingesteld')
   if (!bewijs || bewijs.length > 8192) stop(401, 'niet-ingelogd')
   const db = database({ bewijs, projectId, clubId, basis })
   await db.controleer()   // zonder toegang raakt niemand de opslag aan
   for (let poging = 1; ; poging++) {
     const kenmerk = await opslag.kenmerk()
-    const nieuw = JSON.stringify(maakWebsite(await db.lees()))
+    const nieuw = JSON.stringify(maakWebsite({ ...await db.lees(), adres }))
     if (kenmerk && await opslag.lees({ vers: true }) === nieuw) return { gewijzigd: false }
     try {
       await opslag.schrijf(nieuw, kenmerk)
@@ -91,6 +92,14 @@ export async function werkWebsiteBij({ bewijs, projectId, clubId, opslag, basis 
 }
 
 /** Een openbare pagina: { status, html }. Zonder id de lijst; een onbekend id geeft altijd dezelfde pagina. */
+// De openbare gegevens voor de pdf van één vacature: { club, logo, v }, of null als ze niet (meer) op de website staat
+export async function pdfGegevens({ id, opslag }) {
+  const inhoud = await opslag.lees()
+  if (!inhoud) stop(503, 'nog-leeg')
+  const { pdf } = JSON.parse(inhoud)
+  return pdf && Object.hasOwn(pdf.vacatures, id) ? { club: pdf.club, logo: pdf.logo, v: pdf.vacatures[id] } : null
+}
+
 export async function toonWebsite({ id, opslag }) {
   const inhoud = await opslag.lees()
   if (!inhoud) stop(503, 'nog-leeg')
