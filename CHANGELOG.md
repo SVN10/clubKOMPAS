@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.66.0] – 2026-12-29
+
+Overal ordenen op domein (CK-275; Paul, 29-12-2026). Met nieuwe Firestore-regels: eerst de regels in productie, dan de app.
+
+### Toegevoegd
+- Kaders en projecten horen bij een domein; bij toevoegen en bewerken is Domein een verplicht veld. Bestaande kaders en projecten staan onder "Zonder domein" tot een beheerder er een kiest. Home meldt welke dat zijn, bij projecten ook aan een coördinator met Projecten.
+
+### Gewijzigd
+- Kaders, Projecten, en het beheer van kaders, projecten, documenten en activiteiten staan in groepen per domein, in de volgorde van het Verenigingsmodel. Bij Kaders is de soort nu een kolom.
+- De pijltjes bij Projecten beheren werken binnen het domein.
+- Een domein kan pas weg als er ook geen kaders, projecten en documenten meer bij horen. De melding noemt wat er nog bij hoort.
+- Herstellen uit een back-up neemt het domein van een kader of project mee terug als dat nodig is; een oude back-up zonder domein wist het huidige domein niet.
+
+## [0.65.1] – 2026-12-29
+
+Alleen een nieuw versienummer, niet apart live gezet.
+
 ## [0.65.0] – 2026-12-29
 
 Vacatures in de app en in de Bibliotheek (CK-273, CK-276 t/m CK-278), en Missie, Waarden en Visie en strategie in één opzet (CK-256 t/m CK-272). Met nieuwe Firestore-regels: eerst de regels in productie, dan de app.

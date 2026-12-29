@@ -1993,7 +1993,7 @@ Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
 - [ ] Insluiten toestaan voor alleen deze pagina en alleen vanaf de clubwebsite; de rest van de app blijft geblokkeerd (`vercel.json`).
 
 ### CK-275 — Overal ordenen op domein
-**Status:** gebouwd op `test` (29-12-2026, go van Paul), nog te testen door Paul en nog niet live; ontwerp in `.claude/docs/CK-275.md` · route groot (nieuwe velden en regels)
+**Status:** gebouwd op `test` (29-12-2026, go van Paul), getest en akkoord door Paul (29-12-2026), nog niet live; ontwerp in `.claude/docs/CK-275.md` · route groot (nieuwe velden en regels)
 
 Vaste vorm: per domein een groep met pictogram en naam, in de volgorde van het Verenigingsmodel; lege domeinen vallen weg. Zo doet de Bibliotheek het al.
 
@@ -2012,6 +2012,6 @@ Vaste vorm: per domein een groep met pictogram en naam, in de volgorde van het V
 - Samenwerkingen en Commissies blijven voorlopig zoals ze zijn (voorstel, geen bezwaar van Paul): samenwerkingen gaan vaak over meer domeinen, het Organogram gaat uit van bestuursfuncties.
 - Buiten de ordening, want van de hele club: Club, Missie, Waarden, Visie en strategie (domeinen daar weggehaald met CK-261), Instellingen.
 - [x] Vastgelegd in `.claude/huisstijl.md`.
-- [ ] Ontwerpsysteem "Huisstijl HCA" bijwerken, na akkoord van Paul op de schermen.
+- [x] Ontwerpsysteem "Huisstijl HCA" bijgewerkt (29-12-2026): nieuw onderdeel Domeingroepen.
 - [x] Regels gepubliceerd in test (Paul, 29-12-2026).
 - [ ] Regels publiceren in productie (Paul), vóór de app live gaat.
