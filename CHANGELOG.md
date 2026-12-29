@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.65.0] – 2026-12-29
+
+Vacatures in de app en in de Bibliotheek (CK-273, CK-276 t/m CK-278), en Missie, Waarden en Visie en strategie in één opzet (CK-256 t/m CK-272). Met nieuwe Firestore-regels: eerst de regels in productie, dan de app.
+
+### Toegevoegd
+- Menudeel Modules met Vrijwilligers → Vacatures: vacatures schrijven, publiceren, sluiten en heropenen, met versies en per domein in een groep. Beheerders en coördinatoren met het vinkje Vacatures beheren ze (CK-273).
+- Vacatures staan ook in de Bibliotheek: lezen in een venster, downloaden als pdf en delen. Bij elke open vacature staat sinds wanneer hij open is (CK-276, CK-278).
+- Een hele waarde of ambitie archiveren en weer terugzetten (CK-257, CK-260).
+- Slogan in het clubprofiel (CK-266).
+
+### Gewijzigd
+- Missie, Waarden en Visie en strategie hebben dezelfde opzet, met versie 1, 2, 3 en vaststellen door de ALV (CK-256 t/m CK-258, CK-260).
+- Elke ambitie is met haar doelen en tactieken één blok. Een beheerder zet de bestaande ambities één keer om met een knop bij Visie en strategie beheren; de oude gegevens blijven bewaard (CK-260).
+- De leespagina's tonen alleen wat nu geldt; eerdere versies staan onder Beheren. Ambities klap je uit (CK-271, CK-272).
+- Een link bij documenten en kaders mag elk webadres zijn, niet meer alleen SharePoint (CK-279). Openen is een pictogram (CK-277).
+- Invoervelden in een logische volgorde, toevoegbalken overal gelijk, lange tekst in tabellen afgekapt met … en rustigere blokken (CK-259, CK-262 t/m CK-265, CK-267 t/m CK-270).
+
+### Verwijderd
+- Eigenaar bij Kaders en bij Visie en strategie (CK-259); periode en domeinen bij Visie en strategie (CK-261).
+
+## [0.64.1] – 2026-12-20
+
+Alleen een nieuw versienummer, niet apart live gezet.
+
 ## [0.64.0] – 2026-12-20
 
 Visie en strategie: verwijderen in plaats van laten vervallen (CK-255; Paul, 20-12-2026). Met nieuwe Firestore-regels (test en productie).
