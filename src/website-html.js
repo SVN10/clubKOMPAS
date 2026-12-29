@@ -18,7 +18,7 @@ function openbaar(v, commissies) {
 
 const mailHTML = (v, label = v.email, klasse = '') => `<a${klasse && ` class="${klasse}"`} href="mailto:${esc(encodeURIComponent(v.email).replace('%40', '@'))}?subject=${esc(encodeURIComponent(`Vacature ${v.titel}`))}">${esc(label)}</a>`
 const pictoHTML = d => (/^[a-z]{1,30}$/.test(tekst(d?.icoon)) ? `<img src="/pictogrammen/${d.icoon}.svg" alt="" width="24" height="24">` : '')
-const regelHTML = delen => esc(delen.filter(Boolean).join('. '))
+const regelHTML = delen => esc(delen.filter(Boolean).join(' · '))
 
 // Meldt aan de clubwebsite hoe hoog de pagina is, zodat het blok daar meegroeit (CK-282), en zet
 // de klasse ingesloten voor de opmaak binnen het blok. nieuw: de eerste melding van een pagina.
@@ -69,19 +69,20 @@ function lijstHTML(vacatures, domeinen, club) {
 </main>` })
 }
 
-// Eén link terug, bovenaan. De clubnaam staat er alleen buiten de clubwebsite: in het blok verbergt de opmaak hem
-const kopHTML = club => `<p class="naar-lijst"><a href="/vacatures">← Alle vacatures</a></p>${club ? `
-<p class="club">${esc(club)}</p>` : ''}`
+// De clubnaam staat er alleen buiten de clubwebsite: in het blok verbergt de opmaak hem
+const kopHTML = club => (club ? `<p class="club">${esc(club)}</p>\n` : '')
+const linkHTML = (href, icoon, label, extra = '') => `<li><a href="${esc(href)}"${extra}>${menuIcoon(icoon)}<span>${label}</span></a></li>`
+const terugHTML = linkHTML('/vacatures', 'terug', 'Alle vacatures')
 
-// Delen en downloaden (CK-285): gewone links, dus geen script; WhatsApp krijgt pas iets als de bezoeker erop klikt
+// Terug, delen en downloaden (CK-285): gewone links, dus geen script; WhatsApp krijgt pas iets als de bezoeker erop klikt
 function deelHTML(v, adres) {
   const pad = `/vacatures/${encodeURIComponent(v.id)}`
   const tekst = encodeURIComponent(`Vacature: ${v.titel}\n${adres}${pad}`)
-  const link = (href, icoon, label, extra = '') => `<li><a href="${esc(href)}"${extra}>${menuIcoon(icoon)}<span>${label}</span></a></li>`
-  return `<ul class="delen" aria-label="Delen en downloaden">
-${link(`https://wa.me/?text=${tekst}`, 'delen', 'Deel via WhatsApp<span class="alleen-voorlezen"> (opent in een nieuw tabblad)</span>', ' target="_blank" rel="noopener noreferrer"')}
-${link(`mailto:?subject=${encodeURIComponent(`Vacature ${v.titel}`)}&body=${tekst}`, 'envelop', 'Deel via e-mail')}
-${link(`${pad}/pdf`, 'download', 'Download als pdf', ' download')}
+  return `<ul class="delen" aria-label="Alle vacatures, delen en downloaden">
+${terugHTML}
+${linkHTML(`https://wa.me/?text=${tekst}`, 'delen', 'Deel via WhatsApp<span class="alleen-voorlezen"> (opent in een nieuw tabblad)</span>', ' target="_blank" rel="noopener noreferrer"')}
+${linkHTML(`mailto:?subject=${encodeURIComponent(`Vacature ${v.titel}`)}&body=${tekst}`, 'envelop', 'Deel via e-mail')}
+${linkHTML(`${pad}/pdf`, 'download', 'Download als pdf', ' download')}
 </ul>`
 }
 
@@ -92,9 +93,8 @@ function vacatureHTML(v, domein, club, adres) {
 ${inhoud}
 </section>` : '')
   return pagina({ titel: v.titel, club, beschrijving: v.beschrijving, klasse: 'vacature', inhoud: `<main>
-${kopHTML(club)}
-<h1>${esc(v.titel)}</h1>
-<p class="regel">${regelHTML([domein?.naam, v.commissie, v.sinds && `Open sinds ${v.sinds}`])}</p>
+${kopHTML(club)}<h1>${esc(v.titel)}</h1>
+<p class="regel">${regelHTML([domein?.naam && `Domein ${domein.naam}`, v.commissie, v.sinds && `Open sinds ${v.sinds}`])}</p>
 <p class="inleiding">${esc(v.beschrijving)}</p>${
   deel('doen', v.doen.length && `<ul>${v.doen.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`)}${
   deel('voorJou', v.voorJou && `<p>${esc(v.voorJou)}</p>`)}${
@@ -107,9 +107,9 @@ ${deelHTML(v, adres)}
 
 // Gesloten, van de website gehaald, concept of nooit bestaan: altijd precies deze pagina
 const wegHTML = club => pagina({ titel: 'Vacature', club, klasse: 'vacature', inhoud: `<main>
-${kopHTML(club)}
-<h1>Deze vacature staat niet meer open</h1>
+${kopHTML(club)}<h1>Deze vacature staat niet meer open</h1>
 <p>Misschien past een andere vacature bij je.</p>
+<ul class="delen">${terugHTML}</ul>
 </main>` })
 
 /**

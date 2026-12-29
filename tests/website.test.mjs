@@ -70,7 +70,7 @@ test('alleen open vacatures met vinkje, en alleen de openbare velden', async () 
   assert.deepEqual(Object.keys(JSON.parse(opslag.inhoud).vacatures), ['open'])
   for (const x of ['ALLEEN-LEDEN', 'ZONDER-VELD', 'GESLOTEN', 'CONCEPT', 'GEHEIM', 'gemaakt', 'nummer', 'd2', 'c1']) assert.ok(!opslag.inhoud.includes(x), x)
   const { html } = await toonWebsite({ id: 'open', opslag })
-  for (const x of ['Teammanager', 'Vrijwilligers. Jeugd. Open sinds 29 december 2026', 'Rijschema maken', 'Je regelt graag', '2 uur', 'mailto:jeugd@test.nl?subject=Vacature%20Teammanager', 'Testclub']) assert.ok(html.includes(x), x)
+  for (const x of ['Teammanager', 'Domein Vrijwilligers · Jeugd · Open sinds 29 december 2026', 'Rijschema maken', 'Je regelt graag', '2 uur', 'mailto:jeugd@test.nl?subject=Vacature%20Teammanager', 'Testclub']) assert.ok(html.includes(x), x)
 })
 
 test('wie mag bijwerken: beheerder en coördinator met Vacatures; de opslag blijft bij een ander onaangeraakt', async () => {

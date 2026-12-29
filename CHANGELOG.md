@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.68.2] – 2026-12-29
+
+Openbare vacaturepagina: middenpunten en één rij links (CK-286; Paul, 29-12-2026). Geen nieuwe regels.
+
+### Gewijzigd
+- De link Alle vacatures staat onderaan in de rij met delen en downloaden, niet meer bovenaan.
+- Middenpunten (·) als scheiding in de regel onder de titel, ook in de lijst; op een losse vacature staat "Domein" voor de naam van het domein.
+
+## [0.68.1] – 2026-12-29
+
+Alleen een nieuw versienummer, niet apart live gezet.
+
 ## [0.68.0] – 2026-12-29
 
 Openbare vacatures delen en downloaden, en een rustiger vacaturepagina (CK-284, CK-285; Paul, 29-12-2026). Geen nieuwe regels.

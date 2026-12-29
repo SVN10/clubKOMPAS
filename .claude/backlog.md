@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-286; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-287; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -2035,12 +2035,18 @@ Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
 - [x] Losse vacature zonder petrol balk; het domein staat vóór de commissie in de regel onder de titel (Paul, 29-12-2026). De clubnaam staat alleen boven de titel als de vacature buiten de clubwebsite wordt geopend.
 - [x] Eén link terug, alleen bovenaan: "← Alle vacatures" (voorstel).
 
+### CK-286 — Openbare vacature: middenpunten en één rij links
+**Status:** live in v0.68.2 (29-12-2026) · route klein, geen nieuwe regels
+
+- [x] Alle vacatures staat in de rij met delen en downloaden, niet meer bovenaan (Paul, 29-12-2026; vervangt de plek uit CK-284).
+- [x] Middenpunten (·) als scheiding, ook in de lijst; op een losse vacature "Domein Leden · Ledenwervingscommissie · Open sinds ..." (Paul, 29-12-2026).
+
 ### CK-285 — Openbare vacature delen en downloaden
 **Status:** live in v0.68.0 (29-12-2026) · route klein, geen nieuwe regels
 
 - [x] Onder een vacature: Deel via WhatsApp, Deel via e-mail en Download als pdf (Paul, 29-12-2026). Gewone links, zonder script of volgers.
 - [x] De pdf is dezelfde als in de app en wordt op de server gemaakt (`api/vacature-pdf.js`, adres `/vacatures/{id}/pdf`), alleen uit de openbare gegevens. Van een gesloten vacature is er geen pdf.
-- [ ] Op tst de pdf downloaden: het maken op Vercel zelf is lokaal niet te testen.
+- [x] De pdf werkt ook op Vercel, met clublogo (live gecontroleerd, 29-12-2026).
 
 ### CK-275 — Overal ordenen op domein
 **Status:** gebouwd op `test` (29-12-2026, go van Paul), live in v0.66.0 (29-12-2026), getest door Paul; ontwerp in `.claude/docs/CK-275.md` · route groot (nieuwe velden en regels)

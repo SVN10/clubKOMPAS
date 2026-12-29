@@ -44,11 +44,8 @@ h2 > :is(img, svg) { flex: none; width: 28px; height: 28px; }
 .vacature li::marker { color: #FF9E16; }
 .contact { margin-top: 40px; padding: 24px; border: 2px solid #FF9E16; }
 .contact .knop { margin-top: 16px; }
-.vacature h1 { margin-top: 16px; }
-.club { margin-top: 20px; color: #46797B; font-weight: 600; }
-.club + h1 { margin-top: 0; }
+.club { color: #46797B; font-weight: 600; }
 .ingesloten .club { display: none; }   /* op de clubwebsite is de club al duidelijk */
-.ingesloten .club + h1 { margin-top: 16px; }
 .vacature .delen { list-style: none; display: flex; flex-wrap: wrap; gap: 0 28px; margin-top: 24px; padding: 0; }
 .delen a { display: inline-flex; align-items: center; gap: 8px; padding: 8px 0; }
 .delen svg { flex: none; width: 22px; height: 22px; }
