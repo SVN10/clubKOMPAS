@@ -2190,7 +2190,19 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
 .vac-inhoud > .vac-kop { margin-top: 20px; font-size: var(--fs-lopend); font-weight: 600; color: var(--petrol); }
 .vac-inhoud > .vac-kop:first-child { margin-top: 0; }
 .vac-inhoud > .vac-kop + * { margin-top: 4px; }
+.vac-vraag { display: inline-flex; align-items: center; gap: 8px; }
+.vac-vraag > svg { flex: none; width: 20px; height: 20px; color: var(--petrol); }
+.vac-kop ~ :not(.vac-kop) { margin-left: 28px; }   /* onder de tekst van de kop, niet onder het pictogram */
 .vac-punten { padding-left: 20px; list-style: disc; }
+.vac-punten > li::marker { color: var(--petrol); }
+textarea.form-input.id-tekst-veld:is(#vac-voorJou, #vac-tijd) { min-height: 96px; }
+.form-input.veld-vast, .form-input.veld-vast:is(:hover, :focus) { background: var(--card); border-color: var(--border); cursor: default; }   /* staat vast: wit met een dunne rand, zoals een datum uit het seizoen */
+.form-input.veld-vast:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.venster-knoppen .id-extra.vac-publiceer { margin-right: 0; }   /* naast Concept opslaan, niet los links */
+@media (max-width: 700px) {   /* telefoon: Publiceren onder Concept opslaan, daaronder "?" en Annuleren */
+  .venster-knoppen.met-uitleg .vac-publiceer { grid-column: 1 / -1; grid-row: 2; }
+  .venster-knoppen.met-uitleg:has(.vac-publiceer) .venster-uitleg-knop { grid-row: 3; }
+}
 .vac-versie { min-width: 0; }
 .vac-versie > summary { list-style: none; display: grid; grid-template-columns: 14px minmax(0, 1fr); column-gap: 10px; font-size: var(--fs-toelichting); line-height: 24px; font-style: italic; color: var(--muted); overflow-wrap: anywhere; cursor: pointer; }
 .vac-versie > summary::-webkit-details-marker { display: none; }

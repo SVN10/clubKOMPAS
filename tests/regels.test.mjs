@@ -5210,13 +5210,13 @@ describe('CK-228: coördinator voor commissies', () => {
 
 // ── CK-273: vacatures ──
 import {
-  puntenVan, vacatureVelden, vacatureFouten, vacaturesPerDomein, laadOpenVacatures, laadVacatures, telVacaturesVan,
+  puntenVan, metBollen, vacatureVelden, vacatureFouten, vacaturesPerDomein, laadOpenVacatures, laadVacatures, telVacaturesVan,
   bewaarVacature, herstelTypefout, zetOpen, verwijderConcept,
 } from '../src/vacatures.js'
 import { magVacatureVan } from '../src/gebruikers.js'
 
 describe('CK-273: vacatures', () => {
-  const V = (extra = {}) => ({ titel: 'Teammanager', domeinId: 'vrijw', commissieId: 'c1', beschrijving: 'Vast aanspreekpunt van een team.', doen: ['Rijschema maken', 'Ouders bijpraten'], voorJou: ['Je regelt graag'], tijd: '2 uur per week', ...extra })
+  const V = (extra = {}) => ({ titel: 'Teammanager', domeinId: 'vrijw', commissieId: 'c1', beschrijving: 'Vast aanspreekpunt van een team.', doen: ['Rijschema maken', 'Ouders bijpraten'], voorJou: 'Je regelt graag', tijd: '2 uur per week', ...extra })
   const als = (uid, email = `${uid}@test.nl`) => env.authenticatedContext(uid, { email }).firestore()
   const vac = (fs, id) => doc(fs, ...pad('vacatures', id))
   const ver = (fs, id, n) => doc(fs, ...pad('vacatures', id, 'versies', String(n)))
@@ -5237,7 +5237,7 @@ describe('CK-273: vacatures', () => {
   })
 
   test('van concept naar gepubliceerd, een nieuwe versie, sluiten en opnieuw openen', async () => {
-    const { id } = await bewaar(club, { velden: V({ doen: [], voorJou: [], tijd: '' }) }, 'club')
+    const { id } = await bewaar(club, { velden: V({ doen: [], voorJou: '', tijd: '' }) }, 'club')
     assert.equal((await lees('vacatures', id)).status, 'concept')
     let c = await versie(id, 1)
     assert.deepEqual([c.status, c.gemaaktDoor, c.gemaaktOp, c.gepubliceerdOp], ['concept', 'club@test.nl', vandaag, ''])
@@ -5264,7 +5264,7 @@ describe('CK-273: vacatures', () => {
   })
 
   test('de langste inhoud past binnen de regels', async () => {
-    const vol = V({ titel: 't'.repeat(80), beschrijving: 'é'.repeat(300), doen: Array(8).fill('a'.repeat(120)), voorJou: Array(8).fill('b'.repeat(120)), tijd: 'c'.repeat(60) })
+    const vol = V({ titel: 't'.repeat(80), beschrijving: 'é'.repeat(500), doen: Array(8).fill('a'.repeat(120)), voorJou: 'b'.repeat(300), tijd: 'c'.repeat(300) })
     const { id } = await bewaar(club, { velden: vol, publiceren: true }, 'club')
     await bewaar(club, { id, vanaf: 1, velden: vol, publiceren: true }, 'club')
     await bewaar(co, { velden: vol, publiceren: true }, 'co')
@@ -5323,6 +5323,36 @@ describe('CK-273: vacatures', () => {
     for (const d of [{ gemaaktDoor: 'x@test.nl' }, { gepubliceerdOp: '2020-01-01' }, { status: 'concept', gepubliceerdOp: '' }, { status: 'vervallen' }]) await assertFails(updateDoc(ver(baas, id, 1), d), JSON.stringify(d))
   })
 
+  test('voorJou als lijst (29-12-2026): blijft bruikbaar en wordt bij opslaan één tekst', async () => {
+    const zet = (id, status) => admin(async a => {
+      const oud = { ...V({ voorJou: ['Je regelt graag', 'Je bent sociaal'] }), nummer: 1 }
+      await setDoc(vac(a, id), { ...oud, status: status === 'concept' ? 'concept' : 'open' })
+      await setDoc(ver(a, id, 1), { ...oud, status, gemaaktDoor: 'club@test.nl', gemaaktOp: vandaag, gepubliceerdOp: status === 'concept' ? '' : vandaag })
+    })
+    const van = async id => (await laadVacatures(club, CLUB)).find(v => v.id === id)
+    for (const id of ['a', 'b']) await zet(id, 'gepubliceerd')
+    await zet('c', 'concept')
+    assert.equal((await laadOpenVacatures(lezer, CLUB))[0].voorJou, 'Je regelt graag. Je bent sociaal')
+    await zetOpen(club, CLUB, 'a', false); await zetOpen(club, CLUB, 'a', true)
+    const was = (await van('a')).versies[0]
+    await herstelTypefout(club, CLUB, 'a', was, { ...was, tijd: '3 uur' })
+    assert.equal((await versie('a', 1)).voorJou, 'Je regelt graag. Je bent sociaal')
+    await bewaar(club, { id: 'b', vanaf: 1, publiceren: true }, 'club')
+    assert.equal((await versie('b', 1)).status, 'vervallen')
+    const c = (await van('c')).versies[0]
+    await bewaar(club, { id: 'c', concept: c, velden: c, publiceren: true }, 'club')
+    assert.equal((await lees('vacatures', 'c')).voorJou, 'Je regelt graag. Je bent sociaal')
+  })
+
+  test('bolletjes in het tekstvak: typen, Enter, plakken en wissen', () => {
+    const na = (t, gewist = false) => { const plek = t.indexOf('|'); const u = metBollen(t.replace('|', ''), plek, gewist); return u.tekst.slice(0, u.plek) + '|' + u.tekst.slice(u.plek) }
+    for (const [in_, uit, gewist] of [
+      ['W|', '• W|'], ['• Een\n|', '• Een\n• |'], ['• Een\n|twee', '• Een\n• |twee'], ['- Een\r\n* Twee|', '• Een\n• Twee|'], ['• Half-uur - pauze|', '• Half-uur - pauze|'],
+      ['• |', '|', true], ['•|', '|', true], ['• Een\n•|', '• Een|', true], ['• Een\n•|twee', '• Een|twee', true], ['• Een|• Twee', '• Een| Twee', true], ['|', '|', true],
+    ]) assert.equal(na(in_, gewist), uit, JSON.stringify(in_))
+    assert.deepEqual(puntenVan('• Een\n• \n•'), ['Een'])
+  })
+
   test('verwijderen: alleen een concept; nooit gepubliceerd is helemaal weg', async () => {
     const { id } = await bewaar(club, {}, 'club')
     await assertFails(deleteDoc(ver(club, id, 1)))
@@ -5347,15 +5377,15 @@ describe('CK-273: vacatures', () => {
       b.set(ver(fs, 'r', 1), { ...inhoud, nummer: 1, status: 'concept', gemaaktDoor: 'club@test.nl', gemaaktOp: vandaag, gepubliceerdOp: '', ...extra })
       return b.commit()
     }
-    for (const x of [{ titel: '' }, { titel: 'x'.repeat(81) }, { titel: ' x' }, { domeinId: 'weg' }, { commissieId: '' }, { commissieId: 'weg' }, { beschrijving: '' }, { beschrijving: 'x'.repeat(301) },
-      { doen: 'tekst' }, { doen: [1] }, { doen: [''] }, { doen: ['a\nb'] }, { doen: ['x'.repeat(121)] }, { doen: Array(9).fill('x') }, { voorJou: [' x'] }, { tijd: 'x'.repeat(61) }, { naam: 'extra' }]) {
+    for (const x of [{ titel: '' }, { titel: 'x'.repeat(81) }, { titel: ' x' }, { domeinId: 'weg' }, { commissieId: '' }, { commissieId: 'weg' }, { beschrijving: '' }, { beschrijving: 'x'.repeat(501) },
+      { doen: 'tekst' }, { doen: [1] }, { doen: [''] }, { doen: ['a\nb'] }, { doen: ['x'.repeat(121)] }, { doen: Array(9).fill('x') }, { voorJou: [' x'] }, { voorJou: ' x' }, { voorJou: 'x'.repeat(301) }, { voorJou: 1 }, { tijd: 'x'.repeat(301) }, { naam: 'extra' }]) {
       await assertFails(rauw(club, V(x)), JSON.stringify(x))
     }
     await assertFails(rauw(club, V(), { gemaaktDoor: 'iemand@test.nl' }))
     await assertFails(rauw(club, V(), { gemaaktOp: '' }))
     await assertFails(rauw(club, V(), {}, { status: 'open' }))
     const af = { status: 'gepubliceerd', gepubliceerdOp: vandaag }
-    for (const x of [{ doen: [] }, { voorJou: [] }, { tijd: '' }]) await assertFails(rauw(club, V(x), af, { status: 'open' }), JSON.stringify(x))
+    for (const x of [{ doen: [] }, { voorJou: '' }, { tijd: '' }]) await assertFails(rauw(club, V(x), af, { status: 'open' }), JSON.stringify(x))
     await assertFails(setDoc(vac(club, 'los'), { ...V(), nummer: 1, status: 'concept' }))
     await assertSucceeds(rauw(club, V()))
   })

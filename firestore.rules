@@ -638,8 +638,9 @@ service cloud.firestore {
         && d.keys().hasAll(vacatureInhoud().concat(['nummer', 'status', 'gemaaktDoor', 'gemaaktOp', 'gepubliceerdOp']))
         && d.nummer is int && d.nummer >= 1 && d.nummer <= 999
         && d.status in ['concept', 'gepubliceerd', 'vervallen']
-        && koersTekst(d.titel, true, 80) && koersTekst(d.beschrijving, true, 300) && koersTekst(d.tijd, false, 60)
-        && geldigePunten(d.doen) && geldigePunten(d.voorJou)
+        && koersTekst(d.titel, true, 80) && koersTekst(d.beschrijving, true, 500) && koersTekst(d.tijd, false, 300)
+        // voorJou was op 29-12-2026 kort een lijst met punten; zo'n vacature blijft bruikbaar
+        && geldigePunten(d.doen) && (d.voorJou is list ? geldigePunten(d.voorJou) : koersTekst(d.voorJou, false, 300))
         && d.domeinId is string && d.domeinId.matches('[A-Za-z0-9_-]{1,100}')
         && d.commissieId is string && d.commissieId.matches('[A-Za-z0-9_-]{1,100}')
         && (d.status == 'vervallen' || (exists(/databases/$(database)/documents/clubs/$(clubId)/structuurelementen/$(d.domeinId))
@@ -675,7 +676,7 @@ service cloud.firestore {
           && !nieuw.diff(oud).affectedKeys().hasAny(['nummer', 'gemaaktDoor', 'gemaaktOp']))
         || (oud.status == 'gepubliceerd' && nieuw.status == 'gepubliceerd'
           && nieuw.diff(oud).affectedKeys().hasOnly(['titel', 'beschrijving', 'doen', 'voorJou', 'tijd'])
-          && nieuw.doen.size() == oud.doen.size() && nieuw.voorJou.size() == oud.voorJou.size())
+          && nieuw.doen.size() == oud.doen.size())
         || (oud.status == 'gepubliceerd' && nieuw.status == 'vervallen' && nieuw.diff(oud).affectedKeys().hasOnly(['status']));
     }
 

@@ -12,7 +12,7 @@ const vandaag = '2026-12-19'
 const C = 'clubs/c1'
 const koers = (laag, bovenId, titel, status = 'concept') => ({ laag, bovenId, volgorde: 1, titel, beschrijving: '', resultaat: '', domeinen: ['d1'], status, vanaf: '', tot: '' })
 const versie = (nummer, status) => ({ nummer, status, vastgesteldOp: status === 'concept' ? '' : `2026-0${nummer}-01`, vastgesteldDoor: status === 'concept' ? '' : 'alv', herzienOp: '', link: '' })
-const vac = { titel: 'Teammanager', domeinId: 'd1', commissieId: 'c1', beschrijving: 'Aanspreekpunt.', doen: ['Regelen'], voorJou: ['Handig'], tijd: '2 uur' }
+const vac = { titel: 'Teammanager', domeinId: 'd1', commissieId: 'c1', beschrijving: 'Aanspreekpunt.', doen: ['Regelen'], voorJou: 'Handig', tijd: '2 uur' }
 const vacVersie = (nummer, status, extra = {}) => ({ ...vac, ...extra, nummer, status, gemaaktDoor: 'maker@example.nl', gemaaktOp: '2026-11-01', gepubliceerdOp: status === 'concept' ? '' : `2026-11-0${nummer}` })
 const basis = {
   [C]: { naam: 'Testclub' },

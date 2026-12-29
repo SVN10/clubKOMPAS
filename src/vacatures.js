@@ -10,10 +10,11 @@ import { collection, doc, getDocsFromServer, query, runTransaction, where } from
 import { normaliseerRegel } from './onderdelen.js'
 
 export const MAX_TITEL = 80
-export const MAX_BESCHRIJVING = 300
+export const MAX_BESCHRIJVING = 500
 export const MAX_PUNTEN = 8
 export const MAX_PUNT = 120
-export const MAX_TIJD = 60
+export const MAX_VOOR_JOU = 300
+export const MAX_TIJD = 300
 export const VERSIE_LABEL = { concept: 'Concept', gepubliceerd: 'Gepubliceerd', vervallen: 'Vervallen' }
 
 export const INHOUD = ['titel', 'domeinId', 'commissieId', 'beschrijving', 'doen', 'voorJou', 'tijd']
@@ -21,16 +22,32 @@ const TEKSTEN = ['titel', 'beschrijving', 'doen', 'voorJou', 'tijd']   // wat bi
 
 const kies = (d, velden) => Object.fromEntries(velden.map(k => [k, d[k]]))
 const gelijk = (a, b, velden) => velden.every(k => JSON.stringify(a[k]) === JSON.stringify(b[k]))
-export const zelfdeInhoud = (a, b) => gelijk(a, b, INHOUD)
+export const zelfdeInhoud = (a, b) => gelijk(vacatureVelden(a), vacatureVelden(b), INHOUD)
 
 // Een tekstvak met één punt per regel → lijst; een streepje of bolletje ervoor en lege regels vallen weg
-export const puntenVan = tekst => String(tekst ?? '').split(/\r\n|\r|\n/).map(r => normaliseerRegel(r).replace(/^[-–—•*]\s+/, '')).filter(Boolean)
+export const puntenVan = tekst => String(tekst ?? '').split(/\r\n|\r|\n/).map(r => normaliseerRegel(r).replace(/^[-–—•*](\s+|$)/, '')).filter(Boolean)
+
+// Het tekstvak zet zelf een bolletje voor elke regel (Paul, 29-12-2026). gewist: de laatste toets haalde iets weg; is dat de
+// spatie na een bolletje of het regeleinde ervoor, dan komt de regel achter de vorige. Geeft { tekst, plek } (plek: de cursor).
+export function metBollen(tekst, plek = tekst.length, gewist = false) {
+  const zet = t => {
+    const regels = []
+    for (const r of (gewist ? t.replace(/([^\n])• /g, '$1 ') : t).split(/\r\n|\r|\n/)) {
+      if (gewist && regels.length && /^•(?! )/.test(r)) regels[regels.length - 1] += r.slice(1)
+      else regels.push(r.replace(/^\s*•?\s*/, '').replace(/^[-–—*]\s+/, ''))
+    }
+    return regels.map(r => `• ${r}`).join('\n')
+  }
+  const uit = zet(tekst)
+  return uit === '• ' ? { tekst: '', plek: 0 } : { tekst: uit, plek: Math.min(zet(tekst.slice(0, plek)).length, uit.length) }
+}
 
 export function vacatureVelden(v = {}) {
-  const lijst = l => (Array.isArray(l) ? l : puntenVan(l))
   return {
     titel: normaliseerRegel(v.titel), domeinId: v.domeinId || '', commissieId: v.commissieId || '', beschrijving: normaliseerRegel(v.beschrijving),
-    doen: lijst(v.doen), voorJou: lijst(v.voorJou), tijd: normaliseerRegel(v.tijd),
+    doen: Array.isArray(v.doen) ? v.doen : puntenVan(v.doen),
+    // Was op 29-12-2026 kort een lijst met punten; zo'n vacature leest als één tekst
+    voorJou: normaliseerRegel(Array.isArray(v.voorJou) ? v.voorJou.join('. ') : v.voorJou), tijd: normaliseerRegel(v.tijd),
   }
 }
 
@@ -49,13 +66,14 @@ export function vacatureFouten(v, { compleet = false, domeinIds = null, commissi
   else if (compleet && commissies && !commissie.email) f.commissieId = 'Deze commissie heeft nog geen e-mailadres. Vul dat eerst in bij de commissie.'
   if (!v.beschrijving) f.beschrijving = 'Vul een beschrijving in.'
   teLang('beschrijving', MAX_BESCHRIJVING)
-  for (const k of ['doen', 'voorJou']) {
-    const lang = v[k].findIndex(p => p.length > MAX_PUNT)
-    if (compleet && !v[k].length) f[k] = 'Vul minimaal één punt in.'
-    else if (v[k].length > MAX_PUNTEN) f[k] = `Gebruik maximaal ${MAX_PUNTEN} punten (nu ${v[k].length}).`
-    else if (lang >= 0) f[k] = `Punt ${lang + 1} heeft meer dan ${MAX_PUNT} tekens (nu ${v[k][lang].length}).`
-    else if (was && v[k].length !== was[k].length) f[k] = `Houd ${was[k].length === 1 ? '1 punt' : `${was[k].length} punten`}. Een punt erbij of eraf kan alleen in een nieuwe versie.`
-  }
+  const { doen } = v
+  const lang = doen.findIndex(p => p.length > MAX_PUNT)
+  if (compleet && !doen.length) f.doen = 'Vul minimaal één punt in.'
+  else if (doen.length > MAX_PUNTEN) f.doen = `Gebruik maximaal ${MAX_PUNTEN} punten (nu ${doen.length}).`
+  else if (lang >= 0) f.doen = `Punt ${lang + 1} heeft meer dan ${MAX_PUNT} tekens (nu ${doen[lang].length}).`
+  else if (was && doen.length !== was.doen.length) f.doen = `Houd ${was.doen.length === 1 ? '1 punt' : `${was.doen.length} punten`}. Een punt erbij of eraf kan alleen in een nieuwe versie.`
+  if (compleet && !v.voorJou) f.voorJou = 'Vul in voor wie deze rol iets is.'
+  teLang('voorJou', MAX_VOOR_JOU)
   if (compleet && !v.tijd) f.tijd = 'Vul in hoeveel tijd het kost.'
   teLang('tijd', MAX_TIJD)
   return f
@@ -76,7 +94,8 @@ export function vacaturesPerDomein(lijst, domeinen) {
 
 const kolom = (db, clubId) => collection(db, 'clubs', clubId, 'vacatures')
 const versieRef = (ref, nummer) => doc(ref, 'versies', String(nummer))
-const metId = d => ({ id: d.id, ...d.data() })
+const metVelden = d => ({ ...d.data(), ...vacatureVelden(d.data()) })
+const metId = d => ({ id: d.id, ...metVelden(d) })
 
 // Voor elk lid: alleen wat open staat
 export const laadOpenVacatures = async (db, clubId) =>
@@ -86,7 +105,7 @@ export const laadOpenVacatures = async (db, clubId) =>
 export async function laadVacatures(db, clubId) {
   const docs = (await getDocsFromServer(kolom(db, clubId))).docs
   const versies = await Promise.all(docs.map(d => getDocsFromServer(collection(d.ref, 'versies'))))
-  return docs.map((d, i) => ({ ...metId(d), versies: versies[i].docs.map(x => x.data()).sort((a, b) => b.nummer - a.nummer) }))
+  return docs.map((d, i) => ({ ...metId(d), versies: versies[i].docs.map(metVelden).sort((a, b) => b.nummer - a.nummer) }))
 }
 
 // Hoeveel vacatures horen bij dit domein of deze commissie (veld 'domeinId' of 'commissieId')? Ook een concept telt mee.

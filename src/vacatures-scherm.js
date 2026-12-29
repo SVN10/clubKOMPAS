@@ -3,12 +3,12 @@
 // Alles staat per domein, in de volgorde van het Verenigingsmodel (CK-275; Paul, 29-12-2026).
 
 import {
-  MAX_TITEL, MAX_BESCHRIJVING, MAX_PUNTEN, MAX_PUNT, MAX_TIJD, VERSIE_LABEL, vacatureVelden, vacatureFouten,
+  MAX_TITEL, MAX_BESCHRIJVING, MAX_PUNTEN, MAX_PUNT, MAX_VOOR_JOU, MAX_TIJD, VERSIE_LABEL, metBollen, vacatureVelden, vacatureFouten,
   conceptVan, gepubliceerdeVan, vervallenVan, vacaturesPerDomein, laadOpenVacatures, laadVacatures,
   bewaarVacature, herstelTypefout, zetOpen, verwijderConcept,
 } from './vacatures.js'
 
-const REGELS_PUNTEN = `Zet elk punt op een eigen regel: hoogstens ${MAX_PUNTEN} punten van ${MAX_PUNT} tekens.`
+const REGELS_PUNTEN = `Wat ga je doen: met Enter begin je een nieuw punt, het bolletje komt er vanzelf voor. Hoogstens ${MAX_PUNTEN} punten van ${MAX_PUNT} tekens.`
 const UITLEG = ['Een concept zien leden niet. Na Publiceren staat de vacature bij Vrijwilligers en in de Bibliotheek.',
   REGELS_PUNTEN,
   'Gebruik geen namen van personen. Als contact staat vanzelf het algemene e-mailadres van de commissie erbij.',
@@ -23,15 +23,18 @@ export function vacatureSchermen(app) {
   const { db, esc, menuIcoon, pictogramHTML, uitlegTekst, alineaHTML, valideerVelden, metOpslaan, bevestig, stilFocus, toonOk, meldingInBeeld } = app
 
   const lijstHTML = punten => `<ul class="vac-punten">${punten.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`
-  const deel = (kop, inhoud, niveau) => `<h${niveau} class="vac-kop">${kop}</h${niveau}>${inhoud || '<p class="id-besluit-tekst">Nog niet ingevuld</p>'}`
+  // De vaste vragen van het sjabloon, elk met een eigen pictogram; gelijk in het venster en op de pagina's
+  const VRAAG = { doen: ['lijst', 'Wat ga je doen?'], voorJou: ['persoon', 'Iets voor jou?'], tijd: ['klok', 'Hoeveel tijd kost het?'], contact: ['envelop', 'Interesse of eerst even sparren?'] }
+  const vraag = (k, tekst = VRAAG[k][1]) => `<span class="vac-vraag">${menuIcoon(VRAAG[k][0])}${tekst}</span>`
+  const deel = (k, inhoud, niveau) => `<h${niveau} class="vac-kop">${vraag(k)}</h${niveau}>${inhoud || '<p class="id-besluit-tekst">Nog niet ingevuld</p>'}`
   // De vaste onderdelen van het sjabloon; niveau = het kopniveau van de vragen
   function inhoudHTML(v, commissie, niveau, metBeschrijving = false) {
     const email = commissie?.email || ''
     return `${metBeschrijving ? `<p>${esc(v.beschrijving)}</p>` : ''}${
-      deel('Wat ga je doen?', v.doen.length ? lijstHTML(v.doen) : '', niveau)}${
-      deel('Iets voor jou?', v.voorJou.length ? lijstHTML(v.voorJou) : '', niveau)}${
-      deel('Hoeveel tijd kost het?', v.tijd ? `<p>${esc(v.tijd)}</p>` : '', niveau)}${
-      deel('Interesse of eerst even sparren?', email ? `<p>Mail naar <a class="tussen-link" href="mailto:${esc(encodeURIComponent(email).replace('%40', '@'))}?subject=${encodeURIComponent(`Vacature ${v.titel}`)}">${esc(email)}</a></p>` : '<p class="id-besluit-tekst">De commissie heeft nog geen e-mailadres</p>', niveau)}`
+      deel('doen', v.doen.length ? lijstHTML(v.doen) : '', niveau)}${
+      deel('voorJou', v.voorJou ? `<p>${esc(v.voorJou)}</p>` : '', niveau)}${
+      deel('tijd', v.tijd ? `<p>${esc(v.tijd)}</p>` : '', niveau)}${
+      deel('contact', email ? `<p>Mail naar <a class="tussen-link" href="mailto:${esc(encodeURIComponent(email).replace('%40', '@'))}?subject=${encodeURIComponent(`Vacature ${v.titel}`)}">${esc(email)}</a></p>` : '<p class="id-besluit-tekst">De commissie heeft nog geen e-mailadres</p>', niveau)}`
   }
   const groepHTML = (domein, inhoud) => `
           <div class="vermogen-groep vac-groep">
@@ -69,7 +72,7 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
         return `
               <section class="waarde-blok" aria-labelledby="vac-${esc(v.id)}">
                 <details class="ambitie-klap" data-vacature="${esc(v.id)}"${v.id === open ? ' open' : ''}>
-                  <summary>${menuIcoon('chevron')}<span class="waarde-tekst"><h4 id="vac-${esc(v.id)}">${esc(v.titel)}</h4><span class="id-besluit-tekst">${esc([c?.naam, v.tijd].filter(Boolean).join(', '))}</span><span class="missie-nu">${esc(v.beschrijving)}</span></span></summary>
+                  <summary>${menuIcoon('chevron')}<span class="waarde-tekst"><h4 id="vac-${esc(v.id)}">${esc(v.titel)}</h4><span class="id-besluit-tekst">${esc(c?.naam || '')}</span><span class="missie-nu">${esc(v.beschrijving)}</span></span></summary>
                   <div class="ambitie-klap-lijf vac-inhoud">${inhoudHTML(v, c, 5)}</div>
                 </details>
               </section>`
@@ -183,7 +186,6 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
                 ${invoer}
                 <span class="form-fout" id="${id}-fout"></span>
               </div>`
-    const tekstvak = (id, label, punten, voorbeeld) => veld(id, label, `<textarea class="form-input id-tekst-veld vac-tekstvak" id="${id}" rows="4" placeholder="${voorbeeld}" aria-describedby="${id}-fout">${esc(punten.join('\n'))}</textarea>`)
     const opties = (rijen, gekozen) => rijen.map(x => `<option value="${esc(x.id)}"${x.id === gekozen ? ' selected' : ''}>${esc(x.naam)}</option>`).join('')
     const domeinOpties = gekozen => `<option value="">Kies een domein</option>${[['Pijlers', 'pijler'], ['Ondersteunende domeinen', 'domein'], ['Overkoepelende domeinen', 'overkoepelend']].map(([naam, type]) => {
       const rijen = domeinen.filter(d => d.type === type)
@@ -203,10 +205,13 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
         veld('vac-domein', 'Domein', `<select class="form-input" id="vac-domein" aria-describedby="vac-domein-fout">${domeinOpties(w.domeinId)}</select>`, false)}${
         veld('vac-commissie', 'Commissie', `<select class="form-input" id="vac-commissie" aria-describedby="vac-commissie-fout"><option value="">Kies een commissie</option>${opties(keuze, w.commissieId)}</select>`, false)}`}${
         alineaHTML('vac-beschrijving', 'Beschrijving van de rol', w.beschrijving, MAX_BESCHRIJVING, 3, 'Bijv. Jij bent het vaste aanspreekpunt voor een jeugdteam.')}${
-        tekstvak('vac-doen', 'Wat ga je doen? (één punt per regel)', w.doen, 'Bijv. Wedstrijden en rijschema regelen')}${
-        tekstvak('vac-voorJou', 'Iets voor jou? (één punt per regel)', w.voorJou, 'Bijv. Je vindt organiseren leuk')}${
-        veld('vac-tijd', 'Hoeveel tijd kost het?', `<input class="form-input" id="vac-tijd" type="text" value="${esc(w.tijd)}" maxlength="${MAX_TIJD}" autocomplete="off" placeholder="Bijv. 2 uur per week" aria-describedby="vac-tijd-fout">`)}${typefout ? '' : `
-              <dl class="info-lijst form-breed"><dt>Contact</dt><dd id="vac-contact">${esc(contactTekst(w.commissieId))}</dd></dl>`}`
+        veld('vac-doen', vraag('doen'), `<textarea class="form-input id-tekst-veld" id="vac-doen" data-punten rows="4" placeholder="• Bijv. Wedstrijden en rijschema regelen" aria-describedby="vac-doen-fout">${esc(metBollen(w.doen.join('\n')).tekst)}</textarea>`)}${
+        alineaHTML('vac-voorJou', vraag('voorJou'), w.voorJou, MAX_VOOR_JOU, 2, 'Bijv. Je vindt organiseren leuk en houdt graag overzicht.')}${
+        alineaHTML('vac-tijd', vraag('tijd'), w.tijd, MAX_TIJD, 2, 'Bijv. Ongeveer 2 uur per week, in het seizoen vooral op zaterdag.')}${typefout ? '' : `
+              <div class="form-groep form-breed">
+                <label class="form-label" for="vac-contact">${vraag('contact', 'Contact')}</label>
+                <input class="form-input veld-vast" id="vac-contact" type="text" readonly value="${esc(contactTekst(w.commissieId))}">
+              </div>`}`
     }
 
     // Een actie vanuit het venster; melding(uitkomst) is de tekst als het is gelukt
@@ -250,11 +255,11 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
       })
       const knop = document.createElement('button')
       knop.type = 'button'
-      knop.className = 'btn id-extra'
+      knop.className = 'btn id-extra vac-publiceer'
       knop.textContent = 'Publiceren'
       knop.addEventListener('click', () => { if (knop.getAttribute('aria-disabled') !== 'true') bewaar(knop, true) })
-      venster.el.querySelector('.venster-knoppen .venster-uitleg-knop').after(knop)
-      el('vac-commissie').addEventListener('change', e => { el('vac-contact').textContent = contactTekst(e.target.value) })
+      venster.opslaanKnop.before(knop)
+      el('vac-commissie').addEventListener('change', e => { el('vac-contact').value = contactTekst(e.target.value) })
     }
 
     function typefout(v) {
@@ -297,6 +302,15 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
       },
     }
     app.bindAlinea(venster)
+    // Wat ga je doen?: elke regel krijgt vanzelf een bolletje
+    venster.el.addEventListener('input', e => {
+      const t = e.target
+      if (!('punten' in t.dataset) || e.isComposing) return
+      const { tekst, plek } = metBollen(t.value, t.selectionStart, !!e.inputType?.startsWith('delete'))
+      if (tekst === t.value) return
+      t.value = tekst
+      t.setSelectionRange(plek, plek)
+    })
     plus().addEventListener('click', () => schrijf())
     lijstEl.addEventListener('click', e => {
       const knop = e.target.closest('[data-actie]')

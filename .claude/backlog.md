@@ -1955,6 +1955,7 @@ Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
 - [x] Nieuwe collecties ook in back-up en herstel.
 - [x] Een coördinator voor bepaalde commissies beheert alleen vacatures van die commissies, maar leest wel alle concepten (akkoord Paul, 29-12-2026).
 - [x] Een domein of commissie met vacatures kan niet weg.
+- [x] Feedback van Paul op het invoerscherm (29-12-2026): beschrijving 500 tekens, vanzelf bolletjes bij Wat ga je doen?, Iets voor jou? en Hoeveel tijd kost het? als tekst van 300 tekens, een pictogram per vraag, contact als gesloten veld, Publiceren naast Concept opslaan. De nieuwe regels staan in test (29-12-2026).
 
 ### CK-274 — Vacatures op de clubwebsite
 **Status:** ontwerp, na CK-273 · route groot (eerste openbare deel van clubKOMPAS)

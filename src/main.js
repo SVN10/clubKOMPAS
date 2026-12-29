@@ -2700,6 +2700,10 @@ const MENU_ICOON = {
   eerder: '<path d="M9 18 A17 17 0 1 1 7 25"/><path d="M8 8 V18 H18"/><path d="M24 15 V25 L31 29"/>',
   archief: '<path d="M6 9 H42 V18 H6 Z"/><path d="M9 18 V39 H39 V18"/><path d="M19 26 H29"/>',   // Archiveren (CK-257)
   terugzetten: '<path d="M18 9 L8 19 L18 29"/><path d="M8 19 H29 A10 10 0 0 1 29 39 H17"/>',
+  // De vragen van een vacature (CK-273; Paul, 29-12-2026), samen met persoon
+  lijst: '<path d="M6 12 L10 16 L17 8"/><path d="M24 12 H42"/><path d="M6 25 L10 29 L17 21"/><path d="M24 25 H42"/><path d="M6 38 L10 42 L17 34"/><path d="M24 38 H42"/>',
+  klok: '<circle cx="24" cy="24" r="18"/><path d="M24 13 V24 L32 29"/>',
+  envelop: '<rect x="6" y="11" width="36" height="27" rx="2"/><path d="M7 13 L24 27 L41 13"/>',
   vinkje: '<path d="M9 25 L20 36 L39 13"/>',   // Vaststellen en Besluit wijzigen (CK-251, CK-252)
   plus: '<path d="M24 11 V37"/><path d="M11 24 H37"/>',
   prullenbak: '<path d="M8 13 H40"/><path d="M19 13 V8 H29 V13"/><path d="M12 13 L14.5 40 H33.5 L36 13"/><path d="M20 20 V33"/><path d="M28 20 V33"/>',
