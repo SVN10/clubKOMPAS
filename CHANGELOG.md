@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.67.5] – 2026-12-29
+
+Het vacatureblok op de clubwebsite groeit mee met de inhoud (CK-282; Paul, 29-12-2026). Geen nieuwe regels. Na het live zetten één keer Website bijwerken en het HTML-blok op de clubwebsite vervangen.
+
+### Gewijzigd
+- Het blok heeft geen eigen scrollbalk meer. De openbare pagina's geven daarvoor met één vastgelegd script hun hoogte door aan www.hcalphen.nl.
+
+## [0.67.4] – 2026-12-29
+
+Alleen een nieuw versienummer, niet apart live gezet.
+
 ## [0.67.3] – 2026-12-29
 
 Vacatures lezen binnen de clubwebsite (CK-281; Paul, 29-12-2026). Geen nieuwe regels. Na het live zetten één keer Website bijwerken.

@@ -64,7 +64,8 @@ Credits zijn beperkt. Daarom:
 
 ## Stand (29 december 2026)
 
-- **Live: v0.67.3** (main = test; 29-12-2026), regels in test en productie. CK-281 een vacature opent binnen het blok op de clubwebsite, met titel en introductie boven de lijst.
+- **Live: v0.67.5** (main = test; 29-12-2026), regels in test en productie. CK-282 het vacatureblok op de clubwebsite groeit mee; het HTML-blok staat in `.claude/docs/CK-274.md`.
+- Eerder: v0.67.4 is alleen een versienummer. v0.67.3: CK-281 een vacature opent binnen het blok op de clubwebsite, met titel en introductie boven de lijst.
 - Eerder: v0.67.2 is alleen een versienummer. v0.67.1: CK-280 openbare vacaturepagina's in de stijl van de clubwebsite; na een wijziging aan die opmaak één keer Website bijwerken.
 - Eerder: v0.67.0: CK-274 vacatures op de clubwebsite: openbare pagina's op `/vacatures`, met in Vercel per omgeving een eigen Blob-opslag en `WEBSITE_CLUB_ID` (README). Tests: `npm run test:website`.
 - Eerder: v0.66.1 is alleen een versienummer. v0.66.0: CK-275 overal ordenen op domein: groepen per domein (`src/domeingroepen.js`), verplicht domein bij kaders en projecten. Het ontwerpsysteem heeft het onderdeel Domeingroepen, maar loopt voor de rest achter op v0.65.0 (CK-256 t/m CK-279).

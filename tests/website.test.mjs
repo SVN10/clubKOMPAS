@@ -2,10 +2,11 @@
 // webdienst als op Vercel. Draaien: npm run test:website
 import { test, before, after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing'
 import { doc, setDoc, updateDoc, deleteField } from 'firebase/firestore'
-import { maakWebsite } from '../src/website-html.js'
+import { maakWebsite, HOOGTE_SCRIPT } from '../src/website-html.js'
 import { werkWebsiteBij, toonWebsite } from '../src/website-server.js'
 
 const PROJECT = 'demo-clubkompas'
@@ -137,7 +138,9 @@ test('kwaadaardige tekst wordt onschadelijk, in elk veld', () => {
   const x = '"><script>alert(1)</script><img src=x onerror=alert(1)>\''
   const w = maakWebsite({ club: x, domeinen: [{ id: 'd2', naam: x, icoon: '../../x" onload="' }], commissies: [{ id: 'c1', naam: x, email: 'a@b.nl"onclick="x' }],
     vacatures: [{ id: '"><script>', ...V({ titel: x, beschrijving: x, doen: [x], voorJou: x, tijd: x, openSinds: x }) }] })
-  const alles = [w.lijst, w.weg, ...Object.values(w.vacatures)].join('')
+  const paginas = [w.lijst, w.weg, ...Object.values(w.vacatures)]
+  for (const p of paginas) assert.equal(p.split(`<script>${HOOGTE_SCRIPT}</script>`).length, 2)
+  const alles = paginas.join('').replaceAll(`<script>${HOOGTE_SCRIPT}</script>`, '')
   assert.ok(!/<script|<img src=x|onclick="|onload="|\sstyle=/.test(alles))
   assert.ok(alles.includes('&lt;script&gt;'))
 })
@@ -159,5 +162,7 @@ test('vercel.json: insluiten alleen de vacatures en alleen op de clubwebsite', (
   const ouders = pad => /frame-ancestors (.*)$/.exec(beleid(pad))[1]
   for (const pad of ['/', '/index.html', '/openbaar.css', '/api/website', '/api/vacatures', '/vacaturesx', '/x/vacatures']) assert.equal(ouders(pad), "'none'", pad)
   for (const pad of ['/vacatures', '/vacatures/abc']) assert.equal(ouders(pad), 'https://www.hcalphen.nl')
-  for (const pad of ['/vacatures', '/vacatures/abc']) assert.ok(beleid(pad).startsWith("default-src 'none'") && !beleid(pad).includes('script-src'))
+  for (const pad of ['/vacatures', '/vacatures/abc']) assert.ok(beleid(pad).startsWith("default-src 'none'"))
+  const hash = `'sha256-${createHash('sha256').update(HOOGTE_SCRIPT).digest('base64')}'`
+  for (const pad of ['/vacatures', '/vacatures/abc']) assert.equal(/script-src ([^;]*);/.exec(beleid(pad))[1], hash)   // alleen dit ene script
 })

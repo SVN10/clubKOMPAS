@@ -1,5 +1,5 @@
-// De openbare vacaturepagina's (CK-274): gegevens → kant-en-klare HTML. Zonder DOM, scripts en inline stijl: het
-// beveiligingsbeleid in vercel.json laat die niet toe. Alleen de velden die openbaar() met naam noemt, komen naar buiten.
+// De openbare vacaturepagina's (CK-274): gegevens → kant-en-klare HTML. Zonder DOM en inline stijl, en met
+// precies één script (HOOGTE_SCRIPT): het beveiligingsbeleid in vercel.json laat niets anders toe. Alleen de velden die openbaar() met naam noemt, komen naar buiten.
 
 import { VRAGEN, vacatureVelden, vacaturesPerDomein } from './vacatures.js'
 import { datumVoluit } from './identiteit.js'
@@ -20,6 +20,10 @@ const mailHTML = (v, label = v.email, klasse = '') => `<a${klasse && ` class="${
 const pictoHTML = d => (/^[a-z]{1,30}$/.test(tekst(d?.icoon)) ? `<img src="/pictogrammen/${d.icoon}.svg" alt="" width="24" height="24">` : '')
 const regelHTML = delen => esc(delen.filter(Boolean).join('. '))
 
+// Meldt aan de clubwebsite hoe hoog de pagina is, zodat het blok daar meegroeit (CK-282). nieuw: de eerste melding van een pagina.
+// Verandert hier één teken, dan moet de sha256 in vercel.json mee; de test website.test.mjs bewaakt dat.
+export const HOOGTE_SCRIPT = `if(parent!==window){let nieuw=true;new ResizeObserver(()=>{parent.postMessage({hoogte:Math.ceil(document.documentElement.getBoundingClientRect().height),nieuw},'https://www.hcalphen.nl');nieuw=false}).observe(document.documentElement)}`
+
 function pagina({ titel, club, beschrijving = '', klasse, inhoud }) {
   const t = esc([titel, club].filter(Boolean).join(' | '))
   return `<!doctype html>
@@ -36,6 +40,7 @@ function pagina({ titel, club, beschrijving = '', klasse, inhoud }) {
 </head>
 <body class="${klasse}">
 ${inhoud}
+<script>${HOOGTE_SCRIPT}</script>
 </body>
 </html>
 `
