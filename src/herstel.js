@@ -211,6 +211,7 @@ export function maakPlan(stand, standNu, { clubId, vandaag }) {
       if (anders('commissieId')) redenen.push(() => verwijs(e, 'commissies', doel.commissieId, 'De commissie'))
       redenen.push(() => soortKan(e, 'activiteitsoorten', doel.soort))
     }
+    if (['kaders', 'projecten'].includes(naam) && anders('domeinId')) redenen.push(() => verwijs(e, 'structuurelementen', doel.domeinId, 'Het domein'))
     if (naam === 'documenten') redenen.push(() => (anders('domeinId') ? verwijs(e, 'structuurelementen', doel.domeinId, 'Het domein') : ''), () => soortKan(e, 'documentsoorten', doel.soort))
     if (naam === 'koers') {
       if (anders('bovenId')) redenen.push(() => verwijs(e, 'koers', doel.bovenId, 'Het onderdeel erboven', d => d.laag === BOVEN[doel.laag]))

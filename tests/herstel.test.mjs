@@ -100,6 +100,21 @@ test('CK-259: de oude eigenaar komt niet terug en is geen verschil', async () =>
   assert.deepEqual((await stand())[`${C}/kaders/q2`], basis[`${C}/kaders/q2`])
 })
 
+test('CK-275: het domein van een kader en project komt goed terug', async () => {
+  const p1 = basis[`${C}/projecten/p1`], q2 = basis[`${C}/kaders/q2`]
+  // Oude back-up zonder domein: het huidige domein blijft
+  await zet('projecten/p1', { ...p1, naam: 'Anders', domeinId: 'd1' })
+  goed(await terug(['projecten/p1']))
+  assert.deepEqual((await stand())[`${C}/projecten/p1`], { ...p1, domeinId: 'd1' })
+  // Domein en stuk allebei weg: het domein gaat mee terug
+  await zet('kaders/q2', { ...q2, domeinId: 'd1' })
+  backup = await stand()
+  await weg('structuurelementen/d1', 'kaders/q2/versies/1', 'kaders/q2')
+  assert.ok(metNodig(await plan(), ['kaders/q2']).some(e => e.sleutel === 'structuurelementen/d1'))
+  goed(await terug(['kaders/q2']))
+  assert.equal((await stand())[`${C}/kaders/q2`].domeinId, 'd1')
+})
+
 test('één keuze neemt mee wat nodig is, en verder niets', async () => {
   await weg('commissies/c1', 'rolkoppelingen/k1', 'activiteiten/a1', 'uitvoeringen/u1', 'uitvoeringen/u2', 'projecten/p1', 'mijlpalen/m1', 'commissierollen/r2')
   const p = await plan()

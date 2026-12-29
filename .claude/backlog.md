@@ -1993,16 +1993,25 @@ Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
 - [ ] Insluiten toestaan voor alleen deze pagina en alleen vanaf de clubwebsite; de rest van de app blijft geblokkeerd (`vercel.json`).
 
 ### CK-275 — Overal ordenen op domein
-**Status:** besluit van Paul (29-12-2026), nog niet gebouwd · route groot (nieuwe velden en regels)
+**Status:** gebouwd op `test` (29-12-2026, go van Paul), nog te testen door Paul en nog niet live; ontwerp in `.claude/docs/CK-275.md` · route groot (nieuwe velden en regels)
 
 Vaste vorm: per domein een groep met pictogram en naam, in de volgorde van het Verenigingsmodel; lege domeinen vallen weg. Zo doet de Bibliotheek het al.
 
 - Al op domein: Domeinoverzicht, Seizoensplan, Bibliotheek → Documenten.
-- [ ] Domein is bekend, nog niet in groepen: Documenten beheren, Activiteiten beheren (domein via het vermogen).
-- [ ] Kaders en Projecten krijgen een verplicht domein (Paul, 29-12-2026): nieuw veld en nieuwe regels. Er komt geen groep "Hele club": ook een kader voor de hele club hoort bij een domein, zoals de statuten bij Bestuur.
-- [ ] Kaders: groepen per domein in plaats van per soort; de soort wordt een kolom.
+- [x] Domein is bekend, nu in groepen: Documenten beheren, Activiteiten beheren (domein via het vermogen).
+- [x] Kaders en Projecten krijgen een verplicht domein (Paul, 29-12-2026): nieuw veld en nieuwe regels. Er komt geen groep "Hele club": ook een kader voor de hele club hoort bij een domein, zoals de statuten bij Bestuur.
+- [x] Kaders: groepen per domein in plaats van per soort; de soort wordt een kolom.
 - [ ] Bestaande kaders en projecten krijgen eenmalig een domein (Paul kiest); tot die tijd staan ze onder "Zonder domein".
-- [ ] Bij het ontwerp uitwerken: waar een project staat in het Domeinoverzicht en het Seizoensplan (nu onder het overkoepelende domein Projecten).
+- [x] Keuzes bij het ontwerp (Paul, 29-12-2026):
+  - Domeinoverzicht en Seizoensplan blijven zoals ze zijn: projecten staan daar samen onder het overkoepelende domein Projecten.
+  - Bij een kader of project kun je uit alle domeinen kiezen, ook de overkoepelende.
+  - Bestaande kaders en projecten: Paul kiest het domein per stuk met het potlood; Home meldt wat er nog geen heeft. Geen script.
+  - Een domein kan pas weg als er geen kaders, projecten, documenten of vacatures meer bij horen (nieuw: ook documenten).
+  - Een coördinator met Projecten blijft alle projecten beheren en kiest elk domein.
+  - Projecten beheren houdt de pijltjes; ze werken binnen het domein.
 - Samenwerkingen en Commissies blijven voorlopig zoals ze zijn (voorstel, geen bezwaar van Paul): samenwerkingen gaan vaak over meer domeinen, het Organogram gaat uit van bestuursfuncties.
 - Buiten de ordening, want van de hele club: Club, Missie, Waarden, Visie en strategie (domeinen daar weggehaald met CK-261), Instellingen.
-- [ ] Bij de bouw vastleggen in `.claude/huisstijl.md` en het ontwerpsysteem.
+- [x] Vastgelegd in `.claude/huisstijl.md`.
+- [ ] Ontwerpsysteem "Huisstijl HCA" bijwerken, na akkoord van Paul op de schermen.
+- [x] Regels gepubliceerd in test (Paul, 29-12-2026).
+- [ ] Regels publiceren in productie (Paul), vóór de app live gaat.

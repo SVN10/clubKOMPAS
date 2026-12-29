@@ -197,14 +197,23 @@ service cloud.firestore {
         && tekstTot(d.bestuursfunctieId, 100)
         && d.volgorde is int && d.volgorde >= 1 && d.volgorde <= 100000;
     }
-    function geldigProject(d) {
-      return d.keys().hasOnly(['naam', 'omschrijving', 'bestuursfunctieId', 'status', 'begindatum', 'einddatum', 'volgorde'])
+    // Het domein van een kader of project (CK-275). Ontbreken mag alleen bij een nieuw stuk (een oude app, een oude back-up) en
+    // zolang er nog nooit een domein was. Ongewijzigd is altijd goed; een ander domein moet bestaan. De app maakt het verplicht.
+    function domeinMag(clubId, d) {
+      let oud = resource == null ? '' : resource.data.get('domeinId', '');
+      return !('domeinId' in d) ? oud == ''
+        : (d.domeinId is string && d.domeinId.matches('[A-Za-z0-9_-]{1,100}')
+          && (d.domeinId == oud || exists(domeinPad(clubId, d.domeinId))));
+    }
+    function geldigProject(clubId, d) {
+      return d.keys().hasOnly(['naam', 'omschrijving', 'bestuursfunctieId', 'status', 'begindatum', 'einddatum', 'volgorde', 'domeinId'])
         && d.keys().hasAll(['naam', 'bestuursfunctieId', 'status', 'begindatum', 'einddatum', 'volgorde'])
         && geldigeBasis(d)
         && d.status in ['in-voorbereiding', 'lopend', 'afgerond']
         && geldigeDatum(d.begindatum)
         && geldigeDatum(d.einddatum)
-        && geldigePeriode(d);
+        && geldigePeriode(d)
+        && domeinMag(clubId, d);
     }
     function geldigeSamenwerking(d) {
       return d.keys().hasOnly(['naam', 'omschrijving', 'bestuursfunctieId', 'volgorde'])
@@ -554,18 +563,19 @@ service cloud.firestore {
     }
 
     // ── Kaders (CK-219) ──
-    // Twee lagen. Een kader is de identificatie van een stuk (titel, soort, openbaar), één
+    // Twee lagen. Een kader is de identificatie van een stuk (titel, soort, openbaar, domein), één
     // keer. Elke versie van het echte stuk staat in kaders/{kaderId}/versies/{nummer}: nummer (1, 2, 3 ...; gelijk aan
     // het id), status, vastgesteld op en door, herzien op en een link (leeg of een webadres).
     // Geen omschrijving, geen persoonsgegevens, geen bestanden. Volgt een nieuwe versie altijd op de vorige en is er
     // daardoor hoogstens één concept (de nieuwste) en hoogstens één vastgestelde versie.
-    function geldigKader(d) {
-      return d.keys().hasOnly(['titel', 'soort', 'eigenaar', 'openbaar'])
+    function geldigKader(clubId, d) {
+      return d.keys().hasOnly(['titel', 'soort', 'eigenaar', 'openbaar', 'domeinId'])
         && d.keys().hasAll(['titel', 'soort', 'openbaar'])
         && identiteitTekst(d.titel, 1, 80)
         && d.soort in ['statuten', 'huishoudelijk-reglement', 'beleidsstuk', 'gedragscode', 'protocol', 'overig']
         && eigenaarMag(d)
-        && d.openbaar is bool;
+        && d.openbaar is bool
+        && domeinMag(clubId, d);
     }
     function kaderversiePad(clubId, kaderId, nummer) {
       return /databases/$(database)/documents/clubs/$(clubId)/kaders/$(kaderId)/versies/$(string(nummer));
@@ -921,7 +931,7 @@ service cloud.firestore {
       match /projecten/{id} {
         allow read: if isLid(clubId);
         allow delete: if magOnderdeel(clubId, 'projecten');
-        allow create, update: if magOnderdeel(clubId, 'projecten') && geldigProject(request.resource.data);
+        allow create, update: if magOnderdeel(clubId, 'projecten') && geldigProject(clubId, request.resource.data);
       }
 
       // Samenwerkingen (CK-046): externe partners, zonder status of periode
@@ -1014,8 +1024,8 @@ service cloud.firestore {
       // geen versie is (of alleen een concept van versie 1, dat in dezelfde batch weggaat): de geschiedenis blijft.
       match /kaders/{kaderId} {
         allow read: if isLid(clubId);
-        allow create: if isBeheerder(clubId) && geldigKader(request.resource.data);
-        allow update: if isBeheerder(clubId) && geldigKader(request.resource.data);
+        allow create: if isBeheerder(clubId) && geldigKader(clubId, request.resource.data);
+        allow update: if isBeheerder(clubId) && geldigKader(clubId, request.resource.data);
         allow delete: if isBeheerder(clubId) && !existsAfter(kaderversiePad(clubId, kaderId, 1));
 
         match /versies/{nummer} {

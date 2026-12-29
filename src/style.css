@@ -1139,6 +1139,12 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .groep-naam { min-width: 0; overflow-wrap: anywhere; }
 .groep-picto { display: flex; }
 .groep-picto:empty { display: none; }
+/* Lijst in groepen per domein (CK-275): het raster staat op .dom-groepen, zodat de kolommen in alle groepen gelijk lopen */
+.dom-lijst { container-type: inline-size; }
+.dom-groepen { display: grid; column-gap: 30px; row-gap: 20px; }
+.dom-groep, .dom-groep > [role="table"] { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; row-gap: 0; }
+.dom-groep > .groep-kop, .dom-groep > [role="table"] > * { grid-column: 1 / -1; }
+.dom-groep > .groep-kop { margin: 0; }
 .vermogen-rij { grid-template-columns: 28px minmax(0, 1fr) 152px; }
 @media (max-width: 700px) { .vermogen-rij { grid-template-columns: 28px minmax(0, 1fr) 200px; } }
 .groep-leeg { padding: 8px 0 0 40px; font-size: var(--fs-toelichting); font-style: italic; color: var(--muted); }
@@ -1166,6 +1172,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .beheer-zoek { width: 100%; max-width: 320px; }
 .beheer-zoek .form-input { width: 100%; }
 .beheer-zoek[hidden], .structuur-rij[hidden], .beheer-balk:not(:has(> :not([hidden]))) { display: none !important; }
+.dom-groep[hidden] { display: none !important; }
 .wordt-gezocht .btn-volgorde { display: none; }   /* volgorde wijzigen kan alleen in de hele lijst */
 @media (max-width: 700px) { .beheer-zoek { max-width: none; } }
 .project-rij      { grid-template-columns: 28px minmax(140px, 1.4fr) 128px minmax(120px, 1fr) minmax(110px, 1fr) 152px; }
@@ -1274,23 +1281,23 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 /* CK-046: kolommen in één raster voor de hele tabel (subgrid). Kolommen staan van links
    achter elkaar, zo breed als hun langste waarde, met 30px ertussen. Een lege kolom vult de rest
    (omschrijvingen staan nooit in een tabel); de knoppen staan altijd rechts. Op smalle breedte stapelt elke rij. */
-#structuur-lijst > [role="table"], #onderdeel-lijst > [role="table"], #activiteit-lijst > [role="table"] {
+#structuur-lijst > [role="table"], #onderdeel-lijst > [role="table"] {
   display: grid; column-gap: 30px; row-gap: 0;
 }
 #structuur-lijst > [role="table"]                             { grid-template-columns: 28px auto auto auto auto auto minmax(0, 1fr) 152px; }
-#onderdeel-lijst > [role="table"]:has(> .project-rij)      { grid-template-columns: 28px auto auto auto auto minmax(0, 1fr) 152px; }
+#onderdeel-lijst > .dom-groepen                            { grid-template-columns: 28px auto auto auto auto minmax(0, 1fr) 152px; }
 #onderdeel-lijst > [role="table"]:has(> .samenwerking-rij) { grid-template-columns: 28px auto auto auto minmax(0, 1fr) 152px; }
-#activiteit-lijst > [role="table"]                         { grid-template-columns: 28px auto auto auto auto auto minmax(0, 1fr) 70px; }   /* twee knoppen (CK-270) */
+#activiteit-lijst > .dom-groepen                           { grid-template-columns: 28px auto auto auto auto auto minmax(0, 1fr) 70px; }   /* twee knoppen (CK-270) */
 /* Gestapeld krijgt ook de tabel zelf één kolom; anders maken de vaste kolommen en afstanden een rij breder dan het scherm (CK-178) */
 @container (max-width: 860px) {
   #structuur-lijst > [role="table"] { grid-template-columns: minmax(0, 1fr); }
   #structuur-lijst .beheer-rij.domein-rij { column-gap: 10px; row-gap: 4px; }
 }
 @container (max-width: 760px) {
-  #activiteit-lijst > [role="table"], #onderdeel-lijst > [role="table"]:has(> :is(.project-rij, .samenwerking-rij)) { grid-template-columns: minmax(0, 1fr); }
+  #activiteit-lijst > .dom-groepen, #onderdeel-lijst > .dom-groepen, #onderdeel-lijst > [role="table"]:has(> .samenwerking-rij) { grid-template-columns: minmax(0, 1fr); }
   #onderdeel-lijst .beheer-rij:is(.project-rij, .samenwerking-rij) { column-gap: 10px; row-gap: 6px; }
 }
-#structuur-lijst > [role="table"] > *, #onderdeel-lijst > [role="table"] > *, #activiteit-lijst > [role="table"] > * { grid-column: 1 / -1; }
+#structuur-lijst > [role="table"] > *, #onderdeel-lijst > [role="table"] > * { grid-column: 1 / -1; }
 #structuur-lijst .beheer-rij, #onderdeel-lijst .beheer-rij, #activiteit-lijst .beheer-rij { column-gap: 30px; }
 @container (min-width: 861px) and (max-width: 1080px) {
   #structuur-lijst > [role="table"], #structuur-lijst .beheer-rij.domein-rij { column-gap: 18px; }   /* zeven kolommen: anders breder dan het vak (CK-270) */
@@ -2085,40 +2092,36 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
   .bib-rij .cel-naam, .bib-rij .cel-functie { grid-column: 1; }
   .bib-rij .cel-open { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
 }
-/* CK-211c Afspraken: per soort een kleine tabel (titel, versie, vastgesteld op, herzien op, document) */
-.afs-groep [role="table"] { display: grid; column-gap: 30px; grid-template-columns: minmax(0, 1fr) auto auto auto auto; }
-.afs-groep [role="table"] > * { grid-column: 1 / -1; }
-.afs-groep .beheer-rij.afs-rij { grid-template-columns: subgrid; column-gap: 30px; }
+/* Kaders (CK-219), per domein (CK-275): titel, soort, versie, vastgesteld op, herzien op, document */
+.afs-groepen { grid-template-columns: minmax(0, 1fr) auto auto auto auto auto; }
+.afs-groepen .beheer-rij.afs-rij { grid-template-columns: subgrid; column-gap: 30px; }
 .afs-rij .cel-label { display: none; }
 .afs-rij .cel-open { display: flex; justify-content: flex-end; }
-.afs-groep .groep-kop { margin: 0; }
-.afs-legenda { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-toelichting); color: var(--muted); }
+.afs-legenda { display: flex; align-items: center; gap: 6px; margin: 20px 0 0; font-size: var(--fs-toelichting); color: var(--muted); }
 .afs-herzien.voorbij { display: inline-flex; align-items: center; gap: 6px; }
 /* Driehoek met ! zoals de let-op-melding (CK-206): herzien is aan de beurt */
 .afs-ruit { flex: none; width: 18px; height: 18px; background-color: currentColor;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='3.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M24 7.91 L41.17 42.25 L6.83 42.25 Z'/%3E%3Cpath d='M24 21 V30'/%3E%3Cpath d='M24 35.5 V36'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='3.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M24 7.91 L41.17 42.25 L6.83 42.25 Z'/%3E%3Cpath d='M24 21 V30'/%3E%3Cpath d='M24 35.5 V36'/%3E%3C/svg%3E") center / contain no-repeat; }
-@container (min-width: 641px) and (max-width: 900px) {   /* CK-219: vijf kolommen; de titel houdt ruimte */
-  .afs-groep [role="table"], .afs-groep .beheer-rij.afs-rij { column-gap: 20px; }
+@container (min-width: 761px) and (max-width: 960px) {   /* zes kolommen; de titel houdt ruimte */
+  .afs-groepen, .afs-groepen .beheer-rij.afs-rij { column-gap: 20px; }
 }
-@container (max-width: 640px) {
-  .afs-groep [role="table"], .afs-groep .beheer-rij.afs-rij { column-gap: 12px; }
-  .afs-groep [role="table"] { grid-template-columns: minmax(0, 1fr) auto; }
+@container (max-width: 760px) {
+  .afs-groepen { grid-template-columns: minmax(0, 1fr); }
   .beheer-rij.beheer-kop.afs-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } /* alleen voor de schermlezer */
-  .afs-groep .beheer-rij.afs-rij { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
+  .afs-groepen .beheer-rij.afs-rij { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 4px; }
   .afs-rij > :not(.cel-open) { grid-column: 1; }
-  .afs-rij .cel-open { grid-column: 2; grid-row: 1 / span 4; align-self: center; }
+  .afs-rij .cel-open { grid-column: 2; grid-row: 1 / span 5; align-self: center; }
   .afs-rij .cel-label { display: inline; }
 }
 #kaders-lijst { container-type: inline-size; }
-#kaders-lijst [role="table"] { display: grid; column-gap: 30px; grid-template-columns: 28px minmax(0, 1fr) auto auto auto auto auto 70px; }
-#kaders-lijst [role="table"] > * { grid-column: 1 / -1; }
+#kaders-lijst > .dom-groepen { grid-template-columns: 28px minmax(0, 1fr) auto auto auto auto auto 70px; }
 @container (min-width: 761px) {   /* CK-219: zeven kolommen, eerder stapelen zodat de titel ruimte houdt */
   #kaders-lijst .beheer-rij.afspraak-rij { grid-template-columns: subgrid; column-gap: 30px; }
   #kaders-lijst .afspraak-rij > :last-child { grid-column: -2 / -1; }
 }
 @container (max-width: 760px) {
-  #kaders-lijst [role="table"] { grid-template-columns: minmax(0, 1fr); }
+  #kaders-lijst > .dom-groepen { grid-template-columns: minmax(0, 1fr); }
   .beheer-rij.beheer-kop.afspraak-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } /* alleen voor de schermlezer */
   #kaders-lijst .beheer-rij.afspraak-rij { grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px; }
   .afspraak-rij > :not(.cel-acties, .cel-nr) { grid-column: 2; }
@@ -2139,19 +2142,18 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
   .versie-blok .uv-regel .vs-acties { grid-column: 3; grid-row: 1 / span 3; align-self: start; }
 }
 #bibliotheek-lijst { container-type: inline-size; }
-#bibliotheek-lijst [role="table"] { display: grid; column-gap: 30px; grid-template-columns: 28px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto auto 70px; }
-#bibliotheek-lijst [role="table"] > * { grid-column: 1 / -1; }
+#bibliotheek-lijst > .dom-groepen { grid-template-columns: 28px minmax(0, 2fr) minmax(0, 1fr) auto auto 70px; }
 @container (min-width: 641px) {
   #bibliotheek-lijst .beheer-rij.bibliotheek-rij { grid-template-columns: subgrid; column-gap: 30px; }
   #bibliotheek-lijst .bibliotheek-rij > :last-child { grid-column: -2 / -1; }
 }
 @container (max-width: 640px) {
-  #bibliotheek-lijst [role="table"] { grid-template-columns: minmax(0, 1fr); }
+  #bibliotheek-lijst > .dom-groepen { grid-template-columns: minmax(0, 1fr); }
   .beheer-rij.beheer-kop.bibliotheek-rij { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } /* alleen voor de schermlezer */
   #bibliotheek-lijst .beheer-rij.bibliotheek-rij { grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px; }
   .bibliotheek-rij > :not(.cel-acties, .cel-nr) { grid-column: 2; }
   .bibliotheek-rij .cel-nr { grid-column: 1; grid-row: 1; }
-  .bibliotheek-rij .cel-acties { grid-column: 3; grid-row: 1 / span 5; align-self: start; }
+  .bibliotheek-rij .cel-acties { grid-column: 3; grid-row: 1 / span 4; align-self: start; }
   .bibliotheek-rij .cel-label { display: inline; }
 }
 

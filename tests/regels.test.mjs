@@ -39,14 +39,15 @@ import {
   geldigeIdentiteit, toegestaneWijziging, normaliseerTekst, datumVoluit, besluitTekst, geldendeVersie, eerdereVersies, komendeVersie,
   versieStand, identiteitFouten, waardenNu, waardenPerStuk, waardenArchief, onderdeelFouten, setNaarStuks, zelfdeNaam, zetSetOm, schrijfWaardeVolgorde, archiveerWaarde, laadIdentiteit, bewaarIdentiteit, verwijderIdentiteit, naVerwijderen,
 } from '../src/identiteit.js'
+import { perDomein, domeinFout, telBijDomein } from '../src/domeingroepen.js'
 import {
   DOCUMENT_SOORTEN, geldigDocument, geldigeLink, documentVelden, documentFouten, documentenPerDomein, zoekDocumenten,
   laadDocumenten, bewaarDocument, verwijderDocument,
 } from '../src/documenten.js'
 import {
   KADER_SOORTEN, geldigKader, geldigeKaderversie, toegestaneVersiewijziging, kaderVelden, versieVelden, kaderFouten, versieFouten,
-  herzienVoorbij as kaderHerzienVoorbij, geldendeKaderversie, conceptKaderversie, laatsteKaderversie, geldendePerSoort as kadersPerSoort,
-  kadersVoorBeheer, kaderKanWeg, laadKaders, bewaarKader, bewaarVersie, laatVersieVervallen, verwijderVersie, verwijderKader,
+  herzienVoorbij as kaderHerzienVoorbij, geldendeKaderversie, conceptKaderversie, laatsteKaderversie,
+  kadersPerDomein, kaderKanWeg, laadKaders, bewaarKader, bewaarVersie, laatVersieVervallen, verwijderVersie, verwijderKader,
 } from '../src/kaders.js'
 import {
   ACTIVITEIT_SOORTEN, ACTIVITEIT_SOORT_LABEL, activiteitSoortLabel, activiteitVelden, geldigeActiviteit, activiteitDatumFout,
@@ -927,6 +928,70 @@ describe('CK-046 regels: projecten en samenwerkingen slagen', () => {
     await assertSucceeds(updateDoc(d, { naam: 'Trajecten' }))
     assert.equal((await lees('structuurelementen', 'proj')).bevat, 'projecten')
     await assertSucceeds(addDoc(collection(db, ...pad('structuurelementen')), { type: 'overkoepelend', naam: 'Partners', bevat: 'samenwerkingen' }))
+  })
+})
+
+describe('CK-275 domein bij kaders en projecten', () => {
+  const KADER = { titel: 'Statuten', soort: 'statuten', openbaar: false }
+  const COORD = { rol: 'coordinator', onderdelen: ['projecten'] }
+  for (const [soort, basis, wijziging] of [['projecten', PROJECT, { volgorde: 7 }], ['kaders', KADER, { titel: 'Statuten 2' }]]) {
+    const r = (id, fs = db) => doc(fs, ...pad(soort, id))
+    test(`${soort}: nieuw met, zonder en met een verkeerd domein`, async () => {
+      await assertSucceeds(setDoc(r('a'), { ...basis, domeinId: 'leden' }))
+      await assertSucceeds(setDoc(r('b'), basis))   // de app van vóór CK-275 en een oude back-up
+      for (const domeinId of ['bestaatniet', '', 7, null, ['leden'], 'a/b']) await assertFails(setDoc(r('c'), { ...basis, domeinId }), String(domeinId))
+    })
+    test(`${soort}: oud stuk zonder domein, en een domein kan er nooit meer af`, async () => {
+      await admin(a => setDoc(r('oud', a), basis))
+      await assertSucceeds(updateDoc(r('oud'), wijziging))
+      await assertSucceeds(updateDoc(r('oud'), { domeinId: 'leden' }))
+      await assertSucceeds(updateDoc(r('oud'), { domeinId: 'speelt' }))
+      await assertFails(updateDoc(r('oud'), { domeinId: 'bestaatniet' }))
+      await assertFails(updateDoc(r('oud'), { domeinId: '' }))
+      await assertFails(updateDoc(r('oud'), { domeinId: deleteField() }))
+      await assertFails(setDoc(r('oud'), basis))
+    })
+    test(`${soort}: bij een verdwenen domein blijft het stuk te bewerken`, async () => {
+      await admin(a => setDoc(r('wees', a), { ...basis, domeinId: 'weg' }))
+      await assertSucceeds(updateDoc(r('wees'), wijziging))
+      await assertSucceeds(updateDoc(r('wees'), { domeinId: 'leden' }))
+      await assertFails(updateDoc(r('wees'), { domeinId: 'weg' }))
+    })
+  }
+  test('coördinator met Projecten kiest elk domein, maar komt niet aan kaders', async () => {
+    await admin(async a => {
+      await setDoc(doc(a, ...pad('leden', 'coord')), COORD)
+      await setDoc(doc(a, ...pad('leden', 'ander')), { ...COORD, onderdelen: ['bibliotheek'] })
+    })
+    const [coord, ander] = ['coord', 'ander'].map(u => env.authenticatedContext(u).firestore())
+    for (const domeinId of Object.keys(DOMEINEN)) await assertSucceeds(setDoc(doc(coord, ...pad('projecten', `p-${domeinId}`)), { ...PROJECT, domeinId }))
+    await assertFails(setDoc(doc(ander, ...pad('projecten', 'x')), { ...PROJECT, domeinId: 'leden' }))
+    await assertFails(setDoc(doc(coord, ...pad('kaders', 'x')), { ...KADER, domeinId: 'leden' }))
+  })
+  test('app: opslaan, groeperen en tellen wat er bij een domein hoort', async () => {
+    const velden = { naam: 'Veld', bestuursfunctieId: '', status: 'lopend', begindatum: '', einddatum: '' }
+    const { id } = await assertSucceeds(bewaarProject(db, CLUB, { velden: { ...velden, domeinId: 'leden' } }))
+    assert.equal((await lees('projecten', id)).domeinId, 'leden')
+    const oud = await voegOnderdeelToe(db, CLUB, 'projecten', { ...velden, naam: 'Oud' })
+    assert.ok(!('domeinId' in await lees('projecten', oud.id)))
+    await assertSucceeds(bewaarProject(db, CLUB, { id: oud.id, was: await lees('projecten', oud.id), velden: { ...velden, naam: 'Oud', domeinId: 'leden' } }))
+    assert.equal((await lees('projecten', oud.id)).domeinId, 'leden')
+    const kader = await assertSucceeds(bewaarKader(db, CLUB, { velden: { ...KADER, domeinId: 'leden' } }))
+    assert.deepEqual(await lees('kaders', kader), { ...KADER, domeinId: 'leden' })
+    await admin(a => setDoc(doc(a, ...pad('documenten', 'd')), { titel: 'x', soort: 'statuten', domeinId: 'speelt', link: '', openbaar: false }))
+    assert.deepEqual(await assertSucceeds(telBijDomein(db, CLUB, 'leden')), { kaders: 1, projecten: 2, documenten: 0 })
+    assert.deepEqual(await telBijDomein(db, CLUB, 'speelt'), { kaders: 0, projecten: 0, documenten: 1 })
+    assert.ok(geldigOnderdeel('projecten', { ...PROJECT, domeinId: 'leden' }) && !geldigOnderdeel('projecten', { ...PROJECT, domeinId: '' }))
+    assert.ok(!geldigOnderdeel('samenwerkingen', { ...SAMENWERKING, domeinId: 'leden' }))
+    const lijst = [{ id: 1, domeinId: 'b' }, { id: 2 }, { id: 3, domeinId: 'a' }, { id: 4, domeinId: 'b' }]
+    assert.deepEqual(perDomein(lijst, [{ id: 'a' }, { id: 'c' }, { id: 'b' }]).map(g => [g.domein?.id, g.items.map(x => x.id)]), [['a', [3]], ['b', [1, 4]], [undefined, [2]]])
+    assert.deepEqual([domeinFout('', null), domeinFout('a', new Set(['a'])), domeinFout('a', null)], ['Kies een domein.', '', ''])
+  })
+  test('volgorde: alle projecten in één batch, met en zonder domein', async () => {
+    await admin(async a => { for (let i = 0; i < 25; i++) await setDoc(doc(a, ...pad('projecten', `p${i}`)), { ...PROJECT, volgorde: i + 1, ...(i % 2 ? { domeinId: 'leden' } : {}) }) })
+    const b = writeBatch(db)
+    for (let i = 0; i < 25; i++) b.update(doc(db, ...pad('projecten', `p${i}`)), { volgorde: 25 - i })
+    await assertSucceeds(b.commit())
   })
 })
 
@@ -3688,7 +3753,7 @@ describe('CK-211b Bibliotheek: documenten als link', () => {
     const lijst = [{ id: 'a', titel: 'Zwemprotocol', domeinId: 'leden' }, { id: 'b', titel: 'Begroting', domeinId: 'fin' },
       { id: 'c', titel: 'Ārbo', domeinId: 'leden' }, { id: 'd', titel: 'Los', domeinId: 'weg' }]
     const domeinen = [{ id: 'speelt' }, { id: 'leden' }, { id: 'fin' }]
-    assert.deepEqual(documentenPerDomein(lijst, domeinen).map(g => [g.domein?.id ?? null, g.documenten.map(x => x.id)]),
+    assert.deepEqual(documentenPerDomein(lijst, domeinen).map(g => [g.domein?.id ?? null, g.items.map(x => x.id)]),
       [['leden', ['c', 'a']], ['fin', ['b']], [null, ['d']]])
     assert.deepEqual(zoekDocumenten(lijst, ' arbo ').map(x => x.id), ['c'])
     assert.equal(zoekDocumenten(lijst, '').length, 4)
@@ -3823,8 +3888,8 @@ describe('CK-219 Kaders', () => {
     assert.ok(!toegestaneVersiewijziging({ ...VAST, status: 'vervallen' }, VAST))
     assert.deepEqual(kaderVelden({ titel: ' Gedrags\ncode ', soort: 'gedragscode', eigenaar: ROL, openbaar: true }), { ...KADER, titel: 'Gedrags code' })
     assert.deepEqual(versieVelden({ nummer: 2, status: 'x', link: ' https://a.sharepoint.com/ b ' }), { ...CONCEPT, nummer: 2, link: 'https://a.sharepoint.com/b' })
-    assert.deepEqual(Object.keys(kaderFouten(kaderVelden({}))), ['titel', 'soort'])
-    assert.deepEqual(kaderFouten(KADER), {})
+    assert.deepEqual(Object.keys(kaderFouten(kaderVelden({}))), ['titel', 'soort', 'domeinId'])
+    assert.deepEqual(kaderFouten({ ...KADER, domeinId: 'leden' }, new Set(['leden'])), {})
     assert.ok(geldigKader({ ...KADER, eigenaar: ROL }))   // een oud document (CK-259)
     assert.deepEqual(Object.keys(versieFouten(versieVelden({ status: 'vastgesteld', link: 'statuten' }))), ['vastgesteldOp', 'vastgesteldDoor', 'link'])
     assert.deepEqual(versieFouten(VAST), {})
@@ -3840,8 +3905,11 @@ describe('CK-219 Kaders', () => {
     assert.equal(geldendeKaderversie({ versies: [] }), null)
     const lijst = [{ id: 'a', ...KADER, titel: 'B', versies: [VAST] }, { id: 'b', ...KADER, soort: 'statuten', titel: 'S', versies: [VAST] },
       { id: 'c', ...KADER, titel: 'A', versies: [CONCEPT] }, { id: 'd', ...KADER, titel: 'A2', versies: [VAST] }]
-    assert.deepEqual(kadersPerSoort(lijst).map(g => [g.soort, g.kaders.map(x => x.id)]), [['statuten', ['b']], ['gedragscode', ['d', 'a']]])
-    assert.deepEqual(kadersVoorBeheer(lijst).map(x => x.id), ['b', 'c', 'd', 'a'])
+    const metDomein = lijst.map(x => (x.id === 'c' ? x : { ...x, domeinId: x.id === 'b' ? 'weg' : 'leden' }))
+    assert.deepEqual(kadersPerDomein(metDomein, [{ id: 'speelt' }, { id: 'leden' }]).map(g => [g.domein?.id, g.items.map(x => x.id)]), [['leden', ['d', 'a']], [undefined, ['c', 'b']]])
+    assert.deepEqual(kaderVelden({ ...KADER, domeinId: 'leden' }), { ...KADER, domeinId: 'leden' })
+    assert.ok(geldigKader({ ...KADER, domeinId: 'leden' }) && !geldigKader({ ...KADER, domeinId: '' }) && !geldigeKaderversie({ ...VAST, domeinId: 'leden' }))
+    assert.match(kaderFouten({ ...KADER, domeinId: 'weg' }, new Set(['leden'])).domeinId, /bestaat niet meer/)
     assert.ok(kaderKanWeg({ versies: [] }) && kaderKanWeg({ versies: [CONCEPT] }) && !kaderKanWeg({ versies: [VAST] }))
   })
 
@@ -5443,7 +5511,7 @@ describe('CK-273: vacatures', () => {
     assert.deepEqual(Object.keys(vacatureFouten(vacatureVelden(V({ commissieId: 'c2', doen: '', tijd: '' })), { compleet: true, commissies })), ['commissieId', 'doen', 'tijd'])
     assert.ok(vacatureFouten(V({ doen: ['a'] }), { was: V() }).doen)
     const l = [['b', 'leden'], ['a', 'vrijw'], ['c', 'weg'], ['d', 'vrijw']].map(([x, domeinId]) => ({ id: x, titel: x, domeinId }))
-    assert.deepEqual(vacaturesPerDomein(l, [{ id: 'vrijw' }, { id: 'fin' }, { id: 'leden' }]).map(g => [g.domein?.id, g.vacatures.map(v => v.id)]), [['vrijw', ['a', 'd']], ['leden', ['b']], [undefined, ['c']]])
+    assert.deepEqual(vacaturesPerDomein(l, [{ id: 'vrijw' }, { id: 'fin' }, { id: 'leden' }]).map(g => [g.domein?.id, g.items.map(v => v.id)]), [['vrijw', ['a', 'd']], ['leden', ['b']], [undefined, ['c']]])
     const t = toegangVan({ rol: 'coordinator', onderdelen: ['vacatures', 'activiteiten'], commissies: ['c1'] })
     assert.deepEqual(['c1', 'c2', ''].map(c => magVacatureVan(t, c)), [true, false, false])
     assert.equal(toegangTekst(t, [{ id: 'c1', naam: 'Jeugd' }]), 'Coördinator: Activiteiten en Vacatures van Jeugd')

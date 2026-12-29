@@ -3,6 +3,7 @@
 // Pure functies met db en clubId als parameter: gedeeld door de app, het inrichtscript en de regeltests.
 
 import { collection, doc, getDoc, getDocsFromServer, addDoc, updateDoc, deleteDoc, deleteField } from 'firebase/firestore'
+import { geldigDomeinveld } from './domeingroepen.js'
 import { maakNaamregels, normaliseerNaam, naamSleutel } from './vermogens.js'
 
 export const SOORT_ONDERDEEL = {
@@ -15,6 +16,7 @@ export const SOORT_ONDERDEEL = {
   },
   projecten: {
     enkel: 'project', meer: 'projecten', Enkel: 'Project', Meer: 'Projecten', status: true, opPlaat: true,
+    domein: true,   // hoort bij één domein (CK-275), alleen bij projecten
     mijlpalen: true,   // blok Mijlpalen (CK-191), alleen bij projecten
     dubbelCode: 'dubbel-project', wegCode: 'project-weg', voorbeeld: 'Bijv. LED-scorebord',
     uitleg: 'Een project is een tijdelijk traject van de club, zoals een verbouwing, een nieuw scorebord of een sponsortraject.',
@@ -105,12 +107,13 @@ export function datumFout(begin, eind) {
   return fout
 }
 
-// Alle velden die de regels verwachten, ook als lege tekst. Geen omschrijving meer (CK-179: alleen vaste velden)
-export function onderdeelVelden(soort, { naam, korteNaam, bestuursfunctieId = '', status, begindatum = '', einddatum = '', email, volgorde }) {
+// Alle velden die de regels verwachten, ook als lege tekst (behalve domeinId: een project van vóór CK-275 heeft er geen). Geen omschrijving meer (CK-179: alleen vaste velden)
+export function onderdeelVelden(soort, { naam, korteNaam, bestuursfunctieId = '', status, begindatum = '', einddatum = '', email, domeinId, volgorde }) {
   const velden = { naam, bestuursfunctieId }
   if (SOORT_ONDERDEEL[soort].korteNaam && korteNaam !== undefined) velden.korteNaam = korteNaam
   if (SOORT_ONDERDEEL[soort].email && email !== undefined) velden.email = email
   if (SOORT_ONDERDEEL[soort].status) Object.assign(velden, { status, begindatum, einddatum })
+  if (SOORT_ONDERDEEL[soort].domein && domeinId) velden.domeinId = domeinId
   if (volgorde !== undefined) velden.volgorde = volgorde
   return velden
 }
@@ -123,9 +126,10 @@ export function geldigOnderdeel(soort, d) {
   if (!cfg || !d || typeof d !== 'object') return false
   const sleutels = ['naam', 'bestuursfunctieId', 'volgorde', ...(cfg.status ? ['status', 'begindatum', 'einddatum'] : [])]
   // email (CK-182) en korteNaam (CK-224) mogen bij een oudere commissie ontbreken
-  const eigen = Object.keys(d).filter(k => k !== 'id' && !(cfg.email && k === 'email') && !(cfg.korteNaam && k === 'korteNaam'))
+  const eigen = Object.keys(d).filter(k => k !== 'id' && !(cfg.email && k === 'email') && !(cfg.korteNaam && k === 'korteNaam') && !(cfg.domein && k === 'domeinId'))
   return eigen.length === sleutels.length && sleutels.every(k => eigen.includes(k))
     && geldigeOnderdeelnaam(d.naam)
+    && (!cfg.domein || geldigDomeinveld(d))
     && tekstTot(d.bestuursfunctieId, 100)
     && (!cfg.email || !('email' in d) || geldigEmail(d.email))
     && (!cfg.korteNaam || !('korteNaam' in d) || geldigeKorteNaam(d.korteNaam))

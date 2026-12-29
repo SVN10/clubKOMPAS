@@ -7,6 +7,7 @@
 // Pure functies met db en clubId als parameter, zonder DOM. firestore.rules bewaakt dezelfde afspraken.
 
 import { collection, doc, getDocsFromServer, query, runTransaction, where } from 'firebase/firestore'
+import { perDomein } from './domeingroepen.js'
 import { normaliseerRegel } from './onderdelen.js'
 
 export const MAX_TITEL = 80
@@ -87,13 +88,8 @@ export const gepubliceerdeVan = v => (v.versies || []).find(x => x.status === 'g
 export const vervallenVan = v => (v.versies || []).filter(x => x.status === 'vervallen')
 
 const opTitel = (a, b) => a.titel.localeCompare(b.titel, 'nl') || a.id.localeCompare(b.id)
-// Per domein, in de volgorde van de domeinen (het Verenigingsmodel); lege domeinen vallen weg. Een domein dat niet meer
-// bestaat, staat onderaan als { domein: null }.
-export function vacaturesPerDomein(lijst, domeinen) {
-  const bekend = new Set(domeinen.map(d => d.id))
-  return [...domeinen.map(d => ({ domein: d, vacatures: lijst.filter(v => v.domeinId === d.id).sort(opTitel) })),
-    { domein: null, vacatures: lijst.filter(v => !bekend.has(v.domeinId)).sort(opTitel) }].filter(g => g.vacatures.length)
-}
+// Per domein de vacatures op titel: { domein, items }
+export const vacaturesPerDomein = (lijst, domeinen) => perDomein([...lijst].sort(opTitel), domeinen)
 
 const kolom = (db, clubId) => collection(db, 'clubs', clubId, 'vacatures')
 const versieRef = (ref, nummer) => doc(ref, 'versies', String(nummer))

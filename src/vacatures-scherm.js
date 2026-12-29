@@ -24,7 +24,7 @@ const FOUT = {
 }
 
 export function vacatureSchermen(app) {
-  const { db, esc, menuIcoon, pictogramHTML, uitlegTekst, alineaHTML, valideerVelden, metOpslaan, bevestig, stilFocus, toonOk, meldingInBeeld } = app
+  const { db, esc, menuIcoon, uitlegTekst, alineaHTML, valideerVelden, metOpslaan, bevestig, stilFocus, toonOk, meldingInBeeld } = app
 
   const lijstHTML = punten => `<ul class="vac-punten">${punten.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`
   const vraag = (k, tekst = VRAGEN[k][1]) => `<span class="vac-vraag">${menuIcoon(VRAGEN[k][0])}${tekst}</span>`
@@ -41,7 +41,7 @@ export function vacatureSchermen(app) {
   const sindsTekst = v => (v.openSinds ? `Open sinds ${app.datumVoluit(v.openSinds)}` : '')
   const groepHTML = (domein, inhoud) => `
           <div class="vermogen-groep vac-groep">
-            <h3 class="groep-kop"><span class="groep-picto">${domein ? pictogramHTML(domein, 'picto-klein') : ''}</span><span class="groep-naam">${esc(domein?.naam || 'Zonder domein')}</span></h3>
+            ${app.domeinKopHTML(domein)}
             <div>${inhoud}
             </div>
           </div>`
@@ -71,7 +71,7 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
       }
       if (!lijstEl.isConnected) return false
       const weg = open && !lijst.some(v => v.id === open) ? '<div class="melding melding-info vac-weg" role="status">Deze vacature staat niet meer open.</div>' : ''
-      lijstEl.innerHTML = weg + (lijst.length ? `<div class="bib-groepen">${vacaturesPerDomein(lijst, domeinen).map(({ domein, vacatures }) => groepHTML(domein, vacatures.map(v => {
+      lijstEl.innerHTML = weg + (lijst.length ? `<div class="bib-groepen">${vacaturesPerDomein(lijst, domeinen).map(({ domein, items }) => groepHTML(domein, items.map(v => {
         const c = commissies.find(x => x.id === v.commissieId)
         return `
               <section class="waarde-blok" aria-labelledby="vac-${esc(v.id)}">
@@ -194,7 +194,7 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
         return false
       }
       if (!lijstEl.isConnected) return false
-      lijstEl.innerHTML = lijst.length ? `<div class="bib-groepen">${vacaturesPerDomein(lijst, domeinen).map(g => groepHTML(g.domein, g.vacatures.map(vacatureHTML).join(''))).join('')}</div>`
+      lijstEl.innerHTML = lijst.length ? `<div class="bib-groepen">${vacaturesPerDomein(lijst, domeinen).map(g => groepHTML(g.domein, g.items.map(vacatureHTML).join(''))).join('')}</div>`
         : '<div class="leeg-blok"><p>Er zijn nog geen vacatures.</p></div>'
       return true
     }
@@ -207,10 +207,6 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
                 <span class="form-fout" id="${id}-fout"></span>
               </div>`
     const opties = (rijen, gekozen) => rijen.map(x => `<option value="${esc(x.id)}"${x.id === gekozen ? ' selected' : ''}>${esc(x.naam)}</option>`).join('')
-    const domeinOpties = gekozen => `<option value="">Kies een domein</option>${[['Pijlers', 'pijler'], ['Ondersteunende domeinen', 'domein'], ['Overkoepelende domeinen', 'overkoepelend']].map(([naam, type]) => {
-      const rijen = domeinen.filter(d => d.type === type)
-      return rijen.length ? `<optgroup label="${naam}">${opties(rijen, gekozen)}</optgroup>` : ''
-    }).join('')}`
     const contactTekst = id => (id ? commissieVan(id)?.email || 'Deze commissie heeft nog geen e-mailadres' : 'Kies eerst een commissie')
 
     const VELDEN = [['titel'], ['domein', 'domeinId'], ['commissie', 'commissieId'], ['beschrijving'], ['doen'], ['voorJou'], ['tijd']]
@@ -222,7 +218,7 @@ ${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${i
       // Een coördinator voor bepaalde commissies kiest alleen uit de eigen
       const keuze = commissies.filter(c => app.magVacatureVan(c.id))
       return `${veld('vac-titel', 'Naam van de rol', `<input class="form-input" id="vac-titel" type="text" value="${esc(w.titel)}" maxlength="${MAX_TITEL}" autocomplete="off" list="vac-rollen" placeholder="Bijv. Teammanager jeugd" aria-describedby="vac-titel-fout"><datalist id="vac-rollen">${rollen.map(r => `<option value="${esc(r.naam)}"></option>`).join('')}</datalist>`)}${typefout ? '' : `${
-        veld('vac-domein', 'Domein', `<select class="form-input" id="vac-domein" aria-describedby="vac-domein-fout">${domeinOpties(w.domeinId)}</select>`, false)}${
+        veld('vac-domein', 'Domein', `<select class="form-input" id="vac-domein" aria-describedby="vac-domein-fout">${app.domeinOptiesHTML(domeinen, w.domeinId)}</select>`, false)}${
         veld('vac-commissie', 'Commissie', `<select class="form-input" id="vac-commissie" aria-describedby="vac-commissie-fout"><option value="">Kies een commissie</option>${opties(keuze, w.commissieId)}</select>`, false)}`}${
         alineaHTML('vac-beschrijving', 'Beschrijving van de rol', w.beschrijving, MAX_BESCHRIJVING, 3, 'Bijv. Jij bent het vaste aanspreekpunt voor een jeugdteam.')}${
         veld('vac-doen', vraag('doen'), `<textarea class="form-input id-tekst-veld" id="vac-doen" data-punten rows="4" placeholder="• Bijv. Wedstrijden en rijschema regelen" aria-describedby="vac-doen-fout">${esc(metBollen(w.doen.join('\n')).tekst)}</textarea>`)}${

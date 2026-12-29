@@ -3,6 +3,7 @@
 // Geen omschrijving en geen persoonsgegevens; uploaden kan (nog) niet. Pure functies met db en clubId als parameter, zonder DOM.
 
 import { collection, doc, getDoc, getDocsFromServer, setDoc, deleteDoc } from 'firebase/firestore'
+import { perDomein, domeinFout } from './domeingroepen.js'
 import { STANDAARD_DOCUMENTSOORTEN, kentSoort, soortNaam } from './soortlijsten.js'
 
 export const MAX_TITEL = 80
@@ -63,8 +64,8 @@ export function documentFouten(v, domeinIds) {
   if (!v.titel) f.titel = 'Vul een titel in.'
   else if (v.titel.length > MAX_TITEL) f.titel = `Gebruik maximaal ${MAX_TITEL} tekens (nu ${v.titel.length}).`
   if (!kentSoort('documentsoorten', v.soort)) f.soort = 'Kies een soort.'
-  if (!v.domeinId) f.domeinId = 'Kies een domein.'
-  else if (domeinIds && !domeinIds.has(v.domeinId)) f.domeinId = 'Dit domein bestaat niet meer. Kies een ander domein.'
+  const d = domeinFout(v.domeinId, domeinIds)
+  if (d) f.domeinId = d
   const l = linkFout(v.link)
   if (l) f.link = l
   return f
@@ -72,16 +73,8 @@ export function documentFouten(v, domeinIds) {
 
 const opTitel = (a, b) => String(a.titel).localeCompare(String(b.titel), 'nl') || String(a.id).localeCompare(String(b.id))
 
-// Per domein (in de gegeven volgorde van de domeinen) de documenten op titel; domeinen zonder documenten vallen weg.
-// Documenten bij een domein dat niet meer bestaat komen onderaan in een groep zonder domein ({ domein: null }).
-export function documentenPerDomein(lijst, domeinen) {
-  const per = new Map(domeinen.map(d => [d.id, []]))
-  const los = []
-  for (const x of lijst) (per.get(x.domeinId) || los).push(x)
-  const groepen = domeinen.filter(d => per.get(d.id).length).map(d => ({ domein: d, documenten: per.get(d.id).sort(opTitel) }))
-  if (los.length) groepen.push({ domein: null, documenten: los.sort(opTitel) })
-  return groepen
-}
+// Per domein de documenten op titel: { domein, items }
+export const documentenPerDomein = (lijst, domeinen) => perDomein([...lijst].sort(opTitel), domeinen)
 
 // Zoeken op een stukje van de titel (hoofdletters en accenten tellen niet)
 const plat = v => String(v ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()

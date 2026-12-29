@@ -14,7 +14,7 @@ import {
 } from './vermogens.js'
 import {
   SOORT_ONDERDEEL, PLAAT_SOORTEN, STATUSSEN, STATUS_LABEL, OP_PLAAT, normaliseerNaam, onderdeelnaamFout,
-  periodeTekst, datumFout, geldigeDatum, naamBezet, laadOnderdelen, sorteerOnderdelen,
+  periodeTekst, datumFout, geldigeDatum, naamBezet, laadOnderdelen,
   verwijderOnderdeel, normaliseerEmail, emailFout, normaliseerMaildomein, maildomeinFout,
   MAX_KORTE_NAAM, korteNaamFout, naamKort, normaliseerRegel,
 } from './onderdelen.js'
@@ -43,6 +43,7 @@ import {
   MAX_TITEL, MAX_LINK, soortLabel, geldigeLink, normaliseerTitel, documentVelden, documentFouten,
   documentenPerDomein, zoekDocumenten, laadDocumenten, bewaarDocument, verwijderDocument,
 } from './documenten.js'
+import { perDomein, heeftDomein, domeinFout, telBijDomein } from './domeingroepen.js'
 import { bewaarClubprofiel } from './clubprofiel.js'
 import { laadOpenVacatures, telVacaturesVan } from './vacatures.js'
 import { vacatureSchermen } from './vacatures-scherm.js'
@@ -65,9 +66,9 @@ import {
   identiteitFouten, versieNummer, nieuwsteVast, alvDatumFout, waardenNu, waardenPerStuk, waardenArchief, archiveerWaarde, setNaarStuks, zelfdeNaam, zetSetOm, schrijfWaardeVolgorde, laadIdentiteit, bewaarIdentiteit, verwijderIdentiteit, naVerwijderen,
 } from './identiteit.js'
 import {
-  KADER_SOORTEN, MAX_TITEL as MAX_KADER_TITEL, kaderSoortLabel, kaderSoortMeervoud, VERSIE_STATUS_LABEL, kaderVelden, versieVelden,
-  kaderFouten, versieFouten, herzienVoorbij, geldendeKaderversie, conceptKaderversie, laatsteKaderversie, geldendePerSoort,
-  kadersVoorBeheer, kaderKanWeg, laadKaders, bewaarKader, bewaarVersie, laatVersieVervallen,
+  KADER_SOORTEN, MAX_TITEL as MAX_KADER_TITEL, kaderSoortLabel, VERSIE_STATUS_LABEL, kaderVelden, versieVelden,
+  kaderFouten, versieFouten, herzienVoorbij, geldendeKaderversie, conceptKaderversie, laatsteKaderversie,
+  kadersPerDomein, kaderKanWeg, laadKaders, bewaarKader, bewaarVersie, laatVersieVervallen,
   verwijderVersie, verwijderKader,
 } from './kaders.js'
 import {
@@ -806,6 +807,7 @@ function zoekInLijst(lijstEl, wat, balk = null) {
       rij.hidden = !past
       if (past) n++
     }
+    for (const g of lijstEl.querySelectorAll('.dom-groep')) g.hidden = !g.querySelector('.structuur-rij:not([hidden])')
     lijstEl.classList.toggle('wordt-gezocht', !!zoek)
     niets.hidden = !zoek || !rijen.length || n > 0
     return zoek ? (n === 1 ? '1 gevonden.' : `${n} gevonden.`) : ''
@@ -1326,6 +1328,10 @@ async function homeTaken(g) {
     lijst.push([waar, gevonden.length === 1 ? `${namen[0]} ${een}` : `${gevonden.length} ${meer}: ${namen.slice(0, 3).join(', ')}${namen.length > 3 ? ' en meer' : ''}`, doel])
   }
   const los = (waar, doel, tekst) => lijst.push([waar, tekst, doel])
+  if (domeinen) {
+    if (kaders) meld('Kaders', mag.kaders, kaders.filter(k => !heeftDomein(k, domeinen)), 'heeft nog geen domein', 'kaders hebben nog geen domein')
+    meld('Projecten', mag.projecten, g.projecten.filter(p => !heeftDomein(p, domeinen)), 'heeft nog geen domein', 'projecten hebben nog geen domein')
+  }
   if (kaders) {
     meld('Kaders', mag.kaders, kaders.filter(k => herzienVoorbij(geldendeKaderversie(k), vandaag)), 'moet herzien worden', 'kaders moeten herzien worden')
     meld('Kaders', mag.kaders, kaders.filter(conceptKaderversie), 'heeft een concept dat nog niet is vastgesteld', 'kaders hebben een concept dat nog niet is vastgesteld')
@@ -1510,13 +1516,41 @@ const bibOpenHTML = x => (x.vacature
   ? `<span class="cel-acties">${['downloaden', 'delen', 'openen'].map(a => actieKnopHTML(a, x.id, a, x.titel)).join('')}</span>`
   : x.link && geldigeLink(x.link) ? `<span class="cel-acties">${openLinkHTML(x.link, x.titel)}</span>` : '<span class="bib-volgt">Link volgt</span>')
 
-function bibGroepHTML({ domein, documenten }) {
+// Kop van een groep per domein, overal gelijk (CK-275): pictogram en naam
+const domeinKopHTML = domein => `<h3 class="groep-kop"><span class="groep-picto">${domein ? pictogramHTML(domein, 'picto-klein') : ''}</span><span class="groep-naam">${esc(domein?.naam || 'Zonder domein')}</span></h3>`
+
+// Een lijst als groepen per domein, elk met een eigen tabel (CK-275). De kolommen lopen in alle groepen gelijk: het raster staat op
+// .dom-groepen. groepen: { domein, items } uit perDomein; kop: de kopregel; rij(x, i): een rij; zonderKop: één lijst, geen domeinen bekend
+const domeinTabellenHTML = (groepen, wat, kop, rij, { klasse = '', zonderKop = false } = {}) => `
+          <div class="dom-groepen${klasse ? ` ${klasse}` : ''}">${groepen.map(({ domein, items }) => `
+            <div class="dom-groep">
+              ${zonderKop ? '' : domeinKopHTML(domein)}
+              <div role="table" aria-label="${esc(zonderKop ? wat : domein ? `${wat} van ${domein.naam}` : `${wat} zonder domein`)}">
+                ${kop}${items.map(rij).join('')}
+              </div>
+            </div>`).join('')}
+          </div>`
+
+// Elk item met zijn nummer in de groep; toon(x) = staat hij in beeld (filter)? Groepen zonder items in beeld vallen weg
+const metNummers = (groepen, toon) => groepen
+  .map(g => ({ ...g, items: g.items.map((x, i) => ({ x, nr: i + 1, van: g.items.length })).filter(({ x }) => toon(x)) })).filter(g => g.items.length)
+
+// Keuzelijst Domein in een venster: alle domeinen, per soort (Paul, 29-12-2026)
+function domeinOptiesHTML(domeinen, gekozen) {
+  const groep = (label, type) => {
+    const l = domeinen.filter(d => d.type === type)
+    return l.length ? `<optgroup label="${label}">${l.map(d => `<option value="${esc(d.id)}"${d.id === gekozen ? ' selected' : ''}>${esc(d.naam)}</option>`).join('')}</optgroup>` : ''
+  }
+  return `<option value="">Kies een domein</option>${groep('Pijlers', 'pijler')}${groep('Ondersteunende domeinen', 'domein')}${groep('Overkoepelende domeinen', 'overkoepelend')}`
+}
+
+function bibGroepHTML({ domein, items }) {
   const naam = domein?.naam || 'Zonder domein'
   return `
           <div class="vermogen-groep bib-groep">
-            <h3 class="groep-kop"><span class="groep-picto">${domein ? pictogramHTML(domein, 'picto-klein') : ''}</span><span class="groep-naam">${esc(naam)}</span></h3>
+            ${domeinKopHTML(domein)}
             <div role="table" aria-label="Documenten en vacatures van ${esc(naam)}">
-              <div class="beheer-rij beheer-kop bib-rij" role="row"><span role="columnheader">Titel</span><span role="columnheader">Soort</span><span role="columnheader"><span class="sr-only">Document</span></span></div>${documenten.map(x => `
+              <div class="beheer-rij beheer-kop bib-rij" role="row"><span role="columnheader">Titel</span><span role="columnheader">Soort</span><span role="columnheader"><span class="sr-only">Document</span></span></div>${items.map(x => `
               <div class="structuur-rij beheer-rij bib-rij" role="row">
                 <span class="cel-naam" role="cell">${esc(x.titel)}</span>
                 <span class="cel-functie" role="cell">${x.vacature ? 'Vacature' : esc(soortLabel(x.soort))}</span>
@@ -1527,7 +1561,7 @@ function bibGroepHTML({ domein, documenten }) {
 }
 
 // ── CK-219: tabblad Kaders (was Afspraken, CK-211c) ───────────────────────────────────────────────────────────────────
-// Alleen documenten met een vastgestelde versie, per soort een kleine tabel: titel, versie, vastgesteld op,
+// Alleen documenten met een vastgestelde versie, per domein (CK-275) een kleine tabel: titel, soort, versie, vastgesteld op,
 // herzien op (met een ruit als die datum voorbij is) en een knop naar het stuk zelf.
 // Leeg veld in een tabel: overal hetzelfde korte streepje, met uitleg voor de schermlezer (CK-230)
 const leeg = label => `<span class="leeg-streep"><span aria-hidden="true">–</span><span class="sr-only">${label}</span></span>`
@@ -1557,9 +1591,9 @@ async function renderKaders(gebruiker) {
   bindAppShell(gebruiker)
   const lijf = document.getElementById('id-lijf')
 
-  function teken(kaders) {
+  function teken(kaders, domeinen) {
     const vandaag = vandaagTekst()
-    const groepen = geldendePerSoort(kaders)
+    const groepen = kadersPerDomein(kaders.filter(geldendeKaderversie), domeinen)
     if (!groepen.length) {
       lijf.innerHTML = leegBlok('Er zijn nog geen kaders vastgesteld.', { doel: ID_BEHEER[tab], link: 'Kader toevoegen' })
       return
@@ -1567,34 +1601,29 @@ async function renderKaders(gebruiker) {
     const cel = (label, inhoud, klasse) => `
                 <span class="${klasse}" role="cell"><span class="cel-label" aria-hidden="true">${label}: </span>${inhoud}</span>`
     let ruit = false
-    lijf.innerHTML = `<div class="bib-groepen afs-groepen">${groepen.map(({ soort, kaders: rijen }) => `
-          <div class="vermogen-groep afs-groep">
-            <h3 class="groep-kop"><span class="groep-naam">${esc(kaderSoortMeervoud(soort))}</span></h3>
-            <div role="table" aria-label="${esc(kaderSoortMeervoud(soort))}">
-              <div class="beheer-rij beheer-kop afs-rij" role="row"><span role="columnheader">Titel</span><span role="columnheader">Versie</span><span role="columnheader">Vastgesteld op</span><span role="columnheader">Herzien op</span><span role="columnheader"><span class="sr-only">Document</span></span></div>${rijen.map(k => {
+    const tabellen = domeinTabellenHTML(groepen, 'Kaders', `<div class="beheer-rij beheer-kop afs-rij" role="row"><span role="columnheader">Titel</span><span role="columnheader">Soort</span><span role="columnheader">Versie</span><span role="columnheader">Vastgesteld op</span><span role="columnheader">Herzien op</span><span role="columnheader"><span class="sr-only">Document</span></span></div>`, k => {
                 const v = geldendeKaderversie(k)
                 if (herzienVoorbij(v, vandaag)) ruit = true
                 return `
               <div class="structuur-rij beheer-rij afs-rij" role="row">
-                <span class="cel-naam" role="cell">${esc(k.titel)}</span>${cel('Versie', String(v.nummer), 'cel-versie cel-kort')}${cel('Vastgesteld op', esc(datumVoluit(v.vastgesteldOp)), 'cel-datum cel-kort')}${cel('Herzien op', afsHerzienHTML(v, vandaag), 'cel-datum cel-kort')}
+                <span class="cel-naam" role="cell">${esc(k.titel)}</span>${cel('Soort', esc(kaderSoortLabel(k.soort)), 'cel-kort')}${cel('Versie', String(v.nummer), 'cel-versie cel-kort')}${cel('Vastgesteld op', esc(datumVoluit(v.vastgesteldOp)), 'cel-datum cel-kort')}${cel('Herzien op', afsHerzienHTML(v, vandaag), 'cel-datum cel-kort')}
                 <span class="cel-open" role="cell">${kaderOpenHTML(k.titel, v)}</span>
               </div>`
-              }).join('')}
-            </div>
-          </div>`).join('')}${ruit ? `
+    }, { klasse: 'afs-groepen' })
+    lijf.innerHTML = `<div class="dom-lijst">${tabellen}${ruit ? `
           <p class="afs-legenda"><span class="afs-ruit" aria-hidden="true"></span>Herzien is aan de beurt</p>` : ''}</div>`
   }
   async function laad() {
-    let data
+    let data, domeinen
     try {
-      data = await laadKaders(db, huidigClubId, leesbaar())
+      [data, domeinen] = await Promise.all([laadKaders(db, huidigClubId, leesbaar()), laadStructuurelementen()])
     } catch (e) {
       console.error('Kaders laden mislukt:', e?.code)
       if (lijf.isConnected) lijf.innerHTML = laadfoutHTML('De kaders konden niet worden geladen.', 'afs-herlaad', e, 'de kaders')
       return false
     }
     if (!lijf.isConnected) return false
-    teken(data)
+    teken(data, domeinen)
     return true
   }
   bindHerlaad(lijf, 'afs-herlaad', laad, () => document.getElementById('inhoud'))
@@ -1984,19 +2013,19 @@ async function renderOnderdeelOverzicht(gebruiker, soort) {
   const cel = (label, inhoud, klasse = '') => `<span class="${klasse}" role="cell"><span class="cel-label" aria-hidden="true">${label}: </span>${inhoud}</span>`
 
   let getekend = null
-  function teken(lijst, functies, extra) {
+  function teken(lijst, functies, extra, domeinen) {
     getekend = { lijst, functies, extra }
     const vandaag = vandaagTekst()
     const functieNaam = id => functies?.find(f => f.id === id)?.naam || ''
     const aanspreekpunt = x => functies ? (functieNaam(x.bestuursfunctieId) ? esc(functieNaam(x.bestuursfunctieId)) : '<span class="geen">Nog niet gekozen</span>') : leeg('niet geladen')
-    let cijfers, kop, rijen
+    let cijfers, kop, rij
     if (project) {
       const tel = st => lijst.filter(x => x.status === st).length
       const komend = extra ? [...extra.values()].flat().filter(m => typeof m.datum === 'string' && m.datum >= vandaag).length : NIET_GELADEN
       cijfers = kerncijferHTML(tel('lopend'), 'Lopend') + kerncijferHTML(tel('in-voorbereiding'), 'In voorbereiding')
         + kerncijferHTML(tel('afgerond'), 'Afgerond') + kerncijferHTML(komend, 'Komende mijlpaal', 'Komende mijlpalen')
       kop = '<span role="columnheader">Project</span><span role="columnheader">Status</span><span role="columnheader">Doorlooptijd</span><span role="columnheader">Eerstvolgende mijlpaal</span><span role="columnheader">Eerste aanspreekpunt</span>'
-      rijen = lijst.map(x => {
+      rij = x => {
         const m = extra ? eerstvolgendeMijlpaal(extra.get(x.id) || [], vandaag) : null
         const mijlpaal = !extra ? leeg('niet geladen') : m ? esc(mijlpaalTekst(m)) : `<span class="geen">${(extra.get(x.id) || []).length ? 'Geen komende' : 'Geen mijlpalen'}</span>`
         const periode = periodeTekst(x.begindatum, x.einddatum)
@@ -2008,7 +2037,7 @@ async function renderOnderdeelOverzicht(gebruiker, soort) {
                 ${cel('Eerstvolgende mijlpaal', mijlpaal)}
                 ${cel('Eerste aanspreekpunt', aanspreekpunt(x))}
               </div>`
-      }).join('')
+      }
     } else {
       const thema = extra ? [...extra.values()].reduce((n, l) => n + l.length, 0) : NIET_GELADEN
       const met = lijst.filter(x => functies?.some(f => f.id === x.bestuursfunctieId)).length
@@ -2021,18 +2050,19 @@ async function renderOnderdeelOverzicht(gebruiker, soort) {
         return themas.length ? `<span class="ov-themas">${themas.map(t => `<span>${esc(t.naam)}${functieNaam(t.rolId) ? ` <span class="ov-thema-rol">(${esc(functieNaam(t.rolId))})</span>` : ''}</span>`).join('')}</span>` : '<span class="geen">Geen thema\'s</span>'
       }
       kop = '<span role="columnheader">Samenwerking</span><span role="columnheader">Eerste aanspreekpunt</span><span role="columnheader">Thema\'s</span>'
-      rijen = lijst.map(x => `
+      rij = x => `
               <div class="structuur-rij beheer-rij ov-rij" role="row">
                 <span class="cel-naam" role="cell">${esc(x.naam)}</span>
                 ${cel('Eerste aanspreekpunt', aanspreekpunt(x))}
                 ${cel("Thema's", themaCel(x))}
-              </div>`).join('')
+              </div>`
     }
     const titel = project ? 'Projecten' : 'Samenwerkingen'
-    const inhoud = lijst.length ? `
-            <div class="ov-tabel ${project ? 'ov-projecten' : 'ov-samenwerkingen'}" role="table" aria-label="${titel}">
-              <div class="beheer-rij beheer-kop ov-rij" role="row">${kop}</div>${rijen}
-            </div>` : `
+    const kopRij = `<div class="beheer-rij beheer-kop ov-rij" role="row">${kop}</div>`
+    const inhoud = lijst.length ? (project ? domeinTabellenHTML(perDomein(lijst, domeinen), 'Projecten', kopRij, rij, { klasse: 'ov-tabel ov-projecten' }) : `
+            <div class="ov-tabel ov-samenwerkingen" role="table" aria-label="${titel}">
+              ${kopRij}${lijst.map(rij).join('')}
+            </div>`) : `
 ${leegBlok(`Er zijn nog geen ${project ? 'projecten' : 'samenwerkingen'}.`, { doel: project ? 'projectenbeheer' : 'samenwerkingenbeheer', link: `${project ? 'Project' : 'Samenwerking'} toevoegen` })}`
     el.innerHTML = `
         <div class="cijfers" aria-label="Kerncijfers">${cijfers}</div>
@@ -2046,9 +2076,9 @@ ${leegBlok(`Er zijn nog geen ${project ? 'projecten' : 'samenwerkingen'}.`, { do
   async function laad() {
     // Eerste aanspreekpunten en mijlpalen of thema's zijn bijzaak: mislukt dat laden, dan een streepje
     const bijzaak = Promise.allSettled([laadBestuursfuncties(), project ? laadMijlpalen(db, clubId) : laadThemas(db, clubId)])
-    let lijst
+    let lijst, domeinen
     try {
-      lijst = sorteerOnderdelen(await laadOnderdelen(db, clubId, soort))
+      [lijst, domeinen] = await Promise.all([laadOnderdelen(db, clubId, soort), project ? laadStructuurelementen() : null])
     } catch (e) {
       console.error(`${SOORT_ONDERDEEL[soort].Meer} laden mislukt:`, e?.code)
       if (el.isConnected) el.innerHTML = laadfoutHTML(`De ${SOORT_ONDERDEEL[soort].meer} konden niet worden geladen.`, 'ov-herlaad', e, SOORT_ONDERDEEL[soort].meer)
@@ -2059,7 +2089,7 @@ ${leegBlok(`Er zijn nog geen ${project ? 'projecten' : 'samenwerkingen'}.`, { do
     if (xu.status === 'rejected') console.error(`${project ? 'Mijlpalen' : "Thema's"} laden mislukt:`, xu.reason?.code)
     if (!el.isConnected) return false
     const extra = xu.status === 'fulfilled' ? (project ? mijlpalenPerProject(xu.value) : themasPerSamenwerking(xu.value)) : null
-    teken(lijst, fu.status === 'fulfilled' ? fu.value : null, extra)
+    teken(lijst, fu.status === 'fulfilled' ? fu.value : null, extra, domeinen)
     return true
   }
   bindHerlaad(el, 'ov-herlaad', laad, () => document.getElementById('inhoud'))
@@ -2764,7 +2794,7 @@ const navNaam = id => ZIJMENU.flatMap(g => g.items).find(i => i.id === id)?.naam
 
 // CK-273: de schermen van Vacatures staan in een eigen bestand en krijgen hier de gedeelde bouwstenen
 const { renderVacatures, renderVacaturesBeheer, naarVacature, downloadVacature, deelVacature, leesVacature } = vacatureSchermen({
-  db, esc, menuIcoon, pictogramHTML, uitlegTekst: (...a) => uitlegTekst(...a), alineaHTML: (...a) => alineaHTML(...a), valideerVelden, metOpslaan, bevestig, stilFocus, toonOk, meldingInBeeld,
+  db, esc, menuIcoon, domeinKopHTML, domeinOptiesHTML, uitlegTekst: (...a) => uitlegTekst(...a), alineaHTML: (...a) => alineaHTML(...a), valideerVelden, metOpslaan, bevestig, stilFocus, toonOk, meldingInBeeld,
   appShellHTML, bindAppShell, bindMeldblokken, enkelTabKop, beherenKnop, terugKnop, leegBlok, meldingenHTML, toevoegRegelHTML, actieKnopHTML, laadfoutHTML, bindHerlaad,
   maakVenster, openTekstVenster, bindAlinea, zetNaVenster, verwijderUitLijst, bevestigVerwijderen, geenBeheer, navigeer, vandaagTekst, datumVoluit,
   club: () => ({ naam: huidigProfiel?.naam || '', logo: veiligLogo(huidigProfiel?.logo) }),
@@ -3684,12 +3714,12 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles', vm } =
       const domein = huidigeItems.find(x => x.id === id) || { id, naam: rij?.querySelector('.cel-naam')?.textContent || '' }
       wisMeldingen(knop.closest('[data-meldblok]'))
       // Zijn vermogens gaan mee weg (CK-185). Vers tellen, en ook of een ervan nog activiteiten heeft; mislukt dat, dan niet.
-      let vooraf, vacatures
+      let vooraf, vacatures, erbij
       try {
-        ;[vooraf, vacatures] = await metTijdslimiet(Promise.all([bekijkDomeinVoorVerwijderen(db, clubId, id), telVacaturesVan(db, clubId, 'domeinId', id)]))
+        ;[vooraf, vacatures, erbij] = await metTijdslimiet(Promise.all([bekijkDomeinVoorVerwijderen(db, clubId, id), telVacaturesVan(db, clubId, 'domeinId', id), telBijDomein(db, clubId, id)]))
       } catch (fout) {
         console.error('Vermogens tellen mislukt:', fout?.code)
-        if (lijstEl.isConnected) meldNietWeg(knop, `Domein ${domein.naam} kan nu niet worden verwijderd: de vermogens, activiteiten en vacatures konden niet worden geteld. Herlaad de pagina en probeer het opnieuw.`)
+        if (lijstEl.isConnected) meldNietWeg(knop, `Domein ${domein.naam} kan nu niet worden verwijderd: wat erbij hoort, kon niet worden geteld. Herlaad de pagina en probeer het opnieuw.`)
         return
       }
       if (!knop.isConnected) return
@@ -3697,8 +3727,14 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles', vm } =
         meldNietWeg(knop, `Domein ${domein.naam} kan niet weg: ${metActiviteitenTekst(vooraf.metActiviteiten)} ${vooraf.metActiviteiten.length === 1 ? 'hoort' : 'horen'} nog bij activiteiten. Koppel die eerst aan een ander vermogen via Verenigingsmodel → Seizoensplan → Beheren.`)
         return
       }
-      if (vacatures) {
-        meldNietWeg(knop, `Domein ${domein.naam} kan niet weg: er ${vacatures === 1 ? 'hoort nog 1 vacature' : `horen nog ${vacatures} vacatures`} bij, ook gesloten vacatures tellen mee. Kies daar eerst een ander domein via Vrijwilligers → Vacatures → Beheren.`)
+      // Kaders, projecten, documenten en vacatures houden het tegen (CK-275; Paul, 29-12-2026): eerst een ander domein kiezen
+      const blijft = [
+        [erbij.kaders, 'kader', 'kaders', 'Onze identiteit → Kaders'], [erbij.projecten, 'project', 'projecten', 'KOERS2030 → Projecten'],
+        [erbij.documenten, 'document', 'documenten', 'Bibliotheek'], [vacatures, 'vacature', 'vacatures', 'Vrijwilligers → Vacatures'],
+      ].filter(([n]) => n)
+      if (blijft.length) {
+        const wat = blijft.map(([n, een, meer, waar]) => `${n} ${n === 1 ? een : meer} (${waar})`)
+        meldNietWeg(knop, `Domein ${domein.naam} kan niet weg. Er ${blijft.length === 1 && blijft[0][0] === 1 ? 'hoort' : 'horen'} nog bij: ${wat.join(', ')}. Kies daar eerst via Beheren een ander domein. Afgeronde projecten, vervallen kaders en gesloten vacatures tellen mee.`)
         return
       }
       const n = vooraf.vermogens.length
@@ -3786,7 +3822,8 @@ const UITLEG_DOCUMENT = uitlegTekst(`Titel: zonder namen, maximaal ${MAX_TITEL} 
   'Link: elk webadres mag, bijvoorbeeld een pagina op de clubwebsite of een gedeeld bestand. Iedereen met een account ziet de link; controleer dus of de lezer het bestand ook mag openen. Laat leeg als er nog geen link is; dan staat er "Link volgt".',
   'Het vinkje Openbaar heeft nog geen effect; dat komt met de openbare plaat.')
 // CK-219: kaders, net als missie en waarden achter de "?"
-const UITLEG_KADER = uitlegTekst(`Titel: zonder namen, maximaal ${MAX_KADER_TITEL} tekens. Titel, soort en openbaar kun je altijd aanpassen.`,
+const UITLEG_KADER = uitlegTekst(`Titel: zonder namen, maximaal ${MAX_KADER_TITEL} tekens. Titel, soort, domein en openbaar kun je altijd aanpassen.`,
+  'Domein: ook een stuk dat voor de hele club geldt, hoort bij één domein. De statuten horen bijvoorbeeld bij Bestuur.',
   'Versies: elke versie van het echte stuk heeft een nummer en een eigen link. Een concept zien leden niet. Zodra een nieuwe versie is vastgesteld, vervalt de vorige vanzelf en blijft hij bewaard.',
   'Een kader kan alleen weg (met de prullenbak in de lijst) zolang er nog niets is vastgesteld.',
   'Het vinkje Openbaar heeft nog geen effect; dat komt met de openbare plaat.')
@@ -4282,11 +4319,12 @@ async function renderActiviteitenBeheer(gebruiker, { vm } = {}) {
       lijstEl.innerHTML = `<p class="lijst-leeg">Geen activiteiten van de soort ${esc(soortNaam('activiteitsoorten', actiefFilter))}.</p>`
       return
     }
-    lijstEl.innerHTML = `
-          <div role="table" aria-label="Activiteiten">
-            <div class="beheer-rij beheer-kop activiteit-rij" role="row"><span role="columnheader">#</span><span role="columnheader">Activiteit</span><span role="columnheader">Uitvoeringen</span><span role="columnheader">Soort</span><span role="columnheader">Vermogen</span><span role="columnheader">Commissie</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>
-            ${lijst.map(x => rijHTML(x, activiteiten.indexOf(x) + 1)).join('')}
-          </div>`
+    // Per domein, via het vermogen (CK-275); de nummers tellen per groep over alle activiteiten, ook met een filter aan
+    const bekend = !!vermogens && !!domeinen
+    const domeinVan = x => vermogens.find(v => v.id === vermogenVan(x))?.domeinId
+    const groepen = bekend ? perDomein(activiteiten, domeinen, domeinVan) : [{ domein: null, items: activiteiten }]
+    lijstEl.innerHTML = domeinTabellenHTML(metNummers(groepen, x => lijst.includes(x)), 'Activiteiten', `<div class="beheer-rij beheer-kop activiteit-rij" role="row"><span role="columnheader">#</span><span role="columnheader">Activiteit</span><span role="columnheader">Uitvoeringen</span><span role="columnheader">Soort</span><span role="columnheader">Vermogen</span><span role="columnheader">Commissie</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>`,
+      ({ x, nr }) => rijHTML(x, nr), { zonderKop: !bekend })
   }
 
   function toonHint() {
@@ -4657,6 +4695,7 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
   const toevoegKnop = el('onderdeel-toevoegen-knop')
 
   let onderdelen = []
+  let domeinen = []     // alleen bij projecten (CK-275)
   let functies = null
   let maildomein = ''   // van het clubprofiel (CK-184); leeg = geen controle
   let actiefFilter = 'alle'
@@ -4683,8 +4722,8 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
   const terugval = () => toevoegKnop
   const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"]:not(:disabled)[data-id="${CSS.escape(id)}"]`)
   const functieNaam = id => functies?.find(f => f.id === id)?.naam || ''
-  const idsVoor = id => ({ naam: `on-${id}`, kort: `ok-${id}`, status: `os-${id}`, begin: `ob-${id}`, eind: `oe-${id}`, eigenaar: `ow-${id}`, email: `om-email-${id}`, rollen: `rol-${id}`, themas: `th-${id}`, mijlpalen: `mp-${id}` })
-  const NIEUW = { naam: 'onderdeel-naam', kort: 'onderdeel-kort', status: 'onderdeel-status', begin: 'onderdeel-begin', eind: 'onderdeel-eind', eigenaar: 'onderdeel-eigenaar', email: 'onderdeel-email', rollen: 'rol-nieuw', themas: 'th-nieuw', mijlpalen: 'mp-nieuw' }
+  const idsVoor = id => ({ naam: `on-${id}`, kort: `ok-${id}`, domein: `od-${id}`, status: `os-${id}`, begin: `ob-${id}`, eind: `oe-${id}`, eigenaar: `ow-${id}`, email: `om-email-${id}`, rollen: `rol-${id}`, themas: `th-${id}`, mijlpalen: `mp-${id}` })
+  const NIEUW = { naam: 'onderdeel-naam', kort: 'onderdeel-kort', domein: 'onderdeel-domein', status: 'onderdeel-status', begin: 'onderdeel-begin', eind: 'onderdeel-eind', eigenaar: 'onderdeel-eigenaar', email: 'onderdeel-email', rollen: 'rol-nieuw', themas: 'th-nieuw', mijlpalen: 'mp-nieuw' }
   // Uitleg achter de knop "?" (CK-192): alleen waar het blok er is (de lijst geladen)
   const uitlegVoor = () => {
     if (cfg.mijlpalen) return mijlpaalOud ? UITLEG_MIJLPALEN : ''
@@ -4731,7 +4770,12 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
                 <label class="form-label" for="${esc(ids.naam)}">${cfg.korteNaam ? 'Volledige naam' : 'Naam'}</label>
                 <input class="form-input" id="${esc(ids.naam)}" type="text" value="${esc(w.naam)}" placeholder="${esc(cfg.voorbeeld)}" ${NAAM_VELD_ATTR} aria-describedby="${esc(ids.naam)}-fout">
                 <span class="form-fout" id="${esc(ids.naam)}-fout"></span>
-              </div>${kort}${status}
+              </div>${kort}${cfg.domein ? `
+              <div class="form-groep">
+                <label class="form-label" for="${esc(ids.domein)}">Domein</label>
+                <select class="form-input" id="${esc(ids.domein)}" aria-describedby="${esc(ids.domein)}-fout">${domeinOptiesHTML(domeinen, w.domeinId)}</select>
+                <span class="form-fout" id="${esc(ids.domein)}-fout"></span>
+              </div>` : ''}${status}
               <div class="form-groep">
                 <label class="form-label" for="${esc(ids.eigenaar)}">${functieLabel}${cfg.functieVerplicht ? '' : ' (optioneel)'}</label>
                 ${bestuursfunctieKeuzeHTML(ids.eigenaar, eigenaar, functies || [], cfg.functieVerplicht ? undefined : 'Geen eerste aanspreekpunt')}${cfg.functieVerplicht ? `
@@ -5298,6 +5342,10 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
       velden.korteNaam = normaliseerNaam(el(ids.kort)?.value)
       regels.push([ids.kort, `${ids.kort}-fout`, korteNaamFout(velden.korteNaam)])
     }
+    if (cfg.domein) {
+      velden.domeinId = el(ids.domein)?.value || ''
+      regels.push([ids.domein, `${ids.domein}-fout`, domeinFout(velden.domeinId, new Set(domeinen.map(d => d.id)))])
+    }
     if (cfg.functieVerplicht) {
       // Een functie die niet meer bestaat, telt niet als ingevuld; zijn de functies niet geladen, dan blijft de keuze staan
       const ok = functies ? functies.some(f => f.id === velden.bestuursfunctieId) : velden.bestuursfunctieId
@@ -5411,9 +5459,15 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
     const kop = cfg.status
       ? '<span role="columnheader">#</span><span role="columnheader">Project</span><span role="columnheader">Status</span><span role="columnheader">Doorlooptijd</span><span role="columnheader">Eerstvolgende mijlpaal</span>'
       : `<span role="columnheader">#</span><span role="columnheader">${cfg.Enkel}</span>${cfg.email ? '<span role="columnheader">E-mailadres</span>' : ''}${cfg.rollen ? '<span role="columnheader">Rollen</span>' : ''}${cfg.themas ? '<span role="columnheader">Thema\'s</span>' : ''}<span role="columnheader">${functieLabel}</span>`
+    const kopRij = `<div class="beheer-rij beheer-kop ${rijKlasse}" role="row">${kop}<span role="columnheader"><span class="sr-only">Acties</span></span></div>`
+    if (cfg.domein) {   // per domein; de pijltjes werken binnen de groep (CK-275)
+      lijstEl.innerHTML = domeinTabellenHTML(metNummers(perDomein(onderdelen, domeinen), x => lijst.includes(x)), cfg.Meer, kopRij,
+        ({ x, nr, van }) => rijHTML(x, nr, nr - 1, van))
+      return
+    }
     lijstEl.innerHTML = `
           <div role="table" aria-label="${cfg.Meer}">
-            <div class="beheer-rij beheer-kop ${rijKlasse}" role="row">${kop}<span role="columnheader"><span class="sr-only">Acties</span></span></div>
+            ${kopRij}
             ${lijst.map((x, k) => rijHTML(x, onderdelen.indexOf(x) + 1, k, lijst.length)).join('')}
           </div>`
   }
@@ -5439,6 +5493,14 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
       return false
     }
     const [f, d, rk] = await bijzaken
+    if (cfg.domein) {
+      if (d.status === 'rejected') {
+        console.error('Domeinen laden mislukt:', d.reason?.code)
+        toonLaadfout(d.reason)
+        return false
+      }
+      domeinen = d.value
+    }
     if (profielBelofte) maildomein = (await profielBelofte)?.maildomein || ''
     if (!lijstEl.isConnected) return false
     if (cfg.rollen) {
@@ -5737,7 +5799,9 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
       const filter = actiefFilter
       const uitkomst = await metOpslaan(knop, async () => {
         const vers = await laadOnderdelen(db, clubId, soort)
-        const zichtbaarVers = filter === 'alle' ? vers : vers.filter(o => o.status === filter)
+        // Projecten: binnen het eigen domein (CK-275)
+        const groep = cfg.domein ? perDomein(vers, domeinen).find(g => g.items.some(o => o.id === id)) : null
+        const zichtbaarVers = groep ? groep.items : filter === 'alle' ? vers : vers.filter(o => o.status === filter)
         const i = zichtbaarVers.findIndex(o => o.id === id)
         if (i < 0) throw { code: cfg.wegCode }
         const j = actie === 'omhoog' ? i - 1 : i + 1
@@ -5749,7 +5813,8 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
         const b = vers.indexOf(zichtbaarVers[j])
         ;[vers[a], vers[b]] = [vers[b], vers[a]]
         await schrijfVolgorde(soort, vers, clubId)
-        plaats = `${vers[b].naam} staat nu op plaats ${b + 1} van ${vers.length}.`
+        plaats = groep ? `${vers[b].naam} staat nu op plaats ${j + 1} van ${zichtbaarVers.length} bij ${groep.domein?.naam || 'Zonder domein'}.`
+          : `${vers[b].naam} staat nu op plaats ${b + 1} van ${vers.length}.`
       }, { soort: 'lijstactie', lijst: lijstEl, bezig: null, fout: sectieFout })
       await laadEnRender()
       if (uitkomst === 'weg') stilFocus(terugval())
@@ -6424,6 +6489,7 @@ async function renderKadersBeheer(gebruiker) {
   const plus = () => el('kaders-plus')
 
   let lijst = []
+  let domeinen = []
   let vandaag = vandaagTekst()
   let open = null        // { soort: 'kader', k (of null = nieuw) } of { soort: 'versie', k, v (of null = nieuwe versie) }
 
@@ -6447,16 +6513,13 @@ async function renderKadersBeheer(gebruiker) {
 
   function tekenLijst() {
     if (!lijstEl.isConnected) return
-    const rijen = kadersVoorBeheer(lijst)
-    lijstEl.innerHTML = rijen.length ? `
-          <div role="table" aria-label="Kaders">
-            <div class="beheer-rij beheer-kop afspraak-rij" role="row"><span role="columnheader">#</span><span role="columnheader">Titel</span><span role="columnheader">Soort</span><span role="columnheader">Versie</span><span role="columnheader">Status</span><span role="columnheader">Herzien op</span><span role="columnheader">Openbaar</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>${rijen.map(rijHTML).join('')}
-          </div>` : '<p class="lijst-leeg">Nog geen kaders.</p>'
+    lijstEl.innerHTML = lijst.length ? domeinTabellenHTML(kadersPerDomein(lijst, domeinen), 'Kaders', `<div class="beheer-rij beheer-kop afspraak-rij" role="row"><span role="columnheader">#</span><span role="columnheader">Titel</span><span role="columnheader">Soort</span><span role="columnheader">Versie</span><span role="columnheader">Status</span><span role="columnheader">Herzien op</span><span role="columnheader">Openbaar</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>`, rijHTML)
+      : '<p class="lijst-leeg">Nog geen kaders.</p>'
   }
 
   async function laadEnRender() {
     try {
-      lijst = await laadKaders(db, clubId)
+      ;[lijst, domeinen] = await Promise.all([laadKaders(db, clubId), laadStructuurelementen()])
     } catch (e) {
       console.error('Kaders laden mislukt:', e?.code)
       if (lijstEl.isConnected) {
@@ -6484,7 +6547,8 @@ async function renderKadersBeheer(gebruiker) {
   // Laag 1: identificatie
   const kaderVeldenHTML = w => `${
     veld('kdr-titel', 'Titel', `<input class="form-input" id="kdr-titel" type="text" value="${esc(w.titel || '')}" maxlength="${MAX_KADER_TITEL}" autocomplete="off" placeholder="Bijv. Gedragscode HCA" aria-describedby="kdr-titel-fout">`, true)}${
-    veld('kdr-soort', 'Soort', `<select class="form-input" id="kdr-soort" aria-describedby="kdr-soort-fout"><option value="">Kies een soort</option>${KADER_SOORTEN.map(([k, label]) => optie(k, label, w.soort || '')).join('')}</select>`)}
+    veld('kdr-soort', 'Soort', `<select class="form-input" id="kdr-soort" aria-describedby="kdr-soort-fout"><option value="">Kies een soort</option>${KADER_SOORTEN.map(([k, label]) => optie(k, label, w.soort || '')).join('')}</select>`)}${
+    veld('kdr-domein', 'Domein', `<select class="form-input" id="kdr-domein" aria-describedby="kdr-domein-fout">${domeinOptiesHTML(domeinen, w.domeinId)}</select>`)}
               <div class="form-groep">
                 <span class="form-label">Openbaar</span>
                 <div class="vink-veld">
@@ -6587,7 +6651,7 @@ async function renderKadersBeheer(gebruiker) {
   }
 
   // ── Formulieren lezen ──
-  const leesKader = () => kaderVelden({ titel: el('kdr-titel')?.value, soort: el('kdr-soort')?.value || '', openbaar: !!el('kdr-openbaar')?.checked })
+  const leesKader = () => kaderVelden({ titel: el('kdr-titel')?.value, soort: el('kdr-soort')?.value || '', domeinId: el('kdr-domein')?.value || '', openbaar: !!el('kdr-openbaar')?.checked })
   // basis = de opgeslagen versie (vastgesteld: alleen herzien op en link lezen) of {}
   function leesVersie(basis = {}) {
     const herzien = el('kdv-herzien')
@@ -6626,11 +6690,11 @@ async function renderKadersBeheer(gebruiker) {
     const { k } = open
     const formFout = el('kdr-fout')
     const w = leesKader()
-    const f = kaderFouten(w)
+    const f = kaderFouten(w, new Set(domeinen.map(d => d.id)))
     const versie = k ? null : leesVersie()
     const fv = versie ? versieFouten(versie) : {}
     formFout.textContent = ''
-    if (!valideerVelden([['kdr-titel', 'kdr-titel-fout', f.titel || ''], ['kdr-soort', 'kdr-soort-fout', f.soort || ''], ...(versie ? versieRegels(fv, false) : [])])) return
+    if (!valideerVelden([['kdr-titel', 'kdr-titel-fout', f.titel || ''], ['kdr-soort', 'kdr-soort-fout', f.soort || ''], ['kdr-domein', 'kdr-domein-fout', f.domeinId || ''], ...(versie ? versieRegels(fv, false) : [])])) return
     if (k && zelfde(w, kaderVelden(k))) {
       venster.sluit()
       stilFocus(potlood(k.id) || plus())
@@ -6777,7 +6841,6 @@ ${enkelTabKop('Bibliotheek', 'Bibliotheek', 'bibliotheekbeheer', 'Documenten', t
   let open = null        // het opgeslagen document of null (nieuw)
 
   const potlood = id => lijstEl.querySelector(`[data-actie="bewerk"]:not(:disabled)[data-id="${CSS.escape(id)}"]`)
-  const domeinNaam = id => domeinen.find(d => d.id === id)?.naam || ''
 
   // ── Tabel ──
   function rijHTML(x, i) {
@@ -6786,18 +6849,15 @@ ${enkelTabKop('Bibliotheek', 'Bibliotheek', 'bibliotheekbeheer', 'Documenten', t
     return `
         <div class="structuur-rij beheer-rij bibliotheek-rij" role="row" data-id="${esc(x.id)}">
           <span class="cel-nr" role="cell">${i + 1}</span>
-          <span class="cel-naam" role="cell">${esc(x.titel)}</span>${cel('Soort', esc(soortLabel(x.soort)))}${cel('Domein', domeinNaam(x.domeinId) ? esc(domeinNaam(x.domeinId)) : leeg('geen domein'))}${cel('Link', x.link ? 'Ja' : leeg('nog geen link'), 'cel-kort')}${cel('Openbaar', x.openbaar ? 'Ja' : leeg('nee'), 'cel-kort')}
+          <span class="cel-naam" role="cell">${esc(x.titel)}</span>${cel('Soort', esc(soortLabel(x.soort)))}${cel('Link', x.link ? 'Ja' : leeg('nog geen link'), 'cel-kort')}${cel('Openbaar', x.openbaar ? 'Ja' : leeg('nee'), 'cel-kort')}
           <div class="kaart-acties cel-acties" role="cell">${actieKnopHTML('bewerk', x.id, 'bewerk', x.titel)}${actieKnopHTML('verwijder', x.id, 'verwijder', x.titel)}</div>
         </div>`
   }
 
   function tekenLijst() {
     if (!lijstEl.isConnected) return
-    const rijen = documentenPerDomein(lijst, domeinen).flatMap(g => g.documenten)
-    lijstEl.innerHTML = rijen.length ? `
-          <div role="table" aria-label="Documenten">
-            <div class="beheer-rij beheer-kop bibliotheek-rij" role="row"><span role="columnheader">#</span><span role="columnheader">Titel</span><span role="columnheader">Soort</span><span role="columnheader">Domein</span><span role="columnheader">Link</span><span role="columnheader">Openbaar</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>${rijen.map(rijHTML).join('')}
-          </div>` : '<p class="lijst-leeg">Nog geen documenten.</p>'
+    lijstEl.innerHTML = lijst.length ? domeinTabellenHTML(documentenPerDomein(lijst, domeinen), 'Documenten', `<div class="beheer-rij beheer-kop bibliotheek-rij" role="row"><span role="columnheader">#</span><span role="columnheader">Titel</span><span role="columnheader">Soort</span><span role="columnheader">Link</span><span role="columnheader">Openbaar</span><span role="columnheader"><span class="sr-only">Acties</span></span></div>`, rijHTML)
+      : '<p class="lijst-leeg">Nog geen documenten.</p>'
   }
 
   async function laadEnRender() {
@@ -6816,15 +6876,6 @@ ${enkelTabKop('Bibliotheek', 'Bibliotheek', 'bibliotheekbeheer', 'Documenten', t
   }
 
   // ── Venster ──
-  function domeinOptiesHTML(gekozen) {
-    const optie = d => `<option value="${esc(d.id)}"${d.id === gekozen ? ' selected' : ''}>${esc(d.naam)}</option>`
-    const groep = (label, type) => {
-      const l = domeinen.filter(d => d.type === type)
-      return l.length ? `<optgroup label="${label}">${l.map(optie).join('')}</optgroup>` : ''
-    }
-    return `<option value="">Kies een domein</option>${groep('Pijlers', 'pijler')}${groep('Ondersteunende domeinen', 'domein')}${groep('Overkoepelende domeinen', 'overkoepelend')}`
-  }
-
   function openVenster(x = null) {
     const w = x || { titel: '', soort: '', domeinId: '', link: '', openbaar: false }
     venster.open({
@@ -6842,7 +6893,7 @@ ${enkelTabKop('Bibliotheek', 'Bibliotheek', 'bibliotheekbeheer', 'Documenten', t
               </div>
               <div class="form-groep">
                 <label class="form-label" for="bib-domein">Domein</label>
-                <select class="form-input" id="bib-domein" aria-describedby="bib-domein-fout">${domeinOptiesHTML(w.domeinId)}</select>
+                <select class="form-input" id="bib-domein" aria-describedby="bib-domein-fout">${domeinOptiesHTML(domeinen, w.domeinId)}</select>
                 <span class="form-fout" id="bib-domein-fout"></span>
               </div>
               <div class="form-groep form-breed">

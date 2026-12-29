@@ -1,5 +1,6 @@
 // Kaders van de club (CK-219), modellaag. Twee lagen (besluit Paul, 14-12-2026):
-// 1. identificatie, één keer per stuk: clubs/{clubId}/kaders/{kaderId} met titel, soort (vaste lijst)
+// 1. identificatie, één keer per stuk: clubs/{clubId}/kaders/{kaderId} met titel, soort (vaste lijst),
+//    domeinId (één domein, verplicht in de app; een kader van vóór CK-275 heeft er nog geen)
 //    en openbaar (een oud document kan nog een eigenaar hebben; die valt weg bij opslaan, CK-259);
 // 2. versies van het echte stuk: clubs/{clubId}/kaders/{kaderId}/versies/{nummer} met nummer (1, 2, 3 ...; het id is
 //    hetzelfde getal), status (concept | vastgesteld | vervallen), vastgesteldOp, vastgesteldDoor, herzienOp en link
@@ -10,6 +11,7 @@
 
 import { collection, doc, getDoc, getDocsFromServer, setDoc, deleteDoc, writeBatch, runTransaction, query, where } from 'firebase/firestore'
 import { geldigeDatum } from './onderdelen.js'
+import { perDomein, domeinFout, geldigDomeinveld } from './domeingroepen.js'
 import { geldigeLink, normaliseerLink, linkFout } from './documenten.js'
 
 export const MAX_TITEL = 80
@@ -24,14 +26,8 @@ export const KADER_SOORTEN = [
   ['protocol', 'Protocol'],
   ['overig', 'Overig'],
 ]
-// Meervoud voor de kop van een groep op het tabblad
-const SOORT_MEERVOUD = {
-  statuten: 'Statuten', 'huishoudelijk-reglement': 'Huishoudelijk reglement', beleidsstuk: 'Beleidsstukken',
-  gedragscode: 'Gedragscodes', protocol: 'Protocollen', overig: 'Overige documenten',
-}
 export const KADER_SOORT_LABEL = Object.fromEntries(KADER_SOORTEN)
 export const kaderSoortLabel = s => KADER_SOORT_LABEL[s] || ''
-export const kaderSoortMeervoud = s => SOORT_MEERVOUD[s] || ''
 export const VERSIE_STATUS_LABEL = { concept: 'Concept', vastgesteld: 'Vastgesteld', vervallen: 'Vervallen' }
 
 const DOOR = ['alv', 'bestuur', 'commissie']
@@ -45,14 +41,14 @@ export const normaliseerTitel = v => String(v ?? '').replace(STUUR_ALLE, ' ').re
 
 const schoneTitel = v => typeof v === 'string' && v.length >= 1 && v.length <= MAX_TITEL && v === v.trim() && !STUUR.test(v)
 const precies = (d, velden) => {
-  const eigen = Object.keys(d).filter(k => !['id', 'versies', 'eigenaar'].includes(k))
+  const eigen = Object.keys(d).filter(k => !['id', 'versies', 'eigenaar'].includes(k) && !(k === 'domeinId' && velden === KADER_VELDEN))
   return eigen.length === velden.length && velden.every(k => eigen.includes(k))
 }
 
 // Spiegel van geldigKader in firestore.rules
 export function geldigKader(d) {
   return !!d && typeof d === 'object' && precies(d, KADER_VELDEN) && schoneTitel(d.titel)
-    && Object.hasOwn(KADER_SOORT_LABEL, d.soort) && typeof d.openbaar === 'boolean'
+    && Object.hasOwn(KADER_SOORT_LABEL, d.soort) && typeof d.openbaar === 'boolean' && geldigDomeinveld(d)
 }
 
 // Spiegel van geldigeKaderversie in firestore.rules
@@ -79,7 +75,7 @@ export function toegestaneVersiewijziging(oud, nieuw) {
 
 // De hele documenten, genormaliseerd
 export const kaderVelden = (v = {}) => ({
-  titel: normaliseerTitel(v.titel), soort: v.soort || '', openbaar: v.openbaar === true,
+  titel: normaliseerTitel(v.titel), soort: v.soort || '', openbaar: v.openbaar === true, ...(v.domeinId ? { domeinId: v.domeinId } : {}),
 })
 export function versieVelden(v = {}) {
   return {
@@ -90,12 +86,14 @@ export function versieVelden(v = {}) {
   }
 }
 
-// Fouten in de volgorde van het formulier.
-export function kaderFouten(v) {
+// Fouten in de volgorde van het formulier. domeinIds = bestaande domeinen.
+export function kaderFouten(v, domeinIds) {
   const f = {}
   if (!v.titel) f.titel = 'Vul een titel in.'
   else if (v.titel.length > MAX_TITEL) f.titel = `Gebruik maximaal ${MAX_TITEL} tekens (nu ${v.titel.length}).`
   if (!Object.hasOwn(KADER_SOORT_LABEL, v.soort)) f.soort = 'Kies een soort.'
+  const d = domeinFout(v.domeinId, domeinIds)
+  if (d) f.domeinId = d
   return f
 }
 
@@ -127,18 +125,8 @@ export const conceptKaderversie = k => (k.versies || []).find(v => v.status === 
 export const laatsteKaderversie = k => (k.versies || []).reduce((a, v) => (!a || v.nummer > a.nummer ? v : a), null)
 
 const opTitel = (a, b) => String(a.titel).localeCompare(String(b.titel), 'nl') || String(a.id).localeCompare(String(b.id))
-const SOORT_PLEK = Object.fromEntries(KADER_SOORTEN.map(([k], i) => [k, i]))
-const plekVan = s => SOORT_PLEK[s] ?? KADER_SOORTEN.length
-
-// Het tabblad Kaders: alleen documenten met een vastgestelde versie, per soort (vaste volgorde), dan op titel
-export function geldendePerSoort(kaders) {
-  return KADER_SOORTEN
-    .map(([soort]) => ({ soort, kaders: kaders.filter(k => k.soort === soort && geldendeKaderversie(k)).sort(opTitel) }))
-    .filter(g => g.kaders.length)
-}
-
-// Beheer: per soort, dan op titel
-export const kadersVoorBeheer = kaders => [...kaders].sort((a, b) => plekVan(a.soort) - plekVan(b.soort) || opTitel(a, b))
+// Per domein, dan op titel (CK-275): { domein, items }. Het tabblad Kaders krijgt alleen kaders met een vastgestelde versie
+export const kadersPerDomein = (kaders, domeinen) => perDomein([...kaders].sort(opTitel), domeinen)
 
 const kolom = (db, clubId) => collection(db, 'clubs', clubId, 'kaders')
 const versieKolom = (db, clubId, kaderId) => collection(db, 'clubs', clubId, 'kaders', kaderId, 'versies')
