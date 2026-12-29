@@ -2036,7 +2036,7 @@ Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
 - [x] Eén link terug, alleen bovenaan: "← Alle vacatures" (voorstel).
 
 ### CK-289 — Verbeterpunten uit de UX-analyse
-**Status:** gebouwd op 30-12-2026 (go van Paul: alles in één keer); op `test`, wacht op de test van Paul · geen nieuwe regels
+**Status:** live in v0.70.0 (30-12-2026; go van Paul: alles in één keer) · geen nieuwe regels
 
 - [x] Vensters: de knoppen blijven onderin in beeld, met de foutenlijst erboven.
 - [x] Telefoon: kerncijfers klein achter elkaar, de voetregel scrolt mee, knoppen van een venster naast elkaar.

@@ -1,6 +1,6 @@
 # Changelog
 
-## Nog niet uitgebracht
+## [0.70.0] – 2026-12-30
 
 Verbeterpunten uit de UX-analyse (CK-289; Paul, 30-12-2026). Geen nieuwe regels.
 

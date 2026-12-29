@@ -65,8 +65,8 @@ Credits zijn beperkt. Daarom:
 
 ## Stand (30 december 2026)
 
-- **Op `test`, nog niet live:** CK-289 verbeterpunten uit de UX-analyse (vensters, telefoon, Home, Seizoensplan, Bibliotheek met kaders); geen nieuwe regels. Wacht op de test van Paul.
-- **Live: v0.69.2** (main = test; 30-12-2026), regels in test en productie. CK-288 verbeterpunten uit de veiligheidscontrole; de instellingen in GitHub, Firebase, Vercel en Hostnet zijn nagelopen (30-12-2026).
+- **Live: v0.70.0** (main = test; 30-12-2026). CK-289 verbeterpunten uit de UX-analyse (vensters, telefoon, Home, Seizoensplan, Bibliotheek met kaders); geen nieuwe regels.
+- Eerder: v0.69.3 is alleen een versienummer. v0.69.2: CK-288 verbeterpunten uit de veiligheidscontrole; de instellingen in GitHub, Firebase, Vercel en Hostnet zijn nagelopen (30-12-2026).
 - Eerder: v0.69.1 is alleen een versienummer. v0.69.0: CK-287 vinkje voor een betaalde functie bij vacatures.
 - Eerder: v0.68.3 is alleen een versienummer. v0.68.2: CK-286 openbare vacature met middenpunten en één rij links onderaan.
 - Eerder: v0.68.1 is alleen een versienummer. v0.68.0: CK-284 rustiger openbare vacaturepagina, CK-285 openbare vacature delen en als pdf downloaden (`api/vacature-pdf.js`).
