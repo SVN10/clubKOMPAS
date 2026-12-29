@@ -1,7 +1,7 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-247; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-276; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
 
 ## Sprint 1 — Fundament
 
@@ -1931,3 +1931,50 @@ Besluiten van Paul, 20-12-2026: de ALV stelt altijd vast, en elke ambitie is met
 
 - [x] Missie, Waarden en Visie en strategie tonen alleen wat nu geldt. Eerdere versies staan onder Beheren.
 - [x] De knop Oude visies staat onderaan Visie en strategie beheren; de knop Oude sets is weg (Waarden beheren heeft die lijst al).
+
+## Epic — Modules en Vacaturebank
+
+Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
+- Nieuw menudeel **MODULES**: digitale ondersteuning voor de club, naar verwachting per domein een module. De eerste is **Vrijwilligers**, met het tabblad **Vacatures**.
+- **Publiceren** mogen beheerders en coördinatoren met het vinkje Vacatures.
+- Bij elke versie staat het **account van de maker**, alleen zichtbaar bij Beheren en nooit openbaar (persoonsgegeven: hoort bij de AVG-punten van CK-049).
+- **Clubwebsite**: een lijst met alle open vacatures, en per vacature een eigen link om te delen.
+- Vacatures staan **ook in de Bibliotheek**.
+- **Overal ordenen op domein**: vaste structuur voor leden, vrijwilligers en bezoekers (CK-275).
+
+### CK-273 — Vacatures beheren en tonen in de app
+**Status:** gebouwd op 29-12-2026 volgens `.claude/docs/CK-273.md`; op `test`, wacht op de test van Paul. In productie eerst de regels, dan de app · route groot (nieuwe gegevens en regels)
+
+- [x] Menudeel MODULES met Vrijwilligers → Vacatures; Beheren en Terug zoals op de andere pagina's.
+- [x] Velden: naam van de rol, domein (verplicht), commissie, beschrijving, Wat ga je doen?, Iets voor jou?, Hoeveel tijd kost het?. Contact ("Interesse of eerst even sparren?") is het e-mailadres van de commissie. Geen namen van personen.
+- [x] Versies 1, 2, 3 met datum, maker en status. Een gepubliceerde versie blijft zichtbaar tot de volgende is gepubliceerd.
+- [x] Een vervulde vacature sluiten en later opnieuw openen; verwijderen alleen als er nooit een versie is gepubliceerd.
+- [x] Vacatures en Vacatures beheren: per domein een groep, in de volgorde van het Verenigingsmodel.
+- [x] Bibliotheek: gepubliceerde vacatures in de groep van hun domein, tussen de documenten, met soort Vacature. Openen gaat naar de vacature zelf; er is geen kopie.
+- [x] Leden zonder beheer lezen alleen gepubliceerde versies en nooit de maker: afdwingen in de regels, dus de maker apart bewaren.
+- [x] Nieuwe collecties ook in back-up en herstel.
+- [x] Een coördinator voor bepaalde commissies beheert alleen vacatures van die commissies, maar leest wel alle concepten (akkoord Paul, 29-12-2026).
+- [x] Een domein of commissie met vacatures kan niet weg.
+
+### CK-274 — Vacatures op de clubwebsite
+**Status:** ontwerp, na CK-273 · route groot (eerste openbare deel van clubKOMPAS)
+
+- [ ] Openbare pagina, zonder inloggen: alle open vacatures, geordend op domein, om in te sluiten op de clubwebsite.
+- [ ] Per vacature een eigen link om te delen.
+- [ ] Alleen de gepubliceerde tekst is openbaar; concepten, eerdere versies en de maker nooit.
+- [ ] Insluiten toestaan voor alleen deze pagina en alleen vanaf de clubwebsite; de rest van de app blijft geblokkeerd (`vercel.json`).
+
+### CK-275 — Overal ordenen op domein
+**Status:** besluit van Paul (29-12-2026), nog niet gebouwd · route groot (nieuwe velden en regels)
+
+Vaste vorm: per domein een groep met pictogram en naam, in de volgorde van het Verenigingsmodel; lege domeinen vallen weg. Zo doet de Bibliotheek het al.
+
+- Al op domein: Domeinoverzicht, Seizoensplan, Bibliotheek → Documenten.
+- [ ] Domein is bekend, nog niet in groepen: Documenten beheren, Activiteiten beheren (domein via het vermogen).
+- [ ] Kaders en Projecten krijgen een verplicht domein (Paul, 29-12-2026): nieuw veld en nieuwe regels. Er komt geen groep "Hele club": ook een kader voor de hele club hoort bij een domein, zoals de statuten bij Bestuur.
+- [ ] Kaders: groepen per domein in plaats van per soort; de soort wordt een kolom.
+- [ ] Bestaande kaders en projecten krijgen eenmalig een domein (Paul kiest); tot die tijd staan ze onder "Zonder domein".
+- [ ] Bij het ontwerp uitwerken: waar een project staat in het Domeinoverzicht en het Seizoensplan (nu onder het overkoepelende domein Projecten).
+- Samenwerkingen en Commissies blijven voorlopig zoals ze zijn (voorstel, geen bezwaar van Paul): samenwerkingen gaan vaak over meer domeinen, het Organogram gaat uit van bestuursfuncties.
+- Buiten de ordening, want van de hele club: Club, Missie, Waarden, Visie en strategie (domeinen daar weggehaald met CK-261), Instellingen.
+- [ ] Bij de bouw vastleggen in `.claude/huisstijl.md` en het ontwerpsysteem.

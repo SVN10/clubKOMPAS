@@ -19,6 +19,7 @@ const gegevens = {
   'clubs/c1/leden/lezer': { rol: 'lezer' },
   'clubs/c1/kaders/k1/versies/1': { nummer: 1, status: 'vervallen' },
   'clubs/c1/kaders/k1/versies/2': { nummer: 2, status: 'concept' },
+  'clubs/c1/vacatures/x/versies/1': { nummer: 1, status: 'concept' },
 }
 for (const c of COLLECTIES.filter(c => c !== 'leden')) gegevens[`clubs/c1/${c}/${c === 'kaders' ? 'k1' : 'x'}`] = { status: 'concept', lijst: ['é', { a: null, b: true, n: 1.5 }] }
 
@@ -44,6 +45,7 @@ test('een beheerder leest alles, en teruggezet is het precies gelijk', async () 
   assert.deepEqual(Object.keys(documenten).sort(), Object.keys(gegevens).sort())
   assert.equal(aantallen.leden, 2)
   assert.equal(aantallen['kaders/versies'], 2)
+  assert.equal(aantallen['vacatures/versies'], 1)
 
   const { pad } = schrijfBackup(map, 'a.json', { documenten })
   assert.equal(statSync(pad).mode & 0o777, 0o600)

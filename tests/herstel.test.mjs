@@ -12,6 +12,8 @@ const vandaag = '2026-12-19'
 const C = 'clubs/c1'
 const koers = (laag, bovenId, titel, status = 'concept') => ({ laag, bovenId, volgorde: 1, titel, beschrijving: '', resultaat: '', domeinen: ['d1'], status, vanaf: '', tot: '' })
 const versie = (nummer, status) => ({ nummer, status, vastgesteldOp: status === 'concept' ? '' : `2026-0${nummer}-01`, vastgesteldDoor: status === 'concept' ? '' : 'alv', herzienOp: '', link: '' })
+const vac = { titel: 'Teammanager', domeinId: 'd1', commissieId: 'c1', beschrijving: 'Aanspreekpunt.', doen: ['Regelen'], voorJou: ['Handig'], tijd: '2 uur' }
+const vacVersie = (nummer, status, extra = {}) => ({ ...vac, ...extra, nummer, status, gemaaktDoor: 'maker@example.nl', gemaaktOp: '2026-11-01', gepubliceerdOp: status === 'concept' ? '' : `2026-11-0${nummer}` })
 const basis = {
   [C]: { naam: 'Testclub' },
   [`${C}/leden/baas`]: { rol: 'beheerder' },
@@ -44,6 +46,13 @@ const basis = {
   [`${C}/kaders/q1/versies/2`]: versie(2, 'concept'),
   [`${C}/kaders/q2`]: { titel: 'Protocol', soort: 'protocol', openbaar: false },
   [`${C}/kaders/q2/versies/1`]: versie(1, 'concept'),
+  // Zelfde id als een kader: de versies mogen niet door elkaar lopen (CK-273)
+  [`${C}/vacatures/q1`]: { ...vac, nummer: 2, status: 'open' },
+  [`${C}/vacatures/q1/versies/1`]: vacVersie(1, 'vervallen', { titel: 'Leider' }),
+  [`${C}/vacatures/q1/versies/2`]: vacVersie(2, 'gepubliceerd'),
+  [`${C}/vacatures/q1/versies/3`]: vacVersie(3, 'concept', { titel: 'Teamleider', doen: [] }),
+  [`${C}/vacatures/w2`]: { ...vac, doen: [], nummer: 1, status: 'concept' },
+  [`${C}/vacatures/w2/versies/1`]: vacVersie(1, 'concept', { doen: [] }),
 }
 let omg, db, backup
 const vrij = fn => omg.withSecurityRulesDisabled(c => fn(c.firestore()))
@@ -271,4 +280,26 @@ test('alleen een back-up van deze club en omgeving', async () => {
   assert.throws(() => leesBackup(backupTekst(inhoud), { ...bij, clubId: 'x' }), code('andere-club'))
   assert.throws(() => leesBackup(backupTekst({ ...inhoud, versie: 2 }), bij), code('nieuwere-versie'))
   assert.throws(() => leesBackup(backupTekst({ ...inhoud, documenten: { 'clubs/ander/projecten/x': {} } }), bij), code('geen-backup'))
+})
+
+test('vacatures (CK-273): teksten en een verdwenen concept terug, sluiten en publiceren blijft staan', async () => {
+  const anders = { tijd: '3 uur' }
+  await zet('vacatures/q1', { ...vac, ...anders, nummer: 2, status: 'gesloten' }); await zet('vacatures/q1/versies/2', vacVersie(2, 'gepubliceerd', anders))
+  await weg('vacatures/q1/versies/3')
+  await zet('vacatures/w2', { ...vac, nummer: 1, status: 'open' }); await zet('vacatures/w2/versies/1', { ...vacVersie(1, 'gepubliceerd') })
+  const p = await plan()
+  assert.deepEqual(p.map(e => e.sleutel), ['vacatures/q1'])
+  assert.deepEqual(p[0].wijzigingen[0].verschillen, [{ veld: 'Hoeveel tijd', nu: '3 uur', wordt: '2 uur' }])
+  goed(await terug(['vacatures/q1']))
+  const nu = await stand()
+  assert.deepEqual(nu[`${C}/vacatures/q1`], { ...basis[`${C}/vacatures/q1`], status: 'gesloten' })
+  for (const n of [1, 2, 3]) assert.deepEqual(nu[`${C}/vacatures/q1/versies/${n}`], basis[`${C}/vacatures/q1/versies/${n}`])
+  assert.deepEqual(await plan(), [])
+})
+
+test('een vacature neemt haar commissie mee', async () => {
+  await weg('commissies/c1', 'rolkoppelingen/k1', 'vacatures/w2', 'vacatures/w2/versies/1')
+  assert.ok(metNodig(await plan(), ['vacatures/w2']).some(e => e.sleutel === 'commissies/c1'))
+  goed(await terug(['vacatures/w2']))
+  assert.deepEqual((await stand())[`${C}/vacatures/w2/versies/1`], basis[`${C}/vacatures/w2/versies/1`])
 })

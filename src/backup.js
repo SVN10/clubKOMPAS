@@ -6,10 +6,10 @@ import { Timestamp, collection, doc, getDocFromServer, getDocsFromServer } from 
 // Alles onder clubs/{clubId} in firestore.rules. De test en het script controleren dat deze lijst compleet is.
 export const COLLECTIES = [
   'leden', 'instellingen', 'structuurelementen', 'vermogens', 'vermogensnamen', 'projecten', 'mijlpalen', 'samenwerkingen',
-  'themas', 'commissies', 'commissierollen', 'rolkoppelingen', 'keuzelijsten', 'identiteit', 'documenten', 'kaders', 'koers',
+  'themas', 'commissies', 'commissierollen', 'rolkoppelingen', 'keuzelijsten', 'identiteit', 'documenten', 'kaders', 'vacatures', 'koers',
   'visie', 'activiteiten', 'uitvoeringen', 'seizoenen', 'bestuursfuncties', 'afspraken',
 ]
-export const SUBCOLLECTIES = { kaders: ['versies'] }
+export const SUBCOLLECTIES = { kaders: ['versies'], vacatures: ['versies'] }
 
 // Collecties die wel in de regels staan maar niet in de back-up: een nieuwe collectie mag nooit stil ontbreken
 export function ontbrekendeCollecties(regels) {

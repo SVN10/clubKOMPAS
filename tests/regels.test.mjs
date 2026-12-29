@@ -5168,7 +5168,7 @@ describe('CK-228: coördinator voor commissies', () => {
 
   test('beheerder stelt de commissies in; een ongeldige keuze wordt geweigerd', async () => {
     const lidCo = doc(db, ...pad('leden', 'co'))
-    await bewaarToegang(db, CLUB, 'co', { rol: 'coordinator', onderdelen: ['projecten'], commissies: ['c3', 'c3'] })
+    await bewaarToegang(db, CLUB, 'co', { rol: 'coordinator', onderdelen: ['activiteiten', 'projecten'], commissies: ['c3', 'c3'] })
     assert.deepEqual(await lees('leden', 'co'), { rol: 'coordinator', onderdelen: ['activiteiten'], commissies: ['c3'] })
     await assertSucceeds(updateDoc(act(fs, 'a3'), { naam: 'Nu wel' }))
     await assertFails(updateDoc(act(fs, 'a1'), { naam: 'Nu niet' }))
@@ -5184,10 +5184,10 @@ describe('CK-228: coördinator voor commissies', () => {
     await assertFails(updateDoc(lidCo, { rol: 'beheerder' }))
     await bewaarToegang(db, CLUB, 'co', { rol: 'coordinator', onderdelen: ['projecten'] })
     assert.deepEqual(await lees('leden', 'co'), { rol: 'coordinator', onderdelen: ['projecten'] })
-    await bewaarToegang(db, CLUB, 'co', { rol: 'coordinator', onderdelen: [], commissies: ['c1'] })
+    await bewaarToegang(db, CLUB, 'co', { rol: 'coordinator', onderdelen: ['activiteiten'], commissies: ['c1'] })
     await trekToegangIn(db, CLUB, 'co')
     assert.deepEqual(await lees('leden', 'co'), { rol: 'geen' })
-    await voegGebruikerToe(db, CLUB, { email: 'nieuw@test.nl', rol: 'coordinator', onderdelen: [], commissies: ['c1', 'c2'] },
+    await voegGebruikerToe(db, CLUB, { email: 'nieuw@test.nl', rol: 'coordinator', onderdelen: ['activiteiten'], commissies: ['c1', 'c2'] },
       { maakAccount: async () => ({ uid: 'nieuw', ongedaan: async () => {}, klaar: async () => {} }), stuurMail: async () => {} })
     assert.deepEqual((await lees('leden', 'nieuw')).commissies, ['c1', 'c2'])
   })
@@ -5203,6 +5203,177 @@ describe('CK-228: coördinator voor commissies', () => {
     assert.equal(toegangTekst(t, [{ id: 'c1', naam: 'Jeugd' }]), 'Coördinator: Activiteiten van Jeugd, 1 verwijderde commissie')
     assert.equal(toegangTekst(t), 'Coördinator: Activiteiten van 2 commissies')
     assert.ok(toegangFouten({ rol: 'coordinator', onderdelen: ['activiteiten'], commissies: [] }).commissies)
-    assert.deepEqual(toegangFouten({ rol: 'coordinator', onderdelen: [], commissies: ['c1'] }), {})
+    assert.deepEqual(toegangFouten({ rol: 'coordinator', onderdelen: ['activiteiten'], commissies: ['c1'] }), {})
+    assert.ok(toegangFouten({ rol: 'coordinator', onderdelen: ['projecten'], commissies: ['c1'] }).onderdelen)   // sinds CK-273 kies je ook hier wat
+  })
+})
+
+// ── CK-273: vacatures ──
+import {
+  puntenVan, vacatureVelden, vacatureFouten, vacaturesPerDomein, laadOpenVacatures, laadVacatures, telVacaturesVan,
+  bewaarVacature, herstelTypefout, zetOpen, verwijderConcept,
+} from '../src/vacatures.js'
+import { magVacatureVan } from '../src/gebruikers.js'
+
+describe('CK-273: vacatures', () => {
+  const V = (extra = {}) => ({ titel: 'Teammanager', domeinId: 'vrijw', commissieId: 'c1', beschrijving: 'Vast aanspreekpunt van een team.', doen: ['Rijschema maken', 'Ouders bijpraten'], voorJou: ['Je regelt graag'], tijd: '2 uur per week', ...extra })
+  const als = (uid, email = `${uid}@test.nl`) => env.authenticatedContext(uid, { email }).firestore()
+  const vac = (fs, id) => doc(fs, ...pad('vacatures', id))
+  const ver = (fs, id, n) => doc(fs, ...pad('vacatures', id, 'versies', String(n)))
+  const vandaag = '2027-01-05'
+  const bewaar = (fs, o, uid = 'jan') => bewaarVacature(fs, CLUB, { door: `${uid}@test.nl`, vandaag, velden: V(), ...o })
+  const versie = async (id, n) => lees('vacatures', id, 'versies', String(n))
+  let baas, co, club, lezer
+
+  beforeEach(async () => {
+    await admin(async a => {
+      for (const c of ['c1', 'c2']) await setDoc(doc(a, ...pad('commissies', c)), { naam: c, bestuursfunctieId: '', volgorde: 0, email: `${c}@test.nl` })
+      await setDoc(doc(a, ...pad('leden', 'co')), { rol: 'coordinator', onderdelen: ['vacatures'], commissies: ['c1'] })
+      await setDoc(doc(a, ...pad('leden', 'club')), { rol: 'coordinator', onderdelen: ['vacatures'] })
+      await setDoc(doc(a, ...pad('leden', 'lezer')), { rol: 'lezer' })
+      await setDoc(doc(a, ...pad('leden', 'ander')), { rol: 'coordinator', onderdelen: ['activiteiten', 'bibliotheek'] })
+    })
+    baas = als('jan'); co = als('co'); club = als('club'); lezer = als('lezer')
+  })
+
+  test('van concept naar gepubliceerd, een nieuwe versie, sluiten en opnieuw openen', async () => {
+    const { id } = await bewaar(club, { velden: V({ doen: [], voorJou: [], tijd: '' }) }, 'club')
+    assert.equal((await lees('vacatures', id)).status, 'concept')
+    let c = await versie(id, 1)
+    assert.deepEqual([c.status, c.gemaaktDoor, c.gemaaktOp, c.gepubliceerdOp], ['concept', 'club@test.nl', vandaag, ''])
+    // Een ander maakt het concept af: de maker blijft
+    await bewaar(baas, { id, concept: c, publiceren: true })
+    c = await versie(id, 1)
+    assert.deepEqual([c.status, c.gemaaktDoor, c.gepubliceerdOp], ['gepubliceerd', 'club@test.nl', vandaag])
+    assert.deepEqual(await lees('vacatures', id), { ...V(), nummer: 1, status: 'open' })
+    // Een nieuwe versie in concept verandert niet wat leden zien, ook het domein niet
+    await bewaar(club, { id, vanaf: 1, velden: V({ titel: 'Teamleider', domeinId: 'leden' }) }, 'club')
+    assert.equal((await lees('vacatures', id)).titel, 'Teammanager')
+    assert.equal((await fout(bewaar(baas, { id, vanaf: 1 }))).code, 'concept-bestaat')
+    await bewaar(club, { id, concept: await versie(id, 2), velden: V({ titel: 'Teamleider', domeinId: 'leden' }), publiceren: true }, 'club')
+    assert.deepEqual([(await versie(id, 1)).status, (await versie(id, 2)).status], ['vervallen', 'gepubliceerd'])
+    assert.deepEqual(await lees('vacatures', id), { ...V({ titel: 'Teamleider', domeinId: 'leden' }), nummer: 2, status: 'open' })
+    await zetOpen(club, CLUB, id, false)
+    assert.deepEqual(await laadOpenVacatures(lezer, CLUB), [])
+    await zetOpen(club, CLUB, id, true)
+    assert.equal((await laadOpenVacatures(lezer, CLUB)).length, 1)
+    // In één keer publiceren kan ook, voor een nieuwe vacature en een nieuwe versie
+    await bewaar(club, { id, vanaf: 2, publiceren: true }, 'club')
+    assert.equal((await versie(id, 2)).status, 'vervallen')
+    assert.equal((await lees('vacatures', (await bewaar(club, { publiceren: true }, 'club')).id)).status, 'open')
+  })
+
+  test('de langste inhoud past binnen de regels', async () => {
+    const vol = V({ titel: 't'.repeat(80), beschrijving: 'é'.repeat(300), doen: Array(8).fill('a'.repeat(120)), voorJou: Array(8).fill('b'.repeat(120)), tijd: 'c'.repeat(60) })
+    const { id } = await bewaar(club, { velden: vol, publiceren: true }, 'club')
+    await bewaar(club, { id, vanaf: 1, velden: vol, publiceren: true }, 'club')
+    await bewaar(co, { velden: vol, publiceren: true }, 'co')
+  })
+
+  test('een lid leest alleen wat open staat, en nooit de maker', async () => {
+    const open = (await bewaar(baas, { publiceren: true })).id
+    const concept = (await bewaar(baas, {})).id
+    const dicht = (await bewaar(baas, { publiceren: true })).id
+    await zetOpen(baas, CLUB, dicht, false)
+    const ander = als('ander')
+    for (const fs of [lezer, ander]) {
+      assert.deepEqual((await laadOpenVacatures(fs, CLUB)).map(v => v.id), [open])
+      assert.ok(!('gemaaktDoor' in (await getDoc(vac(fs, open))).data()))
+      for (const id of [concept, dicht]) await assertFails(getDoc(vac(fs, id)))
+      await assertFails(getDocs(collection(fs, ...pad('vacatures'))))
+      await assertFails(getDoc(ver(fs, open, 1)))
+      await assertFails(getDocs(collection(fs, ...pad('vacatures', open, 'versies'))))
+      await assertFails(bewaar(fs, {}))
+      await assertFails(zetOpen(fs, CLUB, open, false))
+    }
+    await assertFails(laadOpenVacatures(als('vreemd'), CLUB))
+    await assertFails(laadOpenVacatures(env.unauthenticatedContext().firestore(), CLUB))
+    assert.equal((await laadVacatures(co, CLUB)).length, 3)
+  })
+
+  test('coördinator voor commissies: alleen vacatures daarvan, ook niet verplaatsen', async () => {
+    const eigen = (await bewaar(co, { publiceren: true }, 'co')).id
+    const vreemd = (await bewaar(baas, { velden: V({ commissieId: 'c2' }), publiceren: true })).id
+    const vreemdConcept = (await bewaar(baas, { velden: V({ commissieId: 'c2' }) })).id
+    await assertFails(bewaar(co, { velden: V({ commissieId: 'c2' }) }, 'co'))
+    await assertFails(bewaar(co, { id: eigen, vanaf: 1, velden: V({ commissieId: 'c2' }) }, 'co'))
+    await assertFails(bewaar(co, { id: vreemd, vanaf: 1 }, 'co'))
+    await assertFails(zetOpen(co, CLUB, vreemd, false))
+    await assertFails(herstelTypefout(co, CLUB, vreemd, await versie(vreemd, 1), V({ titel: 'Gekaapt' })))
+    await assertFails(verwijderConcept(co, CLUB, vreemdConcept, 1))
+    await assertFails(bewaar(co, { id: vreemdConcept, concept: await versie(vreemdConcept, 1), velden: V() }, 'co'))
+    await bewaar(co, { id: eigen, vanaf: 1, publiceren: true }, 'co')
+    // Een beheerder zet hem over naar een andere commissie
+    await bewaar(baas, { id: eigen, vanaf: 2, velden: V({ commissieId: 'c2' }), publiceren: true })
+    await assertFails(zetOpen(co, CLUB, eigen, false))
+  })
+
+  test('typefout: alleen teksten, evenveel punten, dezelfde versie', async () => {
+    const { id } = await bewaar(club, { publiceren: true }, 'club')
+    const was = await versie(id, 1)
+    await herstelTypefout(club, CLUB, id, was, V({ titel: 'Teammanager jeugd', commissieId: 'c2' }))
+    const nu = await versie(id, 1)
+    assert.deepEqual(nu, { ...was, titel: 'Teammanager jeugd' })
+    assert.equal((await lees('vacatures', id)).titel, 'Teammanager jeugd')
+    assert.equal((await fout(herstelTypefout(club, CLUB, id, was, V()))).code, 'intussen-gewijzigd')
+    await assertFails(herstelTypefout(club, CLUB, id, nu, V({ doen: ['Eén punt'] })))
+    // Document en versie blijven altijd gelijk
+    await assertFails(updateDoc(vac(baas, id), { titel: 'Los' }))
+    await assertFails(updateDoc(ver(baas, id, 1), { titel: 'Los' }))
+    for (const d of [{ gemaaktDoor: 'x@test.nl' }, { gepubliceerdOp: '2020-01-01' }, { status: 'concept', gepubliceerdOp: '' }, { status: 'vervallen' }]) await assertFails(updateDoc(ver(baas, id, 1), d), JSON.stringify(d))
+  })
+
+  test('verwijderen: alleen een concept; nooit gepubliceerd is helemaal weg', async () => {
+    const { id } = await bewaar(club, {}, 'club')
+    await assertFails(deleteDoc(ver(club, id, 1)))
+    await assertFails(deleteDoc(vac(club, id)))
+    await verwijderConcept(club, CLUB, id, 1)
+    assert.equal(await lees('vacatures', id), null)
+    const v = (await bewaar(club, { publiceren: true }, 'club')).id
+    await bewaar(club, { id: v, vanaf: 1 }, 'club')
+    await verwijderConcept(club, CLUB, v, 2)
+    assert.equal((await lees('vacatures', v)).nummer, 1)
+    assert.equal((await fout(verwijderConcept(club, CLUB, v, 1))).code, 'intussen-gewijzigd')
+    await assertFails(deleteDoc(ver(baas, v, 1)))
+    await assertFails(deleteDoc(vac(baas, v)))
+    const b = writeBatch(baas); b.delete(ver(baas, v, 1)); b.delete(vac(baas, v))
+    await assertFails(b.commit())
+  })
+
+  test('ongeldige gegevens en een andere maker worden geweigerd', async () => {
+    const rauw = (fs, inhoud, extra = {}, v = {}) => {
+      const b = writeBatch(fs)
+      b.set(vac(fs, 'r'), { ...inhoud, nummer: 1, status: 'concept', ...v })
+      b.set(ver(fs, 'r', 1), { ...inhoud, nummer: 1, status: 'concept', gemaaktDoor: 'club@test.nl', gemaaktOp: vandaag, gepubliceerdOp: '', ...extra })
+      return b.commit()
+    }
+    for (const x of [{ titel: '' }, { titel: 'x'.repeat(81) }, { titel: ' x' }, { domeinId: 'weg' }, { commissieId: '' }, { commissieId: 'weg' }, { beschrijving: '' }, { beschrijving: 'x'.repeat(301) },
+      { doen: 'tekst' }, { doen: [1] }, { doen: [''] }, { doen: ['a\nb'] }, { doen: ['x'.repeat(121)] }, { doen: Array(9).fill('x') }, { voorJou: [' x'] }, { tijd: 'x'.repeat(61) }, { naam: 'extra' }]) {
+      await assertFails(rauw(club, V(x)), JSON.stringify(x))
+    }
+    await assertFails(rauw(club, V(), { gemaaktDoor: 'iemand@test.nl' }))
+    await assertFails(rauw(club, V(), { gemaaktOp: '' }))
+    await assertFails(rauw(club, V(), {}, { status: 'open' }))
+    const af = { status: 'gepubliceerd', gepubliceerdOp: vandaag }
+    for (const x of [{ doen: [] }, { voorJou: [] }, { tijd: '' }]) await assertFails(rauw(club, V(x), af, { status: 'open' }), JSON.stringify(x))
+    await assertFails(setDoc(vac(club, 'los'), { ...V(), nummer: 1, status: 'concept' }))
+    await assertSucceeds(rauw(club, V()))
+  })
+
+  test('tellen, velden, fouten en ordenen op domein', async () => {
+    const { id } = await bewaar(baas, { publiceren: true })
+    await bewaar(baas, { id, vanaf: 1, velden: V({ domeinId: 'leden', commissieId: 'c2' }) })
+    assert.deepEqual(await Promise.all([['domeinId', 'vrijw'], ['domeinId', 'leden'], ['domeinId', 'fin'], ['commissieId', 'c2']].map(a => telVacaturesVan(baas, CLUB, ...a))), [1, 1, 0, 1])
+    assert.deepEqual(puntenVan('- Een\n\n • Twee  punten\r\nDrie-vier'), ['Een', 'Twee punten', 'Drie-vier'])
+    const commissies = [{ id: 'c1', email: 'c1@test.nl' }, { id: 'c2', email: '' }]
+    assert.deepEqual(vacatureFouten(vacatureVelden(V()), { compleet: true, commissies }), {})
+    assert.deepEqual(Object.keys(vacatureFouten(vacatureVelden({}))), ['titel', 'domeinId', 'commissieId', 'beschrijving'])
+    assert.deepEqual(Object.keys(vacatureFouten(vacatureVelden(V({ commissieId: 'c2', doen: '', tijd: '' })), { compleet: true, commissies })), ['commissieId', 'doen', 'tijd'])
+    assert.ok(vacatureFouten(V({ doen: ['a'] }), { was: V() }).doen)
+    const l = [['b', 'leden'], ['a', 'vrijw'], ['c', 'weg'], ['d', 'vrijw']].map(([x, domeinId]) => ({ id: x, titel: x, domeinId }))
+    assert.deepEqual(vacaturesPerDomein(l, [{ id: 'vrijw' }, { id: 'fin' }, { id: 'leden' }]).map(g => [g.domein?.id, g.vacatures.map(v => v.id)]), [['vrijw', ['a', 'd']], ['leden', ['b']], [undefined, ['c']]])
+    const t = toegangVan({ rol: 'coordinator', onderdelen: ['vacatures', 'activiteiten'], commissies: ['c1'] })
+    assert.deepEqual(['c1', 'c2', ''].map(c => magVacatureVan(t, c)), [true, false, false])
+    assert.equal(toegangTekst(t, [{ id: 'c1', naam: 'Jeugd' }]), 'Coördinator: Activiteiten en Vacatures van Jeugd')
   })
 })

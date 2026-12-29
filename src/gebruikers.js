@@ -2,14 +2,16 @@
 // een coördinator onderdelen: wat hij of zij mag aanpassen. Een beheerder wijzigt de rol of trekt de toegang in, nooit van
 // zichzelf: zo blijft er een beheerder over. Een beheerder voegt ook gebruikers toe (CK-227). Intrekken zet de rol op 'geen': het
 // document blijft staan, zodat een beheerder de toegang kan teruggeven. Account en gegevens echt weghalen doet SVN10 (README).
-// commissies (CK-228): staat dat veld er, dan mag een coördinator alleen activiteiten van die commissies aanpassen; anders geldt de
+// commissies (CK-228): staat dat veld er, dan mag een coördinator alleen activiteiten en vacatures (CK-273) van die commissies aanpassen; anders geldt de
 // toegang voor de hele club.
 // De app verbergt knoppen voor het gemak; firestore.rules (magOnderdeel) bewaakt de rechten.
 import { collection, doc, getDocsFromServer, updateDoc, deleteField, serverTimestamp, runTransaction } from 'firebase/firestore'
 
 export const ROLLEN = [['beheerder', 'Beheerder'], ['coordinator', 'Coördinator'], ['lezer', 'Lezer']]
 // Zelfde sleutels als geldigeToegang in firestore.rules
-export const TOEGANG_ONDERDELEN = [['activiteiten', 'Activiteiten'], ['projecten', 'Projecten'], ['samenwerkingen', 'Samenwerkingen'], ['bibliotheek', 'Bibliotheek']]
+export const TOEGANG_ONDERDELEN = [['activiteiten', 'Activiteiten'], ['projecten', 'Projecten'], ['samenwerkingen', 'Samenwerkingen'], ['bibliotheek', 'Bibliotheek'], ['vacatures', 'Vacatures']]
+// Wat ook voor alleen bepaalde commissies kan (CK-228, CK-273); zelfde lijst als geldigeCommissiekeuze in firestore.rules
+export const PER_COMMISSIE = ['activiteiten', 'vacatures']
 
 const ROL_LABEL = { ...Object.fromEntries(ROLLEN), geen: 'Geen toegang' }   // 'geen' kies je niet; dat doet Toegang intrekken
 const MAX_COMMISSIES = 30   // zelfde grens als geldigeCommissiekeuze in firestore.rules
@@ -21,15 +23,19 @@ export function toegangVan(data) {
   const lijst = rol === 'coordinator' && Array.isArray(data.onderdelen) ? data.onderdelen : []
   const onderdelen = SLEUTELS.filter(k => lijst.includes(k))
   if (rol !== 'coordinator' || !Object.hasOwn(data, 'commissies')) return { rol, onderdelen }
-  return { rol, onderdelen: onderdelen.filter(k => k === 'activiteiten'), commissies: Array.isArray(data.commissies) ? data.commissies.filter(c => typeof c === 'string') : [] }
+  return { rol, onderdelen: onderdelen.filter(k => PER_COMMISSIE.includes(k)), commissies: Array.isArray(data.commissies) ? data.commissies.filter(c => typeof c === 'string') : [] }
 }
 
 export const magOnderdeel = (toegang, onderdeel) =>
   toegang?.rol === 'beheerder' || (toegang?.rol === 'coordinator' && toegang.onderdelen.includes(onderdeel))
 
-// Mag deze activiteit (en haar uitvoeringen) aangepast worden? Zelfde uitkomst als vanEigenCommissie in firestore.rules
+// Mag deze activiteit (en haar uitvoeringen) of deze vacature aangepast worden? Zelfde uitkomst als vanEigenCommissie en
+// magVacature in firestore.rules
 export const magActiviteitVan = (toegang, commissieId) =>
-  magOnderdeel(toegang, 'activiteiten') && (!toegang.commissies || (!!commissieId && toegang.commissies.includes(commissieId)))
+  magVanCommissie(toegang, 'activiteiten', commissieId)
+export const magVacatureVan = (toegang, commissieId) => magVanCommissie(toegang, 'vacatures', commissieId)
+const magVanCommissie = (toegang, onderdeel, commissieId) =>
+  magOnderdeel(toegang, onderdeel) && (!toegang.commissies || (!!commissieId && toegang.commissies.includes(commissieId)))
 
 // commissieLijst: de commissies van de club met id en naam; null = (nog) niet geladen, dan alleen het aantal
 export function toegangTekst({ rol, onderdelen, commissies }, commissieLijst = null) {
@@ -39,7 +45,7 @@ export function toegangTekst({ rol, onderdelen, commissies }, commissieLijst = n
     const weg = commissieLijst ? commissies.length - namen.length : 0
     const tekst = namen ? [...namen, ...(weg ? [weg === 1 ? '1 verwijderde commissie' : `${weg} verwijderde commissies`] : [])].join(', ')
       : commissies.length === 1 ? '1 commissie' : `${commissies.length} commissies`
-    return `${ROL_LABEL[rol]}: Activiteiten van ${tekst || 'geen commissie'}`
+    return `${ROL_LABEL[rol]}: ${TOEGANG_ONDERDELEN.filter(([k]) => onderdelen.includes(k)).map(([, n]) => n).join(' en ') || 'niets'} van ${tekst || 'geen commissie'}`
   }
   return `${ROL_LABEL[rol]}: ${TOEGANG_ONDERDELEN.filter(([k]) => onderdelen.includes(k)).map(([, n]) => n).join(', ') || 'geen onderdelen'}`
 }
@@ -49,7 +55,7 @@ export function toegangFouten({ rol, onderdelen, commissies }) {
     ...(ROLLEN.some(([k]) => k === rol) ? {} : { rol: 'Kies een rol.' }),
     ...(rol === 'coordinator' && commissies && !commissies.length ? { commissies: 'Kies minimaal één commissie.' } : {}),
     ...(rol === 'coordinator' && commissies?.length > MAX_COMMISSIES ? { commissies: `Kies hooguit ${MAX_COMMISSIES} commissies, of kies Hele club.` } : {}),
-    ...(rol === 'coordinator' && !commissies && !onderdelen.length ? { onderdelen: 'Kies minimaal één onderdeel, of kies de rol Lezer.' } : {}),
+    ...(rol === 'coordinator' && !onderdelen.some(k => !commissies || PER_COMMISSIE.includes(k)) ? { onderdelen: 'Kies minimaal één onderdeel, of kies de rol Lezer.' } : {}),
   }
 }
 
@@ -62,10 +68,11 @@ export async function laadGebruikers(db, clubId) {
     .sort((a, b) => plek(a.rol) - plek(b.rol) || a.email.localeCompare(b.email, 'nl'))
 }
 
-// De velden bij een rol; bij commissies hoort alleen Activiteiten
+// De velden bij een rol; bij commissies horen alleen Activiteiten en Vacatures
 function toegangVelden({ rol, onderdelen, commissies }) {
   if (rol !== 'coordinator') return { rol }
-  return commissies ? { rol, onderdelen: ['activiteiten'], commissies: [...new Set(commissies)] } : { rol, onderdelen: SLEUTELS.filter(k => onderdelen.includes(k)) }
+  const mag = SLEUTELS.filter(k => onderdelen.includes(k) && (!commissies || PER_COMMISSIE.includes(k)))
+  return commissies ? { rol, onderdelen: mag, commissies: [...new Set(commissies)] } : { rol, onderdelen: mag }
 }
 
 // Bestaat de gebruiker niet meer, dan geeft Firestore { code: 'not-found' } of weigeren de regels

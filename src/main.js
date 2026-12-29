@@ -44,8 +44,10 @@ import {
   documentenPerDomein, zoekDocumenten, laadDocumenten, bewaarDocument, verwijderDocument,
 } from './documenten.js'
 import { bewaarClubprofiel } from './clubprofiel.js'
+import { laadOpenVacatures, telVacaturesVan } from './vacatures.js'
+import { vacatureSchermen } from './vacatures-scherm.js'
 import './afkappen.js'
-import { ROLLEN, TOEGANG_ONDERDELEN, toegangVan, magOnderdeel, magActiviteitVan, toegangTekst, toegangFouten, laadGebruikers, bewaarToegang, trekToegangIn, voegGebruikerToe } from './gebruikers.js'
+import { ROLLEN, TOEGANG_ONDERDELEN, PER_COMMISSIE, toegangVan, magOnderdeel, magActiviteitVan, magVacatureVan, toegangTekst, toegangFouten, laadGebruikers, bewaarToegang, trekToegangIn, voegGebruikerToe } from './gebruikers.js'
 import { SOORTLIJSTEN, MAX_SOORTEN, soorten, kentSoort, soortNaam, laadSoortlijst, telSoortGebruik, bewaarSoortlijst } from './soortlijsten.js'
 import { inSeizoen, seizoen, seizoenMaanden, plek, plekVandaag, lijstMaand, plannerGroepen, regelNaam } from './planner.js'
 import {
@@ -726,6 +728,7 @@ const ACTIEKNOP = { bewerk: ['Bewerken', 'potlood', ''], verwijder: ['Verwijdere
   typefout: ['Typefout herstellen', 'typefout', '', true], schrijven: ['Verder schrijven', 'potlood', '', true], wijzigen: ['Wijzigen', 'potlood', '', true],
   vaststellen: ['Vaststellen', 'vinkje', '', true], besluit: ['Besluit wijzigen', 'vinkje', '', true],
   toevoegen: ['Doel of tactiek toevoegen', 'plus', '', true],
+  publiceren: ['Publiceren', 'vinkje', '', true], sluiten: ['Vacature sluiten', 'archief', '', true], heropenen: ['Opnieuw openen', 'terugzetten', '', true],   // CK-273
   archiveren: ['Archiveren', 'archief', '', true], terugzetten: ['Terugzetten', 'terugzetten', '', true],   // hele waarde (CK-257) of ambitie
 }
 // reden: waarom deze knop in deze rij niet kan; de knop is dan inactief
@@ -1497,9 +1500,10 @@ async function renderIdentiteit(gebruiker, tab = 'identiteit') {
 }
 
 // ── Bibliotheek (CK-211b) ─────────────────────────────────────────────────────
+// Sinds CK-273 staan de open vacatures ertussen, bij hun domein; Openen gaat dan naar de vacature zelf.
 // Documenten van de club als link naar SharePoint/OneDrive, per domein in de volgorde van het Verenigingsmodel
 // (besluit Paul, 13-12-2026). Per domein een kleine tabel: titel, soort en Openen (nieuw tabblad). Zonder link: "Link volgt".
-const bibOpenHTML = x => (x.link && geldigeLink(x.link)
+const bibOpenHTML = x => (x.vacature ? `<button class="btn bib-open" type="button" data-vacature="${esc(x.id)}" aria-label="Openen: vacature ${esc(x.titel)}">Openen</button>` : x.link && geldigeLink(x.link)
   ? `<a class="btn bib-open" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer" aria-label="Openen: ${esc(x.titel)} (opent in een nieuw tabblad)">Openen</a>`
   : '<span class="bib-volgt">Link volgt</span>')
 
@@ -1508,11 +1512,11 @@ function bibGroepHTML({ domein, documenten }) {
   return `
           <div class="vermogen-groep bib-groep">
             <h3 class="groep-kop"><span class="groep-picto">${domein ? pictogramHTML(domein, 'picto-klein') : ''}</span><span class="groep-naam">${esc(naam)}</span></h3>
-            <div role="table" aria-label="Documenten van ${esc(naam)}">
+            <div role="table" aria-label="Documenten en vacatures van ${esc(naam)}">
               <div class="beheer-rij beheer-kop bib-rij" role="row"><span role="columnheader">Titel</span><span role="columnheader">Soort</span><span role="columnheader"><span class="sr-only">Document</span></span></div>${documenten.map(x => `
               <div class="structuur-rij beheer-rij bib-rij" role="row">
                 <span class="cel-naam" role="cell">${esc(x.titel)}</span>
-                <span class="cel-functie" role="cell">${esc(soortLabel(x.soort))}</span>
+                <span class="cel-functie" role="cell">${x.vacature ? 'Vacature' : esc(soortLabel(x.soort))}</span>
                 <span class="cel-open" role="cell">${bibOpenHTML(x)}</span>
               </div>`).join('')}
             </div>
@@ -1618,7 +1622,7 @@ ${enkelTabKop('Bibliotheek', 'Bibliotheek', 'bibliotheek', 'Documenten', beheren
   const aantalEl = document.getElementById('bib-aantal')
   let lijst = null
   let domeinen = []
-  const docTekst = n => (n === 1 ? '1 document' : `${n} documenten`)
+  const gevondenTekst = n => (n === 1 ? '1 titel gevonden.' : `${n} titels gevonden.`)
 
   function teken() {
     if (!lijstEl.isConnected || !lijst) return
@@ -1631,13 +1635,15 @@ ${enkelTabKop('Bibliotheek', 'Bibliotheek', 'bibliotheek', 'Documenten', beheren
     const gevonden = zoekDocumenten(lijst, zoek)
     lijstEl.innerHTML = gevonden.length
       ? `<div class="bib-groepen">${documentenPerDomein(gevonden, domeinen).map(bibGroepHTML).join('')}</div>`
-      : '<p class="lijst-leeg">Geen documenten gevonden.</p>'
-    zetStatus(aantalEl, normaliseerTitel(zoek) ? `${docTekst(gevonden.length)} gevonden.` : '')
+      : '<p class="lijst-leeg">Niets gevonden.</p>'
+    zetStatus(aantalEl, normaliseerTitel(zoek) ? gevondenTekst(gevonden.length) : '')
   }
 
   async function laad() {
     try {
-      ;[lijst, domeinen] = await Promise.all([laadDocumenten(db, huidigClubId), laadStructuurelementen(), laadSoorten('documentsoorten')])
+      const [documenten, vacatures, alleDomeinen] = await Promise.all([laadDocumenten(db, huidigClubId), laadOpenVacatures(db, huidigClubId), laadStructuurelementen(), laadSoorten('documentsoorten')])
+      lijst = [...documenten, ...vacatures.map(({ id, titel, domeinId }) => ({ id, titel, domeinId, vacature: true }))]
+      domeinen = alleDomeinen
     } catch (e) {
       console.error('Bibliotheek laden mislukt:', e?.code)
       if (lijstEl.isConnected) lijstEl.innerHTML = laadfoutHTML('De documenten konden niet worden geladen.', 'bib-herlaad', e, 'de documenten')
@@ -1647,6 +1653,10 @@ ${enkelTabKop('Bibliotheek', 'Bibliotheek', 'bibliotheek', 'Documenten', beheren
     return lijstEl.isConnected
   }
   zoekEl.addEventListener('input', teken)
+  lijstEl.addEventListener('click', e => {
+    const knop = e.target.closest('[data-vacature]')
+    if (knop) naarVacature(knop.dataset.vacature, gebruiker)
+  })
   bindHerlaad(lijstEl, 'bib-herlaad', laad, () => zoekEl)
   await laad()
 }
@@ -2657,6 +2667,7 @@ const MENU_ICOON = {
   pijl: '<path d="M10 38 L38 10"/><path d="M24 10 H38 V24"/>',
   // CK-210 (13-12-2026): Bibliotheek = boeken op een plank, één boek leunt schuin
   boeken: '<rect x="8" y="9" width="7" height="31"/><rect x="18" y="14" width="7" height="26"/><path d="M28.2 38.2 L35 40 L41.7 14.9 L35 13.1 Z"/><path d="M8 15 H15"/><path d="M18 19 H25"/><path d="M5 40 H43"/>',
+  hart: '<path d="M24 40 C10 31 6 24 6 17 C6 11 10.5 7 15.5 7 C19.5 7 22.5 9.5 24 13 C25.5 9.5 28.5 7 32.5 7 C37.5 7 42 11 42 17 C42 24 38 31 24 40 Z"/>',   // Vrijwilligers (CK-273), gelijk aan het domeinpictogram
   clubschild: '<path d="M24 6 L40 12 V24 C40 33 33 39 24 42 C15 39 8 33 8 24 V12 Z"/><path d="M30 14 L21 29 C19.5 32 16.5 32.5 15.5 30.5"/><circle cx="28.5" cy="29.5" r="2.2"/>',
   pijlers: '<path d="M6 16 L24 7 L42 16 Z"/><path d="M11 20 V36"/><path d="M20 20 V36"/><path d="M28 20 V36"/><path d="M37 20 V36"/><path d="M6 40 H42"/>',
   huis: '<path d="M7 22 L24 8 L41 22"/><path d="M11 19 V40 H37 V19"/><path d="M20 40 V29 H28 V40"/>',
@@ -2706,6 +2717,10 @@ const ZIJMENU = [
     { id: 'verenigingsmodel', naam: 'Verenigingsmodel', ico: 'tegels' },   // CK-195: met tabbladen Domeinen, Organogram, Seizoensplan (CK-214)
     { id: 'bibliotheek', naam: 'Bibliotheek', ico: 'boeken' },   // CK-210, gevuld in CK-211b: documenten als link, per domein
   ]},
+  // CK-273: digitale ondersteuning voor de club, naar verwachting per domein een module (Paul, 29-12-2026)
+  { id: 'modules', kop: 'Modules', items: [
+    { id: 'vacatures', naam: 'Vrijwilligers', ico: 'hart' },   // met het tabblad Vacatures
+  ]},
   // CK-217: geen menu Beheer meer. Alles beheer je via de knop Beheren op de pagina onder Overzicht (Paul, 13-12-2026).
 ]
 const zichtbaar = x => x.zichtbaar ? x.zichtbaar() : true
@@ -2714,13 +2729,22 @@ const zichtbaar = x => x.zichtbaar ? x.zichtbaar() : true
 // Instellingen (CK-193) staat onderaan het menu, bij Mijn account; 'rollen' is de oude naam en leidt daarheen
 // CK-212: beheerders komen in het beheer via de knop Beheren op de pagina; de oude adressen van het menu Beheer
 // (beheer, domeinen, commissies, activiteiten) leiden naar hetzelfde beheer binnen de pagina (CK-217)
-const BEHEER_PAGINAS = new Set(['beheer', 'domeinen', 'commissies', 'activiteiten', 'rollen', 'instellingen', 'instellingen-keuzelijsten', 'instellingen-seizoenen', 'instellingen-gebruikers', 'instellingen-backup', 'instellingen-beheer', 'clubbeheer', 'projectenbeheer', 'identiteitbeheer', 'identiteit-waardenbeheer', 'identiteit-kadersbeheer', 'identiteit-afsprakenbeheer', 'bibliotheekbeheer', 'koers-visiebeheer', ...Object.values(VM_BEHEER)])
+const BEHEER_PAGINAS = new Set(['beheer', 'domeinen', 'commissies', 'activiteiten', 'rollen', 'instellingen', 'instellingen-keuzelijsten', 'instellingen-seizoenen', 'instellingen-gebruikers', 'instellingen-backup', 'instellingen-beheer', 'clubbeheer', 'projectenbeheer', 'identiteitbeheer', 'identiteit-waardenbeheer', 'identiteit-kadersbeheer', 'identiteit-afsprakenbeheer', 'bibliotheekbeheer', 'vacaturesbeheer', 'koers-visiebeheer', ...Object.values(VM_BEHEER)])
 // Beheerpagina's waar ook een coördinator met dat onderdeel in mag (CK-226); de andere zijn alleen voor beheerders
-const PAGINA_ONDERDEEL = { seizoensplannerbeheer: 'activiteiten', activiteiten: 'activiteiten', projectenbeheer: 'projecten', samenwerkingenbeheer: 'samenwerkingen', bibliotheekbeheer: 'bibliotheek' }
+const PAGINA_ONDERDEEL = { seizoensplannerbeheer: 'activiteiten', activiteiten: 'activiteiten', projectenbeheer: 'projecten', samenwerkingenbeheer: 'samenwerkingen', bibliotheekbeheer: 'bibliotheek', vacaturesbeheer: 'vacatures' }
 const magNaar = id => !BEHEER_PAGINAS.has(id) || magOnderdeel(huidigeToegang, PAGINA_ONDERDEEL[id])
-const PAGINA_NAAM = { 'instellingen-backup': 'Back-up', 'instellingen-gebruikers': 'Gebruikers', 'instellingen-keuzelijsten': 'Keuzelijsten', 'instellingen-seizoenen': 'Seizoenen', 'koers-projecten': 'Projecten', domeinen: 'Domeinen beheren', commissies: 'Commissies beheren', activiteiten: 'Activiteiten beheren', projecten: 'Projecten', samenwerkingen: 'Samenwerkingen', 'koers-visie': 'Visie en strategie', 'koers-visiebeheer': 'Visie en strategie beheren', projectenbeheer: 'Projecten beheren', samenwerkingenbeheer: 'Samenwerkingen beheren', club: 'Club', clubbeheer: 'Club beheren', 'identiteit-missie': 'Missie', domeinenoverzicht: 'Domeinoverzicht', vermogens: 'Domeinoverzicht', organogram: 'Organogram', seizoensplanner: 'Seizoensplan', 'identiteit-waarden': 'Waarden', 'identiteit-kaders': 'Kaders', 'identiteit-afspraken': 'Kaders', beheer: 'Domeinen beheren', identiteitbeheer: 'Missie beheren', 'identiteit-waardenbeheer': 'Waarden beheren', 'identiteit-kadersbeheer': 'Kaders beheren', 'identiteit-afsprakenbeheer': 'Kaders beheren', bibliotheekbeheer: 'Bibliotheek beheren', domeinenoverzichtbeheer: 'Domeinen beheren', organogrambeheer: 'Commissies beheren', seizoensplannerbeheer: 'Activiteiten beheren', account: 'Mijn account', instellingen: 'Instellingen', 'instellingen-beheer': 'Instellingen', rollen: 'Keuzelijsten' }
+const PAGINA_NAAM = { 'instellingen-backup': 'Back-up', 'instellingen-gebruikers': 'Gebruikers', 'instellingen-keuzelijsten': 'Keuzelijsten', 'instellingen-seizoenen': 'Seizoenen', 'koers-projecten': 'Projecten', domeinen: 'Domeinen beheren', commissies: 'Commissies beheren', activiteiten: 'Activiteiten beheren', projecten: 'Projecten', samenwerkingen: 'Samenwerkingen', 'koers-visie': 'Visie en strategie', 'koers-visiebeheer': 'Visie en strategie beheren', projectenbeheer: 'Projecten beheren', samenwerkingenbeheer: 'Samenwerkingen beheren', club: 'Club', clubbeheer: 'Club beheren', 'identiteit-missie': 'Missie', domeinenoverzicht: 'Domeinoverzicht', vermogens: 'Domeinoverzicht', organogram: 'Organogram', seizoensplanner: 'Seizoensplan', 'identiteit-waarden': 'Waarden', 'identiteit-kaders': 'Kaders', 'identiteit-afspraken': 'Kaders', beheer: 'Domeinen beheren', identiteitbeheer: 'Missie beheren', 'identiteit-waardenbeheer': 'Waarden beheren', 'identiteit-kadersbeheer': 'Kaders beheren', 'identiteit-afsprakenbeheer': 'Kaders beheren', bibliotheekbeheer: 'Bibliotheek beheren', vacaturesbeheer: 'Vacatures beheren', domeinenoverzichtbeheer: 'Domeinen beheren', organogrambeheer: 'Commissies beheren', seizoensplannerbeheer: 'Activiteiten beheren', account: 'Mijn account', instellingen: 'Instellingen', 'instellingen-beheer': 'Instellingen', rollen: 'Keuzelijsten' }
 
 const navNaam = id => ZIJMENU.flatMap(g => g.items).find(i => i.id === id)?.naam || PAGINA_NAAM[id] || id
+
+// CK-273: de schermen van Vacatures staan in een eigen bestand en krijgen hier de gedeelde bouwstenen
+const { renderVacatures, renderVacaturesBeheer, naarVacature } = vacatureSchermen({
+  db, esc, menuIcoon, pictogramHTML, uitlegTekst: (...a) => uitlegTekst(...a), alineaHTML: (...a) => alineaHTML(...a), valideerVelden, metOpslaan, bevestig, stilFocus, toonOk, meldingInBeeld,
+  appShellHTML, bindAppShell, bindMeldblokken, enkelTabKop, beherenKnop, terugKnop, leegBlok, meldingenHTML, toevoegRegelHTML, actieKnopHTML, laadfoutHTML, bindHerlaad,
+  maakVenster, openTekstVenster, bindAlinea, zetNaVenster, verwijderUitLijst, bevestigVerwijderen, geenBeheer, navigeer, vandaagTekst, datumVoluit,
+  clubId: () => huidigClubId, magVacatureVan: commissieId => magVacatureVan(huidigeToegang, commissieId),
+  laadDomeinen: laadStructuurelementen, laadCommissies: () => laadOnderdelen(db, huidigClubId, 'commissies'), laadRollen: () => laadCommissierollen(db, huidigClubId),
+})
 
 const NAV_DOEL = new Map([
   ['home', renderHome],
@@ -2736,6 +2760,8 @@ const NAV_DOEL = new Map([
   ['projectenbeheer', g => renderOnderdeelBeheer(g, 'projecten', { vm: 'koers-projecten' })],
   ['samenwerkingenbeheer', g => renderOnderdeelBeheer(g, 'samenwerkingen', { vm: 'samenwerkingen' })],
   ['bibliotheek', renderBibliotheek],
+  ['vacatures', renderVacatures],
+  ['vacaturesbeheer', renderVacaturesBeheer],
   ['verenigingsmodel', renderDomeinen],
   ['domeinenoverzicht', renderDomeinen],
   ['vermogens', g => renderDomeinen(g, { vermogens: true })],
@@ -3625,17 +3651,21 @@ async function renderPijlersDomeinenBeheer(gebruiker, { filter = 'alles', vm } =
       const domein = huidigeItems.find(x => x.id === id) || { id, naam: rij?.querySelector('.cel-naam')?.textContent || '' }
       wisMeldingen(knop.closest('[data-meldblok]'))
       // Zijn vermogens gaan mee weg (CK-185). Vers tellen, en ook of een ervan nog activiteiten heeft; mislukt dat, dan niet.
-      let vooraf
+      let vooraf, vacatures
       try {
-        vooraf = await metTijdslimiet(bekijkDomeinVoorVerwijderen(db, clubId, id))
+        ;[vooraf, vacatures] = await metTijdslimiet(Promise.all([bekijkDomeinVoorVerwijderen(db, clubId, id), telVacaturesVan(db, clubId, 'domeinId', id)]))
       } catch (fout) {
         console.error('Vermogens tellen mislukt:', fout?.code)
-        if (lijstEl.isConnected) meldNietWeg(knop, `Domein ${domein.naam} kan nu niet worden verwijderd: de vermogens en activiteiten konden niet worden geteld. Herlaad de pagina en probeer het opnieuw.`)
+        if (lijstEl.isConnected) meldNietWeg(knop, `Domein ${domein.naam} kan nu niet worden verwijderd: de vermogens, activiteiten en vacatures konden niet worden geteld. Herlaad de pagina en probeer het opnieuw.`)
         return
       }
       if (!knop.isConnected) return
       if (vooraf.metActiviteiten.length) {
         meldNietWeg(knop, `Domein ${domein.naam} kan niet weg: ${metActiviteitenTekst(vooraf.metActiviteiten)} ${vooraf.metActiviteiten.length === 1 ? 'hoort' : 'horen'} nog bij activiteiten. Koppel die eerst aan een ander vermogen via Verenigingsmodel → Seizoensplan → Beheren.`)
+        return
+      }
+      if (vacatures) {
+        meldNietWeg(knop, `Domein ${domein.naam} kan niet weg: er ${vacatures === 1 ? 'hoort nog 1 vacature' : `horen nog ${vacatures} vacatures`} bij, ook gesloten vacatures tellen mee. Kies daar eerst een ander domein via Vrijwilligers → Vacatures → Beheren.`)
         return
       }
       const n = vooraf.vermogens.length
@@ -5697,14 +5727,14 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
       let rollen = 0
       // Een commissie met activiteiten kan niet weg (CK-170). Vers tellen; mislukt dat, dan ook niet.
       if (soort === 'commissies') {
-        let n
+        let n, vacatures
         try {
-          n = await metTijdslimiet(telActiviteitenVanCommissie(db, clubId, id))
+          ;[n, vacatures] = await metTijdslimiet(Promise.all([telActiviteitenVanCommissie(db, clubId, id), telVacaturesVan(db, clubId, 'commissieId', id)]))
         } catch (e) {
           console.error('Activiteiten tellen mislukt:', e?.code)
           if (!lijstEl.isConnected) return
           sectieOk.textContent = ''
-          sectieFout.textContent = `Commissie ${x.naam} kan nu niet worden verwijderd: de activiteiten konden niet worden geteld. Herlaad de pagina en probeer het opnieuw.`
+          sectieFout.textContent = `Commissie ${x.naam} kan nu niet worden verwijderd: de activiteiten en vacatures konden niet worden geteld. Herlaad de pagina en probeer het opnieuw.`
           meldingInBeeld(sectieFout)
           return
         }
@@ -5712,6 +5742,12 @@ async function renderOnderdeelBeheer(gebruiker, soort, { vm } = {}) {
         if (n > 0) {
           sectieOk.textContent = ''
           sectieFout.textContent = `Commissie ${x.naam} hoort nog bij ${activiteitenTekst(n)}. Koppel die eerst aan een andere commissie via Verenigingsmodel → Seizoensplan → Beheren.`
+          meldingInBeeld(sectieFout)
+          return
+        }
+        if (vacatures > 0) {
+          sectieOk.textContent = ''
+          sectieFout.textContent = `Commissie ${x.naam} hoort nog bij ${vacatures === 1 ? '1 vacature' : `${vacatures} vacatures`}, ook gesloten vacatures tellen mee. Kies daar eerst een andere commissie via Vrijwilligers → Vacatures → Beheren.`
           meldingInBeeld(sectieFout)
           return
         }
@@ -7504,6 +7540,7 @@ const BEHEER_ONDERDELEN = [
   ['Seizoenen', 'Instellingen', 'instellingen-seizoenen'],
   ['Samenwerkingen', 'Verenigingsmodel → Samenwerkingen', 'samenwerkingenbeheer'],
   ['Documenten', 'Bibliotheek', 'bibliotheekbeheer'],
+  ['Vacatures', 'Vrijwilligers', 'vacaturesbeheer'],
 ]
 
 function renderBeheerpaginas(gebruiker) {
@@ -7709,8 +7746,8 @@ function renderBackup(gebruiker) {
 // CK-227: een beheerder voegt zelf gebruikers toe; die kiezen een wachtwoord via een e-mail van Firebase.
 const UITLEG_TOEGANG = uitlegTekst(
   'Beheerder: mag alles aanpassen, ook gebruikers en instellingen.',
-  'Coördinator: mag alles bekijken en alleen de aangevinkte onderdelen aanpassen. Bij Projecten horen de mijlpalen, bij Samenwerkingen de thema\'s en bij Activiteiten de uitvoeringen.',
-  'Geldt voor: met Alleen voor commissies mag een coördinator alleen activiteiten en uitvoeringen van de gekozen commissies toevoegen, wijzigen en verwijderen.',
+  'Coördinator: mag alles bekijken en alleen de aangevinkte onderdelen aanpassen. Bij Projecten horen de mijlpalen, bij Samenwerkingen de thema\'s en bij Activiteiten de uitvoeringen. Wie Vacatures heeft, mag ook publiceren en alle concepten bekijken.',
+  'Geldt voor: met Alleen voor commissies kan een coördinator alleen Activiteiten en Vacatures krijgen, en dan alleen die van de gekozen commissies aanpassen.',
   'Lezer: mag alles bekijken en niets aanpassen.',
   'Een nieuwe gebruiker krijgt een e-mail met een link om een wachtwoord te kiezen. Is die niet aangekomen of verlopen, stuur hem dan opnieuw via het potlood.',
   'De gebruiker ziet een nieuwe rol na het herladen van de pagina.',
@@ -7798,11 +7835,11 @@ async function renderGebruikers(gebruiker) {
                 <select class="form-input" id="toegang-bereik"><option value="club">Hele club</option><option value="commissies"${g?.commissies ? ' selected' : ''}>Alleen voor commissies</option></select>
               </div>
               <fieldset class="form-groep form-breed koers-domeinen" id="toegang-commissies" aria-describedby="toegang-commissies-fout"${rol === 'coordinator' && g?.commissies ? '' : ' hidden'}>
-                <legend class="form-label">Mag activiteiten aanpassen van</legend>
+                <legend class="form-label">Alleen voor deze commissies</legend>
                 <div class="koers-vinken">${commissies.map(c => `<label class="soort-optie"><input type="checkbox" name="toegang-commissie" value="${esc(c.id)}"${g?.commissies?.includes(c.id) ? ' checked' : ''}> ${esc(c.naam)}</label>`).join('') || 'Er zijn nog geen commissies.'}</div>
                 <span class="form-fout" id="toegang-commissies-fout"></span>
               </fieldset>
-              <fieldset class="form-groep form-breed koers-domeinen" id="toegang-onderdelen" aria-describedby="toegang-onderdelen-fout"${rol === 'coordinator' && !g?.commissies ? '' : ' hidden'}>
+              <fieldset class="form-groep form-breed koers-domeinen" id="toegang-onderdelen" aria-describedby="toegang-onderdelen-fout"${rol === 'coordinator' ? '' : ' hidden'}>
                 <legend class="form-label">Mag aanpassen</legend>
                 <div class="koers-vinken">${TOEGANG_ONDERDELEN.map(([k, n]) => `<label class="soort-optie"><input type="checkbox" name="toegang-onderdeel" value="${k}"${onderdelen.includes(k) ? ' checked' : ''}> ${n}</label>`).join('')}</div>
                 <span class="form-fout" id="toegang-onderdelen-fout"></span>
@@ -7821,9 +7858,12 @@ async function renderGebruikers(gebruiker) {
       const perCommissie = el('toegang-bereik').value === 'commissies'
       el('toegang-bereik-groep').hidden = !coordinator
       el('toegang-commissies').hidden = !coordinator || !perCommissie
-      el('toegang-onderdelen').hidden = !coordinator || perCommissie
+      el('toegang-onderdelen').hidden = !coordinator
+      // Voor alleen bepaalde commissies kan niet elk onderdeel
+      for (const i of venster.lijf.querySelectorAll('input[name="toegang-onderdeel"]')) i.closest('label').hidden = perCommissie && !PER_COMMISSIE.includes(i.value)
     }
     for (const id of ['toegang-rol', 'toegang-bereik']) el(id).addEventListener('change', toonVelden)
+    toonVelden()
   }
 
   // Na opslaan of intrekken: vers laden; 'weg' = een andere beheerder trok de toegang intussen in
@@ -7841,7 +7881,8 @@ async function renderGebruikers(gebruiker) {
     const rol = el('toegang-rol').value
     const aangevinkt = naam => [...venster.lijf.querySelectorAll(`input[name="${naam}"]:checked`)].map(i => i.value)
     if (rol !== 'coordinator') return { rol, onderdelen: [] }
-    return el('toegang-bereik').value === 'commissies' ? { rol, onderdelen: ['activiteiten'], commissies: aangevinkt('toegang-commissie') } : { rol, onderdelen: aangevinkt('toegang-onderdeel') }
+    const onderdelen = aangevinkt('toegang-onderdeel')
+    return el('toegang-bereik').value === 'commissies' ? { rol, onderdelen: onderdelen.filter(k => PER_COMMISSIE.includes(k)), commissies: aangevinkt('toegang-commissie') } : { rol, onderdelen }
   }
   const toegangRegels = f => [['toegang-rol', 'toegang-rol-fout', f.rol || ''], ['toegang-commissies', 'toegang-commissies-fout', f.commissies || ''], ['toegang-onderdelen', 'toegang-onderdelen-fout', f.onderdelen || '']]
   const vraagBeheerder = email => bevestig(`${email} beheerder maken? Een beheerder mag alles aanpassen, ook de toegang van jou en anderen.`, { titel: 'Beheerder maken', ja: 'Beheerder maken' })

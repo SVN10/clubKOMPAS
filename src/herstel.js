@@ -4,6 +4,8 @@
 // - Wat bij elkaar hoort is één eenheid en gaat samen terug: project met mijlpalen, commissie met rollen, samenwerking met
 //   thema's, activiteit met uitvoeringen, document met versies, vermogen met zijn naamdocument.
 // - Verwijst iets naar een onderdeel dat ook weg is, dan gaat dat mee (nodig). Kan iets niet terug, dan staat er een reden bij.
+// - Een vacature (CK-273) die er nog is, krijgt alleen haar teksten of een verdwenen concept terug; sluiten, openen en
+//   publiceren is vooruitgang. De inhoud van het document en van de versie die leden zien, gaan altijd samen.
 // - De volgorde telt niet als verschil. Gebruikers, de visie en de oude collecties doen niet mee.
 // - De Firestore-regels controleren alles wat wordt teruggezet; elke eenheid is alles of niets.
 // Een stand is { pad → gegevens }, zoals documenten in een back-up.
@@ -24,7 +26,7 @@ export const MAX_BACKUP_BYTES = 20 * 1024 * 1024
 const SOORTEN = [
   ['instellingen', 'Club'], ['keuzelijsten', 'Keuzelijst'], ['commissierollen', 'Clubrol'], ['structuurelementen', 'Domein'],
   ['vermogens', 'Vermogen'], ['commissies', 'Commissie'], ['samenwerkingen', 'Samenwerking'], ['projecten', 'Project'],
-  ['seizoenen', 'Seizoen'], ['activiteiten', 'Activiteit'], ['koers', ''], ['identiteit', ''], ['documenten', 'Document'], ['kaders', 'Kader'],
+  ['seizoenen', 'Seizoen'], ['activiteiten', 'Activiteit'], ['koers', ''], ['identiteit', ''], ['documenten', 'Document'], ['kaders', 'Kader'], ['vacatures', 'Vacature'],
 ]
 const SOORT_NAAM = Object.fromEntries(SOORTEN)
 // De onderdelen die bij een eenheid horen: [collectie, veld met het id van de eenheid, naam]
@@ -60,14 +62,15 @@ export function leesBackup(tekst, { projectId, clubId }) {
   return { gemaaktOp: b.gemaaktOp, documenten: b.documenten }
 }
 
-// Stand → per collectie een Map van id naar gegevens; versies van kaders onder 'versies' met het hele pad als id
+// Stand → per collectie een Map van id naar gegevens; versies van kaders onder 'versies' en die van vacatures onder
+// 'vacatureversies', met het hele pad als id
 function perCollectie(stand, clubId) {
   const uit = new Map()
   const begin = `clubs/${clubId}/`.length
   for (const [pad, d] of Object.entries(stand)) {
     const [naam, id, sub, subId] = pad.slice(begin).split('/')
     if (!id) continue
-    const sleutel = sub || naam
+    const sleutel = sub && naam === 'vacatures' ? 'vacatureversies' : sub || naam
     if (!uit.has(sleutel)) uit.set(sleutel, new Map())
     uit.get(sleutel).set(sub ? `${id}/${subId}` : id, d)
   }
@@ -84,6 +87,7 @@ const VELDNAAM = {
   onderdelen: 'Doelen en tactieken', titel: 'Titel', koppeling: 'Wanneer', link: 'Link', openbaar: 'Openbaar', resultaat: 'Meetbaar resultaat', bovenId: 'Hoort bij',
   domeinen: 'Domeinen', vanaf: 'Vanaf', tot: 'Tot', tekst: 'Tekst', uitleg: 'Uitleg', waarden: 'Waarden', geldigVanaf: 'Geldig vanaf', vastgesteldDoor: 'Vastgesteld door',
   besluitdatum: 'Besluitdatum', reden: 'Reden', vastgesteldOp: 'Vastgesteld op', herzienOp: 'Herzien op', namen: 'Lijst', periodes: 'Datums',
+  doen: 'Wat ga je doen', voorJou: 'Iets voor jou', tijd: 'Hoeveel tijd',
 }
 const FUNCTIE_NAAM = { structuurelementen: 'Eindverantwoordelijke', commissies: 'Bestuursfunctie' }
 const veldnaam = (soort, k) => (k === 'bestuursfunctieId' ? FUNCTIE_NAAM[soort] || 'Eerste aanspreekpunt' : VELDNAAM[k] || k)
@@ -101,7 +105,7 @@ const VASTE_TEKST = {
 export function maakPlan(stand, standNu, { clubId, vandaag }) {
   const was = perCollectie(stand, clubId)
   const nu = perCollectie(standNu, clubId)
-  const pad = (naam, id) => `clubs/${clubId}/${naam}/${naam === 'kaders' && id.includes('/') ? id.replace('/', '/versies/') : id}`
+  const pad = (naam, id) => `clubs/${clubId}/${naam}/${['kaders', 'vacatures'].includes(naam) && id.includes('/') ? id.replace('/', '/versies/') : id}`
   const lijstNu = id => optiesVan(id, nu('keuzelijsten').get(id))
   const jaren = kaart => [...kaart].filter(([id]) => /^20\d\d$/.test(id)).map(([id, d]) => ({ jaar: Number(id), ...seizoenVelden(d) }))
   const seizoenenNu = jaren(nu('seizoenen'))
@@ -237,7 +241,7 @@ export function maakPlan(stand, standNu, { clubId, vandaag }) {
     if (naam === 'rolkoppelingen') return `Rol ${naamVan('commissierollen', d.commissierolId)}`
     if (naam === 'themas') return `Thema ${d.naam}`
     if (naam === 'mijlpalen') return `Mijlpaal ${d.beschrijving} (${datum(d.datum)})`
-    if (naam === 'versies') return `Versie ${d.nummer}`
+    if (['versies', 'vacatureversies'].includes(naam)) return `Versie ${d.nummer}`
     return `Uitvoering ${d.titel ? `${d.titel}, ` : ''}${datum(d.begindatum)}`
   }
 
@@ -276,6 +280,31 @@ export function maakPlan(stand, standNu, { clubId, vandaag }) {
         zet(e, { hoofd: true, pad: pad(naam, id), nu: n, doel, titel: '', weg: false,
           verschillen: oud.filter(([k, t]) => huidig.find(([x]) => x === k)?.[1] !== t).map(([k, t]) => ({ veld: t, nu: huidig.find(([x]) => x === k)?.[1] || 'weg', wordt: t })),
           reden: dubbel ? 'Er zouden twee soorten met dezelfde naam zijn.' : opties.length > MAX_SOORTEN ? `De lijst zou meer dan ${MAX_SOORTEN} soorten krijgen.` : '' })
+      } else if (naam === 'vacatures') {
+        const versiesVan = kaart => new Map([...kaart('vacatureversies')].filter(([k]) => k.startsWith(`${id}/`)).map(([, x]) => [x.nummer, x]))
+        const toen = versiesVan(was), nuV = versiesVan(nu)
+        const bestaat = x => ['domeinId', 'commissieId'].map(k => (x.status === 'vervallen' ? '' : verwijs(e, WIJST_NAAR[k], x[k], k === 'domeinId' ? 'Het domein' : 'De commissie'))).find(Boolean) || ''
+        const versie = (x, extra) => zet(e, { pad: pad(naam, `${id}/${x.nummer}`), nu: nuV.get(x.nummer), doel: x, titel: kindTitel('vacatureversies', x), weg: !nuV.has(x.nummer), verschillen: [], reden: '', ...extra })
+        const zelfde = x => { const y = nuV.get(x.nummer); return !!y && ['status', 'gemaaktDoor', 'gemaaktOp', 'gepubliceerdOp'].every(k => x[k] === y[k]) }
+        if (!n) {
+          const reden = toen.has(d.nummer) ? [...toen.values()].map(bestaat).find(Boolean) || '' : 'De back-up van deze vacature is niet compleet.'
+          zet(e, { hoofd: true, pad: pad(naam, id), nu: n, doel: d, titel: '', weg: true, verschillen: [], reden })
+          e.reden = reden
+          for (const x of [...toen.values()].sort((a, b) => a.nummer - b.nummer)) versie(x)
+        } else {
+          for (const x of toen.values()) {
+            if (x.status === 'vervallen') continue
+            const y = nuV.get(x.nummer)
+            if (y ? !zelfde(x) || gelijk(x, y) : x.status !== 'concept' || n.status === 'concept' || x.nummer !== n.nummer + 1) continue
+            const reden = bestaat(x)
+            const verschillen = y ? verschilTekst(naam, y, x) : []
+            // Wat leden zien (of het eerste concept): het document gaat mee
+            if (x.nummer === n.nummer) {
+              zet(e, { hoofd: true, pad: pad(naam, id), nu: n, doel: { ...d, status: n.status }, titel: '', weg: false, verschillen, reden })
+              versie(x, { reden })
+            } else versie(x, { verschillen, reden })
+          }
+        }
       } else {
         const isAmbitie = naam === 'identiteit' && d.soort === 'ambitie'
         const zonderOud = x => (isAmbitie ? identiteitVelden('ambitie', x) : x)   // periode en domeinen zijn weg (CK-261)

@@ -1763,6 +1763,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
   .venster-lijf .vm-blok .uv-regel { grid-template-columns: 24px minmax(0, 1fr); grid-template-areas: "nr naam" ". domein" ". acties"; }
 }
 
+.koers-vinken > [hidden] { display: none; }   /* .soort-optie zet zelf display (CK-273) */
 /* CK-183: vinkje in het venster van een rol; geen form-groep, zodat het venster smal blijft */
 .vink-veld { display: grid; gap: 4px; justify-items: start; }
 .vink-veld .soort-optie { min-height: 32px; gap: 10px; }
@@ -2014,7 +2015,7 @@ input.form-input:is(:-webkit-autofill, :autofill):is(:hover, :focus) {
 .waarde-blok + .waarde-blok, .missie-blok + .waarde-blok, .waarde-blok + .id-groep, :is(.waarde-blok, .missie-blok, .id-groep, .leeg-blok) + .toevoeg-regel { margin-top: 20px; }
 .waarde-blok.zonder-kop { padding-top: 12px; }   /* de missie: geen naam boven het blok (CK-258) */
 .waarde-kop { padding: 16px 0 0; }
-.waarde-kop h3 { margin: 0; font-size: var(--fs-paragraaf); line-height: 24px; font-weight: 600; color: var(--petrol); overflow-wrap: anywhere; min-width: 0; }
+.waarde-kop :is(h3, h4) { margin: 0; font-size: var(--fs-paragraaf); line-height: 24px; font-weight: 600; color: var(--petrol); overflow-wrap: anywhere; min-width: 0; }
 .waarde-versies { list-style: none; margin: 0; padding: 0; }
 .waarde-versie { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; padding: 4px 0; margin-bottom: 8px; }
 .waarde-versie.nieuw { border-left: 2px solid var(--orange); padding-left: 12px; }
@@ -2157,7 +2158,7 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
 .ambitie-klap > summary > svg { width: 14px; height: 14px; margin-top: 5px; color: var(--muted); transition: transform .15s; }
 .ambitie-klap[open] > summary > svg { transform: rotate(90deg); }
 .ambitie-klap > summary:hover > svg { color: var(--petrol); }
-.ambitie-klap h3 { margin: 0; font-size: var(--fs-paragraaf); line-height: 24px; font-weight: 600; color: var(--petrol); overflow-wrap: anywhere; }
+.ambitie-klap :is(h3, h4) { margin: 0; font-size: var(--fs-paragraaf); line-height: 24px; font-weight: 600; color: var(--petrol); overflow-wrap: anywhere; }
 .ambitie-klap > summary .missie-nu { display: block; margin-top: 8px; }
 .ambitie-klap-lijf { padding: 0 0 8px 24px; }   /* onder de titel, niet onder het pijltje */
 .ambitie-klap-lijf > .waarde-versies .ambitie-delen { margin-top: 0; }
@@ -2181,6 +2182,24 @@ textarea.form-input.id-tekst-veld { min-height: 144px; resize: vertical; line-he
   .ambitie-rij > .id-acties { margin: 4px 0 0; }
   .ambitie-tactiek { margin-left: 8px; }
 }
+
+/* Vacatures (CK-273): per domein een groep met een wit blok per vacature; de vaste vragen van het sjabloon klappen open */
+.vac-groep .groep-kop { margin: 0; }
+.ambitie-klap > summary .id-besluit-tekst { display: block; margin-top: 4px; }
+.vac-inhoud > * { margin: 0; line-height: 24px; overflow-wrap: anywhere; }
+.vac-inhoud > .vac-kop { margin-top: 20px; font-size: var(--fs-lopend); font-weight: 600; color: var(--petrol); }
+.vac-inhoud > .vac-kop:first-child { margin-top: 0; }
+.vac-inhoud > .vac-kop + * { margin-top: 4px; }
+.vac-punten { padding-left: 20px; list-style: disc; }
+.vac-versie { min-width: 0; }
+.vac-versie > summary { list-style: none; display: grid; grid-template-columns: 14px minmax(0, 1fr); column-gap: 10px; font-size: var(--fs-toelichting); line-height: 24px; font-style: italic; color: var(--muted); overflow-wrap: anywhere; cursor: pointer; }
+.vac-versie > summary::-webkit-details-marker { display: none; }
+.vac-versie > summary:hover { color: var(--petrol); }
+.vac-versie > summary:focus-visible { outline: 2px solid var(--orange); outline-offset: 1px; }
+.vac-versie > summary > svg { width: 14px; height: 14px; margin-top: 5px; transition: transform .15s; }
+.vac-versie[open] > summary > svg { transform: rotate(90deg); }
+.vac-versie > .vac-inhoud { padding: 12px 0 8px 24px; }
+@media (prefers-reduced-motion: reduce) { .vac-versie > summary > svg { transition: none; } }
 
 /* Te lange tekst in een tabelrij: één regel, afgekapt met ... (CK-270; Paul, 20-12-2026). Alleen als de kolommen naast elkaar
    staan; op de telefoon en tablet loopt de tekst door. De hele tekst staat bij aanwijzen in het labeltje (src/afkappen.js).

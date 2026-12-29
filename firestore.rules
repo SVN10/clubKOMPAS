@@ -59,15 +59,15 @@ service cloud.firestore {
       return d.rol in ['beheerder', 'coordinator', 'lezer', 'geen']
         && (d.rol == 'coordinator'
             ? d.onderdelen is list && d.onderdelen.size() >= 1
-              && d.onderdelen.hasOnly(['activiteiten', 'projecten', 'samenwerkingen', 'bibliotheek'])
+              && d.onderdelen.hasOnly(['activiteiten', 'projecten', 'samenwerkingen', 'bibliotheek', 'vacatures'])
               && d.onderdelen.size() == d.onderdelen.toSet().size()
             : !('onderdelen' in d))
         && (!('commissies' in d) || geldigeCommissiekeuze(d));
     }
-    // Alleen voor commissies (CK-228): 1 tot 30 verschillende ids, en dan kan alleen Activiteiten. Of de commissie bestaat,
+    // Alleen voor commissies (CK-228): 1 tot 30 verschillende ids, en dan kunnen alleen Activiteiten en Vacatures (CK-273). Of de commissie bestaat,
     // kiest de app; een id van een verwijderde commissie telt alleen nog voor activiteiten die daar (door de console) op achterbleven.
     function geldigeCommissiekeuze(d) {
-      return d.rol == 'coordinator' && d.onderdelen.hasOnly(['activiteiten'])
+      return d.rol == 'coordinator' && d.onderdelen.hasOnly(['activiteiten', 'vacatures'])
         && d.commissies is list && d.commissies.size() >= 1 && d.commissies.size() <= 30
         && d.commissies.size() == d.commissies.toSet().size()
         && d.commissies.join('|').matches('[A-Za-z0-9_-]{1,100}([|][A-Za-z0-9_-]{1,100})*');
@@ -597,6 +597,88 @@ service cloud.firestore {
         || (oud.status == 'vastgesteld' && nieuw.status == 'vervallen' && nieuw.diff(oud).affectedKeys().hasOnly(['status']));
     }
 
+    // ── Vacatures (CK-273) ──
+    // Een vacature is een document met de inhoud die leden zien, en versies eronder met dezelfde inhoud plus de maker. De inhoud
+    // van het document is altijd gelijk aan die van versie `nummer`: de gepubliceerde, of versie 1 zolang er niets is gepubliceerd.
+    // Zo leest een lid alleen het document en nooit de maker.
+    function vacaturePad(clubId, id) {
+      return /databases/$(database)/documents/clubs/$(clubId)/vacatures/$(id);
+    }
+    function vacatureversiePad(clubId, id, nummer) {
+      return /databases/$(database)/documents/clubs/$(clubId)/vacatures/$(id)/versies/$(string(nummer));
+    }
+    // Concepten, versies en gesloten vacatures lezen: beheerder, of coördinator met Vacatures (ook voor bepaalde commissies)
+    function beheertVacatures(clubId) {
+      let lid = get(/databases/$(database)/documents/clubs/$(clubId)/leden/$(request.auth.uid)).data;
+      return ingelogd()
+        && (lid.get('rol', '') == 'beheerder'
+            || (lid.get('rol', '') == 'coordinator' && lid.get('onderdelen', []) is list && 'vacatures' in lid.get('onderdelen', [])));
+    }
+    // Aanpassen: geldt een coördinator voor bepaalde commissies, dan alleen vacatures daarvan
+    function magVacature(clubId, commissieId) {
+      let lid = get(/databases/$(database)/documents/clubs/$(clubId)/leden/$(request.auth.uid)).data;
+      return beheertVacatures(clubId)
+        && (lid.rol == 'beheerder' || !('commissies' in lid) || (lid.commissies is list && commissieId in lid.commissies));
+    }
+    // Hoogstens 8 punten van 1 tot 120 tekens: elk één regel, getrimd, zonder stuurtekens
+    function geldigePunten(l) {
+      return l is list && l.size() <= 8
+        && (l.size() < 1 || l[0] is string) && (l.size() < 2 || l[1] is string) && (l.size() < 3 || l[2] is string)
+        && (l.size() < 4 || l[3] is string) && (l.size() < 5 || l[4] is string) && (l.size() < 6 || l[5] is string)
+        && (l.size() < 7 || l[6] is string) && (l.size() < 8 || l[7] is string)
+        && (l.size() == 0 || (l.join('\n').split('\n').size() == l.size()
+          && l.join('\n').matches('[^\\p{Z}\\p{Cc}\\p{Cf}]([^\\p{Zl}\\p{Zp}\\p{Cc}\\p{Cf}]{0,118}[^\\p{Z}\\p{Cc}\\p{Cf}])?(\\n[^\\p{Z}\\p{Cc}\\p{Cf}]([^\\p{Zl}\\p{Zp}\\p{Cc}\\p{Cf}]{0,118}[^\\p{Z}\\p{Cc}\\p{Cf}])?)*')));
+    }
+    function vacatureInhoud() {
+      return ['titel', 'domeinId', 'commissieId', 'beschrijving', 'doen', 'voorJou', 'tijd'];
+    }
+    // Alles behalve een concept is compleet. Domein en commissie moeten bestaan, behalve bij een vervallen versie.
+    function geldigeVacatureversie(clubId, d) {
+      return d.keys().hasOnly(vacatureInhoud().concat(['nummer', 'status', 'gemaaktDoor', 'gemaaktOp', 'gepubliceerdOp']))
+        && d.keys().hasAll(vacatureInhoud().concat(['nummer', 'status', 'gemaaktDoor', 'gemaaktOp', 'gepubliceerdOp']))
+        && d.nummer is int && d.nummer >= 1 && d.nummer <= 999
+        && d.status in ['concept', 'gepubliceerd', 'vervallen']
+        && koersTekst(d.titel, true, 80) && koersTekst(d.beschrijving, true, 300) && koersTekst(d.tijd, false, 60)
+        && geldigePunten(d.doen) && geldigePunten(d.voorJou)
+        && d.domeinId is string && d.domeinId.matches('[A-Za-z0-9_-]{1,100}')
+        && d.commissieId is string && d.commissieId.matches('[A-Za-z0-9_-]{1,100}')
+        && (d.status == 'vervallen' || (exists(/databases/$(database)/documents/clubs/$(clubId)/structuurelementen/$(d.domeinId))
+          && exists(commissiePad(clubId, d.commissieId))))
+        && tekstTot(d.gemaaktDoor, 254) && d.gemaaktDoor != ''
+        && geldigeDatum(d.gemaaktOp) && d.gemaaktOp != '' && geldigeDatum(d.gepubliceerdOp)
+        && (d.status == 'concept' ? d.gepubliceerdOp == ''
+          : (d.gepubliceerdOp != '' && d.doen.size() >= 1 && d.voorJou.size() >= 1 && d.tijd != ''));
+    }
+    // Het document v en versie x horen bij elkaar: zelfde inhoud, en een concept hoort bij een vacature die nooit is gepubliceerd
+    function vacatureKlopt(v, x) {
+      return v.titel == x.titel && v.domeinId == x.domeinId && v.commissieId == x.commissieId && v.beschrijving == x.beschrijving
+        && v.doen == x.doen && v.voorJou == x.voorJou && v.tijd == x.tijd && v.nummer == x.nummer
+        && (v.status == 'concept' ? (x.status == 'concept' && x.nummer == 1) : x.status == 'gepubliceerd');
+    }
+    function geldigeVacature(clubId, id, d) {
+      return d.keys().hasOnly(vacatureInhoud().concat(['status', 'nummer'])) && d.keys().hasAll(vacatureInhoud().concat(['status', 'nummer']))
+        && d.status in ['concept', 'open', 'gesloten'] && d.nummer is int
+        && vacatureKlopt(d, getAfter(vacatureversiePad(clubId, id, d.nummer)).data);
+    }
+    // De plek van een versie in haar vacature, na de schrijfactie: versie `nummer` is wat leden zien (of het eerste concept),
+    // een later concept volgt daar direct op, en alles ervoor is vervallen.
+    function vacatureversiePast(clubId, id, d) {
+      let v = getAfter(vacaturePad(clubId, id)).data;
+      return d.status == 'vervallen' ? d.nummer < v.nummer
+        : d.nummer == v.nummer
+          ? (vacatureKlopt(v, d) && (d.nummer == 1 || getAfter(vacatureversiePad(clubId, id, d.nummer - 1)).data.status == 'vervallen'))
+          : (d.status == 'concept' && v.status != 'concept' && d.nummer == v.nummer + 1);
+    }
+    // Een concept mag alles, behalve een andere maker. In een gepubliceerde versie alleen typefouten (evenveel punten), of vervallen.
+    function toegestaneVacaturewijziging(oud, nieuw) {
+      return (oud.status == 'concept' && nieuw.status in ['concept', 'gepubliceerd']
+          && !nieuw.diff(oud).affectedKeys().hasAny(['nummer', 'gemaaktDoor', 'gemaaktOp']))
+        || (oud.status == 'gepubliceerd' && nieuw.status == 'gepubliceerd'
+          && nieuw.diff(oud).affectedKeys().hasOnly(['titel', 'beschrijving', 'doen', 'voorJou', 'tijd'])
+          && nieuw.doen.size() == oud.doen.size() && nieuw.voorJou.size() == oud.voorJou.size())
+        || (oud.status == 'gepubliceerd' && nieuw.status == 'vervallen' && nieuw.diff(oud).affectedKeys().hasOnly(['status']));
+    }
+
     // ── Visie, strategie en tactiek (CK-222a) ──
     // Eén collectie koers met drie lagen: ambitie → strategisch doel (bovenId = een ambitie) → tactiek (bovenId = een doel).
     // Elk onderdeel dezelfde vaste velden (voor de generator, CK-222c): titel (1-80) en beschrijving en meetbaar resultaat
@@ -779,7 +861,7 @@ service cloud.firestore {
       // alles wat niet genoemd is, is dicht.
 
       // Lezen: elk lid. Schrijven (aanmaken, wijzigen, verwijderen): alleen een beheerder (P0d),
-      // en bij activiteiten, projecten, samenwerkingen en de bibliotheek ook een coördinator met dat onderdeel (CK-226),
+      // en bij activiteiten, projecten, samenwerkingen, de bibliotheek en vacatures ook een coördinator met dat onderdeel (CK-226),
       // bij activiteiten eventueel alleen voor de eigen commissies (CK-228).
       // Daarmee kan ook alleen een beheerder 'bevat' op een domein zetten of weghalen.
 
@@ -946,6 +1028,38 @@ service cloud.firestore {
             && toegestaneVersiewijziging(resource.data, request.resource.data)
             && (resource.data.status != 'concept' || vorigeKaderversieKlopt(clubId, kaderId, request.resource.data));
           allow delete: if isBeheerder(clubId) && resource.data.status == 'concept';
+        }
+      }
+
+      // Vacatures (CK-273): een lid leest alleen wat open staat en nooit de versies (daar staat de maker in). Verwijderen kan
+      // alleen als er nooit iets is gepubliceerd. Een andere commissie kiezen: de oude én de nieuwe tellen.
+      match /vacatures/{id} {
+        allow read: if beheertVacatures(clubId) || (isLid(clubId) && resource.data.status == 'open');
+        allow create: if magVacature(clubId, request.resource.data.commissieId) && geldigeVacature(clubId, id, request.resource.data);
+        allow update: if magVacature(clubId, resource.data.commissieId) && magVacature(clubId, request.resource.data.commissieId)
+          && geldigeVacature(clubId, id, request.resource.data)
+          && request.resource.data.nummer >= resource.data.nummer
+          && (resource.data.status == 'concept' || request.resource.data.status != 'concept');
+        allow delete: if magVacature(clubId, resource.data.commissieId) && resource.data.status == 'concept'
+          && !existsAfter(vacatureversiePad(clubId, id, 1));
+
+        // De maker is wie is ingelogd; een beheerder mag een ander adres zetten, voor het herstellen uit een back-up
+        match /versies/{nummer} {
+          allow read: if beheertVacatures(clubId);
+          allow create: if magVacature(clubId, request.resource.data.commissieId)
+            && magVacature(clubId, getAfter(vacaturePad(clubId, id)).data.commissieId)
+            && nummer == string(request.resource.data.nummer)
+            && (isBeheerder(clubId) || (request.resource.data.gemaaktDoor == request.auth.token.email && request.resource.data.status != 'vervallen'))
+            && geldigeVacatureversie(clubId, request.resource.data)
+            && vacatureversiePast(clubId, id, request.resource.data);
+          // Laten vervallen hoort bij het publiceren van de volgende versie: dan telt de commissie van de vacature ervoor
+          allow update: if magVacature(clubId, get(vacaturePad(clubId, id)).data.commissieId)
+            && (request.resource.data.status == 'vervallen' || magVacature(clubId, request.resource.data.commissieId))
+            && geldigeVacatureversie(clubId, request.resource.data)
+            && toegestaneVacaturewijziging(resource.data, request.resource.data)
+            && vacatureversiePast(clubId, id, request.resource.data);
+          allow delete: if magVacature(clubId, get(vacaturePad(clubId, id)).data.commissieId) && resource.data.status == 'concept'
+            && (!existsAfter(vacaturePad(clubId, id)) || getAfter(vacaturePad(clubId, id)).data.nummer != resource.data.nummer);
         }
       }
 

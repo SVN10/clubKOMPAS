@@ -1,0 +1,316 @@
+// Schermen van Vacatures (CK-273): de module Vrijwilligers met het tabblad Vacatures, en het beheer daarvan.
+// main.js geeft de gedeelde bouwstenen mee (app), zodat dit bestand main.js niet hoeft te importeren.
+// Alles staat per domein, in de volgorde van het Verenigingsmodel (CK-275; Paul, 29-12-2026).
+
+import {
+  MAX_TITEL, MAX_BESCHRIJVING, MAX_PUNTEN, MAX_PUNT, MAX_TIJD, VERSIE_LABEL, vacatureVelden, vacatureFouten,
+  conceptVan, gepubliceerdeVan, vervallenVan, vacaturesPerDomein, laadOpenVacatures, laadVacatures,
+  bewaarVacature, herstelTypefout, zetOpen, verwijderConcept,
+} from './vacatures.js'
+
+const REGELS_PUNTEN = `Zet elk punt op een eigen regel: hoogstens ${MAX_PUNTEN} punten van ${MAX_PUNT} tekens.`
+const UITLEG = ['Een concept zien leden niet. Na Publiceren staat de vacature bij Vrijwilligers en in de Bibliotheek.',
+  REGELS_PUNTEN,
+  'Gebruik geen namen van personen. Als contact staat vanzelf het algemene e-mailadres van de commissie erbij.',
+  'Is de vacature al gepubliceerd, dan zien leden de oude versie tot je de nieuwe publiceert. Dat geldt ook voor het domein en de commissie.']
+const UITLEG_TYPEFOUT = ['Deze versie is gepubliceerd. Herstel hier alleen een typefout; leden zien dat meteen. Verandert de inhoud, kies dan het potlood (Wijzigen).']
+const FOUT = {
+  'concept-bestaat': 'Iemand anders is intussen al een nieuwe versie begonnen. Sluit dit venster en herlaad de pagina.',
+  'intussen-gewijzigd': 'Iemand anders heeft deze vacature intussen gewijzigd. Kopieer je eigen tekst, herlaad de pagina en probeer het opnieuw.',
+}
+
+export function vacatureSchermen(app) {
+  const { db, esc, menuIcoon, pictogramHTML, uitlegTekst, alineaHTML, valideerVelden, metOpslaan, bevestig, stilFocus, toonOk, meldingInBeeld } = app
+
+  const lijstHTML = punten => `<ul class="vac-punten">${punten.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`
+  const deel = (kop, inhoud, niveau) => `<h${niveau} class="vac-kop">${kop}</h${niveau}>${inhoud || '<p class="id-besluit-tekst">Nog niet ingevuld</p>'}`
+  // De vaste onderdelen van het sjabloon; niveau = het kopniveau van de vragen
+  function inhoudHTML(v, commissie, niveau, metBeschrijving = false) {
+    const email = commissie?.email || ''
+    return `${metBeschrijving ? `<p>${esc(v.beschrijving)}</p>` : ''}${
+      deel('Wat ga je doen?', v.doen.length ? lijstHTML(v.doen) : '', niveau)}${
+      deel('Iets voor jou?', v.voorJou.length ? lijstHTML(v.voorJou) : '', niveau)}${
+      deel('Hoeveel tijd kost het?', v.tijd ? `<p>${esc(v.tijd)}</p>` : '', niveau)}${
+      deel('Interesse of eerst even sparren?', email ? `<p>Mail naar <a class="tussen-link" href="mailto:${esc(encodeURIComponent(email).replace('%40', '@'))}?subject=${encodeURIComponent(`Vacature ${v.titel}`)}">${esc(email)}</a></p>` : '<p class="id-besluit-tekst">De commissie heeft nog geen e-mailadres</p>', niveau)}`
+  }
+  const groepHTML = (domein, inhoud) => `
+          <div class="vermogen-groep vac-groep">
+            <h3 class="groep-kop"><span class="groep-picto">${domein ? pictogramHTML(domein, 'picto-klein') : ''}</span><span class="groep-naam">${esc(domein?.naam || 'Zonder domein')}</span></h3>
+            <div>${inhoud}
+            </div>
+          </div>`
+  const shell = (doel, knop, kruimels, inhoud) => app.appShellHTML({ actief: 'vacatures', kruimels: [['Home', 'home'], ['Vrijwilligers', 'vacatures'], ...kruimels], inhoud: `
+${app.enkelTabKop('Vrijwilligers', 'Vrijwilligers', doel, 'Vacatures', knop)}${inhoud}` })
+
+  // ── Vacatures: voor elk lid ──
+  // open: het id van de vacature die meteen uitgeklapt staat (vanuit de Bibliotheek)
+  async function renderVacatures(gebruiker, { open = '' } = {}) {
+    document.querySelector('#app').innerHTML = shell('vacatures', app.beherenKnop('vacaturesbeheer', 'Vacatures'), [['Vacatures']], `
+        <div class="sectie" role="region" aria-labelledby="vac-kop">
+          <div class="sectie-kop"><h2 id="vac-kop">Vacatures</h2></div>
+          <div class="sectie-lijf" id="vac-lijst"><p class="lijst-laden">De vacatures worden geladen...</p></div>
+        </div>`)
+    app.bindAppShell(gebruiker)
+    const lijstEl = document.getElementById('vac-lijst')
+    const clubId = app.clubId()
+
+    async function laad() {
+      let lijst, domeinen, commissies
+      try {
+        ;[lijst, domeinen, commissies] = await Promise.all([laadOpenVacatures(db, clubId), app.laadDomeinen(), app.laadCommissies()])
+      } catch (e) {
+        console.error('Vacatures laden mislukt:', e?.code)
+        if (lijstEl.isConnected) lijstEl.innerHTML = app.laadfoutHTML('De vacatures konden niet worden geladen.', 'vac-herlaad', e, 'de vacatures')
+        return false
+      }
+      if (!lijstEl.isConnected) return false
+      lijstEl.innerHTML = lijst.length ? `<div class="bib-groepen">${vacaturesPerDomein(lijst, domeinen).map(({ domein, vacatures }) => groepHTML(domein, vacatures.map(v => {
+        const c = commissies.find(x => x.id === v.commissieId)
+        return `
+              <section class="waarde-blok" aria-labelledby="vac-${esc(v.id)}">
+                <details class="ambitie-klap" data-vacature="${esc(v.id)}"${v.id === open ? ' open' : ''}>
+                  <summary>${menuIcoon('chevron')}<span class="waarde-tekst"><h4 id="vac-${esc(v.id)}">${esc(v.titel)}</h4><span class="id-besluit-tekst">${esc([c?.naam, v.tijd].filter(Boolean).join(', '))}</span><span class="missie-nu">${esc(v.beschrijving)}</span></span></summary>
+                  <div class="ambitie-klap-lijf vac-inhoud">${inhoudHTML(v, c, 5)}</div>
+                </details>
+              </section>`
+      }).join(''))).join('')}</div>` : app.leegBlok('Er zijn nu geen open vacatures.', { ander: '', doel: 'vacaturesbeheer', link: 'Vacature toevoegen' })
+      return true
+    }
+    app.bindHerlaad(lijstEl, 'vac-herlaad', laad, () => document.getElementById('inhoud'))
+    await laad()
+  }
+
+  // Vanuit de Bibliotheek naar één vacature: uitgeklapt, in beeld en met de focus erop
+  async function naarVacature(id, gebruiker) {
+    await app.navigeer('vacatures', gebruiker, { open: id })
+    const kop = document.querySelector(`#vac-lijst details[data-vacature="${CSS.escape(id)}"] > summary`)
+    kop?.focus({ preventScroll: true })
+    kop?.scrollIntoView({ block: 'start' })
+  }
+
+  // ── Vacatures beheren ──
+  async function renderVacaturesBeheer(gebruiker) {
+    if (app.geenBeheer(gebruiker, 'vacatures')) return
+    document.querySelector('#app').innerHTML = shell('vacaturesbeheer', app.terugKnop('vacatures', 'Vacatures'), [['Vacatures', 'vacatures'], ['Beheren']], `
+        ${app.meldingenHTML('vac-ok', 'vac-fout')}
+        <div class="sectie" data-meldblok role="region" aria-labelledby="vac-kop">
+          <div class="sectie-kop"><h2 id="vac-kop">Vacatures beheren</h2></div>
+          <div class="sectie-lijf">
+            <div id="vac-lijst"><p class="lijst-laden">De vacatures worden geladen...</p></div>
+            ${app.toevoegRegelHTML('vac-plus', 'Vacature toevoegen')}
+          </div>
+        </div>`)
+    app.bindAppShell(gebruiker)
+    app.bindMeldblokken()
+
+    const clubId = app.clubId()
+    const el = id => document.getElementById(id)
+    const lijstEl = el('vac-lijst')
+    const venster = app.maakVenster(lijstEl.closest('.sectie').parentElement)
+    const ok = el('vac-ok')
+    const fout = el('vac-fout')
+    const plus = () => el('vac-plus')
+    const mag = v => app.magVacatureVan(v.commissieId)
+    let lijst = []
+    let domeinen = []
+    let commissies = []
+    let rollen = []
+    const uitgeklapt = new Set()
+
+    const knopVan = (actie, id) => lijstEl.querySelector(`[data-actie="${actie}"]:not(:disabled)[data-id="${CSS.escape(id)}"]`)
+    const eersteKnop = id => ['bewerk', 'wijzigen', 'heropenen'].map(a => knopVan(a, id)).find(Boolean) || plus()
+    const commissieVan = id => commissies.find(c => c.id === id)
+    const foutenVan = (v, opties = {}) => vacatureFouten(v, { domeinIds: new Set(domeinen.map(d => d.id)), commissies, ...opties })
+    const datum = app.datumVoluit
+
+    // ── Lijst ──
+    const actieKnop = (actie, soort, v, reden = '') => app.actieKnopHTML(actie, v.id, soort, v.titel, '', mag(v) ? reden : 'Hoort bij een commissie die je niet beheert')
+    function versieHTML(v, x) {
+      const sleutel = `${v.id}/${x.nummer}`
+      const anders = [x.titel !== v.titel ? x.titel : '', x.domeinId !== v.domeinId ? domeinen.find(d => d.id === x.domeinId)?.naam : '', x.commissieId !== v.commissieId ? commissieVan(x.commissieId)?.naam : ''].filter(Boolean).join(', ')
+      let knoppen = ''
+      if (x.status === 'concept') {
+        const mist = Object.values(foutenVan(x, { compleet: true }))
+        knoppen = actieKnop('bewerk', 'schrijven', v) + actieKnop('publiceren', 'publiceren', v, mist.length ? 'Nog niet compleet. Open het concept en kies Publiceren om te zien wat er mist' : '')
+          + actieKnop('verwijder', v.status === 'concept' ? 'verwijder' : 'versieweg', v)
+      } else if (x.status === 'gepubliceerd') {
+        knoppen = actieKnop('typefout', 'typefout', v) + actieKnop('wijzigen', 'wijzigen', v, conceptVan(v) ? 'Er is al een concept van een nieuwe versie' : '')
+          + (v.status === 'open' ? actieKnop('sluiten', 'sluiten', v) : actieKnop('heropenen', 'heropenen', v))
+      }
+      return `
+                <li class="ambitie-versie${x.status === 'concept' ? ' nieuw' : ''}"><div class="ambitie-rij">
+                  <details class="vac-versie" data-versie="${esc(sleutel)}"${uitgeklapt.has(sleutel) ? ' open' : ''}>
+                    <summary>${menuIcoon('chevron')}<span>Versie ${x.nummer}: ${VERSIE_LABEL[x.status].toLowerCase()}${x.gepubliceerdOp ? ` op ${esc(datum(x.gepubliceerdOp))}` : ''}. Gemaakt op ${esc(datum(x.gemaaktOp))} door ${esc(x.gemaaktDoor)}${anders ? `. ${x.status === 'concept' ? 'Wordt' : 'Was'}: ${esc(anders)}` : ''}</span></summary>
+                    <div class="vac-inhoud">${inhoudHTML(x, commissieVan(x.commissieId), 5, true)}</div>
+                  </details>${knoppen ? `<div class="cel-acties id-acties">${knoppen}</div>` : ''}</div></li>`
+    }
+    function vacatureHTML(v) {
+      const oud = vervallenVan(v)
+      const stand = { concept: 'Nog niet gepubliceerd', open: 'Open', gesloten: 'Gesloten' }[v.status]
+      return `
+              <section class="waarde-blok" aria-labelledby="vac-${esc(v.id)}">
+                <div class="waarde-kop"><h4 id="vac-${esc(v.id)}">${esc(v.titel)}</h4><p class="id-besluit-tekst">${esc([commissieVan(v.commissieId)?.naam, stand].filter(Boolean).join('. '))}</p></div>
+                <ul class="waarde-versies">${[gepubliceerdeVan(v), conceptVan(v)].filter(Boolean).map(x => versieHTML(v, x)).join('')}
+                </ul>${oud.length ? `
+                <details class="waarde-eerder" data-versie="${esc(v.id)}"${uitgeklapt.has(v.id) ? ' open' : ''}>
+                  <summary>${menuIcoon('chevron')}${oud.length === 1 ? '1 eerdere versie' : `${oud.length} eerdere versies`}<span class="sr-only"> van ${esc(v.titel)}</span></summary>
+                  <ul class="waarde-versies">${oud.map(x => versieHTML(v, x)).join('')}
+                  </ul>
+                </details>` : ''}
+              </section>`
+    }
+    async function laadEnRender() {
+      try {
+        ;[lijst, domeinen, commissies, rollen] = await Promise.all([laadVacatures(db, clubId), app.laadDomeinen(), app.laadCommissies(), app.laadRollen().catch(() => [])])
+      } catch (e) {
+        console.error('Vacatures laden mislukt:', e?.code)
+        if (lijstEl.isConnected) {
+          venster.sluit()
+          lijstEl.innerHTML = app.laadfoutHTML('De vacatures konden niet worden geladen.', 'vac-herlaad', e, 'de vacatures')
+        }
+        return false
+      }
+      if (!lijstEl.isConnected) return false
+      lijstEl.innerHTML = lijst.length ? `<div class="bib-groepen">${vacaturesPerDomein(lijst, domeinen).map(g => groepHTML(g.domein, g.vacatures.map(vacatureHTML).join(''))).join('')}</div>`
+        : '<div class="leeg-blok"><p>Er zijn nog geen vacatures.</p></div>'
+      return true
+    }
+
+    // ── Venster ──
+    const veld = (id, label, invoer, breed = true) => `
+              <div class="form-groep${breed ? ' form-breed' : ''}">
+                <label class="form-label" for="${id}">${label}</label>
+                ${invoer}
+                <span class="form-fout" id="${id}-fout"></span>
+              </div>`
+    const tekstvak = (id, label, punten, voorbeeld) => veld(id, label, `<textarea class="form-input id-tekst-veld vac-tekstvak" id="${id}" rows="4" placeholder="${voorbeeld}" aria-describedby="${id}-fout">${esc(punten.join('\n'))}</textarea>`)
+    const opties = (rijen, gekozen) => rijen.map(x => `<option value="${esc(x.id)}"${x.id === gekozen ? ' selected' : ''}>${esc(x.naam)}</option>`).join('')
+    const domeinOpties = gekozen => `<option value="">Kies een domein</option>${[['Pijlers', 'pijler'], ['Ondersteunende domeinen', 'domein'], ['Overkoepelende domeinen', 'overkoepelend']].map(([naam, type]) => {
+      const rijen = domeinen.filter(d => d.type === type)
+      return rijen.length ? `<optgroup label="${naam}">${opties(rijen, gekozen)}</optgroup>` : ''
+    }).join('')}`
+    const contactTekst = id => (id ? commissieVan(id)?.email || 'Deze commissie heeft nog geen e-mailadres' : 'Kies eerst een commissie')
+
+    const VELDEN = [['titel'], ['domein', 'domeinId'], ['commissie', 'commissieId'], ['beschrijving'], ['doen'], ['voorJou'], ['tijd']]
+    // Wat er in het venster staat; een veld dat er niet is (typefout), komt uit basis
+    const lees = basis => vacatureVelden(Object.fromEntries(VELDEN.map(([id, k = id]) => [k, el(`vac-${id}`)?.value ?? basis[k]])))
+    const toonFouten = f => valideerVelden(VELDEN.filter(([id]) => el(`vac-${id}`)).map(([id, k = id]) => [`vac-${id}`, `vac-${id}-fout`, f[k] || '']))
+
+    function veldenHTML(w, typefout) {
+      // Een coördinator voor bepaalde commissies kiest alleen uit de eigen
+      const keuze = commissies.filter(c => app.magVacatureVan(c.id))
+      return `${veld('vac-titel', 'Naam van de rol', `<input class="form-input" id="vac-titel" type="text" value="${esc(w.titel)}" maxlength="${MAX_TITEL}" autocomplete="off" list="vac-rollen" placeholder="Bijv. Teammanager jeugd" aria-describedby="vac-titel-fout"><datalist id="vac-rollen">${rollen.map(r => `<option value="${esc(r.naam)}"></option>`).join('')}</datalist>`)}${typefout ? '' : `${
+        veld('vac-domein', 'Domein', `<select class="form-input" id="vac-domein" aria-describedby="vac-domein-fout">${domeinOpties(w.domeinId)}</select>`, false)}${
+        veld('vac-commissie', 'Commissie', `<select class="form-input" id="vac-commissie" aria-describedby="vac-commissie-fout"><option value="">Kies een commissie</option>${opties(keuze, w.commissieId)}</select>`, false)}`}${
+        alineaHTML('vac-beschrijving', 'Beschrijving van de rol', w.beschrijving, MAX_BESCHRIJVING, 3, 'Bijv. Jij bent het vaste aanspreekpunt voor een jeugdteam.')}${
+        tekstvak('vac-doen', 'Wat ga je doen? (één punt per regel)', w.doen, 'Bijv. Wedstrijden en rijschema regelen')}${
+        tekstvak('vac-voorJou', 'Iets voor jou? (één punt per regel)', w.voorJou, 'Bijv. Je vindt organiseren leuk')}${
+        veld('vac-tijd', 'Hoeveel tijd kost het?', `<input class="form-input" id="vac-tijd" type="text" value="${esc(w.tijd)}" maxlength="${MAX_TIJD}" autocomplete="off" placeholder="Bijv. 2 uur per week" aria-describedby="vac-tijd-fout">`)}${typefout ? '' : `
+              <dl class="info-lijst form-breed"><dt>Contact</dt><dd id="vac-contact">${esc(contactTekst(w.commissieId))}</dd></dl>`}`
+    }
+
+    // Een actie vanuit het venster; melding(uitkomst) is de tekst als het is gelukt
+    async function voerUit(knop, actie, terug, melding, bestaat) {
+      const formFout = el('tekst-vfout')
+      const wegMelding = document.createElement('div')
+      let code = ''
+      let uit = null
+      const uitkomst = await metOpslaan(knop, async () => {
+        try { uit = await actie() } catch (e) { code = e?.code || ''; throw e }
+      }, { fout: formFout, weg: bestaat ? wegMelding : formFout })
+      if (!lijstEl.isConnected) return
+      if (uitkomst === 'fout' || (uitkomst === 'weg' && !bestaat)) {
+        if (Object.hasOwn(FOUT, code)) formFout.textContent = FOUT[code]
+        return
+      }
+      venster.sluit()
+      await laadEnRender()
+      stilFocus(uitkomst === 'weg' ? plus() : terug(uit))
+      if (uitkomst === 'weg') return app.zetNaVenster(fout, wegMelding)
+      toonOk(ok, melding)
+      meldingInBeeld(ok)
+    }
+    const PUBLICEER_VRAAG = v => `${v.titel} publiceren? Alle leden zien de vacature dan, ook in de Bibliotheek.`
+
+    // v leeg: nieuwe vacature. Heeft v een concept, dan schrijf je daaraan verder; anders wordt het een nieuwe versie.
+    function schrijf(v = null) {
+      const concept = v && conceptVan(v)
+      const basis = concept || (v && gepubliceerdeVan(v)) || vacatureVelden()
+      const nummer = concept?.nummer || (v ? v.nummer + 1 : 1)
+      async function bewaar(knop, publiceren) {
+        const w = lees(basis)
+        if (!toonFouten(foutenVan(w, { compleet: publiceren }))) return
+        if (publiceren && !(await bevestig(PUBLICEER_VRAAG(w), { titel: 'Publiceren', ja: 'Publiceren' }))) return
+        await voerUit(knop, () => bewaarVacature(db, clubId, { id: v?.id || null, concept, vanaf: v?.nummer || 0, velden: w, publiceren, door: gebruiker.email, vandaag: app.vandaagTekst() }),
+          uit => eersteKnop(uit.id), publiceren ? `${w.titel} gepubliceerd.` : `Concept van ${w.titel} opgeslagen.`, !!v)
+      }
+      app.openTekstVenster(venster, {
+        titel: v ? `${v.titel}, versie ${nummer}` : 'Vacature toevoegen', knop: 'Concept opslaan', uitleg: uitlegTekst(...UITLEG), alleenBijWijziging: !!v,
+        inhoud: veldenHTML(basis, false), terug: () => (v ? knopVan(concept ? 'bewerk' : 'wijzigen', v.id) : null) || plus(), opslaan: k => bewaar(k, false),
+      })
+      const knop = document.createElement('button')
+      knop.type = 'button'
+      knop.className = 'btn id-extra'
+      knop.textContent = 'Publiceren'
+      knop.addEventListener('click', () => { if (knop.getAttribute('aria-disabled') !== 'true') bewaar(knop, true) })
+      venster.el.querySelector('.venster-knoppen .venster-uitleg-knop').after(knop)
+      el('vac-commissie').addEventListener('change', e => { el('vac-contact').textContent = contactTekst(e.target.value) })
+    }
+
+    function typefout(v) {
+      const was = gepubliceerdeVan(v)
+      app.openTekstVenster(venster, {
+        titel: 'Typefout herstellen', knop: 'Opslaan', uitleg: uitlegTekst(...UITLEG_TYPEFOUT), alleenBijWijziging: true,
+        inhoud: veldenHTML(was, true), terug: () => knopVan('typefout', v.id) || plus(),
+        opslaan: k => {
+          const w = lees(was)
+          // Alleen de tekstvelden staan in dit venster; een fout bij domein of commissie hoort hier niet
+          const { domeinId, commissieId, ...f } = vacatureFouten(w, { compleet: true, was })
+          if (toonFouten(f)) return voerUit(k, () => herstelTypefout(db, clubId, v.id, was, w), () => knopVan('typefout', v.id) || plus(), `${w.titel} opgeslagen.`, true)
+        },
+      })
+    }
+
+    // ── Acties in de lijst ──
+    const lijstActie = (knop, actie, tekst, terug) => app.verwijderUitLijst(knop, actie, { lijstEl, ok, fout, tekst, laad: laadEnRender, terug, foutTeksten: {
+      'intussen-gewijzigd': 'Iemand anders heeft deze vacature intussen gewijzigd. De lijst is bijgewerkt; kijk of je actie nog nodig is.' } })
+    const acties = {
+      bewerk: schrijf, wijzigen: schrijf, typefout,
+      async publiceren(v, knop) {
+        const x = conceptVan(v)
+        if (!(await bevestig(PUBLICEER_VRAAG(x), { titel: 'Publiceren', ja: 'Publiceren' }))) return
+        await lijstActie(knop, () => bewaarVacature(db, clubId, { id: v.id, concept: x, velden: x, publiceren: true, door: gebruiker.email, vandaag: app.vandaagTekst() }), `${x.titel} gepubliceerd.`, () => eersteKnop(v.id))
+      },
+      async sluiten(v, knop) {
+        if (!(await bevestig(`${v.titel} sluiten? Leden zien de vacature dan niet meer. Alles blijft bewaard en je kunt haar later opnieuw openen.`, { titel: 'Vacature sluiten', ja: 'Vacature sluiten' }))) return
+        await lijstActie(knop, () => zetOpen(db, clubId, v.id, false), `${v.titel} gesloten.`, () => knopVan('heropenen', v.id) || plus())
+      },
+      async heropenen(v, knop) {
+        if (!(await bevestig(`${v.titel} opnieuw openen? Leden zien dan weer versie ${v.nummer}.`, { titel: 'Opnieuw openen', ja: 'Opnieuw openen' }))) return
+        await lijstActie(knop, () => zetOpen(db, clubId, v.id, true), `${v.titel} staat weer open.`, () => knopVan('sluiten', v.id) || plus())
+      },
+      async verwijder(v, knop) {
+        const x = conceptVan(v)
+        const heel = v.status === 'concept'
+        if (!(await app.bevestigVerwijderen(heel ? 'Vacature' : `Concept van versie ${x.nummer} van`, x.titel, heel ? '' : 'De gepubliceerde versie blijft staan.'))) return
+        await lijstActie(knop, () => verwijderConcept(db, clubId, v.id, x.nummer), heel ? `Vacature ${x.titel} verwijderd.` : `Concept van ${x.titel} verwijderd.`, () => (heel ? plus() : eersteKnop(v.id)))
+      },
+    }
+    app.bindAlinea(venster)
+    plus().addEventListener('click', () => schrijf())
+    lijstEl.addEventListener('click', e => {
+      const knop = e.target.closest('[data-actie]')
+      if (!knop || knop.getAttribute('aria-disabled') === 'true' || lijstEl.getAttribute('aria-busy') === 'true') return
+      const v = lijst.find(x => x.id === knop.dataset.id)
+      if (v) acties[knop.dataset.actie]?.(v, knop)
+    })
+    lijstEl.addEventListener('toggle', e => {
+      const s = e.target.dataset?.versie
+      if (s && e.target.isConnected) uitgeklapt[e.target.open ? 'add' : 'delete'](s)
+    }, true)
+    app.bindHerlaad(lijstEl, 'vac-herlaad', laadEnRender, plus)
+    await laadEnRender()
+  }
+
+  return { renderVacatures, renderVacaturesBeheer, naarVacature }
+}

@@ -1,0 +1,167 @@
+// Vacatures van de club (CK-273), modellaag. Twee lagen:
+// 1. clubs/{clubId}/vacatures/{id}: status (concept | open | gesloten), nummer en de inhoud. Dit is wat leden zien, zonder maker.
+//    De inhoud is altijd gelijk aan die van versie `nummer`: de gepubliceerde, of versie 1 zolang er niets is gepubliceerd.
+// 2. clubs/{clubId}/vacatures/{id}/versies/{nummer}: dezelfde inhoud plus nummer, status (concept | gepubliceerd | vervallen),
+//    gemaaktDoor (e-mailadres), gemaaktOp en gepubliceerdOp. Alleen te lezen voor wie vacatures beheert.
+// Verandert de inhoud, dan komt er een nieuwe versie; een typefout herstel je in de gepubliceerde versie zelf.
+// Pure functies met db en clubId als parameter, zonder DOM. firestore.rules bewaakt dezelfde afspraken.
+
+import { collection, doc, getDocsFromServer, query, runTransaction, where } from 'firebase/firestore'
+import { normaliseerRegel } from './onderdelen.js'
+
+export const MAX_TITEL = 80
+export const MAX_BESCHRIJVING = 300
+export const MAX_PUNTEN = 8
+export const MAX_PUNT = 120
+export const MAX_TIJD = 60
+export const VERSIE_LABEL = { concept: 'Concept', gepubliceerd: 'Gepubliceerd', vervallen: 'Vervallen' }
+
+export const INHOUD = ['titel', 'domeinId', 'commissieId', 'beschrijving', 'doen', 'voorJou', 'tijd']
+const TEKSTEN = ['titel', 'beschrijving', 'doen', 'voorJou', 'tijd']   // wat bij een typefout nog mag veranderen
+
+const kies = (d, velden) => Object.fromEntries(velden.map(k => [k, d[k]]))
+const gelijk = (a, b, velden) => velden.every(k => JSON.stringify(a[k]) === JSON.stringify(b[k]))
+export const zelfdeInhoud = (a, b) => gelijk(a, b, INHOUD)
+
+// Een tekstvak met één punt per regel → lijst; een streepje of bolletje ervoor en lege regels vallen weg
+export const puntenVan = tekst => String(tekst ?? '').split(/\r\n|\r|\n/).map(r => normaliseerRegel(r).replace(/^[-–—•*]\s+/, '')).filter(Boolean)
+
+export function vacatureVelden(v = {}) {
+  const lijst = l => (Array.isArray(l) ? l : puntenVan(l))
+  return {
+    titel: normaliseerRegel(v.titel), domeinId: v.domeinId || '', commissieId: v.commissieId || '', beschrijving: normaliseerRegel(v.beschrijving),
+    doen: lijst(v.doen), voorJou: lijst(v.voorJou), tijd: normaliseerRegel(v.tijd),
+  }
+}
+
+// Fouten per veld, v genormaliseerd. compleet: alles wat voor publiceren nodig is. commissies: de commissies van de club.
+// was: de gepubliceerde versie bij een typefout; dan blijven het evenveel punten.
+export function vacatureFouten(v, { compleet = false, domeinIds = null, commissies = null, was = null } = {}) {
+  const f = {}
+  const teLang = (k, max) => { if (!f[k] && v[k].length > max) f[k] = `Gebruik maximaal ${max} tekens (nu ${v[k].length}).` }
+  if (!v.titel) f.titel = 'Vul de naam van de rol in.'
+  teLang('titel', MAX_TITEL)
+  if (!v.domeinId) f.domeinId = 'Kies een domein.'
+  else if (domeinIds && !domeinIds.has(v.domeinId)) f.domeinId = 'Dit domein bestaat niet meer. Kies een ander domein.'
+  const commissie = commissies?.find(c => c.id === v.commissieId)
+  if (!v.commissieId) f.commissieId = 'Kies een commissie.'
+  else if (commissies && !commissie) f.commissieId = 'Deze commissie bestaat niet meer. Kies een andere commissie.'
+  else if (compleet && commissies && !commissie.email) f.commissieId = 'Deze commissie heeft nog geen e-mailadres. Vul dat eerst in bij de commissie.'
+  if (!v.beschrijving) f.beschrijving = 'Vul een beschrijving in.'
+  teLang('beschrijving', MAX_BESCHRIJVING)
+  for (const k of ['doen', 'voorJou']) {
+    const lang = v[k].findIndex(p => p.length > MAX_PUNT)
+    if (compleet && !v[k].length) f[k] = 'Vul minimaal één punt in.'
+    else if (v[k].length > MAX_PUNTEN) f[k] = `Gebruik maximaal ${MAX_PUNTEN} punten (nu ${v[k].length}).`
+    else if (lang >= 0) f[k] = `Punt ${lang + 1} heeft meer dan ${MAX_PUNT} tekens (nu ${v[k][lang].length}).`
+    else if (was && v[k].length !== was[k].length) f[k] = `Houd ${was[k].length === 1 ? '1 punt' : `${was[k].length} punten`}. Een punt erbij of eraf kan alleen in een nieuwe versie.`
+  }
+  if (compleet && !v.tijd) f.tijd = 'Vul in hoeveel tijd het kost.'
+  teLang('tijd', MAX_TIJD)
+  return f
+}
+
+export const conceptVan = v => (v.versies || []).find(x => x.status === 'concept') || null
+export const gepubliceerdeVan = v => (v.versies || []).find(x => x.status === 'gepubliceerd') || null
+export const vervallenVan = v => (v.versies || []).filter(x => x.status === 'vervallen')
+
+const opTitel = (a, b) => a.titel.localeCompare(b.titel, 'nl') || a.id.localeCompare(b.id)
+// Per domein, in de volgorde van de domeinen (het Verenigingsmodel); lege domeinen vallen weg. Een domein dat niet meer
+// bestaat, staat onderaan als { domein: null }.
+export function vacaturesPerDomein(lijst, domeinen) {
+  const bekend = new Set(domeinen.map(d => d.id))
+  return [...domeinen.map(d => ({ domein: d, vacatures: lijst.filter(v => v.domeinId === d.id).sort(opTitel) })),
+    { domein: null, vacatures: lijst.filter(v => !bekend.has(v.domeinId)).sort(opTitel) }].filter(g => g.vacatures.length)
+}
+
+const kolom = (db, clubId) => collection(db, 'clubs', clubId, 'vacatures')
+const versieRef = (ref, nummer) => doc(ref, 'versies', String(nummer))
+const metId = d => ({ id: d.id, ...d.data() })
+
+// Voor elk lid: alleen wat open staat
+export const laadOpenVacatures = async (db, clubId) =>
+  (await getDocsFromServer(query(kolom(db, clubId), where('status', '==', 'open')))).docs.map(metId)
+
+// Voor wie vacatures beheert: alles, elk met versies (nieuwste eerst)
+export async function laadVacatures(db, clubId) {
+  const docs = (await getDocsFromServer(kolom(db, clubId))).docs
+  const versies = await Promise.all(docs.map(d => getDocsFromServer(collection(d.ref, 'versies'))))
+  return docs.map((d, i) => ({ ...metId(d), versies: versies[i].docs.map(x => x.data()).sort((a, b) => b.nummer - a.nummer) }))
+}
+
+// Hoeveel vacatures horen bij dit domein of deze commissie (veld 'domeinId' of 'commissieId')? Ook een concept telt mee.
+export async function telVacaturesVan(db, clubId, veld, id) {
+  return (await laadVacatures(db, clubId)).filter(v => v[veld] === id || conceptVan(v)?.[veld] === id).length
+}
+
+async function leesVacature(tx, ref) {
+  const s = await tx.get(ref)
+  if (!s.exists()) throw { code: 'not-found' }
+  return s.data()
+}
+
+// Een concept opslaan of publiceren; geeft { id, nummer }.
+// id leeg: nieuwe vacature. id zonder concept: een nieuwe versie na `vanaf` (het nummer dat nu is gepubliceerd).
+// concept: de versie zoals de gebruiker hem zag. door: e-mailadres van de gebruiker.
+// Fouten: not-found, concept-bestaat (iemand anders begon al) en intussen-gewijzigd.
+export async function bewaarVacature(db, clubId, { id = null, concept = null, vanaf = 0, velden, publiceren = false, door, vandaag }) {
+  const inhoud = vacatureVelden(velden)
+  const ref = id ? doc(kolom(db, clubId), id) : doc(kolom(db, clubId))
+  const nummer = concept?.nummer || (id ? vanaf + 1 : 1)
+  await runTransaction(db, async tx => {
+    const nu = id ? await leesVacature(tx, ref) : null
+    const versie = id ? await tx.get(versieRef(ref, nummer)) : null
+    const vorige = nummer > 1 ? await tx.get(versieRef(ref, nummer - 1)) : null
+    if (concept) {
+      if (!versie.exists()) throw { code: 'not-found' }
+      if (versie.data().status !== 'concept' || versie.data().gemaaktDoor !== concept.gemaaktDoor || !zelfdeInhoud(versie.data(), concept)) throw { code: 'intussen-gewijzigd' }
+    } else if (id) {
+      if (nu.nummer !== vanaf || nu.status === 'concept') throw { code: 'intussen-gewijzigd' }
+      if (versie.exists()) throw { code: 'concept-bestaat' }
+    }
+    tx.set(versieRef(ref, nummer), {
+      ...inhoud, nummer, status: publiceren ? 'gepubliceerd' : 'concept',
+      gemaaktDoor: concept?.gemaaktDoor || door, gemaaktOp: concept?.gemaaktOp || vandaag, gepubliceerdOp: publiceren ? vandaag : '',
+    })
+    if (publiceren && vorige) tx.set(vorige.ref, { ...vorige.data(), status: 'vervallen' })
+    // Een later concept verandert niets aan wat leden zien
+    if (publiceren || nummer === 1) tx.set(ref, { ...inhoud, nummer, status: publiceren ? 'open' : 'concept' })
+  })
+  return { id: ref.id, nummer }
+}
+
+// Alleen de teksten van de gepubliceerde versie; versie, datum, maker, domein en commissie blijven gelijk
+export async function herstelTypefout(db, clubId, id, was, velden) {
+  const ref = doc(kolom(db, clubId), id)
+  await runTransaction(db, async tx => {
+    const nu = await leesVacature(tx, ref)
+    const versie = await tx.get(versieRef(ref, was.nummer))
+    if (nu.nummer !== was.nummer || !versie.exists() || !zelfdeInhoud(versie.data(), was)) throw { code: 'intussen-gewijzigd' }
+    const teksten = kies(vacatureVelden(velden), TEKSTEN)
+    tx.set(versie.ref, { ...versie.data(), ...teksten })
+    tx.set(ref, { ...nu, ...teksten })
+  })
+}
+
+// Een gepubliceerde vacature sluiten of opnieuw openen
+export async function zetOpen(db, clubId, id, open) {
+  const ref = doc(kolom(db, clubId), id)
+  await runTransaction(db, async tx => {
+    const nu = await leesVacature(tx, ref)
+    if (nu.status === 'concept') throw { code: 'intussen-gewijzigd' }
+    tx.set(ref, { ...nu, status: open ? 'open' : 'gesloten' })
+  })
+}
+
+// Een concept weg. Is er nooit iets gepubliceerd, dan gaat de hele vacature weg.
+export async function verwijderConcept(db, clubId, id, nummer) {
+  const ref = doc(kolom(db, clubId), id)
+  await runTransaction(db, async tx => {
+    const nu = await leesVacature(tx, ref)
+    const versie = await tx.get(versieRef(ref, nummer))
+    if (!versie.exists()) throw { code: 'not-found' }
+    if (versie.data().status !== 'concept') throw { code: 'intussen-gewijzigd' }
+    tx.delete(versie.ref)
+    if (nu.status === 'concept') tx.delete(ref)
+  })
+}
