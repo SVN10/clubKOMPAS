@@ -2046,6 +2046,7 @@ Op verzoek van Paul (30-12-2026: alles opruimen).
 - [x] De tests van die scripts zijn vervallen; de namen van HCA die andere tests als voorbeeld gebruiken, staan in `tests/hca-namen.mjs`. De voorbeelden van goede en foute velden toetsen nog steeds de regels.
 - [x] Blijft: `kopieer-seizoen.mjs`, `controleer-vermogens.mjs`, de scripts voor back-up, regels en testclub, en de bron van de vermogens (CK-020).
 - [x] Weg van de Mac: `AGENTS.md` en `.codex/` (Codex), `firestore-debug.log` en `.DS_Store`.
+- [x] Besluit Paul (30-12-2026): de geschiedenis van git blijft staan en wordt niet herschreven. Er zijn geen sleutels in gevonden.
 
 ### CK-289 — Verbeterpunten uit de UX-analyse
 **Status:** live in v0.70.0 (30-12-2026; go van Paul: alles in één keer) · geen nieuwe regels
