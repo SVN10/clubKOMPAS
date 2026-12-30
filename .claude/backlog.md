@@ -1802,7 +1802,7 @@ Paul (19-12-2026): alle vijf na elkaar bouwen op `test`, elk een eigen commit. D
 - [x] Pictogrammen op de hoogte van de onderste regel, letter A met een vinkje bij Typefout herstellen, en een pictogram bij de knop Eerdere versies (Paul, 20-12-2026).
 - [x] Geen nieuwe regels. Tests: `npm run test:waarden`.
 - [ ] Testlijst door Paul op de testomgeving.
-- [ ] Richtlijn, Huisstijlboek en ontwerpsysteem bijwerken (als Paul erom vraagt).
+- [x] Richtlijn, Huisstijlboek en ontwerpsysteem bijgewerkt (ronde v0.20, 30-12-2026).
 
 ### CK-257 — Waarden: hele waarde archiveren en rustiger leespagina
 **Status:** live in v0.65.0 (29 december 2026) · eerder: op test (20 december 2026), nog niet live · vraag en go van Paul, 20-12-2026
@@ -2051,7 +2051,8 @@ Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
 - [x] Alleen voor wie het kan beheren: Logo donkere modus, "Zonder eerste aanspreekpunt" en "Zonder bestuursfunctie".
 - [x] Toevoegbalk: de hele balk is klikbaar (herziet CK-268).
 - [ ] Paul: testen, ook op een echte telefoon. Staat een kader ook als document in de Bibliotheek, dan staat het er nu dubbel: het document weghalen.
-- [ ] Ontwerpsysteem "Huisstijl HCA" op claude.ai bijwerken (loopt al achter sinds CK-256).
+- [x] Ontwerpsysteem "Huisstijl HCA" op claude.ai bijgewerkt tot en met v0.70.0 (CK-256 t/m CK-289; nieuw onderdeel Tekstblok, 30-12-2026).
+- [x] Richtlijn en Huisstijlboek v0.20 (30-12-2026), in Teams; v0.19 staat in Archief.
 
 ### CK-288 — Verbeterpunten uit de veiligheidscontrole
 **Status:** live in v0.69.2 (30-12-2026), instellingen nagelopen (30-12-2026) · route klein, geen nieuwe regels
