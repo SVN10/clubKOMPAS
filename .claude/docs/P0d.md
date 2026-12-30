@@ -67,7 +67,7 @@ De regels gaan altijd vóór de app. Draai de data-controle vóór de regels.
 4. Productie: `npm run p0d:controle -- --omgeving=productie --droog`, dan zonder `--droog` als dat nodig is, tot er "Alles klopt" staat.
 5. `npm run regels:productie`, en daarna de merge naar `main`.
 
-**Terugdraaien:** zet `scripts/archief/firestore.rules.voor-P0d` terug als `firestore.rules` en publiceer opnieuw.
+**Terugdraaien:** kan niet meer; regels draaien we nooit terug.
 
 ## Testlijst voor tst
 Voorbereiding: een tweede testaccount in het testproject, met `gebruikers/{uid}` (`clubId` van de testclub) en `clubs/{clubId}/leden/{uid}` met `rol: 'lid'`. Maak die aan in de Firebase-console van **test**.

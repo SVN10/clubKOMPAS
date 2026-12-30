@@ -13,7 +13,8 @@ import {
   vermogenRegelFouten, vermogenWijzigingen, heeftVermogenWijzigingen, vermogenWijzigingTekst,
   laadVermogensVanDomein, bewaarDomein, bekijkDomeinVoorVerwijderen, verwijderDomein,
 } from '../src/vermogens.js'
-import { HCA_VERMOGENS, maakImportplan, controleerVermogens } from '../scripts/lib/vermogens-hca.mjs'
+import { controleerVermogens } from '../scripts/lib/vermogens-hca.mjs'
+import { HCA_VERMOGENS, HCA_ONDERDELEN } from './hca-namen.mjs'
 import {
   SOORT_ONDERDEEL, PLAAT_SOORTEN, onderdeelnaamFout, periodeTekst, datumFout, geldigOnderdeel, onderdeelVelden, naamBezet,
   laadOnderdelen, voegOnderdeelToe, bewerkOnderdeel, verwijderOnderdeel, normaliseerEmail, geldigEmail, emailFout,
@@ -26,7 +27,6 @@ import {
   telRollenVanCommissie, bewaarCommissie, verwijderCommissie, telRolGebruik, ruimRollenNa,
   bepaalRolGebruik, gebruikVan, alsBestuursfunctie, bewaarRollen,
 } from '../src/commissierollen.js'
-import { HCA_ONDERDELEN, maakOnderdelenPlan } from '../scripts/lib/onderdelen-hca.mjs'
 import {
   geldigThema, themasTekst, themaRegelFouten, themaWijzigingen, themaWijzigingTekst, laadThemasVanSamenwerking,
   telThemasVanSamenwerking, bewaarSamenwerking, verwijderSamenwerking,
@@ -71,9 +71,6 @@ import {
   LAGEN, geldigKoersonderdeel, koersVelden, koersBoom, geldigeVisieversie, visieNaarBlokken, omTeZetten, ambitieversies,
   onderdelenPlat, metOnderdeel, zonderOnderdeel, schuifOnderdeel, zetVisieOm, laadKoers, laadVisie,
 } from '../src/koers.js'
-import { planOmzetting, BLOKKEREND } from '../scripts/lib/uitvoeringen-omzetten.mjs'
-import { planRollen, voerRollenUit } from '../scripts/lib/rollen-omzetten.mjs'
-import { planOpruimen } from '../scripts/lib/omschrijvingen-opruimen.mjs'
 
 const CLUB = 'club1'
 // De bronlijst (CK-020-bron-vermogensoverzicht.md) bevat 58 namen (13 + 45), bevestigd tegen het HCA-overzicht v1.4.
@@ -594,54 +591,16 @@ describe('CK-185 bewaarDomein en verwijderDomein', () => {
   })
 })
 
-describe('scripts: importplan en controle', () => {
+describe('scripts: controle van vermogens', () => {
   const leesAlles = async () => admin(async a => {
     const l = async naam => (await getDocs(collection(a, ...pad(naam)))).docs.map(d => ({ id: d.id, ...d.data() }))
     return { domeinen: await l('structuurelementen'), vermogens: await l('vermogens'), namen: await l('vermogensnamen') }
   })
 
-  async function hcaDomeinen() {
-    await env.clearFirestore()
-    await admin(async a => {
-      await setDoc(doc(a, ...pad('leden', 'jan')), { rol: 'beheerder' })
-      for (const [k, [label]] of HCA_VERMOGENS.entries()) {
-        await setDoc(doc(a, ...pad('structuurelementen', `d${k}`)), { type: k < 3 ? 'pijler' : 'domein', naam: label, volgorde: k + 1 })
-      }
-      await setDoc(doc(a, ...pad('structuurelementen', 'proj')), { type: 'overkoepelend', naam: 'Projecten', volgorde: 14 })
-    })
-  }
-
-  test('import: alle bronnamen nieuw over 13 domeinen, tweede keer 0, controle klopt', async () => {
-    await hcaDomeinen()
-    const eerste = maakImportplan(await leesAlles())
-    assert.deepEqual(eerste.fouten, [])
-    assert.equal(eerste.plan.length, BRON_AANTAL)
-    assert.equal(new Set(eerste.plan.map(p => p.domeinId)).size, 13)
-    for (const p of eerste.plan) await voegVermogenToe(db, CLUB, { naam: p.naam, domeinId: p.domeinId })
-    const tweede = maakImportplan(await leesAlles())
-    assert.equal(tweede.plan.length, 0)
-    assert.equal(tweede.overgeslagen.length, BRON_AANTAL)
-    const c = controleerVermogens(await leesAlles())
-    assert.deepEqual(c, { afwijkingen: [], herstel: [] })
-  })
-
-  test('import vindt een pijler op hashtag en stopt bij een ontbrekend of overkoepelend domein', async () => {
-    await hcaDomeinen()
-    await admin(a => updateDoc(doc(a, ...pad('structuurelementen', 'd0')), { naam: 'Hockey', hashtag: '#hcaspeelt' }))
-    assert.deepEqual(maakImportplan(await leesAlles()).fouten, [])
-    await admin(a => updateDoc(doc(a, ...pad('structuurelementen', 'd3')), { type: 'overkoepelend' }))
-    await admin(a => deleteDoc(doc(a, ...pad('structuurelementen', 'd4'))))
-    const { fouten } = maakImportplan(await leesAlles())
-    assert.equal(fouten.length, 2)
-  })
-
-  test('import laat een vermogen in een ander domein en een los naamdocument ongemoeid', async () => {
-    await hcaDomeinen()
-    await voegVermogenToe(db, CLUB, { naam: 'Kascontrole', domeinId: 'd3' })
-    await admin(a => setDoc(doc(a, ...pad('vermogensnamen', 'begroting')), { vermogenId: 'weg' }))
-    const { plan, letOp } = maakImportplan(await leesAlles())
-    assert.equal(plan.length, BRON_AANTAL - 2)
-    assert.equal(letOp.length, 2)
+  test('controle: kloppende gegevens geven geen meldingen', async () => {
+    await voegVermogenToe(db, CLUB, { naam: 'Ledenwerving', domeinId: 'leden' })
+    await voegVermogenToe(db, CLUB, { naam: 'Kascontrole', domeinId: 'fin' })
+    assert.deepEqual(controleerVermogens(await leesAlles()), { afwijkingen: [], herstel: [] })
   })
 
   test('controle meldt consoleschade precies en herstelt naamdocumenten binnen de regels', async () => {
@@ -1073,64 +1032,6 @@ describe('CK-046 regels weigeren', () => {
   })
 })
 
-describe('CK-046 inrichtscript: plan', () => {
-  const leesAlles = async () => admin(async a => {
-    const l = async naam => (await getDocs(collection(a, ...pad(naam)))).docs.map(d => ({ id: d.id, ...d.data() }))
-    return { domeinen: await l('structuurelementen'), functies: await l('bestuursfuncties'), projecten: await l('projecten'), samenwerkingen: await l('samenwerkingen') }
-  })
-  const voerUit = async plan => {
-    const b = writeBatch(db)
-    for (const { soort, velden } of plan.nieuw) b.set(doc(collection(db, ...pad(soort))), velden)
-    for (const x of plan.bevat) b.update(doc(db, ...pad('structuurelementen', x.domeinId)), { bevat: x.soort })
-    await b.commit()
-  }
-  beforeEach(async () => {
-    await admin(a => setDoc(doc(a, ...pad('structuurelementen', 'samen')), { type: 'overkoepelend', naam: 'Samenwerkingen', volgorde: 15 }))
-  })
-
-  test('eerste keer 10 items en 2 keer bevat in één batch, tweede keer niets; Voorzitter is eigenaar', async () => {
-    const eerste = maakOnderdelenPlan(await leesAlles())
-    assert.deepEqual(eerste.fouten, [])
-    assert.equal(eerste.nieuw.length, 10)
-    assert.equal(eerste.bevat.length, 2)
-    await assertSucceeds(voerUit(eerste))
-    const p = await laadOnderdelen(db, CLUB, 'projecten')
-    assert.deepEqual(p.map(x => [x.naam, x.status, x.volgorde, x.bestuursfunctieId]), HCA_ONDERDELEN.projecten.map(([n, s], k) => [n, s, k + 1, 'vz']))
-    assert.equal((await lees('structuurelementen', 'proj')).bevat, 'projecten')
-    assert.equal((await lees('structuurelementen', 'samen')).bevat, 'samenwerkingen')
-    const tweede = maakOnderdelenPlan(await leesAlles())
-    assert.deepEqual([tweede.fouten, tweede.nieuw, tweede.bevat, tweede.letOp], [[], [], [], []])
-    assert.equal(tweede.overgeslagen.length, 10)
-  })
-  test('bestaand item met andere status: ongemoeid, LET OP; nieuwe volgorde na de hoogste', async () => {
-    await voegOnderdeelToe(db, CLUB, 'projecten', { naam: 'Eigen project', status: 'lopend' })
-    await voegOnderdeelToe(db, CLUB, 'projecten', { naam: 'buitenopslag (BLAASHAL)', status: 'lopend' })
-    const plan = maakOnderdelenPlan(await leesAlles())
-    assert.equal(plan.nieuw.filter(x => x.soort === 'projecten').length, 4)
-    assert.equal(plan.nieuw[0].velden.volgorde, 3)
-    assert.deepEqual(plan.letOp, ['buitenopslag (BLAASHAL) staat er al met status lopend, ongemoeid.'])
-  })
-  test('stopt bij ontbrekend, dubbel of niet-overkoepelend domein, andere bevat of geen Voorzitter', async () => {
-    await admin(a => deleteDoc(doc(a, ...pad('structuurelementen', 'samen'))))
-    assert.equal(maakOnderdelenPlan(await leesAlles()).fouten.length, 1)
-    await admin(a => setDoc(doc(a, ...pad('structuurelementen', 'samen')), { type: 'domein', naam: 'Samenwerkingen' }))
-    assert.equal(maakOnderdelenPlan(await leesAlles()).fouten.length, 1)
-    await admin(a => setDoc(doc(a, ...pad('structuurelementen', 'samen')), { type: 'overkoepelend', naam: 'samenwerkingen ', bevat: 'projecten' }))
-    const { fouten } = maakOnderdelenPlan(await leesAlles())
-    assert.equal(fouten.length, 1)
-    assert.match(fouten[0], /toont al "projecten"/)
-    await admin(a => setDoc(doc(a, ...pad('structuurelementen', 'samen')), { type: 'overkoepelend', naam: 'Samenwerkingen' }))
-    await admin(a => setDoc(doc(a, ...pad('bestuursfuncties', 'vz')), { naam: 'Penningmeester', volgorde: 1 }))
-    assert.equal(maakOnderdelenPlan(await leesAlles()).fouten.length, 1)
-  })
-  test('vindt een hernoemd domein op bevat', async () => {
-    await admin(a => updateDoc(doc(a, ...pad('structuurelementen', 'proj')), { naam: 'Trajecten', bevat: 'projecten' }))
-    const plan = maakOnderdelenPlan(await leesAlles())
-    assert.deepEqual(plan.fouten, [])
-    assert.deepEqual(plan.bevat.map(x => x.soort), ['samenwerkingen'])
-  })
-})
-
 // ── Commissies (CK-041) ──
 const COMMISSIE = { naam: 'Kascommissie', bestuursfunctieId: 'vz', volgorde: 1 }
 
@@ -1192,7 +1093,7 @@ describe('CK-041 commissies', () => {
 
 // ── P0d: alleen de rol beheerder schrijft masterdata ──
 // kees is lid met rol 'lid', bram is lid zonder rol; jan is beheerder (zie beforeEach hierboven).
-import { controleerProfiel, controleerBestuursfunctie, controleerDomein, controleerP0d, LOGO_MAX_TEKENS } from '../scripts/lib/p0d-velden.mjs'
+const LOGO_MAX_TEKENS = 700000   // gelijk aan de grens in firestore.rules
 import { bepaalOmgeving, PRODUCTIE_PROJECT_ID, FIREBASE_SLEUTELS } from '../src/omgeving.js'
 
 const P0D_PROFIEL = { naam: 'Testclub', afkorting: 'TST' }
@@ -1371,22 +1272,18 @@ describe('P0d: veldcontrole op instellingen, bestuursfuncties en structuurelemen
   test('oprichtingsdatum (CK-236): leeg of een datum als JJJJ-MM-DD', async () => {
     for (const oprichtingsdatum of ['', '1974-05-01', '2026-12-31']) {
       await assertSucceeds(setDoc(profiel(), { ...P0D_PROFIEL, oprichtingsdatum }), oprichtingsdatum)
-      assert.equal(controleerProfiel({ oprichtingsdatum }).fouten.length, 0)
     }
     for (const oprichtingsdatum of ['1974', '01-05-1974', '1974-13-01', '1974-05-32', ' 1974-05-01', 1974, null]) {
       await assertFails(setDoc(profiel(), { ...P0D_PROFIEL, oprichtingsdatum }), String(oprichtingsdatum))
-      assert.equal(controleerProfiel({ oprichtingsdatum }).fouten.length, 1)
     }
   })
 
   test('slogan (CK-266): leeg of tekst tot 100 tekens, zonder onzichtbare tekens', async () => {
     for (const slogan of ['', 'Samen Spelen. Samen Groeien. Samen Doen.', 's'.repeat(100)]) {
       await assertSucceeds(setDoc(profiel(), { ...P0D_PROFIEL, slogan }), slogan)
-      assert.equal(controleerProfiel({ slogan }).fouten.length, 0)
     }
     for (const slogan of ['s'.repeat(101), 'Samen\u202E', 'Samen\nDoen', 7, null]) {
       await assertFails(setDoc(profiel(), { ...P0D_PROFIEL, slogan }), String(slogan))
-      assert.equal(controleerProfiel({ slogan }).fouten.length, 1)
     }
   })
 
@@ -1397,8 +1294,6 @@ describe('P0d: veldcontrole op instellingen, bestuursfuncties en structuurelemen
     await assertFails(setDoc(profiel(), { logoDonker: png(LOGO_MAX_TEKENS - kop + 1) }))
     await assertSucceeds(setDoc(profiel(), { ...P0D_PROFIEL, logo: png(500000 - kop), logoDonker: png(500000 - kop) }))
     await assertFails(setDoc(profiel(), { ...P0D_PROFIEL, logo: png(500000 - kop), logoDonker: png(500001 - kop) }))
-    assert.equal(controleerProfiel({ logo: png(500000 - kop), logoDonker: png(500000 - kop) }).fouten.length, 0)
-    assert.equal(controleerProfiel({ logo: png(500000 - kop), logoDonker: png(500001 - kop) }).fouten.length, 1)
   })
 
   test('bestuursfuncties: alleen naam en volgorde', async () => {
@@ -1465,52 +1360,32 @@ describe('P0d: veldcontrole op instellingen, bestuursfuncties en structuurelemen
     await assertSucceeds(updateDoc(domein('oud'), { volgorde: 5 }))
   })
 
-  test('de JavaScript-spiegel (scripts/lib/p0d-velden.mjs) oordeelt zoals de regels', async () => {
+  test('voorbeelden van goede en foute velden bij profiel, bestuursfuncties en domeinen', async () => {
     const gevallen = [
-      ['instellingen', 'profiel', controleerProfiel, P0D_PROFIEL],
-      ['instellingen', 'profiel', controleerProfiel, { ...P0D_PROFIEL, kleur: 'rood' }],
-      ['instellingen', 'profiel', controleerProfiel, { naam: ' ' }],
-      ['instellingen', 'profiel', controleerProfiel, { logo: 'data:image/svg+xml;base64,PHN2Zz4=' }],
-      ['instellingen', 'profiel', controleerProfiel, { logo: 'data:image/webp;base64,UklGR==' }],
-      ['bestuursfuncties', 'f', controleerBestuursfunctie, { naam: 'Secretaris', volgorde: 2 }],
-      ['bestuursfuncties', 'f', controleerBestuursfunctie, { naam: 'S', volgorde: 2 }],
-      ['bestuursfuncties', 'f', controleerBestuursfunctie, { naam: '   ', volgorde: 2 }],
-      ['bestuursfuncties', 'f', controleerBestuursfunctie, { naam: 'Secretaris', persoon: 'Jan' }],
-      ['structuurelementen', 'd', controleerDomein, DOMEIN],
-      ['structuurelementen', 'd', controleerDomein, { ...DOMEIN, verantwoordelijke: 'x' }],
-      ['structuurelementen', 'd', controleerDomein, { ...DOMEIN, omschrijving: 'Oud' }],
-      ['structuurelementen', 'd', controleerDomein, { ...DOMEIN, hashtag: '#a b' }],
-      ['structuurelementen', 'd', controleerDomein, { ...DOMEIN, naam: '' }],
-      ['structuurelementen', 'd', controleerDomein, { type: 'overkoepelend', naam: 'P', bevat: 'samenwerkingen' }],
-      ['structuurelementen', 'd', controleerDomein, { naam: 'Zonder type' }],
+      ['instellingen', 'profiel', true, P0D_PROFIEL],
+      ['instellingen', 'profiel', false, { ...P0D_PROFIEL, kleur: 'rood' }],
+      ['instellingen', 'profiel', false, { naam: ' ' }],
+      ['instellingen', 'profiel', false, { logo: 'data:image/svg+xml;base64,PHN2Zz4=' }],
+      ['instellingen', 'profiel', true, { logo: 'data:image/webp;base64,UklGR==' }],
+      ['bestuursfuncties', 'f', true, { naam: 'Secretaris', volgorde: 2 }],
+      ['bestuursfuncties', 'f', false, { naam: 'S', volgorde: 2 }],
+      ['bestuursfuncties', 'f', false, { naam: '   ', volgorde: 2 }],
+      ['bestuursfuncties', 'f', false, { naam: 'Secretaris', persoon: 'Jan' }],
+      ['structuurelementen', 'd', true, DOMEIN],
+      ['structuurelementen', 'd', false, { ...DOMEIN, verantwoordelijke: 'x' }],
+      ['structuurelementen', 'd', false, { ...DOMEIN, omschrijving: 'Oud' }],
+      ['structuurelementen', 'd', false, { ...DOMEIN, hashtag: '#a b' }],
+      ['structuurelementen', 'd', false, { ...DOMEIN, naam: '' }],
+      ['structuurelementen', 'd', true, { type: 'overkoepelend', naam: 'P', bevat: 'samenwerkingen' }],
+      ['structuurelementen', 'd', false, { naam: 'Zonder type' }],
     ]
-    for (const [c, id, check, data] of gevallen) {
-      const { onbekend, fouten } = check(data)
-      const goed = onbekend.length === 0 && fouten.length === 0
+    for (const [c, id, goed, data] of gevallen) {
       const ref = doc(db, ...pad(c, id))
       await (goed ? assertSucceeds : assertFails)(setDoc(ref, data), `${c} ${JSON.stringify(data).slice(0, 60)}`)
       await admin(a => deleteDoc(doc(a, ...pad(c, id))))
     }
   })
 
-  test('controleerP0d: meldt een ontbrekende beheerrol en ruimt alleen onbekende velden op', () => {
-    const r = controleerP0d({
-      rol: 'lid',
-      profiel: { ...P0D_PROFIEL, kleur: 'rood' },
-      functies: [{ id: 'vz', data: { naam: 'Voorzitter', volgorde: 1 } }],
-      domeinen: [
-        { id: 'a', data: DOMEIN },
-        { id: 'b', data: { type: 'domein', naam: 'Oud', verantwoordelijke: 'Voorzitter' } },
-        { id: 'c', data: { type: 'domein', naam: 'Lang', hashtag: '#a b' } },
-        { id: 'd', data: { type: 'domein', naam: 'Met id', id: 'nep' } },
-      ],
-    })
-    assert.equal(r.afwijkingen.length, 2)
-    assert.match(r.afwijkingen[0], /niet "beheerder"/)
-    assert.match(r.afwijkingen[1], /structuurelementen\/c .*hashtag/)
-    assert.deepEqual(r.herstel.map(h => [h.pad, h.velden]), [['instellingen/profiel', ['kleur']], ['structuurelementen/b', ['verantwoordelijke']], ['structuurelementen/d', ['id']]])
-    assert.deepEqual(controleerP0d({ rol: 'beheerder', profiel: null, functies: [], domeinen: [] }), { afwijkingen: [], herstel: [] })
-  })
 })
 
 // ── P0c: gebruikers en leden zijn vanuit de app alleen te lezen, en alleen je eigen document ──
@@ -1910,92 +1785,6 @@ describe('CK-172 uitvoeringen: pure functies', () => {
   })
 })
 
-describe('CK-172 uitvoeringen: omzetscript (plan)', () => {
-  const V = [{ id: 'v1' }]
-  const C = [{ id: 'c1' }]
-  test('oude datums worden één uitvoering met het id van de activiteit; nieuwe activiteiten blijven ongemoeid', () => {
-    const { omzetten, afwijkingen } = planOmzetting({
-      activiteiten: [
-        { id: 'a1', ...ACTIVITEIT, begindatum: '2027-03-12', einddatum: '2027-03-14' },
-        { id: 'a2', ...ACTIVITEIT, naam: 'ALV', begindatum: '2027-06-01', einddatum: '' },
-        { id: 'a3', ...ACTIVITEIT, naam: 'Nieuw' },
-      ],
-      uitvoeringen: [],
-      vermogens: V,
-      commissies: C,
-    })
-    assert.deepEqual(afwijkingen, [])
-    assert.deepEqual(omzetten.map(o => [o.activiteitId, o.datum, o.uitvoering, o.velden]), [
-      ['a1', '12 – 14 mrt 2027', { activiteitId: 'a1', begindatum: '2027-03-12', einddatum: '2027-03-14' }, ['begindatum', 'einddatum']],
-      ['a2', '1 jun 2027', { activiteitId: 'a2', begindatum: '2027-06-01', einddatum: '' }, ['begindatum', 'einddatum']],
-    ])
-  })
-  test('bestaat de uitvoering al: alleen de oude velden weg (tweede keer draaien maakt geen dubbele)', () => {
-    const { omzetten } = planOmzetting({
-      activiteiten: [{ id: 'a1', ...ACTIVITEIT, begindatum: '2027-03-12' }],
-      uitvoeringen: [{ id: 'a1', activiteitId: 'a1', begindatum: '2027-03-12', einddatum: '' }],
-    })
-    assert.deepEqual(omzetten.map(o => [o.uitvoering, o.velden]), [[null, ['begindatum']]])
-    const tweede = planOmzetting({ activiteiten: [{ id: 'a1', ...ACTIVITEIT }], uitvoeringen: [{ id: 'a1', activiteitId: 'a1', begindatum: '2027-03-12', einddatum: '' }] })
-    assert.deepEqual(tweede, { omzetten: [], afwijkingen: [] })
-  })
-  test('bestaande uitvoering met hetzelfde id maar een andere activiteit of andere datums: overgeslagen en blokkerend', () => {
-    const { omzetten, afwijkingen } = planOmzetting({
-      activiteiten: [
-        { id: 'a1', ...ACTIVITEIT, naam: 'Andere activiteit', begindatum: '2027-03-12' },
-        { id: 'a2', ...ACTIVITEIT, naam: 'Andere begindatum', begindatum: '2027-03-12' },
-        { id: 'a3', ...ACTIVITEIT, naam: 'Andere einddatum', begindatum: '2027-03-12', einddatum: '2027-03-14' },
-        { id: 'a4', ...ACTIVITEIT, naam: 'Klopt', begindatum: '2027-03-12', einddatum: '2027-03-14' },
-      ],
-      uitvoeringen: [
-        { id: 'a1', activiteitId: 'a9', begindatum: '2027-03-12', einddatum: '' },
-        { id: 'a2', activiteitId: 'a2', begindatum: '2027-03-13', einddatum: '' },
-        { id: 'a3', activiteitId: 'a3', begindatum: '2027-03-12', einddatum: '' },
-        { id: 'a4', activiteitId: 'a4', begindatum: '2027-03-12', einddatum: '2027-03-14' },
-      ],
-    })
-    assert.deepEqual(omzetten.map(o => [o.activiteitId, o.uitvoering]), [['a4', null]])
-    const overgeslagen = afwijkingen.filter(a => a.soort === 'bestaande-uitvoering')
-    assert.deepEqual(overgeslagen.map(a => a.activiteitId), ['a1', 'a2', 'a3'])
-    assert.ok(overgeslagen.every(a => BLOKKEREND.has(a.soort)))
-  })
-  test('ongeldige datums en verdwenen verwijzingen: overgeslagen en gemeld', () => {
-    const { omzetten, afwijkingen } = planOmzetting({
-      activiteiten: [
-        { id: 'leeg', ...ACTIVITEIT, naam: 'Leeg', begindatum: '', einddatum: '' },
-        { id: 'fout', ...ACTIVITEIT, naam: 'Fout', begindatum: '2027-3-1', einddatum: '' },
-        { id: 'alleen-eind', ...ACTIVITEIT, naam: 'Alleen eind', einddatum: '2027-03-01' },
-        { id: 'omgekeerd', ...ACTIVITEIT, naam: 'Omgekeerd', begindatum: '2027-03-12', einddatum: '2027-03-11' },
-        { id: 'vermogen', ...ACTIVITEIT, naam: 'Vermogen weg', vermogenIds: ['weg'], begindatum: '2027-03-12' },
-        { id: 'commissie', ...ACTIVITEIT, naam: 'Commissie weg', commissieId: 'weg', begindatum: '2027-03-12' },
-        { id: 'extra', ...ACTIVITEIT, naam: 'Met extra', volgorde: 1, begindatum: '2027-03-12' },
-      ],
-      uitvoeringen: [],
-      vermogens: V,
-      commissies: C,
-    })
-    assert.deepEqual(omzetten, [])
-    assert.deepEqual(afwijkingen.map(a => [a.activiteitId, a.soort]), [
-      ['leeg', 'datum'], ['fout', 'datum'], ['alleen-eind', 'datum'], ['omgekeerd', 'datum'],
-      ['vermogen', 'regels'], ['commissie', 'regels'], ['extra', 'regels'],
-    ])
-    assert.ok(afwijkingen.every(a => BLOKKEREND.has(a.soort)))
-  })
-  test('dubbele namen en uitvoeringen zonder activiteit: alleen gemeld, het omzetten gaat door', () => {
-    const { omzetten, afwijkingen } = planOmzetting({
-      activiteiten: [
-        { id: 'a1', ...ACTIVITEIT, naam: 'ALV', begindatum: '2026-03-01' },
-        { id: 'a2', ...ACTIVITEIT, naam: 'alv', begindatum: '2026-10-01' },
-      ],
-      uitvoeringen: [{ id: 'u9', activiteitId: 'weg', begindatum: '2027-01-01', einddatum: '' }],
-    })
-    assert.equal(omzetten.length, 2)
-    assert.deepEqual(afwijkingen.map(a => a.soort), ['dubbele-naam', 'wees'])
-    assert.ok(afwijkingen.every(a => !BLOKKEREND.has(a.soort)))
-    assert.match(afwijkingen[0].tekst, /a1, a2/)
-  })
-})
-
 describe('CK-172 uitvoeringen: regels', () => {
   let kees
   const ru = (fs, uid = 'u1') => doc(fs, ...pad('uitvoeringen', uid))
@@ -2153,22 +1942,6 @@ describe('CK-172 uitvoeringen: regels', () => {
     await assertSucceeds(deleteDoc(ru(db)))
   })
 
-  test('het omzetscript schrijft volgens de regels: uitvoering en oude velden weg in één batch', async () => {
-    const { deleteField } = await import('firebase/firestore')
-    await admin(a => setDoc(doc(a, ...pad('activiteiten', 'oud')), { ...ACTIVITEIT, naam: 'Oude clubdag', begindatum: '2027-03-12', einddatum: '2027-03-14' }))
-    const lijst = async naam => admin(async a => (await getDocs(collection(a, ...pad(naam)))).docs.map(d => ({ id: d.id, ...d.data() })))
-    const plan = planOmzetting({ activiteiten: await lijst('activiteiten'), uitvoeringen: await lijst('uitvoeringen') })
-    assert.equal(plan.omzetten.length, 1)
-    for (const o of plan.omzetten) {
-      const b = writeBatch(db)
-      if (o.uitvoering) b.set(doc(db, ...pad('uitvoeringen', o.activiteitId)), o.uitvoering)
-      b.update(doc(db, ...pad('activiteiten', o.activiteitId)), Object.fromEntries(o.velden.map(k => [k, deleteField()])))
-      await assertSucceeds(b.commit())
-    }
-    assert.deepEqual(await lees('activiteiten', 'oud'), { ...ACTIVITEIT, naam: 'Oude clubdag' })
-    assert.deepEqual(await lees('uitvoeringen', 'oud'), { activiteitId: 'oud', begindatum: '2027-03-12', einddatum: '2027-03-14' })
-    assert.deepEqual(planOmzetting({ activiteiten: await lijst('activiteiten'), uitvoeringen: await lijst('uitvoeringen') }), { omzetten: [], afwijkingen: [] })
-  })
 })
 
 describe('CK-174 uitvoeringen in het formulier: pure functies', () => {
@@ -2432,18 +2205,11 @@ describe('CK-179: omschrijvingen', () => {
     await assertSucceeds(updateDoc(doc(db, ...pad('structuurelementen', 'leden')), { type: 'domein', naam: 'Leden', hashtag: '', bestuursfunctieId: 'vz', icoon: 'leden', omschrijving: deleteField() }))
     assert.ok(!('omschrijving' in await lees('structuurelementen', 'leden')))
   })
-  test('opruimscript: plan en weghalen', async () => {
-    const lijsten = {
-      structuurelementen: [{ id: 'leden', naam: 'Leden', omschrijving: 'Ledenzaken' }, { id: 'vrijw', naam: 'Vrijwilligers' }],
-      commissies: [{ id: 'c1', ...OUDE_COMMISSIE }],
-      projecten: [{ id: 'p1', ...OUD_PROJECT }],
-      samenwerkingen: [],
+  test('een oude omschrijving mag weg', async () => {
+    for (const [lijst, id] of [['structuurelementen', 'leden'], ['commissies', 'c1'], ['projecten', 'p1']]) {
+      await assertSucceeds(updateDoc(doc(db, ...pad(lijst, id)), { omschrijving: deleteField() }))
     }
-    const plan = planOpruimen(lijsten)
-    assert.deepEqual(plan.map(w => [w.lijst, w.id]), [['structuurelementen', 'leden'], ['commissies', 'c1'], ['projecten', 'p1']])
-    for (const w of plan) await assertSucceeds(updateDoc(doc(db, ...pad(w.lijst, w.id)), { omschrijving: deleteField() }))
     assert.ok(!('omschrijving' in await lees('commissies', 'c1')))
-    assert.deepEqual(planOpruimen({}), [])
   })
 })
 
@@ -2948,81 +2714,6 @@ describe('CK-193 keuzelijst Rollen in één keer opslaan', () => {
     })
     const lidDb = env.authenticatedContext('kees').firestore()
     await assertFails(bewaarRollen(lidDb, CLUB, { oud, regels: [{ sleutel: 'n', id: '', naam: 'Coach', bestuursfunctie: false }, { sleutel: 'a', id: 'a', naam: 'Voorzitter', bestuursfunctie: false }] }))
-  })
-})
-
-describe('CK-183 omzetten van bestuursfuncties', () => {
-  const ref = (fs, ...delen) => doc(fs, ...pad(...delen))
-  const COLS = ['bestuursfuncties', 'commissierollen', 'rolkoppelingen', 'commissies']
-  const stand = async () => admin(async a => Object.fromEntries(await Promise.all(COLS.map(async c => [c, (await getDocs(collection(a, ...pad(c)))).docs.map(d => ({ id: d.id, ...d.data() }))]))))
-  const plan = async () => { const s = await stand(); return planRollen({ functies: s.bestuursfuncties, rollen: s.commissierollen, koppelingen: s.rolkoppelingen, commissies: s.commissies }) }
-  const rollen = async () => (await laadCommissierollen(db, CLUB)).map(r => [r.id, r.naam, r.bestuursfunctie === true])
-  const klaar = { fouten: [], nieuw: [], volgorde: [], samenvoegen: [] }
-
-  beforeEach(async () => {   // vz (Voorzitter) staat al in bestuursfuncties
-    await admin(async x => {
-      await setDoc(ref(x, 'bestuursfuncties', 'pm'), { naam: 'Penningmeester ', volgorde: 2 })
-      await setDoc(ref(x, 'commissierollen', 'r1'), { naam: 'Inkoop', volgorde: 1 })
-      await setDoc(ref(x, 'commissierollen', 'r2'), { naam: 'voorzitter', volgorde: 2 })
-      for (let i = 0; i < 25; i++) {
-        await setDoc(ref(x, 'commissies', `c${i}`), { ...COMMISSIE, naam: `Commissie ${i}`, bestuursfunctieId: 'vz' })
-        await setDoc(ref(x, 'rolkoppelingen', `k${i}`), { commissieId: `c${i}`, commissierolId: 'r2', email: `vz${i}@voorbeeld.nl`, volgorde: 2 })
-      }
-      await setDoc(ref(x, 'rolkoppelingen', 'inkoop'), { commissieId: 'c0', commissierolId: 'r1', email: '', volgorde: 1 })
-      await setDoc(ref(x, 'rolkoppelingen', 'wees'), { commissieId: 'weg', commissierolId: 'r2', email: '', volgorde: 1 })
-    })
-  })
-
-  test('zelfde id, bestuursfuncties bovenaan, dubbele naam samengevoegd in 25 commissies, adressen en volgorde blijven', async () => {
-    const voor = await stand()
-    assert.deepEqual(await voerRollenUit(db, CLUB, await plan()), { gebleven: [] })
-    assert.deepEqual(await rollen(), [['vz', 'Voorzitter', true], ['pm', 'Penningmeester', true], ['r1', 'Inkoop', false]])
-    const na = await stand()
-    assert.deepEqual(na.bestuursfuncties, voor.bestuursfuncties)
-    assert.deepEqual(na.commissies, voor.commissies)
-    assert.deepEqual(na.rolkoppelingen, voor.rolkoppelingen.filter(k => k.id !== 'wees').map(k => (k.commissierolId === 'r2' ? { ...k, commissierolId: 'vz' } : k)))
-    const g = gebruikVan(await telRolGebruik(db, CLUB), 'vz')
-    assert.deepEqual([g.commissies, g.rolBij], [25, 25])
-  })
-
-  test('tweede keer: niets te doen, en een latere naam, volgorde of vinkje blijft staan', async () => {
-    await voerRollenUit(db, CLUB, await plan())
-    assert.deepEqual(await plan(), klaar)
-    await admin(x => setDoc(ref(x, 'commissierollen', 'pm'), { naam: 'Kashouder', volgorde: 9, bestuursfunctie: false }))
-    assert.deepEqual(await plan(), klaar)
-  })
-
-  test('halverwege gestopt: opnieuw draaien maakt het af', async () => {
-    const p = await plan()
-    await voerRollenUit(db, CLUB, { ...p, samenvoegen: [] })
-    await voerRollenUit(db, CLUB, { nieuw: [], volgorde: [], samenvoegen: [{ ...p.samenvoegen[0], koppelingen: p.samenvoegen[0].koppelingen.slice(0, 5), wezen: [] }] })
-    assert.ok(await lees('commissierollen', 'r2'))   // nog in gebruik: blijft staan
-    assert.deepEqual(await voerRollenUit(db, CLUB, await plan()), { gebleven: [] })
-    assert.deepEqual((await rollen()).map(r => r[0]), ['vz', 'pm', 'r1'])
-    assert.ok((await stand()).rolkoppelingen.every(k => k.commissierolId !== 'r2'))
-  })
-
-  test('iemand kiest de dubbele rol tijdens het omzetten: die rol blijft staan en wordt gemeld', async () => {
-    const p = await plan()
-    await admin(async x => {
-      await setDoc(ref(x, 'commissies', 'nieuw'), COMMISSIE)
-      await setDoc(ref(x, 'rolkoppelingen', 'nieuw'), { commissieId: 'nieuw', commissierolId: 'r2', email: '', volgorde: 1 })
-    })
-    assert.deepEqual(await voerRollenUit(db, CLUB, p), { gebleven: ['Voorzitter'] })
-    assert.ok(await lees('commissierollen', 'r2'))
-    assert.deepEqual(await voerRollenUit(db, CLUB, await plan()), { gebleven: [] })
-  })
-
-  test('fouten vooraf: ongeldige naam, dubbele bestuursfunctie, dezelfde rol twee keer bij een commissie', () => {
-    const basis = { functies: [], rollen: [], koppelingen: [], commissies: [] }
-    const vz = { id: 'vz', naam: 'Voorzitter', volgorde: 1 }
-    assert.match(planRollen({ ...basis, functies: [{ id: 'a', naam: 'PR_media', volgorde: 1 }] }).fouten[0], /voldoet niet/)
-    assert.match(planRollen({ ...basis, functies: [{ id: 'a', volgorde: 1 }] }).fouten[0], /voldoet niet/)
-    assert.match(planRollen({ ...basis, functies: [vz, { ...vz, id: 'b', naam: ' voorzitter' }] }).fouten[0], /twee keer/)
-    assert.match(planRollen({
-      functies: [vz], rollen: [vz, { id: 'r', naam: 'voorzitter', volgorde: 2 }], commissies: [{ id: 'c', naam: 'Kas' }],
-      koppelingen: [{ id: '1', commissieId: 'c', commissierolId: 'vz' }, { id: '2', commissieId: 'c', commissierolId: 'r' }],
-    }).fouten[0], /Commissie "Kas" heeft de rol "voorzitter" twee keer/)
   })
 })
 

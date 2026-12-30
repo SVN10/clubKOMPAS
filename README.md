@@ -31,11 +31,10 @@ Vercel publiceert automatisch vanaf GitHub: `main` naar live (Production), elke 
 | Een script tegen de echte data | `node scripts/<naam>.mjs --omgeving=productie` | **Productie**, pas nadat je `svn10-clubkompas` hebt ingetypt |
 | Regels publiceren | `npm run regels:test`, daarna `npm run regels:productie` | eerst test, dan productie (zie "Firestore-regels") |
 | Regels lokaal testen (emulator, geen login) | `npm run test:regels` | niets online: Firestore-emulator met project `demo-clubkompas` (Java 25 of hoger nodig) |
-| Vermogens van HCA inrichten (CK-020) | `npm run vermogens:import -- --droog`, daarna zonder `--droog` | **Test** (standaard); `-- --omgeving=productie` vraagt de projectnaam (met `--droog` niet) |
 | Back-up maken van alle clubgegevens (CK-247) | `npm run backup:productie` (of `backup:test`) | leest alleen; het bestand komt in `clubKOMPAS-back-ups` in je persoonlijke map. Zie "Back-up" |
 | Vermogens, naamdocumenten en tellers controleren | `npm run vermogens:controle -- --droog`, daarna zonder `--droog` om naamdocumenten te herstellen | **Test** (standaard) |
 
-Elk script toont als eerste regel waar het naartoe schrijft, bijvoorbeeld `DOEL: TEST — project svn10-clubkompas-test`. Met `--droog` laat een script alleen zien wat het zou doen. Het seed-script `scripts/seed-testclub.mjs` draait nooit tegen productie. Eenmalige scripts die klaar zijn, staan in `scripts/archief/`.
+Elk script toont als eerste regel waar het naartoe schrijft, bijvoorbeeld `DOEL: TEST — project svn10-clubkompas-test`. Met `--droog` laat een script alleen zien wat het zou doen. Het seed-script `scripts/seed-testclub.mjs` draait nooit tegen productie.
 
 Wijst de lokale app per ongeluk naar productie (bijvoorbeeld door een achtergebleven `.env`), dan start Firebase niet en zie je de melding "Gestopt: deze lokale app wijst naar de echte clubdata". Er wordt dan niets gelezen of opgeslagen.
 
@@ -108,7 +107,7 @@ Schort Vercel het account op (bijvoorbeeld vanwege de niet-commercieel-voorwaard
 | Balk "Testomgeving", maar oude versie | Nog niet opnieuw gedeployd of browsercache | Redeploy, daarna Cmd+Shift+R. |
 | Balk "Ontwikkelomgeving" online | `VITE_OMGEVING=Ontwikkel` bij Preview | Wijzig naar `Test`. |
 | Vercel-inlogscherm | Deployment Protection (zo gewild) | Inloggen bij Vercel. |
-| "Inloggen is op dit adres nog niet toegestaan" | Meestal een websitebeperking op de API-key zonder dit adres; soms Authorized domains | Authorized domains en API-key nakijken (archief, stap 1) voor het project dat in de melding staat. |
+| "Inloggen is op dit adres nog niet toegestaan" | Meestal een websitebeperking op de API-key zonder dit adres; soms Authorized domains | Authorized domains en API-key nakijken voor het project dat in de melding staat. |
 
 ### Meldingen
 
@@ -121,7 +120,7 @@ Elke melding zegt wat er aan de hand is, dat er niets is geschreven of gepublice
 | App: "Gestopt: de configuratie is onvolledig of gemengd" | Niet alle zes waarden staan in `.env.test.local`, of ze horen bij verschillende projecten. |
 | App online: "Gestopt: deze testomgeving wijst naar de echte clubdata" | Op een preview of `tst.` staan productiewaarden; zie "Als `tst.` niet klopt". |
 | App online: "Gestopt: de instellingen van deze testomgeving zijn onvolledig of passen niet bij elkaar" | Onder Preview in Vercel ontbreekt een `VITE_FIREBASE_*`, of ze horen bij verschillende projecten (authDomain past niet bij de project-ID, of het projectnummer in `VITE_FIREBASE_APP_ID` verschilt van `VITE_FIREBASE_MESSAGING_SENDER_ID`). |
-| App: "Inloggen is op dit adres (…) nog niet toegestaan" | Meestal staat het adres niet in de websitebeperking van de API-key, soms niet in Authorized domains (zie `.claude/archief/README-eenmalig.md`, stap 1 online test). |
+| App: "Inloggen is op dit adres (…) nog niet toegestaan" | Meestal staat het adres niet in de websitebeperking van de API-key, soms niet in Authorized domains (Firebase → Authentication → Settings). |
 | `GESTOPT  je koos TEST, maar .env.test.local wijst naar het productieproject …` | In het testbestand staan productiewaarden. |
 | `GESTOPT  ingelogd als …, maar er is geen document gebruikers/<uid> …` | Het document `gebruikers/<uid>` ontbreekt; zie "Beheer: gebruiker aan club koppelen". |
 | `GESTOPT  Firestore weigert het schrijven in svn10-clubkompas-test.` | Meestal zijn de regels nog niet gepubliceerd (`npm run regels:test`), of de testgebruiker is geen beheerder. |
@@ -222,6 +221,6 @@ Moet het account echt weg (bijvoorbeeld op verzoek, AVG)? Dan daarna in de conso
 
 Een open sessie van de vertrokken bestuurder krijgt na het intrekken bij elke lees- of schrijfactie een weigering.
 
-## Eenmalige stappen (archief)
+## Eenmalige stappen
 
-De eenmalige inrichting van test en productie, de adressen en Vercel (P0e/P0f) en de migratie P0c zijn klaar. Die stappen staan in `.claude/archief/README-eenmalig.md`. Het oude adres `dev.clubkompas.svn10.nl` is opgeheven (30-12-2026).
+De eenmalige inrichting van test en productie, de adressen en Vercel (P0e/P0f) en de migratie P0c zijn klaar. Die stappen zijn op 30-12-2026 uit de repo gehaald en staan nog in de geschiedenis van git (commit `5cfaba7`, `.claude/archief/README-eenmalig.md`). Het oude adres `dev.clubkompas.svn10.nl` is opgeheven (30-12-2026).

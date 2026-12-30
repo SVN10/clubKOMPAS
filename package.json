@@ -10,17 +10,13 @@
     "preview": "vite preview",
     "regels:test": "node scripts/regels.mjs --omgeving=test",
     "regels:productie": "node scripts/regels.mjs --omgeving=productie",
-    "p0d:controle": "node scripts/controleer-p0d.mjs",
     "test:regels": "firebase emulators:exec --only firestore --project demo-clubkompas \"node --test tests/regels.test.mjs\"",
     "test:waarden": "node --test tests/waarden.test.mjs",
     "test:backup": "firebase emulators:exec --only firestore --project demo-clubkompas \"node --test --test-concurrency=1 tests/backup.test.mjs tests/herstel.test.mjs\"",
     "test:website": "firebase emulators:exec --only firestore --project demo-clubkompas \"node --test tests/website.test.mjs\"",
     "backup:test": "node scripts/backup.mjs --omgeving=test",
     "backup:productie": "node scripts/backup.mjs --omgeving=productie",
-    "vermogens:import": "node scripts/inrichten-vermogens-hca.mjs",
-    "vermogens:controle": "node scripts/controleer-vermogens.mjs",
-    "projecten:import": "node scripts/inrichten-projecten-samenwerkingen-hca.mjs",
-    "omschrijvingen:opruimen": "node scripts/ruim-omschrijvingen-op.mjs"
+    "vermogens:controle": "node scripts/controleer-vermogens.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",

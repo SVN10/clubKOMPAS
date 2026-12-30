@@ -1,73 +1,7 @@
-// Vermogens van HCA (CK-020) en de plan- en controlelogica van de vermogensscripts.
+// Controlelogica van scripts/controleer-vermogens.mjs (CK-020).
 // Zonder Firestore-aanroepen, zodat de regeltests (emulator) dezelfde logica kunnen toetsen.
 
 import { KAN_VERMOGENS, geldigeVermogensnaam, naamSleutel, normaliseerVermogensnaam, bruikbaarId } from '../../src/vermogens.js'
-
-// Bron: .claude/specs/CK-020-bron-vermogensoverzicht.md, namencontrole Paul 23 november 2026
-// (Accommodatie: Onderhoud → Parkonderhoud, Beveiliging → Parkbeveiliging). 58 vermogens, 13 domeinen.
-export const HCA_VERMOGENS = [
-  ['#HCASpeelt', ['Teamindeling', 'Coachaanstelling', 'Lijncoördinatie', 'Teammanagement', 'Trainingsplanning', 'Wedstrijdplanning', 'Scheidsrechtersplanning']],
-  ['#HCAGroeit', ['Coachontwikkeling', 'Spelersontwikkeling', 'Keepersontwikkeling', 'Scheidsrechtersontwikkeling', 'Jongerenparticipatie']],
-  ['#HCADoet', ['G-hockey']],
-  ['Bestuur', ['Regievoering', 'Koersbepaling', 'Beleidsvorming', 'Statutenbeheer', 'Sociale veiligheid', 'Compliance', 'Tuchtzaken']],
-  ['Leden', ['Ledenwerving', 'Ledenbeheer', 'Ledenbehoud', 'Oudledenbeheer', 'Lief & Leed']],
-  ['Vrijwilligers', ['Vrijwilligerswerving', 'Vrijwilligersbeheer', 'Vrijwilligersbehoud']],
-  ['Relaties', ['Sponsorenwerving', 'Sponsorenbeheer', 'Sponsorenbehoud', 'Fondsenwerving', 'Donateursbeheer', 'Kledingpartnerschap']],
-  ['Communicatie', ['Contentcreatie', 'Campagnebeheer', 'Nieuwsbriefbeheer', 'Social-mediabeheer', 'Huisstijlbeheer']],
-  ['Financiën', ['Contributiebeheer', 'Facturatiebeheer', 'Contractbeheer', 'Boekhouding', 'Begroting', 'Verzekeringsbeheer', 'Kascontrole']],
-  ['Accommodatie', ['Parkonderhoud', 'Parkbeveiliging']],
-  ['Hospitality', ['Bar- en keukenbeheer', 'Catering', 'Evenementen', 'Verhuur', 'Reserveringen']],
-  ['Materiaal', ['Materiaalbeheer', 'Kledingbeheer']],
-  ['Digitaal', ['Websitebeheer', 'Licentiebeheer', 'Systeembeheer']],
-]
-
-const klein = x => (typeof x === 'string' ? x.trim().toLowerCase() : '')
-
-// Domein op label: eerst op hashtag, dan op naam, hoofdletterongevoelig
-export function zoekDomeinen(domeinen, label) {
-  const l = klein(label)
-  const opHashtag = domeinen.filter(d => klein(d.hashtag) === l)
-  return opHashtag.length ? opHashtag : domeinen.filter(d => klein(d.naam) === l)
-}
-
-// domeinen: [{ id, ...data }], vermogens: [{ id, ...data }], namen: [{ id: sleutel, vermogenId }]
-export function maakImportplan({ domeinen, vermogens, namen }, bron = HCA_VERMOGENS) {
-  const fouten = []
-  const plan = []
-  const overgeslagen = []
-  const letOp = []
-  const vermogenOpId = new Map(vermogens.map(v => [v.id, v]))
-  const naamOpSleutel = new Map(namen.map(n => [n.id, n]))
-  const domeinOpId = new Map(domeinen.map(d => [d.id, d]))
-  const gezien = new Set()
-
-  for (const [label, lijst] of bron) {
-    const gevonden = zoekDomeinen(domeinen, label)
-    if (gevonden.length === 0) { fouten.push(`domein "${label}" niet gevonden (op hashtag of naam).`); continue }
-    if (gevonden.length > 1) { fouten.push(`domein "${label}" is ${gevonden.length} keer gevonden (${gevonden.map(d => d.id).join(', ')}).`); continue }
-    const domein = gevonden[0]
-    if (!KAN_VERMOGENS.has(domein.type)) { fouten.push(`domein "${label}" is ${domein.type || 'zonder soort'}; vermogens horen bij een pijler of ondersteunend domein.`); continue }
-    for (const ruw of lijst) {
-      const naam = normaliseerVermogensnaam(ruw)
-      if (naam !== ruw || !geldigeVermogensnaam(naam)) { fouten.push(`naam "${ruw}" voldoet niet aan de naamregels.`); continue }
-      const sleutel = naamSleutel(naam)
-      if (gezien.has(sleutel)) { fouten.push(`naam "${naam}" staat dubbel in de bronlijst.`); continue }
-      gezien.add(sleutel)
-      const naamdoc = naamOpSleutel.get(sleutel)
-      if (!naamdoc) { plan.push({ naam, domeinId: domein.id, domeinNaam: domein.naam }); continue }
-      const bestaand = vermogenOpId.get(naamdoc.vermogenId)
-      if (!bestaand) {
-        letOp.push(`"${naam}": naamdocument vermogensnamen/${sleutel} zonder vermogen. Draai eerst npm run vermogens:controle; ongemoeid.`)
-      } else if (bestaand.domeinId === domein.id) {
-        overgeslagen.push(naam)
-      } else {
-        const elders = domeinOpId.get(bestaand.domeinId)?.naam || bestaand.domeinId
-        letOp.push(`"${naam}" staat al bij ${elders} in plaats van bij ${domein.naam}; ongemoeid.`)
-      }
-    }
-  }
-  return { fouten, plan, overgeslagen, letOp }
-}
 
 function geldigVermogen(v) {
   const sleutels = Object.keys(v).filter(k => k !== 'id')

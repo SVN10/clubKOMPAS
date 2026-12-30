@@ -1,7 +1,9 @@
 # clubKOMPAS — Backlog
 
 > **Nummering:** deze bouwbacklog is leidend voor de CK-nummers, omdat de commits ernaar verwijzen.
-> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-290; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+> De productbacklog-artifact op claude.ai is op 10-12-2026 opgeruimd; dit bestand is de backlog. Nummers lopen door (volgende: CK-291; CK-189 is gereserveerd voor de opruiming van `bestuursfuncties`).
+
+> **Oude stukken:** verwijzingen hieronder en in `.claude/docs/` naar `.claude/reports/`, `.claude/specs/`, `.claude/archief/`, `scripts/archief/` en eenmalige scripts gaan over bestanden die op 30-12-2026 zijn verwijderd (CK-290). Terugkijken kan in git, in commit `5cfaba7`. Alleen `.claude/specs/CK-020-bron-vermogensoverzicht.md` bestaat nog.
 
 ## Sprint 1 — Fundament
 
@@ -711,7 +713,7 @@ Dit is een afspraak voor het model, geen bouwwerk:
 - [x] Opruimscript `npm run omschrijvingen:opruimen -- --droog` (`scripts/ruim-omschrijvingen-op.mjs`) haalt de oude omschrijvingen definitief weg; de droogtest toont de teksten.
 - [x] 198 regeltests groen (4 nieuwe voor CK-179); build groen. Niet in de browser gecontroleerd (inloggen doet Paul).
 - [x] Paul: regels gepubliceerd in test en productie (26-11-2026).
-- [ ] Paul: `npm run omschrijvingen:opruimen -- --droog`, daarna zonder `--droog`, in test en daarna in productie.
+- [x] Paul: `npm run omschrijvingen:opruimen -- --droog`, daarna zonder `--droog`, in test en daarna in productie. (gedaan op 10-12-2026)
 - [x] Paul: getest op tst, tevreden.
 - [ ] Later (na het opruimen in test en productie): `omschrijving` uit `hasOnly` in de regels halen.
 
@@ -2034,6 +2036,16 @@ Besluiten van Paul (29-12-2026), op basis van zijn schets Vacaturebank:
 - [x] Een regel wit onder de titel Vacatures en iets meer wit onder de naam van een rol (Paul, 29-12-2026).
 - [x] Losse vacature zonder petrol balk; het domein staat vóór de commissie in de regel onder de titel (Paul, 29-12-2026). De clubnaam staat alleen boven de titel als de vacature buiten de clubwebsite wordt geopend.
 - [x] Eén link terug, alleen bovenaan: "← Alle vacatures" (voorstel).
+
+### CK-290 — Oude bestanden opruimen
+**Status:** klaar (30-12-2026) · route klein, geen nieuwe regels, de app verandert niet
+
+Op verzoek van Paul (30-12-2026: alles opruimen).
+
+- [x] Weg uit de repo: 77 oude rapporten, 34 oude specificaties, beide archiefmappen en 9 eenmalige scripts en hulpbestanden, met hun opdrachten in `package.json`.
+- [x] De tests van die scripts zijn vervallen; de namen van HCA die andere tests als voorbeeld gebruiken, staan in `tests/hca-namen.mjs`. De voorbeelden van goede en foute velden toetsen nog steeds de regels.
+- [x] Blijft: `kopieer-seizoen.mjs`, `controleer-vermogens.mjs`, de scripts voor back-up, regels en testclub, en de bron van de vermogens (CK-020).
+- [x] Weg van de Mac: `AGENTS.md` en `.codex/` (Codex), `firestore-debug.log` en `.DS_Store`.
 
 ### CK-289 — Verbeterpunten uit de UX-analyse
 **Status:** live in v0.70.0 (30-12-2026; go van Paul: alles in één keer) · geen nieuwe regels
