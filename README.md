@@ -30,7 +30,7 @@ Vercel publiceert automatisch vanaf GitHub: `main` naar live (Production), elke 
 | Een script draaien | `node scripts/<naam>.mjs` | **Test** (standaard) |
 | Een script tegen de echte data | `node scripts/<naam>.mjs --omgeving=productie` | **Productie**, pas nadat je `svn10-clubkompas` hebt ingetypt |
 | Regels publiceren | `npm run regels:test`, daarna `npm run regels:productie` | eerst test, dan productie (zie "Firestore-regels") |
-| Regels lokaal testen (emulator, geen login) | `npm run test:regels` | niets online: Firestore-emulator met project `demo-clubkompas` (Java nodig) |
+| Regels lokaal testen (emulator, geen login) | `npm run test:regels` | niets online: Firestore-emulator met project `demo-clubkompas` (Java 25 of hoger nodig) |
 | Vermogens van HCA inrichten (CK-020) | `npm run vermogens:import -- --droog`, daarna zonder `--droog` | **Test** (standaard); `-- --omgeving=productie` vraagt de projectnaam (met `--droog` niet) |
 | Back-up maken van alle clubgegevens (CK-247) | `npm run backup:productie` (of `backup:test`) | leest alleen; het bestand komt in `clubKOMPAS-back-ups` in je persoonlijke map. Zie "Back-up" |
 | Vermogens, naamdocumenten en tellers controleren | `npm run vermogens:controle -- --droog`, daarna zonder `--droog` om naamdocumenten te herstellen | **Test** (standaard) |

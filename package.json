@@ -24,12 +24,20 @@
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",
-    "firebase-tools": "^15.37.0",
+    "firebase-tools": "^16.0.1",
     "vite": "^8.3.6"
   },
   "dependencies": {
     "@vercel/blob": "^3.0.1",
     "firebase": "^13.5.1",
     "jspdf": "^4.2.1"
+  },
+  "overrides": {
+    "archiver-utils": {
+      "glob": "^14.0.9"
+    },
+    "exegesis": {
+      "glob": "^14.0.9"
+    }
   }
 }

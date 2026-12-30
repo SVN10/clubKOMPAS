@@ -469,7 +469,7 @@ Voordat er gegevens van leden, jeugdleden (onder 16) of de vertrouwenspersoon wo
 **Vervolgpunten na CK-020:**
 - [ ] **Gevoelige vermogens** (Lief & Leed, Sociale veiligheid, Tuchtzaken, Jongerenparticipatie, G-hockey): zodra M2/P1 personen of notities koppelt eerst P0d, geen vrije notities zonder besluit, verwerkingsregister bijwerken, DPIA beoordelen (compliance).
 - [ ] **Back-up/export** van Firestore (Spark-plan heeft geen back-up), als herstelmogelijkheid.
-- [ ] **npm audit:** 19 meldingen (5 high) uit bestaande pakketten (`firebase-tools`, `@grpc/grpc-js`); niet `npm audit fix --force`, apart bijwerken.
+- [x] (opgelost 30-12-2026, CK-288) **npm audit:** 19 meldingen (5 high) uit bestaande pakketten (`firebase-tools`, `@grpc/grpc-js`); niet `npm audit fix --force`, apart bijwerken.
 - [ ] Huisstijl: oranje hoofdactie per pagina (nu gestippelde "+ … toevoegen")? Besluit Paul.
 - [ ] Huisstijl: puzzelstuk-pictogram herkenbaarder maken (inkeping).
 - [ ] Vermogen later naar een bestuursfunctie laten verwijzen, niet naar een persoon (compliance).
@@ -2067,7 +2067,8 @@ Controle van v0.69.1 op verzoek van Paul (29-12-2026): code, regels, openbare ka
 - [x] `dev.clubkompas.svn10.nl` opgeheven bij Hostnet en Vercel (gecontroleerd 30-12-2026).
 - [x] Tweestapsverificatie aan bij GitHub, Google, Vercel en Hostnet (volgens Paul, 30-12-2026).
 - [x] Besluit Paul (30-12-2026): de repository blijft voorlopig openbaar. Vercel staat op Hobby; privé kan daar het uitrollen blokkeren.
-- [ ] Apart: `firebase-tools` naar versie 16 voor de resterende meldingen.
+- [x] `firebase-tools` naar versie 16 (30-12-2026): `npm audit` geeft nul meldingen. Heeft Java 25 of hoger nodig voor de regeltests. In `package.json` staat onder `overrides` een nieuwere `glob` voor `archiver-utils` en `exegesis`; weghalen zodra `firebase-tools` die zelf meebrengt.
+- [ ] Regels publiceren met versie 16 nog niet geprobeerd: eerst op test (`npm run regels:test`, Paul).
 - [ ] Apart, vraagt nieuwe regels: de oude collectie `afspraken` afsluiten voor leden (opruimen CK-219).
 
 ### CK-287 — Vacature voor een betaalde functie
